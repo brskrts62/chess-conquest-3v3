@@ -21,6 +21,7 @@ const ROLE_DEFS: Array[Dictionary] = [
 var _network_manager: NetworkManager = null
 var _is_connected_view: bool = false
 var _selected_transport_mode: int = NetworkManager.TransportMode.ENET
+var _web_mode_override: int = -1
 var _status_key: String = "LOBBY_STATUS_IDLE"
 var _status_args: Array = []
 
@@ -69,6 +70,7 @@ func _ready() -> void:
 	_apply_full_rect(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
+	_apply_platform_constraints()
 
 	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
 	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
@@ -95,10 +97,86 @@ func bind_network_manager(net_mgr: NetworkManager) -> void:
 
 func reset_to_idle() -> void:
 	_is_connected_view = false
-	_status_key = "LOBBY_STATUS_IDLE"
+	_status_key = "LOBBY_STATUS_IDLE_WEB" if _is_web_mode() else "LOBBY_STATUS_IDLE"
 	_status_args = []
-	_update_view_mode()
+	_apply_platform_constraints()
 	refresh_texts()
+
+
+static func is_web_platform() -> bool:
+	return OS.has_feature("web")
+
+
+static func resolve_transport_mode(requested_mode: int, is_web: bool) -> int:
+	if is_web:
+		return NetworkManager.TransportMode.WEBSOCKET
+	return requested_mode
+
+
+static func can_host_on_platform(is_web: bool) -> bool:
+	return not is_web
+
+
+static func get_default_ws_url_for_context(
+	is_web: bool,
+	page_protocol: String = "",
+	page_host: String = ""
+) -> String:
+	if not is_web:
+		return NetworkManager.DEFAULT_WS_URL
+	var clean_host: String = page_host.strip_edges()
+	var is_https: bool = page_protocol.strip_edges().to_lower().begins_with("https")
+	if is_https:
+		if not clean_host.is_empty():
+			return "wss://%s" % clean_host
+		return "wss://127.0.0.1:%d" % NetworkManager.DEFAULT_WS_PORT
+	if not clean_host.is_empty():
+		var colon_idx: int = clean_host.find(":")
+		var host_only: String = clean_host if colon_idx == -1 else clean_host.substr(0, colon_idx)
+		return "ws://%s:%d" % [host_only, NetworkManager.DEFAULT_WS_PORT]
+	return NetworkManager.DEFAULT_WS_URL
+
+
+func set_web_mode_for_test(enabled: bool, page_protocol: String = "", page_host: String = "") -> void:
+	_web_mode_override = 1 if enabled else 0
+	_apply_platform_constraints(page_protocol, page_host)
+	refresh_texts()
+
+
+func _is_web_mode() -> bool:
+	if _web_mode_override != -1:
+		return _web_mode_override == 1
+	return is_web_platform()
+
+
+func _detect_browser_ws_url(override_protocol: String = "", override_host: String = "") -> String:
+	if not _is_web_mode():
+		return NetworkManager.DEFAULT_WS_URL
+	var proto: String = override_protocol
+	var host: String = override_host
+	if proto.is_empty() and host.is_empty() and is_web_platform():
+		var raw_proto: Variant = JavaScriptBridge.eval("window.location.protocol", true)
+		var raw_host: Variant = JavaScriptBridge.eval("window.location.hostname", true)
+		proto = "" if raw_proto == null else str(raw_proto)
+		host = "" if raw_host == null else str(raw_host)
+		if proto == "null":
+			proto = ""
+		if host == "null":
+			host = ""
+	return get_default_ws_url_for_context(true, proto, host)
+
+
+func _apply_platform_constraints(override_protocol: String = "", override_host: String = "") -> void:
+	if _is_web_mode():
+		_selected_transport_mode = NetworkManager.TransportMode.WEBSOCKET
+		if _ws_url_input != null:
+			_ws_url_input.text = _detect_browser_ws_url(override_protocol, override_host)
+		if _status_key == "LOBBY_STATUS_IDLE":
+			_status_key = "LOBBY_STATUS_IDLE_WEB"
+	else:
+		if _status_key == "LOBBY_STATUS_IDLE_WEB":
+			_status_key = "LOBBY_STATUS_IDLE"
+	_update_view_mode()
 
 
 func refresh_texts() -> void:
@@ -451,7 +529,7 @@ func _build_team_card(parent: VBoxContainer, team: int, accent: Color) -> Label:
 
 
 func _set_transport_mode(mode: int) -> void:
-	_selected_transport_mode = mode
+	_selected_transport_mode = resolve_transport_mode(mode, _is_web_mode())
 	_update_view_mode()
 
 
@@ -474,7 +552,7 @@ func _on_copy_room_code_pressed() -> void:
 
 
 func _on_host_pressed() -> void:
-	if _network_manager == null:
+	if _network_manager == null or not can_host_on_platform(_is_web_mode()):
 		return
 	var p_name: String = _name_input.text.strip_edges()
 	if _selected_transport_mode == NetworkManager.TransportMode.WEBSOCKET:
@@ -510,7 +588,7 @@ func _on_join_pressed() -> void:
 	if _selected_transport_mode == NetworkManager.TransportMode.WEBSOCKET:
 		var raw_url: String = _ws_url_input.text.strip_edges()
 		if raw_url.is_empty():
-			raw_url = NetworkManager.DEFAULT_WS_URL
+			raw_url = _detect_browser_ws_url()
 		var code: String = NetworkManager.normalize_room_code(_room_code_input.text)
 		_set_status("LOBBY_STATUS_WS_CONNECTING", [NetworkManager.normalize_ws_url(raw_url), code])
 		_network_manager.join_websocket_game(raw_url, code, p_name, _get_active_locale())
@@ -639,11 +717,21 @@ func _update_view_mode() -> void:
 	_connect_card.visible = not _is_connected_view
 	_room_vbox.visible = _is_connected_view
 
+	var web_mode: bool = _is_web_mode()
+	if web_mode:
+		_selected_transport_mode = NetworkManager.TransportMode.WEBSOCKET
+
 	var is_ws: bool = (_selected_transport_mode == NetworkManager.TransportMode.WEBSOCKET)
 	if _enet_net_row != null:
 		_enet_net_row.visible = not is_ws
 	if _ws_fields_vbox != null:
 		_ws_fields_vbox.visible = is_ws
+	if _enet_mode_button != null:
+		_enet_mode_button.visible = not web_mode
+		_enet_mode_button.disabled = web_mode
+	if _host_button != null:
+		_host_button.visible = not web_mode
+		_host_button.disabled = web_mode
 	if _enet_mode_button != null and _ws_mode_button != null:
 		if is_ws:
 			_apply_button_style(_enet_mode_button, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))

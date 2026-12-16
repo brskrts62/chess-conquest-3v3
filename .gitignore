@@ -4,3 +4,4 @@ export_presets.cfg
 .env
 __pycache__/
 *.pyc
+build/

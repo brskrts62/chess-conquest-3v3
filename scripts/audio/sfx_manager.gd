@@ -15,6 +15,8 @@ var _muted: bool = false
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _pool_cursor: int = 0
+var _is_web_env: bool = OS.has_feature("web")
+var _web_audio_unlocked: bool = not OS.has_feature("web")
 
 
 func _init() -> void:
@@ -29,6 +31,35 @@ func _ready() -> void:
 		player.volume_db = -6.0
 		add_child(player)
 		_players.append(player)
+
+
+func _input(event: InputEvent) -> void:
+	if not _is_web_env or _web_audio_unlocked:
+		return
+	if event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey:
+		if event.is_pressed():
+			unlock_web_audio()
+
+
+func unlock_web_audio() -> void:
+	_web_audio_unlocked = true
+
+
+func is_web_audio_unlocked() -> bool:
+	return _web_audio_unlocked
+
+
+func configure_web_env_for_test(is_web: bool, unlocked: bool = false) -> void:
+	_is_web_env = is_web
+	_web_audio_unlocked = unlocked if is_web else true
+
+
+func can_play_audio() -> bool:
+	if _muted or _players.is_empty() or not is_inside_tree():
+		return false
+	if _is_web_env and not _web_audio_unlocked:
+		return false
+	return true
 
 
 func is_muted() -> bool:
@@ -82,13 +113,17 @@ func play_defeat() -> void:
 
 
 func _play(sfx_name: String) -> void:
-	if _muted or _players.is_empty():
+	if not can_play_audio():
 		return
 	var stream: AudioStreamWAV = get_stream(sfx_name)
 	if stream == null:
 		return
 	var player: AudioStreamPlayer = _players[_pool_cursor % _players.size()]
 	_pool_cursor += 1
+	if not is_instance_valid(player) or not player.is_inside_tree():
+		return
+	if player.playing:
+		player.stop()
 	player.stream = stream
 	player.play()
 

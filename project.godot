@@ -35,3 +35,4 @@ locale/translations=PackedStringArray("res://data/localization.en.translation", 
 [rendering]
 
 renderer/rendering_method="mobile"
+renderer/rendering_method.web="gl_compatibility"

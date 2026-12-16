@@ -494,6 +494,14 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 		push_error("MainScene: Failed to start match (error %d)" % err)
 		return
 
+	_match_manager.set_roster_metadata({
+		HUMAN_PIECE_ID: {
+			"role": human_role,
+			"name": "",
+			"is_bot": false,
+		}
+	})
+
 	_show_screen(ScreenState.IN_MATCH)
 	_question_modal.set_question_bank(_match_manager.get_question_bank())
 	_board_view.set_board_state(_match_manager.get_board(), HUMAN_PIECE_ID)
@@ -868,7 +876,7 @@ func _render_match_over_stats(stats_dict: Dictionary) -> void:
 		var label_name: String = _format_stats_player_name(seat_id, entry)
 		if seat_id == mvp_id:
 			label_name = "★ " + label_name
-		if seat_id == _local_piece_id:
+		if seat_id == _local_piece_id and not str(entry.get("display_name", "")).strip_edges().is_empty():
 			label_name += " [%s]" % TranslationServer.translate("LOBBY_BADGE_YOU")
 
 		var tiles_str: String = str(int(entry.get("tiles_captured", 0)))
@@ -920,12 +928,7 @@ func _add_stats_row(
 
 func _format_stats_player_name(piece_id: String, entry: Dictionary) -> String:
 	var role_name: String = _get_role_localized_name(int(entry.get("role", GameTypes.PieceRole.KNIGHT)))
-	var disp: String = str(entry.get("display_name", "")).strip_edges()
-	var is_bot: bool = bool(entry.get("is_bot", true))
-	if not disp.is_empty():
-		return "%s (%s)" % [disp, role_name]
-	var tag: String = TranslationServer.translate("STATS_BOT_LABEL") if is_bot else piece_id
-	return "%s (%s)" % [tag, role_name]
+	return MatchStats.format_seat_display_name(piece_id, entry, role_name, _local_piece_id, not _is_online_match)
 
 
 func _get_role_localized_name(role_id: int) -> String:

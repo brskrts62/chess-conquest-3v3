@@ -289,3 +289,21 @@ func _recompute_entry(entry: Dictionary) -> void:
 		int(entry.get("questions_correct", 0)),
 		int(entry.get("questions_answered", 0))
 	)
+
+
+static func format_seat_display_name(
+	piece_id: String,
+	entry: Dictionary,
+	role_name: String,
+	local_piece_id: String = "",
+	is_local_match: bool = false
+) -> String:
+	var disp: String = str(entry.get("display_name", "")).strip_edges()
+	var is_bot: bool = bool(entry.get("is_bot", true))
+	if not disp.is_empty():
+		return "%s (%s)" % [disp, role_name]
+	if (not is_bot or is_local_match) and piece_id == local_piece_id:
+		return "%s (%s)" % [TranslationServer.translate("STATS_YOU_LABEL"), role_name]
+	if is_bot:
+		return "%s (%s)" % [TranslationServer.translate("STATS_BOT_LABEL"), role_name]
+	return "%s (%s)" % [piece_id, role_name]

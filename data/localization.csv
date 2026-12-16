@@ -156,3 +156,5 @@ STATS_COL_ACC,İsabet,Acc.,Точн.
 STATS_COL_DMG,Hasar,Dmg,Урон
 STATS_COL_MVP,MVP,MVP,MVP
 STATS_BOT_LABEL,Bot,Bot,Бот
+STATS_YOU_LABEL,Sen,You,Вы
+LOBBY_STATUS_IDLE_WEB,WebSocket sunucu URL'si ve 4 haneli oda kodu ile katılın.,Join using a WebSocket server URL and 4-char room code.,Войдите по URL WebSocket-сервера и 4-символьному коду комнаты.

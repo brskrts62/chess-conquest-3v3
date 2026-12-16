@@ -1240,9 +1240,9 @@
       "difficulty": "normal",
       "category": "chess",
       "prompt": {
-        "tr": "Standart bir 8x8 satranç tahtasında her iki oyuncunun toplam başlangıç taşı kaçtır?",
-        "en": "What is the total number of starting pieces for both players on a standard 8x8 chessboard?",
-        "ru": "Сколько всего фигур у обоих игроков в начале партии на стандартной доске 8x8?"
+        "tr": "Standart bir 8x8 satranç tahtasında maç başlangıcında beyaz ve siyah toplam kaç taş bulunur (piyonlar dahil)?",
+        "en": "How many chess pieces are on a standard 8x8 board at the start of a game in total (both White and Black combined, including pawns)?",
+        "ru": "Сколько всего шахматных фигур (белых и чёрных вместе, включая пешки) стоит на стандартной доске 8x8 в начале партии?"
       },
       "correct_value": 32.0,
       "tolerance": 2.0,
