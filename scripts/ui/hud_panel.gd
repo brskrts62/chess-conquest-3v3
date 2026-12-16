@@ -9,15 +9,20 @@ signal pass_requested
 signal language_cycle_requested
 signal menu_requested
 signal restart_requested
+signal mute_toggle_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
+const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
 
 var _top_panel: PanelContainer
 var _bottom_panel: PanelContainer
 
 var _turn_label: Label
 var _sudden_death_label: Label
+var _mute_button: Button
+var _mute_icon: ChessPieceIcons.SpeakerIconControl
+var _is_muted: bool = false
 var _lang_button: Button
 var _restart_button: Button
 var _menu_button: Button
@@ -63,6 +68,23 @@ func bind_locale_manager(owner_node: Node) -> void:
 	_refresh_localized_texts()
 
 
+func bind_sfx_manager(owner_node: Node) -> void:
+	var sfx_mgr: Node = owner_node.get_node_or_null("/root/SfxManager")
+	if sfx_mgr != null:
+		if sfx_mgr.has_signal("mute_changed") and not sfx_mgr.is_connected("mute_changed", Callable(self, "set_muted_visual")):
+			sfx_mgr.connect("mute_changed", Callable(self, "set_muted_visual"))
+		if sfx_mgr.has_method("is_muted"):
+			set_muted_visual(bool(sfx_mgr.call("is_muted")))
+
+
+func set_muted_visual(muted: bool) -> void:
+	_is_muted = muted
+	if _mute_icon != null:
+		_mute_icon.set_muted(muted)
+	if _mute_button != null:
+		_mute_button.tooltip_text = TranslationServer.translate("UI_BTN_SOUND_OFF" if muted else "UI_BTN_SOUND_ON")
+
+
 func create_top_panel() -> PanelContainer:
 	_top_panel = PanelContainer.new()
 	_top_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -99,20 +121,30 @@ func create_top_panel() -> PanelContainer:
 	_sudden_death_label.visible = false
 	header_row.add_child(_sudden_death_label)
 
+	_mute_button = Button.new()
+	_mute_button.custom_minimum_size = Vector2(68, 64)
+	_mute_button.pressed.connect(func() -> void: mute_toggle_requested.emit())
+	header_row.add_child(_mute_button)
+
+	_mute_icon = ChessPieceIcons.SpeakerIconControl.new()
+	_mute_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_mute_icon.set_muted(_is_muted)
+	_mute_button.add_child(_mute_icon)
+
 	_lang_button = Button.new()
-	_lang_button.custom_minimum_size = Vector2(140, 64)
+	_lang_button.custom_minimum_size = Vector2(126, 64)
 	_lang_button.add_theme_font_size_override("font_size", 24)
 	_lang_button.pressed.connect(func() -> void: language_cycle_requested.emit())
 	header_row.add_child(_lang_button)
 
 	_restart_button = Button.new()
-	_restart_button.custom_minimum_size = Vector2(130, 64)
+	_restart_button.custom_minimum_size = Vector2(120, 64)
 	_restart_button.add_theme_font_size_override("font_size", 24)
 	_restart_button.pressed.connect(func() -> void: restart_requested.emit())
 	header_row.add_child(_restart_button)
 
 	_menu_button = Button.new()
-	_menu_button.custom_minimum_size = Vector2(120, 64)
+	_menu_button.custom_minimum_size = Vector2(108, 64)
 	_menu_button.add_theme_font_size_override("font_size", 24)
 	_menu_button.pressed.connect(func() -> void: menu_requested.emit())
 	header_row.add_child(_menu_button)
@@ -363,6 +395,8 @@ func _refresh_localized_texts() -> void:
 	_sudden_death_label.text = TranslationServer.translate("HUD_SUDDEN_DEATH")
 	_sudden_death_label.visible = _last_turn > GameTypes.SUDDEN_DEATH_TURN
 	_lang_button.text = TranslationServer.translate("UI_BTN_LANG")
+	if _mute_button != null:
+		_mute_button.tooltip_text = TranslationServer.translate("UI_BTN_SOUND_OFF" if _is_muted else "UI_BTN_SOUND_ON")
 	if _restart_button != null:
 		_restart_button.text = TranslationServer.translate("UI_BTN_RESTART")
 	if _menu_button != null:

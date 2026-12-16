@@ -70,6 +70,7 @@ func _ready() -> void:
 	_build_scene_tree()
 	_connect_signals()
 	_hud.bind_locale_manager(self)
+	_hud.bind_sfx_manager(self)
 	resized.connect(_update_match_over_card_width)
 	_show_screen(ScreenState.MAIN_MENU)
 
@@ -291,6 +292,7 @@ func _connect_signals() -> void:
 	_hud.language_cycle_requested.connect(_on_language_cycle_requested)
 	_hud.menu_requested.connect(_on_menu_requested)
 	_hud.restart_requested.connect(_on_restart_requested)
+	_hud.mute_toggle_requested.connect(_on_mute_toggle_requested)
 
 	_main_menu_view.local_match_requested.connect(_on_main_menu_local_match)
 	_main_menu_view.online_match_requested.connect(_on_main_menu_online_match)
@@ -455,6 +457,7 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 	_board_view.set_resolution_highlights(feedback["highlights"])
 	_hud.show_resolution_summary(feedback["summary_items"])
 	_board_view.refresh_view()
+	_play_resolution_sfx(summary)
 
 	_visual_resolution_remaining = float(GameTypes.RESOLUTION_PHASE_SECONDS)
 	_post_resolution_phase = _match_manager.get_phase()
@@ -469,6 +472,7 @@ func _on_match_ended(winner_team: int, _reason: String) -> void:
 	_update_match_over_texts(winner_team)
 	_update_match_over_card_width()
 	_match_over_overlay.visible = true
+	_play_sfx("play_victory" if winner_team == _local_team else "play_defeat")
 
 
 func _enter_visual_phase(phase: int) -> void:
@@ -494,6 +498,7 @@ func _enter_visual_phase(phase: int) -> void:
 		_human_acted_this_phase = not _human_has_question
 		if _human_has_question:
 			_question_modal.open_question(q_payload, false, _can_alpha_bishop_support())
+			_play_sfx("play_question_open")
 		else:
 			_status_key = "BOARD_NO_QUESTION"
 		_bot_ai.on_phase_started(phase, _match_manager)
@@ -505,6 +510,7 @@ func _enter_visual_phase(phase: int) -> void:
 		_human_acted_this_phase = false
 		var final_payload: Dictionary = _match_manager.get_final_question_payload()
 		_question_modal.open_question(final_payload, true, false)
+		_play_sfx("play_question_open")
 		_bot_ai.on_phase_started(phase, _match_manager)
 
 	var remaining: float = _match_manager.turn_resolver.phase_time_remaining
@@ -522,6 +528,7 @@ func _on_board_move_selected(piece_id: String, target_coord: Vector2i) -> void:
 		_status_key = "BOARD_MOVE_LOCKED"
 		_board_view.set_locked_target(target_coord)
 		_board_view.set_valid_moves([])
+		_play_sfx("play_tile_select")
 		_refresh_hud(
 			_match_manager.get_phase(),
 			_match_manager.turn_resolver.phase_time_remaining,
@@ -548,6 +555,7 @@ func _on_castle_requested() -> void:
 		_status_key = "BOARD_CASTLE_LOCKED"
 		_board_view.set_locked_target(Vector2i(-1, -1))
 		_board_view.set_valid_moves([])
+		_play_sfx("play_tile_select")
 		_refresh_hud(
 			_match_manager.get_phase(),
 			_match_manager.turn_resolver.phase_time_remaining,
@@ -565,6 +573,7 @@ func _on_pass_requested() -> void:
 		_status_key = "BOARD_PASS_LOCKED"
 		_board_view.set_locked_target(Vector2i(-1, -1))
 		_board_view.set_valid_moves([])
+		_play_sfx("play_tile_select")
 		_refresh_hud(
 			_match_manager.get_phase(),
 			_match_manager.turn_resolver.phase_time_remaining,
@@ -599,6 +608,58 @@ func _on_language_cycle_requested() -> void:
 	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
 	if locale_mgr != null and locale_mgr.has_method("cycle_locale"):
 		locale_mgr.call("cycle_locale")
+
+
+func _on_mute_toggle_requested() -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx != null and sfx.has_method("toggle_mute"):
+		sfx.call("toggle_mute")
+		if sfx.has_method("play_tile_select"):
+			sfx.call("play_tile_select")
+
+
+func _play_sfx(method_name: String) -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx != null and sfx.has_method(method_name):
+		sfx.call(method_name)
+
+
+func _play_resolution_sfx(summary: Dictionary) -> void:
+	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
+	var events: Array = summary.get("events", [])
+	var has_heavy_damage: bool = false
+	var local_succeeded: bool = false
+	var local_failed: bool = false
+
+	for ev: Dictionary in events:
+		var ev_type: String = str(ev.get("type", ""))
+		if ev_type == "move_succeeded":
+			var pid: String = str(ev.get("piece_id", ""))
+			var target: Vector2i = ev.get("target_coord", Vector2i(-1, -1))
+			var move_res: Dictionary = ev.get("move_result", {})
+			var dmg: int = int(move_res.get("damage_dealt", 0))
+			var tile: BoardTile = board.get_tile(target) if board != null else null
+			if tile != null and tile.is_king_base() and dmg > 0:
+				has_heavy_damage = true
+			elif dmg >= 2:
+				has_heavy_damage = true
+			if pid == _local_piece_id:
+				local_succeeded = true
+		elif ev_type == "duel_resolved":
+			if str(ev.get("winner_piece_id", "")) == _local_piece_id:
+				local_succeeded = true
+			elif str(ev.get("loser_piece_id", "")) == _local_piece_id:
+				local_failed = true
+		elif ev_type == "move_failed_wrong_answer" or ev_type == "move_failed_no_answer":
+			if str(ev.get("piece_id", "")) == _local_piece_id:
+				local_failed = true
+
+	if has_heavy_damage:
+		_play_sfx("play_damage")
+	elif local_succeeded:
+		_play_sfx("play_answer_correct")
+	elif local_failed:
+		_play_sfx("play_answer_wrong")
 
 
 func _on_locale_changed(new_locale: String) -> void:
@@ -941,6 +1002,7 @@ func _on_online_question_received(payload: Dictionary, is_final: bool, can_bisho
 		_human_has_question = true
 		_human_acted_this_phase = false
 		_question_modal.open_question(payload, is_final, can_bishop_support)
+		_play_sfx("play_question_open")
 
 
 func _on_online_bishop_support_applied(_bishop_id: String, ally_piece_id: String, eliminated_indices: Array) -> void:
@@ -967,6 +1029,7 @@ func _on_online_action_acknowledged(action_type: String, accepted: bool, _reason
 		_status_key = "BOARD_PASS_LOCKED"
 		_board_view.set_locked_target(Vector2i(-1, -1))
 		_board_view.set_valid_moves([])
+	_play_sfx("play_tile_select")
 	_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
 
 
@@ -983,6 +1046,7 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 	_board_view.set_resolution_highlights(feedback["highlights"])
 	_hud.show_resolution_summary(feedback["summary_items"])
 	_board_view.refresh_view()
+	_play_resolution_sfx(summary)
 
 	_visual_resolution_remaining = float(GameTypes.RESOLUTION_PHASE_SECONDS)
 	_post_resolution_phase = next_phase
@@ -1001,6 +1065,7 @@ func _on_online_match_ended(winner_team: int, _reason: String, final_turn: int) 
 	_update_match_over_card_width()
 	_play_again_button.visible = false
 	_match_over_overlay.visible = true
+	_play_sfx("play_victory" if winner_team == _local_team else "play_defeat")
 
 
 func _on_network_connection_lost(_reason_key: String) -> void:

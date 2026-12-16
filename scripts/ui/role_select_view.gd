@@ -7,6 +7,7 @@ signal role_confirmed(selected_role: int)
 signal back_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
+const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
 
 const ROLE_DEFS: Array[Dictionary] = [
 	{
@@ -175,13 +176,16 @@ func _build_ui() -> void:
 		badge_panel.add_theme_stylebox_override("panel", b_style)
 		hbox.add_child(badge_panel)
 
-		var code_lbl := Label.new()
-		code_lbl.text = str(def["code"])
-		code_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		code_lbl.add_theme_font_size_override("font_size", 40)
-		code_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		code_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		badge_panel.add_child(code_lbl)
+		var piece_icon := ChessPieceIcons.PieceIconControl.new()
+		piece_icon.custom_minimum_size = Vector2(72, 72)
+		piece_icon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		piece_icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		piece_icon.configure(
+			ChessPieceIcons.role_to_kind(role_id),
+			Color(0.98, 0.99, 1.0, 1.0),
+			Color(0.08, 0.12, 0.20, 0.96)
+		)
+		badge_panel.add_child(piece_icon)
 
 		# Center Text Column
 		var text_vbox := VBoxContainer.new()
@@ -256,6 +260,9 @@ func _on_card_gui_input(event: InputEvent, role_id: int) -> void:
 func _select_role(role_id: int) -> void:
 	_selected_role = role_id
 	_update_selection_visuals()
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx != null and sfx.has_method("play_tile_select"):
+		sfx.call("play_tile_select")
 
 
 func _update_selection_visuals() -> void:

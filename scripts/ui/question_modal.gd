@@ -8,6 +8,7 @@ signal bishop_support_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
+const MiniChessBoard = preload("res://scripts/ui/mini_chess_board.gd")
 
 var _question_bank: QuestionBank = null
 var _current_payload: Dictionary = {}
@@ -29,12 +30,14 @@ var _mc_container: VBoxContainer
 var _mc_buttons: Array[Button] = []
 
 var _input_container: VBoxContainer
-var _fen_preview_label: Label
+var _mate_side_label: Label
+var _mini_board: MiniChessBoard
 var _fen_raw_label: Label
 var _unit_label: Label
 var _answer_input: LineEdit
 var _submit_button: Button
 var _sent_label: Label
+var _syncing_uci: bool = false
 
 
 func _ready() -> void:
@@ -67,6 +70,10 @@ func open_question(
 
 	visible = true
 	_update_card_width()
+	if _answer_input != null:
+		_answer_input.text = ""
+	if _mini_board != null and str(_current_payload.get("type", "")) == "mate_in_1":
+		_mini_board.set_fen(str(_current_payload.get("fen", "")))
 	_render_question()
 
 
@@ -201,17 +208,26 @@ func _build_ui() -> void:
 
 	# Numeric / Mate-in-1 Input Container
 	_input_container = VBoxContainer.new()
-	_input_container.add_theme_constant_override("separation", 14)
+	_input_container.add_theme_constant_override("separation", 12)
 	vbox.add_child(_input_container)
 
-	_fen_preview_label = Label.new()
-	_fen_preview_label.add_theme_font_size_override("font_size", 24)
-	_fen_preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_input_container.add_child(_fen_preview_label)
+	_mate_side_label = Label.new()
+	_mate_side_label.add_theme_font_size_override("font_size", 22)
+	_mate_side_label.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0, 1.0))
+	_mate_side_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mate_side_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_input_container.add_child(_mate_side_label)
+
+	_mini_board = MiniChessBoard.new()
+	_mini_board.custom_minimum_size = Vector2(0, 430)
+	_mini_board.move_selected.connect(_on_mini_board_move_selected)
+	_mini_board.selection_changed.connect(_on_mini_board_selection_changed)
+	_input_container.add_child(_mini_board)
 
 	_fen_raw_label = Label.new()
-	_fen_raw_label.add_theme_font_size_override("font_size", 22)
-	_fen_raw_label.add_theme_color_override("font_color", Color(0.75, 0.80, 0.88, 1.0))
+	_fen_raw_label.add_theme_font_size_override("font_size", 16)
+	_fen_raw_label.add_theme_color_override("font_color", Color(0.62, 0.68, 0.78, 1.0))
+	_fen_raw_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_fen_raw_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_input_container.add_child(_fen_raw_label)
 
@@ -227,6 +243,7 @@ func _build_ui() -> void:
 	_answer_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_answer_input.custom_minimum_size = Vector2(0, 76)
 	_answer_input.add_theme_font_size_override("font_size", 28)
+	_answer_input.text_changed.connect(_on_answer_input_changed)
 	_answer_input.text_submitted.connect(func(_text: String) -> void: _submit_text_answer())
 	input_row.add_child(_answer_input)
 
@@ -315,10 +332,11 @@ func _render_question() -> void:
 		_submit_button.text = TranslationServer.translate("UI_BTN_SUBMIT")
 		_submit_button.disabled = _answered
 		_answer_input.editable = not _answered
-		_answer_input.text = ""
 
 		if q_type == "numeric_estimation":
-			_fen_preview_label.visible = false
+			_mate_side_label.visible = false
+			_mini_board.visible = false
+			_mini_board.set_interactive(false)
 			_fen_raw_label.visible = false
 			var unit_str: String = str(_current_payload.get("unit", ""))
 			_unit_label.visible = not unit_str.is_empty()
@@ -327,9 +345,17 @@ func _render_question() -> void:
 		else:
 			_unit_label.visible = false
 			var fen_str: String = str(_current_payload.get("fen", ""))
-			_fen_preview_label.visible = not fen_str.is_empty()
-			_fen_preview_label.text = _format_fen_board(fen_str)
-			_fen_raw_label.visible = not fen_str.is_empty()
+			var has_fen: bool = not fen_str.is_empty()
+			_mini_board.visible = has_fen
+			_mini_board.set_interactive(has_fen and not _answered)
+			_mate_side_label.visible = has_fen
+			if has_fen:
+				var side_key: String = "QUIZ_MATE_SIDE_BLACK" if _mini_board.get_side_to_move() == "b" else "QUIZ_MATE_SIDE_WHITE"
+				_mate_side_label.text = "%s • %s" % [
+					TranslationServer.translate(side_key),
+					TranslationServer.translate("QUIZ_MATE_TAP_HINT"),
+				]
+			_fen_raw_label.visible = has_fen
 			_fen_raw_label.text = TranslationServer.translate("QUIZ_FEN_LABEL") % fen_str
 			_answer_input.placeholder_text = TranslationServer.translate("QUIZ_INPUT_UCI_PLACEHOLDER")
 
@@ -364,26 +390,21 @@ func _submit_text_answer() -> void:
 	answer_submitted.emit(parsed_answer, elapsed_ms)
 
 
-func _format_fen_board(fen: String) -> String:
-	if fen.is_empty():
-		return ""
-	var parts: PackedStringArray = fen.split(" ")
-	if parts.is_empty():
-		return ""
-	var ranks: PackedStringArray = parts[0].split("/")
-	var lines: Array[String] = []
-	var rank_num: int = 8
-	for rank_str: String in ranks:
-		var row_cells: Array[String] = []
-		for ch_idx: int in range(rank_str.length()):
-			var ch: String = rank_str.substr(ch_idx, 1)
-			if ch.is_valid_int():
-				var empty_count: int = ch.to_int()
-				for _k: int in range(empty_count):
-					row_cells.append(".")
-			else:
-				row_cells.append(ch)
-		lines.append("%d | %s" % [rank_num, " ".join(row_cells)])
-		rank_num -= 1
-	lines.append("    a b c d e f g h")
-	return "\n".join(lines)
+func _on_mini_board_move_selected(uci: String) -> void:
+	if _answered:
+		return
+	_syncing_uci = true
+	_answer_input.text = uci
+	_syncing_uci = false
+
+
+func _on_mini_board_selection_changed(_from_sq: String, _to_sq: String) -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx != null and sfx.has_method("play_tile_select"):
+		sfx.call("play_tile_select")
+
+
+func _on_answer_input_changed(new_text: String) -> void:
+	if _syncing_uci or _mini_board == null or not _mini_board.visible:
+		return
+	_mini_board.set_move_from_uci(new_text)

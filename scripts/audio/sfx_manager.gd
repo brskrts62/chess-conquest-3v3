@@ -1,0 +1,221 @@
+extends Node
+## Procedural audio synthesizer and mute manager for Chess Conquest 3v3.
+## Generates lightweight 16-bit PCM AudioStreamWAV sound effects in memory
+## with zero external WAV assets required.
+
+signal mute_changed(is_muted: bool)
+
+const SAMPLE_RATE: int = 22050
+const SETTINGS_PATH: String = "user://settings.cfg"
+const SETTINGS_SECTION: String = "audio"
+const SETTINGS_KEY_MUTED: String = "muted"
+const PLAYER_POOL_SIZE: int = 4
+
+var _muted: bool = false
+var _streams: Dictionary = {}
+var _players: Array[AudioStreamPlayer] = []
+var _pool_cursor: int = 0
+
+
+func _init() -> void:
+	_build_all_streams()
+
+
+func _ready() -> void:
+	_load_mute_preference()
+	for i: int in range(PLAYER_POOL_SIZE):
+		var player := AudioStreamPlayer.new()
+		player.name = "SfxPlayer_%d" % i
+		player.volume_db = -6.0
+		add_child(player)
+		_players.append(player)
+
+
+func is_muted() -> bool:
+	return _muted
+
+
+func set_muted(muted: bool, save_preference: bool = true) -> void:
+	var changed: bool = _muted != muted
+	_muted = muted
+	if save_preference:
+		_save_mute_preference(muted)
+	if changed:
+		mute_changed.emit(_muted)
+
+
+func toggle_mute() -> bool:
+	set_muted(not _muted, true)
+	return _muted
+
+
+func get_stream(sfx_name: String) -> AudioStreamWAV:
+	return _streams.get(sfx_name, null) as AudioStreamWAV
+
+
+func play_tile_select() -> void:
+	_play("tile_select")
+
+
+func play_question_open() -> void:
+	_play("question_open")
+
+
+func play_answer_correct() -> void:
+	_play("answer_correct")
+
+
+func play_answer_wrong() -> void:
+	_play("answer_wrong")
+
+
+func play_damage() -> void:
+	_play("damage")
+
+
+func play_victory() -> void:
+	_play("victory")
+
+
+func play_defeat() -> void:
+	_play("defeat")
+
+
+func _play(sfx_name: String) -> void:
+	if _muted or _players.is_empty():
+		return
+	var stream: AudioStreamWAV = get_stream(sfx_name)
+	if stream == null:
+		return
+	var player: AudioStreamPlayer = _players[_pool_cursor % _players.size()]
+	_pool_cursor += 1
+	player.stream = stream
+	player.play()
+
+
+func _build_all_streams() -> void:
+	_streams["tile_select"] = _build_tone_wav([
+		{"freq_start": 680.0, "freq_end": 520.0, "duration": 0.055, "gain": 0.28, "wave": "sine"},
+	])
+	_streams["question_open"] = _build_tone_wav([
+		{"freq_start": 523.25, "freq_end": 523.25, "duration": 0.08, "gain": 0.22, "wave": "sine"},
+		{"freq_start": 783.99, "freq_end": 783.99, "duration": 0.09, "gain": 0.24, "wave": "sine"},
+	])
+	_streams["answer_correct"] = _build_tone_wav([
+		{"freq_start": 523.25, "freq_end": 523.25, "duration": 0.075, "gain": 0.24, "wave": "sine"},
+		{"freq_start": 659.25, "freq_end": 659.25, "duration": 0.075, "gain": 0.26, "wave": "sine"},
+		{"freq_start": 783.99, "freq_end": 783.99, "duration": 0.11, "gain": 0.28, "wave": "sine"},
+	])
+	_streams["answer_wrong"] = _build_tone_wav([
+		{"freq_start": 196.0, "freq_end": 164.81, "duration": 0.11, "gain": 0.24, "wave": "triangle"},
+		{"freq_start": 155.56, "freq_end": 130.81, "duration": 0.13, "gain": 0.24, "wave": "triangle"},
+	])
+	_streams["damage"] = _build_impact_wav(180.0, 58.0, 0.20, 0.34)
+	_streams["victory"] = _build_tone_wav([
+		{"freq_start": 523.25, "freq_end": 523.25, "duration": 0.10, "gain": 0.24, "wave": "sine"},
+		{"freq_start": 659.25, "freq_end": 659.25, "duration": 0.10, "gain": 0.25, "wave": "sine"},
+		{"freq_start": 783.99, "freq_end": 783.99, "duration": 0.11, "gain": 0.26, "wave": "sine"},
+		{"freq_start": 1046.50, "freq_end": 1046.50, "duration": 0.21, "gain": 0.28, "wave": "sine"},
+	])
+	_streams["defeat"] = _build_tone_wav([
+		{"freq_start": 392.00, "freq_end": 392.00, "duration": 0.13, "gain": 0.22, "wave": "triangle"},
+		{"freq_start": 311.13, "freq_end": 311.13, "duration": 0.14, "gain": 0.22, "wave": "triangle"},
+		{"freq_start": 261.63, "freq_end": 233.08, "duration": 0.19, "gain": 0.24, "wave": "triangle"},
+	])
+
+
+func _build_tone_wav(notes: Array[Dictionary]) -> AudioStreamWAV:
+	var total_samples: int = 0
+	for note: Dictionary in notes:
+		total_samples += maxi(1, int(float(note.get("duration", 0.08)) * float(SAMPLE_RATE)))
+
+	var pcm := PackedByteArray()
+	pcm.resize(total_samples * 2)
+
+	var write_idx: int = 0
+	var phase: float = 0.0
+	for note: Dictionary in notes:
+		var dur: float = float(note.get("duration", 0.08))
+		var count: int = maxi(1, int(dur * float(SAMPLE_RATE)))
+		var f0: float = float(note.get("freq_start", 440.0))
+		var f1: float = float(note.get("freq_end", f0))
+		var gain: float = float(note.get("gain", 0.25))
+		var wave_type: String = str(note.get("wave", "sine"))
+		var attack_samples: int = mini(count / 4, int(0.008 * float(SAMPLE_RATE)))
+
+		for i: int in range(count):
+			var t: float = float(i) / float(maxi(1, count - 1))
+			var freq: float = lerpf(f0, f1, t)
+			phase += TAU * freq / float(SAMPLE_RATE)
+			if phase > TAU:
+				phase = fmod(phase, TAU)
+
+			var raw_sample: float = 0.0
+			if wave_type == "triangle":
+				raw_sample = 2.0 * absf(2.0 * (phase / TAU - floorf(phase / TAU + 0.5))) - 1.0
+			else:
+				raw_sample = sin(phase)
+
+			var env: float = 1.0
+			if i < attack_samples and attack_samples > 0:
+				env = float(i) / float(attack_samples)
+			else:
+				env = pow(maxf(0.0, 1.0 - t), 1.4)
+
+			var sample_val: int = clampi(int(raw_sample * env * gain * 32767.0), -32767, 32767)
+			pcm.encode_s16(write_idx * 2, sample_val)
+			write_idx += 1
+
+	return _wrap_pcm_wav(pcm)
+
+
+func _build_impact_wav(freq_start: float, freq_end: float, duration: float, gain: float) -> AudioStreamWAV:
+	var count: int = maxi(1, int(duration * float(SAMPLE_RATE)))
+	var pcm := PackedByteArray()
+	pcm.resize(count * 2)
+
+	var phase: float = 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 54321
+
+	for i: int in range(count):
+		var t: float = float(i) / float(maxi(1, count - 1))
+		var freq: float = lerpf(freq_start, freq_end, pow(t, 0.7))
+		phase += TAU * freq / float(SAMPLE_RATE)
+		if phase > TAU:
+			phase = fmod(phase, TAU)
+
+		var tone: float = sin(phase) * 0.78
+		var noise: float = rng.randf_range(-1.0, 1.0) * 0.22 * exp(-t * 9.0)
+		var env: float = exp(-t * 4.5)
+		var sample_val: int = clampi(int((tone + noise) * env * gain * 32767.0), -32767, 32767)
+		pcm.encode_s16(i * 2, sample_val)
+
+	return _wrap_pcm_wav(pcm)
+
+
+func _wrap_pcm_wav(pcm: PackedByteArray) -> AudioStreamWAV:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = SAMPLE_RATE
+	wav.stereo = false
+	wav.data = pcm
+	return wav
+
+
+func _load_mute_preference() -> void:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) != OK:
+		return
+	if config.has_section_key(SETTINGS_SECTION, SETTINGS_KEY_MUTED):
+		_muted = bool(config.get_value(SETTINGS_SECTION, SETTINGS_KEY_MUTED, false))
+
+
+func _save_mute_preference(muted: bool) -> void:
+	var config := ConfigFile.new()
+	if FileAccess.file_exists(SETTINGS_PATH):
+		config.load(SETTINGS_PATH)
+	config.set_value(SETTINGS_SECTION, SETTINGS_KEY_MUTED, muted)
+	config.save(SETTINGS_PATH)

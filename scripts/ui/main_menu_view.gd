@@ -8,7 +8,12 @@ signal local_match_requested
 signal online_match_requested
 signal locale_selected(locale_code: String)
 
+const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
+
 var _menu_card: PanelContainer
+var _mute_button: Button
+var _mute_icon: ChessPieceIcons.SpeakerIconControl
+var _mute_label: Label
 var _title_label: Label
 var _subtitle_label: Label
 var _lang_header_label: Label
@@ -38,6 +43,11 @@ func _ready() -> void:
 		if not locale_mgr.is_connected("locale_changed", Callable(self, "_on_locale_changed")):
 			locale_mgr.connect("locale_changed", Callable(self, "_on_locale_changed"))
 
+	var sfx_mgr: Node = get_node_or_null("/root/SfxManager")
+	if sfx_mgr != null:
+		if sfx_mgr.has_signal("mute_changed") and not sfx_mgr.is_connected("mute_changed", Callable(self, "_on_mute_changed")):
+			sfx_mgr.connect("mute_changed", Callable(self, "_on_mute_changed"))
+
 	refresh_texts()
 
 
@@ -52,6 +62,15 @@ func refresh_texts() -> void:
 	_online_button.text = tr("MENU_BTN_ONLINE_3V3")
 	_howto_button.text = tr("MENU_BTN_HOW_TO_PLAY")
 	_footer_label.text = tr("MENU_FOOTER_HINT")
+
+	var muted: bool = false
+	var sfx_mgr: Node = get_node_or_null("/root/SfxManager")
+	if sfx_mgr != null and sfx_mgr.has_method("is_muted"):
+		muted = bool(sfx_mgr.call("is_muted"))
+	if _mute_icon != null:
+		_mute_icon.set_muted(muted)
+	if _mute_label != null:
+		_mute_label.text = tr("UI_BTN_SOUND_OFF" if muted else "UI_BTN_SOUND_ON")
 
 	var active_locale: String = _get_active_locale()
 	for code: String in ["tr", "en", "ru"]:
@@ -101,6 +120,32 @@ func _build_ui() -> void:
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 24)
 	_menu_card.add_child(vbox)
+
+	# Top utility row (Mute Toggle)
+	var util_row := HBoxContainer.new()
+	util_row.alignment = BoxContainer.ALIGNMENT_END
+	vbox.add_child(util_row)
+
+	_mute_button = Button.new()
+	_mute_button.custom_minimum_size = Vector2(220, 56)
+	_mute_button.pressed.connect(_on_mute_button_pressed)
+	util_row.add_child(_mute_button)
+
+	var mute_hbox := HBoxContainer.new()
+	mute_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mute_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	mute_hbox.add_theme_constant_override("separation", 10)
+	mute_hbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_mute_button.add_child(mute_hbox)
+
+	_mute_icon = ChessPieceIcons.SpeakerIconControl.new()
+	_mute_icon.custom_minimum_size = Vector2(36, 36)
+	mute_hbox.add_child(_mute_icon)
+
+	_mute_label = Label.new()
+	_mute_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mute_label.add_theme_font_size_override("font_size", 22)
+	mute_hbox.add_child(_mute_label)
 
 	# Title & Subtitle
 	_title_label = Label.new()
@@ -289,6 +334,18 @@ func _on_lang_button_pressed(code: String) -> void:
 
 
 func _on_locale_changed(_new_locale: String) -> void:
+	refresh_texts()
+
+
+func _on_mute_button_pressed() -> void:
+	var sfx_mgr: Node = get_node_or_null("/root/SfxManager")
+	if sfx_mgr != null and sfx_mgr.has_method("toggle_mute"):
+		sfx_mgr.call("toggle_mute")
+		if sfx_mgr.has_method("play_tile_select"):
+			sfx_mgr.call("play_tile_select")
+
+
+func _on_mute_changed(_is_muted: bool) -> void:
 	refresh_texts()
 
 

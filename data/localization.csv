@@ -75,7 +75,7 @@ ROLE_KNIGHT_MOVE,Hareket: L hamlesi (engellerden atlar),Move: L-jump (leaps over
 ROLE_KNIGHT_SKILL,"Yetenek: İkmal Kesme — düşman ikmal zincirini arkadan vurur","Skill: Supply Cut — strikes behind enemy supply chains","Навык: Перехват снабжения — бьёт в тыл цепи"
 ROLE_ROOK_MOVE,Hareket: Yatay/dikey 1-4 kare,Move: Orthogonal 1-4 tiles,Ход: по прямой на 1-4 клетки
 ROLE_ROOK_SKILL,"Yetenek: +1 Sur HP inşası ve maçta 1 kez Şah ile Rok","Skill: Builds +1 Fortification HP & once-per-match Castling","Навык: +1 HP укрепления и рокировка с Королём 1 раз за матч"
-ROLE_BISHOP_MOVE,Hareket: Çapraz 1-4 kare,Move: Diagonal 1-4 tiles,Ход: по диагонали на 1-4 клетки
+ROLE_BISHOP_MOVE,Hareket: Çapraz 1-4 kare + 1 kare düz (renk değişimi),Move: Diagonal 1-4 tiles + 1 orthogonal step (color switch),Ход: по диагонали 1-4 клетки + 1 шаг по прямой (смена цвета)
 ROLE_BISHOP_SKILL,"Yetenek: Fil Desteği — takımdan 1 kişiye 2 yanlış şık eler (2 tur bekleme)","Skill: Bishop Support — removes 2 wrong options for an ally (2t CD)","Навык: Помощь Слона — убирает 2 неверных варианта союзнику (перезарядка 2 х.)"
 ROLE_QUEEN_MOVE,Hareket: Her yöne 1-3 kare,Move: Any direction 1-3 tiles,Ход: в любом направлении на 1-3 клетки
 ROLE_QUEEN_SKILL,"Yetenek: Kuşatma Kırıcı — surlara ve Şah karesine 2x hasar","Skill: Siege Breaker — deals 2x damage to forts and King","Навык: Осадный удар — 2x урон по укреплениям и Королю"
@@ -120,3 +120,8 @@ ERR_CONNECTION_LOST,Sunucu bağlantısı koptu.,Connection to server lost.,Со�
 ERR_INVALID_PORT,Geçersiz port numarası.,Invalid port number.,Неверный номер порта.
 ERR_TEAM_FULL,Hedef takım dolu (maks 3 oyuncu).,Target team is full (max 3 players).,Команда заполнена (макс. 3 игрока).
 NET_BOT_TAKEOVER,%s ayrıldı; koltuğu bot devraldı.,%s disconnected; bot took over.,%s отключился; управление передано боту.
+UI_BTN_SOUND_ON,Ses: Açık,Sound: On,Звук: Вкл
+UI_BTN_SOUND_OFF,Ses: Kapalı,Sound: Off,Звук: Выкл
+QUIZ_MATE_TAP_HINT,"Tahtada önce taşa, sonra hedef kareye dokunun.","Tap a piece, then tap the target square.","Нажмите на фигуру, затем на целевую клетку."
+QUIZ_MATE_SIDE_WHITE,Beyaz oynar,White to move,Ход белых
+QUIZ_MATE_SIDE_BLACK,Siyah oynar,Black to move,Ход чёрных

@@ -10,6 +10,7 @@ signal piece_clicked(piece_id: String)
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const BoardTile = preload("res://scripts/core/tile_data.gd")
 const BoardState = preload("res://scripts/core/board_state.gd")
+const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
 
 const COLOR_WHITE_TILE := Color(0.88, 0.87, 0.82, 1.0)
 const COLOR_BLACK_TILE := Color(0.32, 0.35, 0.42, 1.0)
@@ -105,6 +106,9 @@ func _handle_tile_click(coord: Vector2i) -> void:
 	if human_piece != null and coord == human_piece.coord:
 		_show_valid_moves = not _show_valid_moves
 		piece_clicked.emit(_human_piece_id)
+		var sfx: Node = get_node_or_null("/root/SfxManager")
+		if sfx != null and sfx.has_method("play_tile_select"):
+			sfx.call("play_tile_select")
 		queue_redraw()
 		return
 
@@ -193,7 +197,15 @@ func _draw() -> void:
 			# King Base crown + HP bar.
 			if tile.is_king_base():
 				draw_rect(rect.grow(-2.0), COLOR_KING_GOLD, false, 3.0)
-				_draw_crown(rect.get_center() + Vector2(0.0, -_tile_size * 0.06), _tile_size * 0.50, COLOR_KING_GOLD)
+				ChessPieceIcons.draw_piece(
+					self,
+					ChessPieceIcons.PieceKind.KING,
+					rect.get_center() + Vector2(0.0, -_tile_size * 0.04),
+					_tile_size * 0.56,
+					COLOR_KING_GOLD,
+					Color(0.16, 0.11, 0.03, 0.96),
+					2.0
+				)
 				_draw_king_hp_bar(rect, tile.king_hp, font, badge_font_size)
 
 			# Fortification shield badge (+HP).
@@ -228,10 +240,10 @@ func _draw() -> void:
 	_draw_resolution_badges(font, badge_font_size)
 
 
-func _draw_piece(piece: BoardState.PieceState, font: Font) -> void:
+func _draw_piece(piece: BoardState.PieceState, _font: Font) -> void:
 	var rect: Rect2 = _coord_to_rect(piece.coord)
 	var center: Vector2 = rect.get_center()
-	var radius: float = _tile_size * 0.36
+	var radius: float = _tile_size * 0.38
 	var is_human: bool = piece.piece_id == _human_piece_id
 
 	# Human highlight halo.
@@ -243,14 +255,15 @@ func _draw_piece(piece: BoardState.PieceState, font: Font) -> void:
 	draw_circle(center, radius, fill_col)
 	draw_arc(center, radius, 0.0, TAU, 36, border_col, 2.5, true)
 
-	var role_code: String = _get_role_code(piece.role)
-	var font_size: int = maxi(20, int(_tile_size * 0.44))
-	var text_size: Vector2 = font.get_string_size(role_code, HORIZONTAL_ALIGNMENT_CENTER, -1, font_size)
-	var text_pos := Vector2(
-		center.x - text_size.x * 0.5,
-		center.y + text_size.y * 0.28
+	ChessPieceIcons.draw_role(
+		self,
+		piece.role,
+		center,
+		_tile_size * 0.56,
+		Color(0.98, 0.99, 1.0, 1.0),
+		Color(0.08, 0.10, 0.16, 0.96),
+		2.0
 	)
-	draw_string(font, text_pos, role_code, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
 
 
 func _get_role_code(role: int) -> String:

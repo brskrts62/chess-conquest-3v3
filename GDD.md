@@ -78,7 +78,7 @@ Her oyuncu maç başında aşağıdaki **5 rolden** birini seçer. Takım kompoz
 | :--- | :--- | :--- | :---: | :---: | :---: | :--- | :--- |
 | **At (Knight)** | L hamlesi (`2+1`), aradaki dost/düşman ve engel karelerinden atlar | Sabit L | 1 | 1 | 1 | **İkmal Kesme:** Düşman ikmal zincirindeki bir kareyi doğrudan vurup arkadaki kareleri izole eder | Her L hamlesinde pasif |
 | **Kale (Rook)** | Yatay ve dikey düz hat | 1–4 kare (engelsiz) | 1 | 1 | **2 (`1 + 1 Sur`)** | **Sur İnşası & Rok:** Ele geçirdiği her kareye `+1` sur canı ekler; Şah ile Rok yapabilir | Sur pasif; **Rok maçta 1 kez** |
-| **Fil (Bishop)** | Çapraz hat | 1–4 kare (engelsiz) | 1 | 1 | 1 | **Şık Eleme Desteği:** Bir takım arkadaşı çoktan seçmeli soru çözerken 1 yanlış şıkkı eler | **2 tur** bekleme süresi |
+| **Fil (Bishop)** | Çapraz hat + 1 kare ortogonal (düz) adım (renk değişimi) | 1–4 çapraz / 1 düz (engelsiz) | 1 | 1 | 1 | **Şık Eleme Desteği:** Bir takım arkadaşı çoktan seçmeli soru çözerken 1 yanlış şıkkı eler | **2 tur** bekleme süresi |
 | **Vezir (Queen)** | Yatay, dikey ve çapraz | 1–3 kare (engelsiz) | 1 | **2 (Çift Hasar)** | 1 | **Kuşatma Kırıcı:** Surlara ve Şah karesine **2x hasar** uygular | Pasif (her saldırıda aktif) |
 | **Piyon (Pawn)** | 1 kare ileri (`+y` / `-y`); 1 kare ileri-çapraz saldırı | 1 kare | 1 | 1 | 1 (arka sırada terfi) | **Terfi:** Rakip arka sırasına (`y=9` veya `y=0`) ulaştığında kalıcı olarak **Vezir**'e dönüşür | Başarılı terfide **maçta 1 kez** |
 

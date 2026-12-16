@@ -155,6 +155,12 @@ func _test_bishop_diagonal_and_king_final_hp() -> void:
 	var bishop_moves: Array[Vector2i] = MoveRules.get_valid_moves(board, bishop.piece_id)
 	_assert_true(Vector2i(2, 2) in bishop_moves, "Bishop can attack enemy tile diagonally at (2,2)")
 	_assert_true(not (Vector2i(3, 3) in bishop_moves), "Bishop ray stops at enemy fortified tile (2,2)")
+	_assert_true(Vector2i(1, 2) in bishop_moves, "Bishop can step 1 tile orthogonally up to switch color")
+	_assert_true(Vector2i(2, 1) in bishop_moves, "Bishop can step 1 tile orthogonally right to switch color")
+	_assert_true(Vector2i(0, 1) in bishop_moves, "Bishop can step 1 tile orthogonally left to switch color")
+	_assert_true(Vector2i(1, 0) in bishop_moves, "Bishop can step 1 tile orthogonally down to switch color")
+	_assert_true(not (Vector2i(1, 3) in bishop_moves), "Bishop cannot move 2 tiles orthogonally")
+	_assert_true(not (Vector2i(3, 1) in bishop_moves), "Bishop cannot move 2 tiles orthogonally horizontally")
 
 	var bravo_king: BoardTile = board.get_king_tile(GameTypes.Team.BRAVO)
 	bravo_king.apply_damage(4)

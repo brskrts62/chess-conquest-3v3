@@ -40,7 +40,10 @@ static func get_valid_moves(board: BoardState, piece_id: String) -> Array[Vector
 			return _get_ray_moves(board, piece, ORTHOGONAL_DIRS, rook_range)
 		GameTypes.PieceRole.BISHOP:
 			var bishop_range: int = GameTypes.get_move_range(GameTypes.PieceRole.BISHOP) if supplied else 1
-			return _get_ray_moves(board, piece, DIAGONAL_DIRS, bishop_range)
+			var bishop_moves: Array[Vector2i] = _get_ray_moves(board, piece, DIAGONAL_DIRS, bishop_range)
+			var ortho_steps: Array[Vector2i] = _get_ray_moves(board, piece, ORTHOGONAL_DIRS, 1)
+			bishop_moves.append_array(ortho_steps)
+			return bishop_moves
 		GameTypes.PieceRole.QUEEN:
 			var queen_range: int = GameTypes.get_move_range(GameTypes.PieceRole.QUEEN) if supplied else 1
 			return _get_ray_moves(board, piece, ALL_DIRS, queen_range)
