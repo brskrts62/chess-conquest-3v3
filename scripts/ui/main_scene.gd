@@ -13,13 +13,27 @@ const LocalBotAI = preload("res://scripts/core/local_bot_ai.gd")
 const BoardView = preload("res://scripts/ui/board_view.gd")
 const HudPanel = preload("res://scripts/ui/hud_panel.gd")
 const QuestionModal = preload("res://scripts/ui/question_modal.gd")
+const MainMenuView = preload("res://scripts/ui/main_menu_view.gd")
+const RoleSelectView = preload("res://scripts/ui/role_select_view.gd")
 
 const HUMAN_PIECE_ID: String = "alpha_0"
+
+enum ScreenState {
+	MAIN_MENU = 0,
+	ROLE_SELECT = 1,
+	IN_MATCH = 2,
+}
 
 var _match_manager: MatchManager = MatchManager.new()
 var _bot_ai: LocalBotAI = LocalBotAI.new()
 var _hud: HudPanel = HudPanel.new()
 
+var _screen_state: int = ScreenState.MAIN_MENU
+var _selected_human_role: int = GameTypes.PieceRole.KNIGHT
+
+var _match_container: MarginContainer
+var _main_menu_view: MainMenuView
+var _role_select_view: RoleSelectView
 var _board_view: BoardView
 var _question_modal: QuestionModal
 var _match_over_overlay: Control
@@ -27,6 +41,7 @@ var _match_over_card: PanelContainer
 var _winner_label: Label
 var _summary_label: Label
 var _play_again_button: Button
+var _main_menu_button: Button
 
 var _human_acted_this_phase: bool = false
 var _human_has_question: bool = false
@@ -34,6 +49,8 @@ var _status_key: String = "BOARD_SELECT_TARGET"
 
 var _visual_resolution_remaining: float = 0.0
 var _post_resolution_phase: int = TurnResolver.TurnPhase.IDLE
+var _turn_start_positions: Dictionary = {}
+var _turn_start_roles: Dictionary = {}
 
 
 func _ready() -> void:
@@ -42,11 +59,11 @@ func _ready() -> void:
 	_connect_signals()
 	_hud.bind_locale_manager(self)
 	resized.connect(_update_match_over_card_width)
-	_start_new_match()
+	_show_screen(ScreenState.MAIN_MENU)
 
 
 func _process(delta: float) -> void:
-	if _match_manager == null:
+	if _match_manager == null or _screen_state != ScreenState.IN_MATCH:
 		return
 
 	var current_phase: int = _match_manager.get_phase()
@@ -57,6 +74,8 @@ func _process(delta: float) -> void:
 		_visual_resolution_remaining = maxf(0.0, _visual_resolution_remaining - delta)
 		_refresh_hud(TurnResolver.TurnPhase.RESOLUTION, _visual_resolution_remaining, float(GameTypes.RESOLUTION_PHASE_SECONDS))
 		if _visual_resolution_remaining <= 0.0:
+			_board_view.clear_resolution_highlights()
+			_hud.hide_resolution_summary()
 			_enter_visual_phase(_post_resolution_phase)
 		return
 
@@ -113,22 +132,24 @@ func _build_scene_tree() -> void:
 	add_child(bg)
 	_apply_full_rect(bg)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 24)
-	margin.add_theme_constant_override("margin_bottom", 24)
-	add_child(margin)
-	_apply_full_rect(margin)
+	_match_container = MarginContainer.new()
+	_match_container.add_theme_constant_override("margin_left", 24)
+	_match_container.add_theme_constant_override("margin_right", 24)
+	_match_container.add_theme_constant_override("margin_top", 24)
+	_match_container.add_theme_constant_override("margin_bottom", 24)
+	_match_container.visible = false
+	add_child(_match_container)
+	_apply_full_rect(_match_container)
 
 	var main_vbox := VBoxContainer.new()
 	main_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	main_vbox.add_theme_constant_override("separation", 16)
-	margin.add_child(main_vbox)
+	main_vbox.add_theme_constant_override("separation", 12)
+	_match_container.add_child(main_vbox)
 
-	# 1. Top HUD
+	# 1. Top HUD + Resolution Summary Banner
 	main_vbox.add_child(_hud.create_top_panel())
+	main_vbox.add_child(_hud.create_resolution_banner())
 
 	# 2. Middle Expandable BoardView
 	_board_view = BoardView.new()
@@ -147,6 +168,16 @@ func _build_scene_tree() -> void:
 
 	# 5. Match Over Overlay
 	_build_match_over_overlay()
+
+	# 6. Main Menu & Role Selection Views
+	_main_menu_view = MainMenuView.new()
+	add_child(_main_menu_view)
+	_apply_full_rect(_main_menu_view)
+
+	_role_select_view = RoleSelectView.new()
+	_role_select_view.visible = false
+	add_child(_role_select_view)
+	_apply_full_rect(_role_select_view)
 
 
 func _build_match_over_overlay() -> void:
@@ -195,8 +226,14 @@ func _build_match_over_overlay() -> void:
 	_play_again_button = Button.new()
 	_play_again_button.custom_minimum_size = Vector2(0, 80)
 	_play_again_button.add_theme_font_size_override("font_size", 30)
-	_play_again_button.pressed.connect(_start_new_match)
+	_play_again_button.pressed.connect(func() -> void: _start_new_match(_selected_human_role))
 	vbox.add_child(_play_again_button)
+
+	_main_menu_button = Button.new()
+	_main_menu_button.custom_minimum_size = Vector2(0, 76)
+	_main_menu_button.add_theme_font_size_override("font_size", 28)
+	_main_menu_button.pressed.connect(_on_menu_requested)
+	vbox.add_child(_main_menu_button)
 
 	_update_match_over_card_width()
 
@@ -218,6 +255,12 @@ func _connect_signals() -> void:
 	_hud.bishop_support_requested.connect(_on_bishop_support_requested)
 	_hud.pass_requested.connect(_on_pass_requested)
 	_hud.language_cycle_requested.connect(_on_language_cycle_requested)
+	_hud.menu_requested.connect(_on_menu_requested)
+	_hud.restart_requested.connect(_on_restart_requested)
+
+	_main_menu_view.local_match_requested.connect(_on_main_menu_local_match)
+	_role_select_view.back_requested.connect(_on_role_select_back)
+	_role_select_view.role_confirmed.connect(_on_role_confirmed)
 
 	_question_modal.answer_submitted.connect(_on_modal_answer_submitted)
 	_question_modal.bishop_support_requested.connect(_on_bishop_support_requested)
@@ -227,23 +270,85 @@ func _connect_signals() -> void:
 		locale_mgr.connect("locale_changed", Callable(self, "_on_locale_changed"))
 
 
-func _start_new_match() -> void:
-	_match_over_overlay.visible = false
-	_question_modal.close_modal()
+func _show_screen(target_screen: int) -> void:
+	_screen_state = target_screen
+	_main_menu_view.visible = (target_screen == ScreenState.MAIN_MENU)
+	_role_select_view.visible = (target_screen == ScreenState.ROLE_SELECT)
+	_match_container.visible = (target_screen == ScreenState.IN_MATCH)
+	if target_screen != ScreenState.IN_MATCH:
+		_question_modal.close_modal()
+		_match_over_overlay.visible = false
+		_hud.hide_resolution_summary()
+		if _board_view != null:
+			_board_view.clear_resolution_highlights()
+
+
+func _on_main_menu_local_match() -> void:
+	_role_select_view.refresh_texts()
+	_show_screen(ScreenState.ROLE_SELECT)
+
+
+func _on_role_select_back() -> void:
+	_main_menu_view.refresh_texts()
+	_show_screen(ScreenState.MAIN_MENU)
+
+
+func _on_role_confirmed(selected_role: int) -> void:
+	_selected_human_role = selected_role
+	_start_new_match(selected_role)
+
+
+func _on_menu_requested() -> void:
 	_visual_resolution_remaining = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
+	_match_manager.turn_resolver.start_phase(TurnResolver.TurnPhase.IDLE)
+	_main_menu_view.refresh_texts()
+	_show_screen(ScreenState.MAIN_MENU)
 
-	var locale_code: String = _get_active_locale()
-	var alpha_roles: Array[int] = [
-		GameTypes.PieceRole.KNIGHT,
+
+func _on_restart_requested() -> void:
+	_start_new_match(_selected_human_role)
+
+
+func _build_balanced_teams(human_role: int) -> Dictionary:
+	var alpha_roles: Array[int] = [human_role]
+	var candidate_allies: Array[int] = [
 		GameTypes.PieceRole.BISHOP,
 		GameTypes.PieceRole.ROOK,
+		GameTypes.PieceRole.QUEEN,
+		GameTypes.PieceRole.KNIGHT,
 	]
+	for role_id: int in candidate_allies:
+		if role_id == human_role:
+			continue
+		alpha_roles.append(role_id)
+		if alpha_roles.size() == GameTypes.TEAM_SIZE:
+			break
+
 	var bravo_roles: Array[int] = [
 		GameTypes.PieceRole.QUEEN,
 		GameTypes.PieceRole.BISHOP,
 		GameTypes.PieceRole.ROOK,
 	]
+	return {
+		"alpha": alpha_roles,
+		"bravo": bravo_roles,
+	}
+
+
+func _start_new_match(human_role: int = _selected_human_role) -> void:
+	_selected_human_role = human_role
+	_match_over_overlay.visible = false
+	_question_modal.close_modal()
+	_hud.hide_resolution_summary()
+	_board_view.clear_resolution_highlights()
+	_visual_resolution_remaining = 0.0
+	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
+
+	var locale_code: String = _get_active_locale()
+	var teams: Dictionary = _build_balanced_teams(human_role)
+	var alpha_roles: Array[int] = teams["alpha"]
+	var bravo_roles: Array[int] = teams["bravo"]
 
 	_bot_ai.configure(HUMAN_PIECE_ID, 0.72)
 	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, locale_code)
@@ -251,6 +356,7 @@ func _start_new_match() -> void:
 		push_error("MainScene: Failed to start match (error %d)" % err)
 		return
 
+	_show_screen(ScreenState.IN_MATCH)
 	_question_modal.set_question_bank(_match_manager.get_question_bank())
 	_board_view.set_board_state(_match_manager.get_board(), HUMAN_PIECE_ID)
 	_enter_visual_phase(TurnResolver.TurnPhase.SELECTION)
@@ -265,11 +371,15 @@ func _on_match_phase_changed(new_phase: int, _duration: float) -> void:
 	_enter_visual_phase(new_phase)
 
 
-func _on_turn_resolved(_summary: Dictionary) -> void:
+func _on_turn_resolved(summary: Dictionary) -> void:
 	_question_modal.close_modal()
 	_board_view.set_valid_moves([])
 	_board_view.set_locked_target(Vector2i(-1, -1))
 	_board_view.set_interactive(false)
+
+	var feedback: Dictionary = _build_resolution_feedback(summary)
+	_board_view.set_resolution_highlights(feedback["highlights"])
+	_hud.show_resolution_summary(feedback["summary_items"])
 	_board_view.refresh_view()
 
 	_visual_resolution_remaining = float(GameTypes.RESOLUTION_PHASE_SECONDS)
@@ -292,6 +402,7 @@ func _enter_visual_phase(phase: int) -> void:
 	_board_view.set_board_state(board, HUMAN_PIECE_ID)
 
 	if phase == TurnResolver.TurnPhase.SELECTION:
+		_record_turn_start_snapshot(board)
 		_question_modal.close_modal()
 		_human_acted_this_phase = false
 		_human_has_question = false
@@ -342,7 +453,13 @@ func _on_board_move_selected(piece_id: String, target_coord: Vector2i) -> void:
 
 
 func _on_castle_requested() -> void:
-	var rook_id: String = _find_castling_rook_id(GameTypes.Team.ALPHA)
+	var rook_id: String = ""
+	var board: BoardState = _match_manager.get_board()
+	var human_piece: BoardState.PieceState = board.get_piece(HUMAN_PIECE_ID)
+	if human_piece != null and human_piece.role == GameTypes.PieceRole.ROOK and MoveRules.can_castle(board, GameTypes.Team.ALPHA, HUMAN_PIECE_ID):
+		rook_id = HUMAN_PIECE_ID
+	else:
+		rook_id = _find_castling_rook_id(GameTypes.Team.ALPHA)
 	if rook_id.is_empty():
 		return
 	var res: Dictionary = _match_manager.submit_castle(rook_id)
@@ -465,6 +582,175 @@ func _update_match_over_texts(winner_team: int) -> void:
 	_winner_label.add_theme_color_override("font_color", col)
 	_summary_label.text = TranslationServer.translate("GAME_FINAL_SUMMARY") % _match_manager.get_board().current_turn
 	_play_again_button.text = TranslationServer.translate("UI_BTN_PLAY_AGAIN")
+	if _main_menu_button != null:
+		_main_menu_button.text = TranslationServer.translate("UI_BTN_MAIN_MENU")
+
+
+func _record_turn_start_snapshot(board: BoardState) -> void:
+	_turn_start_positions.clear()
+	_turn_start_roles.clear()
+	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+		for piece: BoardState.PieceState in board.get_team_pieces(team):
+			_turn_start_positions[piece.piece_id] = piece.coord
+			_turn_start_roles[piece.piece_id] = piece.role
+
+
+func _build_resolution_feedback(summary: Dictionary) -> Dictionary:
+	var highlights: Array[Dictionary] = []
+	var summary_items: Array[Dictionary] = []
+	var board: BoardState = _match_manager.get_board()
+	var events: Array = summary.get("events", [])
+
+	for ev: Dictionary in events:
+		var ev_type: String = str(ev.get("type", ""))
+		if ev_type == "castle":
+			var castle_res: Dictionary = ev.get("result", {})
+			if bool(castle_res.get("success", false)):
+				var team: int = int(ev.get("team", GameTypes.Team.ALPHA))
+				var new_king: Vector2i = castle_res.get("new_king_coord", Vector2i(-1, -1))
+				highlights.append({
+					"kind": "castle",
+					"team": team,
+					"from_coord": _turn_start_positions.get(str(ev.get("piece_id", "")), Vector2i(-1, -1)),
+					"target_coord": new_king,
+					"badge": "R+K",
+				})
+				summary_items.append({
+					"kind": "castle",
+					"team": team,
+					"role": GameTypes.PieceRole.ROOK,
+					"coord_str": _coord_to_algebraic(new_king),
+				})
+		elif ev_type == "move_succeeded":
+			var pid: String = str(ev.get("piece_id", ""))
+			var target: Vector2i = ev.get("target_coord", Vector2i(-1, -1))
+			var move_res: Dictionary = ev.get("move_result", {})
+			var piece: BoardState.PieceState = board.get_piece(pid)
+			var team: int = piece.team if piece != null else _infer_team_from_id(pid)
+			var role: int = int(_turn_start_roles.get(pid, piece.role if piece != null else GameTypes.PieceRole.PAWN))
+			var from_coord: Vector2i = _turn_start_positions.get(pid, Vector2i(-1, -1))
+			var dmg: int = int(move_res.get("damage_dealt", 0))
+			var captured: bool = bool(move_res.get("captured_tile", false))
+			var target_tile: BoardTile = board.get_tile(target)
+			var hit_king: bool = target_tile != null and target_tile.is_king_base() and dmg > 0
+
+			if hit_king:
+				highlights.append({
+					"kind": "damage",
+					"team": team,
+					"from_coord": from_coord,
+					"target_coord": target,
+					"badge": "-%d" % dmg,
+				})
+				summary_items.append({
+					"kind": "king_hit",
+					"team": team,
+					"role": role,
+					"coord_str": _coord_to_algebraic(target),
+					"damage": dmg,
+				})
+			elif captured:
+				highlights.append({
+					"kind": "capture",
+					"team": team,
+					"from_coord": from_coord,
+					"target_coord": target,
+					"badge": "OK",
+				})
+				summary_items.append({
+					"kind": "capture",
+					"team": team,
+					"role": role,
+					"coord_str": _coord_to_algebraic(target),
+				})
+			elif dmg > 0:
+				highlights.append({
+					"kind": "damage",
+					"team": team,
+					"from_coord": from_coord,
+					"target_coord": target,
+					"badge": "-%d" % dmg,
+				})
+				summary_items.append({
+					"kind": "damage",
+					"team": team,
+					"role": role,
+					"coord_str": _coord_to_algebraic(target),
+					"damage": dmg,
+				})
+		elif ev_type == "duel_resolved":
+			var winner_pid: String = str(ev.get("winner_piece_id", ""))
+			var target: Vector2i = ev.get("target_coord", Vector2i(-1, -1))
+			var winner_piece: BoardState.PieceState = board.get_piece(winner_pid)
+			var team: int = winner_piece.team if winner_piece != null else _infer_team_from_id(winner_pid)
+			var role: int = int(_turn_start_roles.get(winner_pid, winner_piece.role if winner_piece != null else GameTypes.PieceRole.PAWN))
+			highlights.append({
+				"kind": "duel_win",
+				"team": team,
+				"from_coord": _turn_start_positions.get(winner_pid, Vector2i(-1, -1)),
+				"target_coord": target,
+				"badge": "VS",
+			})
+			summary_items.append({
+				"kind": "duel_win",
+				"team": team,
+				"role": role,
+				"coord_str": _coord_to_algebraic(target),
+			})
+		elif ev_type == "duel_draw":
+			var target: Vector2i = ev.get("target_coord", Vector2i(-1, -1))
+			highlights.append({
+				"kind": "duel_draw",
+				"team": GameTypes.Team.NONE,
+				"from_coord": Vector2i(-1, -1),
+				"target_coord": target,
+				"badge": "=",
+			})
+			summary_items.append({
+				"kind": "duel_draw",
+				"team": GameTypes.Team.NONE,
+				"role": GameTypes.PieceRole.PAWN,
+				"coord_str": _coord_to_algebraic(target),
+			})
+		elif ev_type == "move_failed_wrong_answer" or ev_type == "move_failed_no_answer":
+			var pid: String = str(ev.get("piece_id", ""))
+			var target: Vector2i = ev.get("target_coord", Vector2i(-1, -1))
+			var piece: BoardState.PieceState = board.get_piece(pid)
+			var team: int = piece.team if piece != null else _infer_team_from_id(pid)
+			var role: int = int(_turn_start_roles.get(pid, piece.role if piece != null else GameTypes.PieceRole.PAWN))
+			highlights.append({
+				"kind": "fail",
+				"team": team,
+				"from_coord": _turn_start_positions.get(pid, Vector2i(-1, -1)),
+				"target_coord": target,
+				"badge": "X",
+			})
+			summary_items.append({
+				"kind": "fail",
+				"team": team,
+				"role": role,
+				"coord_str": _coord_to_algebraic(target),
+			})
+
+	return {
+		"highlights": highlights,
+		"summary_items": summary_items,
+	}
+
+
+func _infer_team_from_id(piece_id: String) -> int:
+	if piece_id.begins_with("alpha"):
+		return GameTypes.Team.ALPHA
+	if piece_id.begins_with("bravo"):
+		return GameTypes.Team.BRAVO
+	return GameTypes.Team.NONE
+
+
+func _coord_to_algebraic(coord: Vector2i) -> String:
+	if not GameTypes.is_valid_coord(coord):
+		return "?"
+	var files := "abcdefgh"
+	return "%s%d" % [files.substr(coord.x, 1), coord.y + 1]
 
 
 func _get_active_locale() -> String:

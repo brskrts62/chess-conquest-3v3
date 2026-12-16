@@ -29,6 +29,7 @@ var _valid_moves: Array[Vector2i] = []
 var _show_valid_moves: bool = true
 var _locked_target: Vector2i = Vector2i(-1, -1)
 var _interactive: bool = true
+var _resolution_highlights: Array[Dictionary] = []
 
 var _board_origin: Vector2 = Vector2.ZERO
 var _tile_size: float = 96.0
@@ -61,6 +62,18 @@ func set_locked_target(coord: Vector2i) -> void:
 
 func set_interactive(enabled: bool) -> void:
 	_interactive = enabled
+	queue_redraw()
+
+
+func set_resolution_highlights(highlights: Array[Dictionary]) -> void:
+	_resolution_highlights = highlights.duplicate(true)
+	queue_redraw()
+
+
+func clear_resolution_highlights() -> void:
+	if _resolution_highlights.is_empty():
+		return
+	_resolution_highlights.clear()
 	queue_redraw()
 
 
@@ -203,10 +216,16 @@ func _draw() -> void:
 		var l_rect: Rect2 = _coord_to_rect(_locked_target)
 		draw_rect(l_rect.grow(-4.0), COLOR_LOCKED_TARGET, false, 4.5)
 
+	# 3.5) Draw resolution phase attack lines and target highlights.
+	_draw_resolution_highlights(font, badge_font_size)
+
 	# 4) Draw all pieces on top.
 	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 		for piece: BoardState.PieceState in _board.get_team_pieces(team):
 			_draw_piece(piece, font)
+
+	# 5) Draw resolution target badges on top of pieces.
+	_draw_resolution_badges(font, badge_font_size)
 
 
 func _draw_piece(piece: BoardState.PieceState, font: Font) -> void:
@@ -325,3 +344,87 @@ func _draw_supply_cut_warning(rect: Rect2, font: Font, font_size: int) -> void:
 	draw_rect(rect.grow(-3.0), COLOR_SUPPLY_WARN, false, 3.5)
 	var corner := Vector2(rect.position.x + 6.0, rect.position.y + float(font_size) + 4.0)
 	draw_string(font, corner, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size + 4, COLOR_SUPPLY_WARN)
+
+
+func _get_resolution_color(kind: String, team: int) -> Color:
+	match kind:
+		"capture":
+			return Color(0.22, 0.92, 0.45, 0.96) if team == GameTypes.Team.ALPHA else Color(1.0, 0.42, 0.35, 0.96)
+		"damage":
+			return Color(1.0, 0.56, 0.16, 0.98)
+		"duel_win":
+			return Color(1.0, 0.84, 0.22, 0.98)
+		"duel_draw":
+			return Color(0.95, 0.85, 0.35, 0.92)
+		"castle":
+			return Color(0.35, 0.85, 1.0, 0.98)
+		"fail":
+			return Color(0.62, 0.65, 0.72, 0.85)
+	return Color.WHITE
+
+
+func _draw_resolution_highlights(font: Font, _font_size: int) -> void:
+	if _resolution_highlights.is_empty():
+		return
+
+	for item: Dictionary in _resolution_highlights:
+		var kind: String = str(item.get("kind", ""))
+		var team: int = int(item.get("team", GameTypes.Team.NONE))
+		var from_coord: Vector2i = item.get("from_coord", Vector2i(-1, -1))
+		var target_coord: Vector2i = item.get("target_coord", Vector2i(-1, -1))
+		var col: Color = _get_resolution_color(kind, team)
+
+		if GameTypes.is_valid_coord(target_coord):
+			var t_rect: Rect2 = _coord_to_rect(target_coord)
+			var fill_col := Color(col.r, col.g, col.b, 0.26)
+			draw_rect(t_rect, fill_col, true)
+			draw_rect(t_rect.grow(-3.0), col, false, 4.5)
+
+		if GameTypes.is_valid_coord(from_coord) and GameTypes.is_valid_coord(target_coord) and from_coord != target_coord:
+			var p_from: Vector2 = _coord_to_rect(from_coord).get_center()
+			var p_to: Vector2 = _coord_to_rect(target_coord).get_center()
+			draw_line(p_from, p_to, col, 4.5, true)
+			var dir: Vector2 = (p_to - p_from).normalized()
+			var perp := Vector2(-dir.y, dir.x)
+			var arrow_len: float = maxf(10.0, _tile_size * 0.18)
+			var tip: Vector2 = p_to - dir * (_tile_size * 0.14)
+			var pts := PackedVector2Array([
+				tip,
+				tip - dir * arrow_len + perp * (arrow_len * 0.55),
+				tip - dir * arrow_len - perp * (arrow_len * 0.55),
+			])
+			draw_colored_polygon(pts, col)
+
+	var _unused_font: Font = font
+
+
+func _draw_resolution_badges(font: Font, font_size: int) -> void:
+	if _resolution_highlights.is_empty():
+		return
+
+	for item: Dictionary in _resolution_highlights:
+		var target_coord: Vector2i = item.get("target_coord", Vector2i(-1, -1))
+		if not GameTypes.is_valid_coord(target_coord):
+			continue
+		var kind: String = str(item.get("kind", ""))
+		var team: int = int(item.get("team", GameTypes.Team.NONE))
+		var badge: String = str(item.get("badge", ""))
+		if badge.is_empty():
+			continue
+
+		var rect: Rect2 = _coord_to_rect(target_coord)
+		var col: Color = _get_resolution_color(kind, team)
+		var pill_w: float = maxf(34.0, _tile_size * 0.44)
+		var pill_h: float = maxf(20.0, _tile_size * 0.24)
+		var pill_rect := Rect2(rect.position.x + 4.0, rect.position.y + 4.0, pill_w, pill_h)
+		draw_rect(pill_rect, Color(0.06, 0.08, 0.12, 0.90), true)
+		draw_rect(pill_rect, col, false, 2.0)
+		draw_string(
+			font,
+			Vector2(pill_rect.position.x + 5.0, pill_rect.position.y + float(font_size) - 1.0),
+			badge,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			maxi(12, font_size - 2),
+			col
+		)

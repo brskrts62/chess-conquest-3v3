@@ -50,3 +50,46 @@ QUIZ_BISHOP_ACTIVE,Fil Desteği Aktif (-2 Şık),Bishop Support Active (-2 Opts)
 GAME_WIN_ALPHA,ALFA TAKIMI KAZANDI!,TEAM ALPHA WINS!,ПОБЕДА КОМАНДЫ АЛЬФА!
 GAME_WIN_BRAVO,BRAVO TAKIMI KAZANDI!,TEAM BRAVO WINS!,ПОБЕДА КОМАНДЫ БРАВО!
 GAME_FINAL_SUMMARY,Toplam %d tur oynandı.,Played %d turns total.,Всего сыграно ходов: %d.
+MENU_SUBTITLE,3v3 Bilgi-Strateji Satrancı,3v3 Trivia-Strategy Chess,Командные шахматы 3v3
+MENU_LANG_LABEL,Dil / Language / Язык,Dil / Language / Язык,Dil / Language / Язык
+MENU_BTN_LOCAL_MATCH,Yerel Maç Oyna (Botlara Karşı),Play Local Match (vs Bots),Локальный матч (против ботов)
+MENU_BTN_ONLINE_SOON,Online 3v3 (Yakında / Faz 4),Online 3v3 (Coming Soon / Phase 4),Онлайн 3v3 (Скоро / Фаза 4)
+MENU_BTN_HOW_TO_PLAY,Nasıl Oynanır?,How to Play?,Как играть?
+MENU_FOOTER_HINT,8x10 Dikey Tahta • 3 Dil • 5 Taş Rolü,8x10 Portrait Board • 3 Languages • 5 Piece Roles,Поле 8x10 • 3 языка • 5 ролей фигур
+HOWTO_TITLE,Nasıl Oynanır?,How to Play?,Как играть?
+HOWTO_BOARD_TITLE,1. 8x10 Tahta ve İkmal Hattı,1. 8x10 Board & Supply Line,1. Поле 8x10 и линия снабжения
+HOWTO_BOARD_DESC,"Her takımda 3 taş vardır. Ana üsse (Şah) bağlı kareler ikmallidir; ikmali kesilen taşlar yalnızca 1 kare hareket edebilir.","Each team has 3 pieces. Tiles connected to your King remain supplied; isolated pieces can only move 1 tile.","В команде 3 фигуры. Клетки с выходом к Королю снабжаются; отрезанные фигуры ходят только на 1 клетку."
+HOWTO_KING_TITLE,2. 5 HP Şah ve 3v3 Final,2. 5 HP King & 3v3 Final,2. Король (5 HP) и финал 3v3
+HOWTO_KING_DESC,"Her takımın arka sırasındaki Şah karesi 5 HP'dir. Son 1 HP kaldığında 6 oyunculu 3v3 Ortak Final Sorusu açılır.","Each team's King base starts with 5 HP. At 1 HP remaining, a 6-player 3v3 Joint Final Question decides victory.","База Короля имеет 5 HP. Когда остаётся 1 HP, исход матча решает общий финальный вопрос 3v3."
+HOWTO_TILES_TITLE,3. Beyaz ve Siyah Kareler,3. White & Black Tiles,3. Белые и чёрные клетки
+HOWTO_TILES_DESC,"Beyaz kareler 4 şıklı çoktan seçmeli soru, Siyah kareler ise sayısal tahmin veya 1 hamlede mat bulmacası açar.","White tiles open 4-option multiple choice questions; Black tiles open numeric estimation or Mate-in-1 puzzles.","Белые клетки открывают выбор из 4 вариантов; чёрные — числовую оценку или задачу «мат в 1 ход»."
+HOWTO_STARS_TITLE,4. 3★ Özel Güç Kareleri,4. 3★ Power Star Tiles,4. 3★ Особые клетки силы
+HOWTO_STARS_DESC,"Orta hattaki 3 yıldız (★) ikmal feneri, +1 saldırı hasarı ve Şah için -1 hasar kalkanı sağlar.","The 3 center stars (★) grant global supply beacon, +1 attack damage, and -1 King damage shield.","3 центральные звезды (★) дают маяк снабжения, +1 к урону и щит -1 урона по Королю."
+UI_BTN_CLOSE,Kapat,Close,Закрыть
+ROLE_SELECT_TITLE,Taş Rolünü Seç,Choose Your Piece Role,Выберите роль фигуры
+ROLE_SELECT_SUBTITLE,Alfa Takımı 1. Oyuncu rolünü seç. Kalan 5 koltuk dengeli botlara atanır.,Pick your Alpha Team Player 1 role. The remaining 5 seats are filled with balanced bots.,Выберите роль Игрока 1 команды Альфа. Остальные 5 мест займут сбалансированные боты.
+ROLE_SELECTED_BADGE,SEÇİLİ,SELECTED,ВЫБРАНО
+ROLE_BTN_START_MATCH,Maçı Başlat,Start Match,Начать матч
+UI_BTN_BACK,Geri,Back,Назад
+ROLE_KNIGHT_MOVE,Hareket: L hamlesi (engellerden atlar),Move: L-jump (leaps over obstacles),Ход: буквой Г (прыгает через преграды)
+ROLE_KNIGHT_SKILL,"Yetenek: İkmal Kesme — düşman ikmal zincirini arkadan vurur","Skill: Supply Cut — strikes behind enemy supply chains","Навык: Перехват снабжения — бьёт в тыл цепи"
+ROLE_ROOK_MOVE,Hareket: Yatay/dikey 1-4 kare,Move: Orthogonal 1-4 tiles,Ход: по прямой на 1-4 клетки
+ROLE_ROOK_SKILL,"Yetenek: +1 Sur HP inşası ve maçta 1 kez Şah ile Rok","Skill: Builds +1 Fortification HP & once-per-match Castling","Навык: +1 HP укрепления и рокировка с Королём 1 раз за матч"
+ROLE_BISHOP_MOVE,Hareket: Çapraz 1-4 kare,Move: Diagonal 1-4 tiles,Ход: по диагонали на 1-4 клетки
+ROLE_BISHOP_SKILL,"Yetenek: Fil Desteği — takımdan 1 kişiye 2 yanlış şık eler (2 tur bekleme)","Skill: Bishop Support — removes 2 wrong options for an ally (2t CD)","Навык: Помощь Слона — убирает 2 неверных варианта союзнику (перезарядка 2 х.)"
+ROLE_QUEEN_MOVE,Hareket: Her yöne 1-3 kare,Move: Any direction 1-3 tiles,Ход: в любом направлении на 1-3 клетки
+ROLE_QUEEN_SKILL,"Yetenek: Kuşatma Kırıcı — surlara ve Şah karesine 2x hasar","Skill: Siege Breaker — deals 2x damage to forts and King","Навык: Осадный удар — 2x урон по укреплениям и Королю"
+ROLE_PAWN_MOVE,"Hareket: 1 kare ileri, 1 kare ileri-çapraz saldırı","Move: 1 step forward, 1 step forward-diagonal attack","Ход: на 1 клетку вперёд, атака на 1 вперёд по диагонали"
+ROLE_PAWN_SKILL,"Yetenek: Terfi — rakip arka sıraya ulaşınca Vezir olur","Skill: Promotion — becomes a Queen on the enemy back row","Навык: Превращение — становится Ферзём на последней линии врага"
+UI_BTN_MENU,Menü,Menu,Меню
+UI_BTN_RESTART,Yeniden,Restart,Заново
+UI_BTN_MAIN_MENU,Ana Menüye Dön,Main Menu,В главное меню
+RES_BANNER_TITLE,Tur Çözümleme Özeti,Turn Resolution Summary,Итоги разрешения хода
+RES_SUMMARY_CAPTURE,%s → %s fethedildi!,%s → %s captured!,%s → %s захвачено!
+RES_SUMMARY_DAMAGE,%s → %s (-%d HP),%s → %s (-%d HP),%s → %s (-%d HP)
+RES_SUMMARY_KING_HIT,%s → Şah -%d HP!,%s → King -%d HP!,%s → Король -%d HP!
+RES_SUMMARY_DUEL_WIN,Düello (%s): %s kazandı!,Duel (%s): %s won!,Дуэль (%s): победил %s!
+RES_SUMMARY_DUEL_DRAW,Düello (%s): Berabere!,Duel (%s): Draw!,Дуэль (%s): ничья!
+RES_SUMMARY_CASTLE,%s Rok yaptı!,%s castled!,%s сделал рокировку!
+RES_SUMMARY_FAIL,%s → %s başarısız,%s → %s failed,%s → %s не удалось
+RES_SUMMARY_QUIET,Bu turda yeni fetih veya çatışma olmadı.,No captures or clashes this turn.,В этом ходу не было захватов или столкновений.

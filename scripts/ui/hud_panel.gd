@@ -7,6 +7,8 @@ signal castle_requested
 signal bishop_support_requested
 signal pass_requested
 signal language_cycle_requested
+signal menu_requested
+signal restart_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
@@ -17,6 +19,8 @@ var _bottom_panel: PanelContainer
 var _turn_label: Label
 var _sudden_death_label: Label
 var _lang_button: Button
+var _restart_button: Button
+var _menu_button: Button
 var _phase_label: Label
 var _timer_label: Label
 var _timer_bar: ProgressBar
@@ -30,6 +34,11 @@ var _status_label: Label
 var _castle_button: Button
 var _bishop_button: Button
 var _pass_button: Button
+
+var _resolution_banner: PanelContainer
+var _resolution_title_label: Label
+var _resolution_summary_label: Label
+var _resolution_items: Array[Dictionary] = []
 
 var _last_turn: int = 1
 var _last_phase: int = TurnResolver.TurnPhase.IDLE
@@ -90,10 +99,22 @@ func create_top_panel() -> PanelContainer:
 	header_row.add_child(_sudden_death_label)
 
 	_lang_button = Button.new()
-	_lang_button.custom_minimum_size = Vector2(180, 72)
-	_lang_button.add_theme_font_size_override("font_size", 26)
+	_lang_button.custom_minimum_size = Vector2(140, 64)
+	_lang_button.add_theme_font_size_override("font_size", 24)
 	_lang_button.pressed.connect(func() -> void: language_cycle_requested.emit())
 	header_row.add_child(_lang_button)
+
+	_restart_button = Button.new()
+	_restart_button.custom_minimum_size = Vector2(130, 64)
+	_restart_button.add_theme_font_size_override("font_size", 24)
+	_restart_button.pressed.connect(func() -> void: restart_requested.emit())
+	header_row.add_child(_restart_button)
+
+	_menu_button = Button.new()
+	_menu_button.custom_minimum_size = Vector2(120, 64)
+	_menu_button.add_theme_font_size_override("font_size", 24)
+	_menu_button.pressed.connect(func() -> void: menu_requested.emit())
+	header_row.add_child(_menu_button)
 
 	# Row 2: Phase + Countdown Timer
 	var timer_row := HBoxContainer.new()
@@ -217,6 +238,54 @@ func create_bottom_panel() -> PanelContainer:
 	return _bottom_panel
 
 
+func create_resolution_banner() -> PanelContainer:
+	_resolution_banner = PanelContainer.new()
+	_resolution_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_resolution_banner.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_resolution_banner.visible = false
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.13, 0.17, 0.25, 0.96)
+	style.border_color = Color(1.0, 0.80, 0.25, 0.95)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(12)
+	style.content_margin_left = 18
+	style.content_margin_right = 18
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	_resolution_banner.add_theme_stylebox_override("panel", style)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 4)
+	_resolution_banner.add_child(vbox)
+
+	_resolution_title_label = Label.new()
+	_resolution_title_label.add_theme_font_size_override("font_size", 24)
+	_resolution_title_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28, 1.0))
+	vbox.add_child(_resolution_title_label)
+
+	_resolution_summary_label = Label.new()
+	_resolution_summary_label.add_theme_font_size_override("font_size", 22)
+	_resolution_summary_label.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98, 1.0))
+	_resolution_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_resolution_summary_label)
+
+	return _resolution_banner
+
+
+func show_resolution_summary(items: Array[Dictionary]) -> void:
+	_resolution_items = items.duplicate(true)
+	if _resolution_banner != null:
+		_resolution_banner.visible = true
+		_refresh_resolution_banner_texts()
+
+
+func hide_resolution_summary() -> void:
+	_resolution_items.clear()
+	if _resolution_banner != null:
+		_resolution_banner.visible = false
+
+
 func set_status_key(status_key: String) -> void:
 	_last_status_key = status_key
 	if _status_label != null:
@@ -286,6 +355,12 @@ func _refresh_localized_texts() -> void:
 	_sudden_death_label.text = TranslationServer.translate("HUD_SUDDEN_DEATH")
 	_sudden_death_label.visible = _last_turn > GameTypes.SUDDEN_DEATH_TURN
 	_lang_button.text = TranslationServer.translate("UI_BTN_LANG")
+	if _restart_button != null:
+		_restart_button.text = TranslationServer.translate("UI_BTN_RESTART")
+	if _menu_button != null:
+		_menu_button.text = TranslationServer.translate("UI_BTN_MENU")
+	if _resolution_banner != null and _resolution_banner.visible:
+		_refresh_resolution_banner_texts()
 
 	_phase_label.text = _get_phase_text(_last_phase)
 	_timer_label.text = TranslationServer.translate("HUD_TIMER_SEC") % int(ceilf(_last_time_remaining))
@@ -314,6 +389,54 @@ func _refresh_localized_texts() -> void:
 
 	_pass_button.text = TranslationServer.translate("UI_BTN_PASS")
 	_pass_button.disabled = _last_phase != TurnResolver.TurnPhase.SELECTION
+
+
+func _refresh_resolution_banner_texts() -> void:
+	if _resolution_banner == null or _resolution_title_label == null or _resolution_summary_label == null:
+		return
+	_resolution_title_label.text = TranslationServer.translate("RES_BANNER_TITLE")
+	if _resolution_items.is_empty():
+		_resolution_summary_label.text = TranslationServer.translate("RES_SUMMARY_QUIET")
+		return
+
+	var lines: Array[String] = []
+	var max_lines: int = mini(_resolution_items.size(), 4)
+	for i: int in range(max_lines):
+		lines.append(_format_resolution_item(_resolution_items[i]))
+	_resolution_summary_label.text = "  •  ".join(lines)
+
+
+func _format_resolution_item(item: Dictionary) -> String:
+	var kind: String = str(item.get("kind", ""))
+	var actor_team: int = int(item.get("team", GameTypes.Team.NONE))
+	var actor_role: int = int(item.get("role", GameTypes.PieceRole.PAWN))
+	var coord_str: String = str(item.get("coord_str", ""))
+	var actor_label: String = "%s (%s)" % [_get_piece_name(actor_role), _get_team_short(actor_team)]
+
+	match kind:
+		"capture":
+			return TranslationServer.translate("RES_SUMMARY_CAPTURE") % [actor_label, coord_str]
+		"king_hit":
+			return TranslationServer.translate("RES_SUMMARY_KING_HIT") % [actor_label, int(item.get("damage", 1))]
+		"damage":
+			return TranslationServer.translate("RES_SUMMARY_DAMAGE") % [actor_label, coord_str, int(item.get("damage", 1))]
+		"duel_win":
+			return TranslationServer.translate("RES_SUMMARY_DUEL_WIN") % [coord_str, actor_label]
+		"duel_draw":
+			return TranslationServer.translate("RES_SUMMARY_DUEL_DRAW") % coord_str
+		"castle":
+			return TranslationServer.translate("RES_SUMMARY_CASTLE") % _get_team_short(actor_team)
+		"fail":
+			return TranslationServer.translate("RES_SUMMARY_FAIL") % [actor_label, coord_str]
+	return ""
+
+
+func _get_team_short(team: int) -> String:
+	if team == GameTypes.Team.ALPHA:
+		return TranslationServer.translate("TEAM_ALPHA")
+	if team == GameTypes.Team.BRAVO:
+		return TranslationServer.translate("TEAM_BRAVO")
+	return ""
 
 
 func _get_phase_text(phase: int) -> String:

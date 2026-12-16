@@ -240,6 +240,392 @@
       },
       "fen": "6rk/6pp/7N/8/8/8/8/6K1 w - - 0 1",
       "solution_uci": "h6f7"
+    },
+    {
+      "id": "mc_07",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "chess_rules",
+      "prompt": {
+        "tr": "Satrançta başlangıçta her oyuncunun kaç Piyonu vardır?",
+        "en": "How many Pawns does each player start with in standard chess?",
+        "ru": "Сколько пешек у каждого игрока в начале стандартной шахматной партии?"
+      },
+      "options": {
+        "tr": ["6", "7", "8", "10"],
+        "en": ["6", "7", "8", "10"],
+        "ru": ["6", "7", "8", "10"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_08",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "chess_rules",
+      "prompt": {
+        "tr": "Satrançta diğer taşların üzerinden atlayabilen tek taş hangisidir?",
+        "en": "Which is the only piece in chess that can jump over other pieces?",
+        "ru": "Какая единственная фигура в шахматах может перепрыгивать через другие фигуры?"
+      },
+      "options": {
+        "tr": ["Fil", "At", "Kale", "Vezir"],
+        "en": ["Bishop", "Knight", "Rook", "Queen"],
+        "ru": ["Слон", "Конь", "Ладья", "Ферзь"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_09",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Japonya'nın başkenti neresidir?",
+        "en": "What is the capital city of Japan?",
+        "ru": "Какой город является столицей Японии?"
+      },
+      "options": {
+        "tr": ["Osaka", "Kyoto", "Tokyo", "Yokohama"],
+        "en": ["Osaka", "Kyoto", "Tokyo", "Yokohama"],
+        "ru": ["Осака", "Киото", "Токио", "Иокогама"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_10",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Güneş Sistemi'ndeki en büyük gezegen hangisidir?",
+        "en": "Which is the largest planet in our Solar System?",
+        "ru": "Какая планета является самой большой в Солнечной системе?"
+      },
+      "options": {
+        "tr": ["Satürn", "Jüpiter", "Neptün", "Uranüs"],
+        "en": ["Saturn", "Jupiter", "Neptune", "Uranus"],
+        "ru": ["Сатурн", "Юпитер", "Нептун", "Уран"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_11",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Altının kimyasal sembolü nedir?",
+        "en": "What is the chemical symbol for Gold?",
+        "ru": "Какой химический символ у золота?"
+      },
+      "options": {
+        "tr": ["Ag", "Fe", "Au", "Gd"],
+        "en": ["Ag", "Fe", "Au", "Gd"],
+        "ru": ["Ag", "Fe", "Au", "Gd"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_12",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Amazon Nehri hangi kıtada yer alır?",
+        "en": "On which continent is the Amazon River located?",
+        "ru": "На каком материке протекает река Амазонка?"
+      },
+      "options": {
+        "tr": ["Afrika", "Asya", "Güney Amerika", "Avustralya"],
+        "en": ["Africa", "Asia", "South America", "Australia"],
+        "ru": ["Африка", "Азия", "Южная Америка", "Австралия"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_13",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "İnsanlık tarihinde Ay'a ilk ayak basan astronot kimdir?",
+        "en": "Who was the first astronaut to walk on the Moon?",
+        "ru": "Кто был первым астронавтом, ступившим на Луну?"
+      },
+      "options": {
+        "tr": ["Buzz Aldrin", "Neil Armstrong", "Yuri Gagarin", "Michael Collins"],
+        "en": ["Buzz Aldrin", "Neil Armstrong", "Yuri Gagarin", "Michael Collins"],
+        "ru": ["Базз Олдрин", "Нил Армстронг", "Юрий Гагарин", "Майкл Коллинз"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_14",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "visual_flag",
+      "prompt": {
+        "tr": "Görsel ipucu: Beyaz zemin ortasında kırmızı bir daire bulunan bayrak hangi ülkeye aittir?",
+        "en": "Visual clue: A red circle centered on a white background belongs to which country's flag?",
+        "ru": "Визуальная подсказка: Красный круг в центре белого полотна — флаг какой страны?"
+      },
+      "options": {
+        "tr": ["Güney Kore", "Japonya", "Bangladeş", "İsviçre"],
+        "en": ["South Korea", "Japan", "Bangladesh", "Switzerland"],
+        "ru": ["Южная Корея", "Япония", "Бангладеш", "Швейцария"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_15",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "chess_history",
+      "prompt": {
+        "tr": "Satrançta 'En Passant' (Geçerken Alma) hamlesi hangi taşla yapılır?",
+        "en": "Which piece can perform the 'En Passant' capture in chess?",
+        "ru": "Какая фигура может выполнить взятие на проходе ('En Passant')?"
+      },
+      "options": {
+        "tr": ["Piyon", "At", "Fil", "Şah"],
+        "en": ["Pawn", "Knight", "Bishop", "King"],
+        "ru": ["Пешка", "Конь", "Слон", "Король"]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "mc_16",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Dünyanın en derin okyanus noktası olan Mariana Çukuru hangi okyanustadır?",
+        "en": "In which ocean is the Mariana Trench, the deepest point on Earth, located?",
+        "ru": "В каком океане находится Марианская впадина — глубочайшая точка Земли?"
+      },
+      "options": {
+        "tr": ["Atlas Okyanusu", "Hint Okyanusu", "Büyük (Pasifik) Okyanus", "Arktik Okyanus"],
+        "en": ["Atlantic Ocean", "Indian Ocean", "Pacific Ocean", "Arctic Ocean"],
+        "ru": ["Атлантический океан", "Индийский океан", "Тихий океан", "Северный Ледовитый океан"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_17",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Dünya atmosferinde hacimce en yüksek oranda bulunan gaz hangisidir?",
+        "en": "Which gas makes up the largest percentage of Earth's atmosphere?",
+        "ru": "Какой газ составляет наибольшую долю в атмосфере Земли?"
+      },
+      "options": {
+        "tr": ["Oksijen", "Azot", "Karbondioksit", "Argon"],
+        "en": ["Oxygen", "Nitrogen", "Carbon Dioxide", "Argon"],
+        "ru": ["Кислород", "Азот", "Углекислый газ", "Аргон"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_18",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "final",
+      "category": "chess_history",
+      "prompt": {
+        "tr": "FİNAL: 1886 yılında ilk resmî Dünya Satranç Şampiyonu unvanını kazanan oyuncu kimdir?",
+        "en": "FINAL: Who won the first official World Chess Championship in 1886?",
+        "ru": "ФИНАЛ: Кто стал первым официальным чемпионом мира по шахматам в 1886 году?"
+      },
+      "options": {
+        "tr": ["Wilhelm Steinitz", "Emanuel Lasker", "José Raúl Capablanca", "Alexander Alekhine"],
+        "en": ["Wilhelm Steinitz", "Emanuel Lasker", "José Raúl Capablanca", "Alexander Alekhine"],
+        "ru": ["Вильгельм Стейниц", "Эмануил Ласкер", "Хосе Рауль Капабланка", "Александр Алехин"]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "num_05",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Dünya'nın Ay'a olan ortalama uzaklığı yaklaşık kaç bin kilometredir?",
+        "en": "Approximately how many thousand kilometers is the average distance from Earth to the Moon?",
+        "ru": "Примерно сколько тысяч километров составляет среднее расстояние от Земли до Луны?"
+      },
+      "correct_value": 384.0,
+      "tolerance": 30.0,
+      "unit": {
+        "tr": "bin km",
+        "en": "thousand km",
+        "ru": "тыс. км"
+      }
+    },
+    {
+      "id": "num_06",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Dünya'nın Ekvator çevresi yaklaşık kaç kilometredir?",
+        "en": "Approximately how many kilometers is Earth's circumference at the Equator?",
+        "ru": "Примерно сколько километров составляет длина экватора Земли?"
+      },
+      "correct_value": 40075.0,
+      "tolerance": 1500.0,
+      "unit": {
+        "tr": "km",
+        "en": "km",
+        "ru": "км"
+      }
+    },
+    {
+      "id": "num_07",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Ses dalgalarının 20 °C havadaki hızı saniyede yaklaşık kaç metredir?",
+        "en": "Approximately how many meters per second is the speed of sound in air at 20 °C?",
+        "ru": "Примерно сколько метров в секунду составляет скорость звука в воздухе при 20 °C?"
+      },
+      "correct_value": 343.0,
+      "tolerance": 25.0,
+      "unit": {
+        "tr": "m/s",
+        "en": "m/s",
+        "ru": "м/с"
+      }
+    },
+    {
+      "id": "num_08",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "Yuri Gagarin uzaya ilk insanlı uçuşunu hangi yılda gerçekleştirdi?",
+        "en": "In what year did Yuri Gagarin complete the first human spaceflight?",
+        "ru": "В каком году Юрий Гагарин совершил первый полёт человека в космос?"
+      },
+      "correct_value": 1961.0,
+      "tolerance": 3.0,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "num_09",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "chess_math",
+      "prompt": {
+        "tr": "Standart bir 8x8 satranç tahtasında her iki oyuncunun toplam başlangıç taşı kaçtır?",
+        "en": "What is the total number of starting pieces for both players on a standard 8x8 chessboard?",
+        "ru": "Сколько всего фигур у обоих игроков в начале партии на стандартной доске 8x8?"
+      },
+      "correct_value": 32.0,
+      "tolerance": 2.0,
+      "unit": {
+        "tr": "taş",
+        "en": "pieces",
+        "ru": "фигур"
+      }
+    },
+    {
+      "id": "num_10",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "final",
+      "category": "history",
+      "prompt": {
+        "tr": "FİNAL: Eyfel Kulesi'nin anteni hariç yaklaşık yüksekliği kaç metredir?",
+        "en": "FINAL: Approximately how many meters tall is the Eiffel Tower (excluding the antenna)?",
+        "ru": "ФИНАЛ: Какова примерная высота Эйфелевой башни без учёта антенны в метрах?"
+      },
+      "correct_value": 300.0,
+      "tolerance": 25.0,
+      "unit": {
+        "tr": "metre",
+        "en": "meters",
+        "ru": "метров"
+      }
+    },
+    {
+      "id": "mate_05",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess_puzzle",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Kale ve At ile Arap matını yapın.",
+        "en": "Mate in 1 (White to move): Deliver the Arabian mate with Rook and Knight.",
+        "ru": "Мат в 1 ход (Ход белых): Поставьте арабский мат ладьёй и конём."
+      },
+      "fen": "7k/6p1/5N2/8/8/8/8/5K1R w - - 0 1",
+      "solution_uci": "h1h7"
+    },
+    {
+      "id": "mate_06",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess_puzzle",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Fil desteğiyle Vezir matını bulun.",
+        "en": "Mate in 1 (White to move): Find the Queen checkmate supported by the Bishop.",
+        "ru": "Мат в 1 ход (Ход белых): Найдите мат ферзём при поддержке слона."
+      },
+      "fen": "5rk1/5p1p/7Q/8/8/2B5/6PP/6K1 w - - 0 1",
+      "solution_uci": "h6g7"
+    },
+    {
+      "id": "mate_07",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess_puzzle",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Çift Kale ile merdiven matını tamamlayın.",
+        "en": "Mate in 1 (White to move): Complete the ladder mate with two Rooks.",
+        "ru": "Мат в 1 ход (Ход белых): Завершите линейный мат двумя ладьями."
+      },
+      "fen": "k7/2R5/8/8/8/8/8/6KR w - - 0 1",
+      "solution_uci": "h1h8"
+    },
+    {
+      "id": "mate_08",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess_puzzle",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Şah desteğiyle Vezir matı yapın.",
+        "en": "Mate in 1 (White to move): Deliver Queen checkmate supported by your King.",
+        "ru": "Мат в 1 ход (Ход белых): Поставьте мат ферзём при поддержке своего короля."
+      },
+      "fen": "4k3/8/4K3/8/8/8/8/Q7 w - - 0 1",
+      "solution_uci": "a1a8"
     }
   ]
 }
