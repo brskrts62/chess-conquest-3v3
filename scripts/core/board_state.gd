@@ -1,0 +1,339 @@
+class_name BoardState
+extends RefCounted
+## Deterministic 8x10 board state, team ownership, piece registry,
+## castling rights, and BFS supply-line calculation.
+
+const GameTypes = preload("res://scripts/core/game_types.gd")
+const BoardTile = preload("res://scripts/core/tile_data.gd")
+
+
+class PieceState extends RefCounted:
+	var piece_id: String = ""
+	var team: int = GameTypes.Team.NONE
+	var role: int = GameTypes.PieceRole.PAWN
+	var coord: Vector2i = Vector2i.ZERO
+	var has_promoted: bool = false
+	var ability_cooldown: int = 0
+
+	func _init(
+		p_id: String = "",
+		p_team: int = GameTypes.Team.NONE,
+		p_role: int = GameTypes.PieceRole.PAWN,
+		p_coord: Vector2i = Vector2i.ZERO
+	) -> void:
+		piece_id = p_id
+		team = p_team
+		role = p_role
+		coord = p_coord
+
+	func to_dict() -> Dictionary:
+		return {
+			"piece_id": piece_id,
+			"team": team,
+			"role": role,
+			"coord": [coord.x, coord.y],
+			"has_promoted": has_promoted,
+			"ability_cooldown": ability_cooldown,
+		}
+
+
+var _tiles: Dictionary = {}
+var _pieces: Dictionary = {}
+var _king_coords: Dictionary = {}
+var _castling_used: Dictionary = {}
+var current_turn: int = 1
+
+
+func _init() -> void:
+	_reset_internal_state()
+
+
+func _reset_internal_state() -> void:
+	_tiles.clear()
+	_pieces.clear()
+	_king_coords = {
+		GameTypes.Team.ALPHA: GameTypes.ALPHA_KING_START,
+		GameTypes.Team.BRAVO: GameTypes.BRAVO_KING_START,
+	}
+	_castling_used = {
+		GameTypes.Team.ALPHA: false,
+		GameTypes.Team.BRAVO: false,
+	}
+	current_turn = 1
+
+
+func setup_default_board(
+	alpha_roles: Array[int] = [],
+	bravo_roles: Array[int] = []
+) -> void:
+	_reset_internal_state()
+
+	for y in range(GameTypes.BOARD_HEIGHT):
+		for x in range(GameTypes.BOARD_WIDTH):
+			var coord := Vector2i(x, y)
+			var base_color: int = GameTypes.get_base_color_type(coord)
+			var tile := BoardTile.new(coord, base_color)
+			_tiles[coord] = tile
+
+	# Place the 3 central special power star tiles.
+	for i in range(GameTypes.POWER_STAR_COORDS.size()):
+		var star_coord: Vector2i = GameTypes.POWER_STAR_COORDS[i]
+		var star_tile: BoardTile = get_tile(star_coord)
+		if star_tile != null:
+			star_tile.tile_type = GameTypes.TileType.POWER_STAR
+			star_tile.power_star_type = GameTypes.POWER_STAR_TYPES[i]
+
+	# Initialize Alpha back row (y = 0) and Bravo back row (y = 9).
+	for x in range(GameTypes.BOARD_WIDTH):
+		var alpha_tile: BoardTile = get_tile(Vector2i(x, GameTypes.ALPHA_BACK_ROW))
+		alpha_tile.owner_team = GameTypes.Team.ALPHA
+		alpha_tile.base_hp = GameTypes.DEFAULT_TILE_HP
+
+		var bravo_tile: BoardTile = get_tile(Vector2i(x, GameTypes.BRAVO_BACK_ROW))
+		bravo_tile.owner_team = GameTypes.Team.BRAVO
+		bravo_tile.base_hp = GameTypes.DEFAULT_TILE_HP
+
+	# Setup 5 HP King base tiles.
+	_configure_king_tile(GameTypes.Team.ALPHA, GameTypes.ALPHA_KING_START)
+	_configure_king_tile(GameTypes.Team.BRAVO, GameTypes.BRAVO_KING_START)
+
+	# Spawn 3 starting pieces per team on their back row.
+	var default_roles: Array[int] = [
+		GameTypes.PieceRole.KNIGHT,
+		GameTypes.PieceRole.ROOK,
+		GameTypes.PieceRole.QUEEN,
+	]
+	var resolved_alpha: Array[int] = alpha_roles if alpha_roles.size() == GameTypes.TEAM_SIZE else default_roles
+	var resolved_bravo: Array[int] = bravo_roles if bravo_roles.size() == GameTypes.TEAM_SIZE else default_roles
+	var spawn_columns: Array[int] = [0, 2, 7]
+
+	for i in range(GameTypes.TEAM_SIZE):
+		var col: int = spawn_columns[i]
+		add_piece(
+			"alpha_%d" % i,
+			GameTypes.Team.ALPHA,
+			resolved_alpha[i],
+			Vector2i(col, GameTypes.ALPHA_BACK_ROW)
+		)
+		add_piece(
+			"bravo_%d" % i,
+			GameTypes.Team.BRAVO,
+			resolved_bravo[i],
+			Vector2i(col, GameTypes.BRAVO_BACK_ROW)
+		)
+
+	recalculate_supply_lines()
+
+
+func _configure_king_tile(team: int, coord: Vector2i) -> void:
+	var king_tile: BoardTile = get_tile(coord)
+	if king_tile == null:
+		return
+	king_tile.tile_type = GameTypes.TileType.KING_BASE
+	king_tile.owner_team = team
+	king_tile.king_hp = GameTypes.KING_INITIAL_HP
+	king_tile.base_hp = 0
+	king_tile.fortification_hp = 0
+	_king_coords[team] = coord
+
+
+func get_tile(coord: Vector2i) -> BoardTile:
+	return _tiles.get(coord, null)
+
+
+func get_tile_count() -> int:
+	return _tiles.size()
+
+
+func get_all_tiles() -> Array[BoardTile]:
+	var result: Array[BoardTile] = []
+	for tile in _tiles.values():
+		result.append(tile)
+	return result
+
+
+func get_king_coord(team: int) -> Vector2i:
+	return _king_coords.get(team, Vector2i(-1, -1))
+
+
+func get_king_tile(team: int) -> BoardTile:
+	var coord: Vector2i = get_king_coord(team)
+	if not GameTypes.is_valid_coord(coord):
+		return null
+	return get_tile(coord)
+
+
+func get_power_star_tiles() -> Array[BoardTile]:
+	var result: Array[BoardTile] = []
+	for star_coord in GameTypes.POWER_STAR_COORDS:
+		var tile: BoardTile = get_tile(star_coord)
+		if tile != null:
+			result.append(tile)
+	return result
+
+
+func add_piece(piece_id: String, team: int, role: int, coord: Vector2i) -> PieceState:
+	var piece := PieceState.new(piece_id, team, role, coord)
+	_pieces[piece_id] = piece
+	return piece
+
+
+func remove_piece(piece_id: String) -> bool:
+	return _pieces.erase(piece_id)
+
+
+func get_piece(piece_id: String) -> PieceState:
+	return _pieces.get(piece_id, null)
+
+
+func get_piece_at(coord: Vector2i) -> PieceState:
+	for piece: PieceState in _pieces.values():
+		if piece.coord == coord:
+			return piece
+	return null
+
+
+func get_team_pieces(team: int) -> Array[PieceState]:
+	var result: Array[PieceState] = []
+	for piece: PieceState in _pieces.values():
+		if piece.team == team:
+			result.append(piece)
+	return result
+
+
+func has_used_castling(team: int) -> bool:
+	return _castling_used.get(team, true)
+
+
+func mark_castling_used(team: int) -> void:
+	_castling_used[team] = true
+
+
+func set_king_coord(team: int, new_coord: Vector2i) -> bool:
+	var old_coord: Vector2i = get_king_coord(team)
+	var old_tile: BoardTile = get_tile(old_coord)
+	var new_tile: BoardTile = get_tile(new_coord)
+	if old_tile == null or new_tile == null:
+		return false
+
+	var saved_king_hp: int = old_tile.king_hp
+	old_tile.tile_type = old_tile.base_color_type
+	old_tile.king_hp = 0
+	old_tile.base_hp = GameTypes.DEFAULT_TILE_HP
+
+	new_tile.tile_type = GameTypes.TileType.KING_BASE
+	new_tile.owner_team = team
+	new_tile.king_hp = saved_king_hp
+	new_tile.base_hp = 0
+	_king_coords[team] = new_coord
+	return true
+
+
+func set_tile_owner(coord: Vector2i, team: int, fortification_bonus: int = 0) -> void:
+	var tile: BoardTile = get_tile(coord)
+	if tile == null:
+		return
+	tile.owner_team = team
+	if not tile.is_king_base():
+		tile.base_hp = GameTypes.DEFAULT_TILE_HP if team != GameTypes.Team.NONE else 0
+		tile.fortification_hp = maxi(0, fortification_bonus)
+
+
+func has_active_power_star(team: int, star_type: int) -> bool:
+	for star_tile in get_power_star_tiles():
+		if star_tile.owner_team == team and star_tile.power_star_type == star_type and star_tile.is_supplied:
+			return true
+	return false
+
+
+func recalculate_supply_lines() -> void:
+	for tile: BoardTile in _tiles.values():
+		tile.is_supplied = false
+		tile.power_star_active = false
+
+	_compute_team_supply(GameTypes.Team.ALPHA)
+	_compute_team_supply(GameTypes.Team.BRAVO)
+
+	for star_tile in get_power_star_tiles():
+		star_tile.power_star_active = (star_tile.owner_team != GameTypes.Team.NONE and star_tile.is_supplied)
+
+
+func _compute_team_supply(team: int) -> void:
+	var king_coord: Vector2i = get_king_coord(team)
+	var king_tile: BoardTile = get_tile(king_coord)
+	if king_tile == null or king_tile.owner_team != team or king_tile.king_hp <= 0:
+		return
+
+	var visited: Dictionary = {}
+	var queue: Array[Vector2i] = [king_coord]
+	visited[king_coord] = true
+	king_tile.is_supplied = true
+
+	var directions: Array[Vector2i] = [
+		Vector2i(1, 0),
+		Vector2i(-1, 0),
+		Vector2i(0, 1),
+		Vector2i(0, -1),
+	]
+
+	var beacon_owned: bool = false
+	while not queue.is_empty():
+		var current: Vector2i = queue.pop_front()
+		var current_tile: BoardTile = get_tile(current)
+		if current_tile != null and current_tile.power_star_type == GameTypes.PowerStarType.SUPPLY_BEACON:
+			beacon_owned = true
+
+		for dir in directions:
+			var next_coord: Vector2i = current + dir
+			if visited.has(next_coord) or not GameTypes.is_valid_coord(next_coord):
+				continue
+			var next_tile: BoardTile = get_tile(next_coord)
+			if next_tile != null and next_tile.owner_team == team:
+				visited[next_coord] = true
+				next_tile.is_supplied = true
+				queue.append(next_coord)
+
+	# Supply Beacon star grants global supply to all team-owned tiles while connected.
+	if beacon_owned:
+		for tile: BoardTile in _tiles.values():
+			if tile.owner_team == team:
+				tile.is_supplied = true
+
+
+func is_tile_supplied(coord: Vector2i) -> bool:
+	var tile: BoardTile = get_tile(coord)
+	return tile != null and tile.is_supplied
+
+
+func is_piece_supplied(piece_id: String) -> bool:
+	var piece: PieceState = get_piece(piece_id)
+	if piece == null:
+		return false
+	return is_tile_supplied(piece.coord)
+
+
+func get_isolated_tiles(team: int) -> Array[BoardTile]:
+	var result: Array[BoardTile] = []
+	for tile: BoardTile in _tiles.values():
+		if tile.owner_team == team and not tile.is_supplied:
+			result.append(tile)
+	return result
+
+
+func to_dict() -> Dictionary:
+	var tiles_data: Array[Dictionary] = []
+	for y in range(GameTypes.BOARD_HEIGHT):
+		for x in range(GameTypes.BOARD_WIDTH):
+			var tile: BoardTile = get_tile(Vector2i(x, y))
+			tiles_data.append(tile.to_dict())
+
+	var pieces_data: Array[Dictionary] = []
+	for piece: PieceState in _pieces.values():
+		pieces_data.append(piece.to_dict())
+
+	return {
+		"current_turn": current_turn,
+		"castling_used": _castling_used.duplicate(),
+		"tiles": tiles_data,
+		"pieces": pieces_data,
+	}
