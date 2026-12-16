@@ -36,6 +36,7 @@ var _enet_mode_button: Button
 var _ws_mode_button: Button
 var _name_label: Label
 var _name_input: LineEdit
+var _name_edit_button: Button
 var _enet_net_row: HBoxContainer
 var _ip_label: Label
 var _ip_input: LineEdit
@@ -44,8 +45,10 @@ var _port_input: LineEdit
 var _ws_fields_vbox: VBoxContainer
 var _ws_url_label: Label
 var _ws_url_input: LineEdit
+var _ws_url_edit_button: Button
 var _room_code_label: Label
 var _room_code_input: LineEdit
+var _room_code_edit_button: Button
 var _host_button: Button
 var _join_button: Button
 
@@ -190,12 +193,15 @@ func refresh_texts() -> void:
 	_ws_mode_button.text = tr("LOBBY_MODE_WEBSOCKET")
 	_name_label.text = tr("LOBBY_PLAYER_NAME")
 	_name_input.placeholder_text = tr("LOBBY_PLAYER_DEFAULT")
+	_name_edit_button.text = tr("LOBBY_BTN_EDIT")
 	_ip_label.text = tr("LOBBY_IP_LABEL")
 	_port_label.text = tr("LOBBY_PORT_LABEL")
 	_ws_url_label.text = tr("LOBBY_WS_URL_LABEL")
 	_ws_url_input.placeholder_text = tr("LOBBY_WS_URL_PLACEHOLDER")
+	_ws_url_edit_button.text = tr("LOBBY_BTN_EDIT")
 	_room_code_label.text = tr("LOBBY_ROOM_CODE_LABEL")
 	_room_code_input.placeholder_text = tr("LOBBY_ROOM_CODE_PLACEHOLDER")
+	_room_code_edit_button.text = tr("LOBBY_BTN_EDIT")
 	_copy_room_code_button.text = tr("LOBBY_BTN_COPY_CODE")
 	_host_button.text = tr("LOBBY_BTN_HOST")
 	_join_button.text = tr("LOBBY_BTN_JOIN")
@@ -308,11 +314,20 @@ func _build_ui() -> void:
 	_name_label.add_theme_font_size_override("font_size", 24)
 	c_vbox.add_child(_name_label)
 
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 10)
+	c_vbox.add_child(name_row)
+
 	_name_input = LineEdit.new()
 	_name_input.text = "Player"
+	_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_input.custom_minimum_size = Vector2(0, 64)
 	_name_input.add_theme_font_size_override("font_size", 26)
-	c_vbox.add_child(_name_input)
+	name_row.add_child(_name_input)
+
+	_name_edit_button = _create_web_edit_button()
+	_name_edit_button.pressed.connect(func() -> void: _open_web_prompt_for_input(_name_input, "LOBBY_PLAYER_NAME", false))
+	name_row.add_child(_name_edit_button)
 
 	_enet_net_row = HBoxContainer.new()
 	_enet_net_row.add_theme_constant_override("separation", 14)
@@ -359,22 +374,40 @@ func _build_ui() -> void:
 	_ws_url_label.add_theme_font_size_override("font_size", 24)
 	_ws_fields_vbox.add_child(_ws_url_label)
 
+	var ws_url_row := HBoxContainer.new()
+	ws_url_row.add_theme_constant_override("separation", 10)
+	_ws_fields_vbox.add_child(ws_url_row)
+
 	_ws_url_input = LineEdit.new()
 	_ws_url_input.text = NetworkManager.DEFAULT_WS_URL
+	_ws_url_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ws_url_input.custom_minimum_size = Vector2(0, 64)
 	_ws_url_input.add_theme_font_size_override("font_size", 26)
-	_ws_fields_vbox.add_child(_ws_url_input)
+	ws_url_row.add_child(_ws_url_input)
+
+	_ws_url_edit_button = _create_web_edit_button()
+	_ws_url_edit_button.pressed.connect(func() -> void: _open_web_prompt_for_input(_ws_url_input, "LOBBY_WS_URL_LABEL", false))
+	ws_url_row.add_child(_ws_url_edit_button)
 
 	_room_code_label = Label.new()
 	_room_code_label.add_theme_font_size_override("font_size", 24)
 	_ws_fields_vbox.add_child(_room_code_label)
 
+	var room_code_row := HBoxContainer.new()
+	room_code_row.add_theme_constant_override("separation", 10)
+	_ws_fields_vbox.add_child(room_code_row)
+
 	_room_code_input = LineEdit.new()
 	_room_code_input.max_length = NetworkManager.ROOM_CODE_LENGTH
+	_room_code_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_room_code_input.custom_minimum_size = Vector2(0, 64)
 	_room_code_input.add_theme_font_size_override("font_size", 28)
 	_room_code_input.text_changed.connect(_on_room_code_text_changed)
-	_ws_fields_vbox.add_child(_room_code_input)
+	room_code_row.add_child(_room_code_input)
+
+	_room_code_edit_button = _create_web_edit_button()
+	_room_code_edit_button.pressed.connect(func() -> void: _open_web_prompt_for_input(_room_code_input, "LOBBY_ROOM_CODE_LABEL", true))
+	room_code_row.add_child(_room_code_edit_button)
 
 	_host_button = Button.new()
 	_host_button.custom_minimum_size = Vector2(0, 84)
@@ -732,6 +765,12 @@ func _update_view_mode() -> void:
 	if _host_button != null:
 		_host_button.visible = not web_mode
 		_host_button.disabled = web_mode
+	if _name_edit_button != null:
+		_name_edit_button.visible = web_mode
+	if _ws_url_edit_button != null:
+		_ws_url_edit_button.visible = web_mode
+	if _room_code_edit_button != null:
+		_room_code_edit_button.visible = web_mode
 	if _enet_mode_button != null and _ws_mode_button != null:
 		if is_ws:
 			_apply_button_style(_enet_mode_button, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
@@ -788,6 +827,37 @@ func _get_active_locale() -> String:
 
 func _on_locale_changed(_new_locale: String) -> void:
 	refresh_texts()
+
+
+func _create_web_edit_button() -> Button:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(130, 64)
+	btn.add_theme_font_size_override("font_size", 22)
+	_apply_button_style(btn, Color(0.20, 0.30, 0.48, 1.0), Color(0.45, 0.72, 1.0, 1.0))
+	btn.visible = false
+	return btn
+
+
+func _open_web_prompt_for_input(target_input: LineEdit, label_key: String, is_room_code: bool = false) -> void:
+	if target_input == null or not OS.has_feature("web"):
+		return
+	var prompt_title: String = JSON.stringify(tr(label_key))
+	var current_val: String = JSON.stringify(target_input.text)
+	var js_expr: String = "(function(){ var r = window.prompt(%s, %s); return r === null ? null : String(r); })()" % [prompt_title, current_val]
+	var result: Variant = JavaScriptBridge.eval(js_expr, true)
+	_apply_web_prompt_result(target_input, result, is_room_code)
+
+
+func _apply_web_prompt_result(target_input: LineEdit, result: Variant, is_room_code: bool = false) -> bool:
+	if target_input == null or result == null:
+		return false
+	var val: String = str(result)
+	if is_room_code:
+		val = NetworkManager.normalize_room_code(val)
+	else:
+		val = val.strip_edges()
+	target_input.text = val
+	return true
 
 
 func _apply_button_style(btn: Button, bg: Color, border: Color) -> void:

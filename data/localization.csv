@@ -63,8 +63,8 @@ HOWTO_KING_TITLE,2. 5 HP Şah ve 3v3 Final,2. 5 HP King & 3v3 Final,2. Коро�
 HOWTO_KING_DESC,"Her takımın arka sırasındaki Şah karesi 5 HP'dir. Son 1 HP kaldığında 6 oyunculu 3v3 Ortak Final Sorusu açılır.","Each team's King base starts with 5 HP. At 1 HP remaining, a 6-player 3v3 Joint Final Question decides victory.","База Короля имеет 5 HP. Когда остаётся 1 HP, исход матча решает общий финальный вопрос 3v3."
 HOWTO_TILES_TITLE,3. Beyaz ve Siyah Kareler,3. White & Black Tiles,3. Белые и чёрные клетки
 HOWTO_TILES_DESC,"Beyaz kareler 4 şıklı çoktan seçmeli soru, Siyah kareler ise sayısal tahmin veya 1 hamlede mat bulmacası açar.","White tiles open 4-option multiple choice questions; Black tiles open numeric estimation or Mate-in-1 puzzles.","Белые клетки открывают выбор из 4 вариантов; чёрные — числовую оценку или задачу «мат в 1 ход»."
-HOWTO_STARS_TITLE,4. 3★ Özel Güç Kareleri,4. 3★ Power Star Tiles,4. 3★ Особые клетки силы
-HOWTO_STARS_DESC,"Orta hattaki 3 yıldız (★) ikmal feneri, +1 saldırı hasarı ve Şah için -1 hasar kalkanı sağlar.","The 3 center stars (★) grant global supply beacon, +1 attack damage, and -1 King damage shield.","3 центральные звезды (★) дают маяк снабжения, +1 к урону и щит -1 урона по Королю."
+HOWTO_STARS_TITLE,4. 3* Özel Güç Kareleri,4. 3* Power Star Tiles,4. 3* Особые клетки силы
+HOWTO_STARS_DESC,"Orta hattaki 3 yıldız (*) ikmal feneri, +1 saldırı hasarı ve Şah için -1 hasar kalkanı sağlar.","The 3 center stars (*) grant global supply beacon, +1 attack damage, and -1 King damage shield.","3 центральные звезды (*) дают маяк снабжения, +1 к урону и щит -1 урона по Королю."
 UI_BTN_CLOSE,Kapat,Close,Закрыть
 ROLE_SELECT_TITLE,Taş Rolünü Seç,Choose Your Piece Role,Выберите роль фигуры
 ROLE_SELECT_SUBTITLE,Alfa Takımı 1. Oyuncu rolünü seç. Kalan 5 koltuk dengeli botlara atanır.,Pick your Alpha Team Player 1 role. The remaining 5 seats are filled with balanced bots.,Выберите роль Игрока 1 команды Альфа. Остальные 5 мест займут сбалансированные боты.
@@ -85,13 +85,13 @@ UI_BTN_MENU,Menü,Menu,Меню
 UI_BTN_RESTART,Yeniden,Restart,Заново
 UI_BTN_MAIN_MENU,Ana Menüye Dön,Main Menu,В главное меню
 RES_BANNER_TITLE,Tur Çözümleme Özeti,Turn Resolution Summary,Итоги разрешения хода
-RES_SUMMARY_CAPTURE,%s → %s fethedildi!,%s → %s captured!,%s → %s захвачено!
-RES_SUMMARY_DAMAGE,%s → %s (-%d HP),%s → %s (-%d HP),%s → %s (-%d HP)
-RES_SUMMARY_KING_HIT,%s → Şah -%d HP!,%s → King -%d HP!,%s → Король -%d HP!
+RES_SUMMARY_CAPTURE,%s -> %s fethedildi!,%s -> %s captured!,%s -> %s захвачено!
+RES_SUMMARY_DAMAGE,%s -> %s (-%d HP),%s -> %s (-%d HP),%s -> %s (-%d HP)
+RES_SUMMARY_KING_HIT,%s -> Şah -%d HP!,%s -> King -%d HP!,%s -> Король -%d HP!
 RES_SUMMARY_DUEL_WIN,Düello (%s): %s kazandı!,Duel (%s): %s won!,Дуэль (%s): победил %s!
 RES_SUMMARY_DUEL_DRAW,Düello (%s): Berabere!,Duel (%s): Draw!,Дуэль (%s): ничья!
 RES_SUMMARY_CASTLE,%s Rok yaptı!,%s castled!,%s сделал рокировку!
-RES_SUMMARY_FAIL,%s → %s başarısız,%s → %s failed,%s → %s не удалось
+RES_SUMMARY_FAIL,%s -> %s başarısız,%s -> %s failed,%s -> %s не удалось
 RES_SUMMARY_QUIET,Bu turda yeni fetih veya çatışma olmadı.,No captures or clashes this turn.,В этом ходу не было захватов или столкновений.
 MENU_BTN_ONLINE_3V3,Online 3v3,Online 3v3,Онлайн 3v3
 LOBBY_TITLE,Online 3v3 Lobi,Online 3v3 Lobby,Онлайн-лобби 3v3
@@ -158,3 +158,4 @@ STATS_COL_MVP,MVP,MVP,MVP
 STATS_BOT_LABEL,Bot,Bot,Бот
 STATS_YOU_LABEL,Sen,You,Вы
 LOBBY_STATUS_IDLE_WEB,WebSocket sunucu URL'si ve 4 haneli oda kodu ile katılın.,Join using a WebSocket server URL and 4-char room code.,Войдите по URL WebSocket-сервера и 4-символьному коду комнаты.
+LOBBY_BTN_EDIT,Düzenle,Edit,Изм.

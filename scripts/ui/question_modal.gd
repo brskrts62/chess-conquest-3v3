@@ -14,6 +14,7 @@ var _question_bank: QuestionBank = null
 var _current_payload: Dictionary = {}
 var _is_final: bool = false
 var _answered: bool = false
+var _time_expired: bool = false
 var _opened_msec: int = 0
 var _can_bishop_support: bool = false
 
@@ -38,6 +39,8 @@ var _fen_raw_label: Label
 var _unit_label: Label
 var _answer_input: LineEdit
 var _submit_button: Button
+var _numpad_container: VBoxContainer
+var _numpad_buttons: Dictionary = {}
 var _sent_label: Label
 var _syncing_uci: bool = false
 
@@ -67,6 +70,7 @@ func open_question(
 	_current_payload = payload.duplicate(true)
 	_is_final = is_final
 	_answered = false
+	_time_expired = false
 	_opened_msec = Time.get_ticks_msec()
 	_can_bishop_support = can_bishop_support
 
@@ -93,12 +97,16 @@ func update_timer(time_remaining: float, total_duration: float) -> void:
 	var safe_total: float = maxf(0.01, total_duration)
 	_timer_label.text = TranslationServer.translate("HUD_TIMER_SEC") % int(ceilf(time_remaining))
 	_timer_bar.value = clampf((time_remaining / safe_total) * 100.0, 0.0, 100.0)
+	if time_remaining <= 0.0 and not _time_expired:
+		_time_expired = true
+		_render_question()
 
 
 func close_modal() -> void:
 	visible = false
 	_current_payload.clear()
 	_answered = false
+	_time_expired = false
 
 
 func _apply_full_rect(ctrl: Control) -> void:
@@ -276,6 +284,38 @@ func _build_ui() -> void:
 	_submit_button.pressed.connect(_submit_text_answer)
 	input_row.add_child(_submit_button)
 
+	# Compact Touch Numpad (visible only for numeric_estimation)
+	_numpad_container = VBoxContainer.new()
+	_numpad_container.add_theme_constant_override("separation", 8)
+	_numpad_container.visible = false
+	_input_container.add_child(_numpad_container)
+
+	var numpad_grid := GridContainer.new()
+	numpad_grid.columns = 3
+	numpad_grid.add_theme_constant_override("h_separation", 8)
+	numpad_grid.add_theme_constant_override("v_separation", 8)
+	numpad_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_numpad_container.add_child(numpad_grid)
+
+	var digit_keys: Array[String] = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "-", "0", "."]
+	for key: String in digit_keys:
+		var n_btn := _create_numpad_button(key, Color(0.18, 0.22, 0.30, 1.0), Color(0.36, 0.46, 0.64, 1.0))
+		numpad_grid.add_child(n_btn)
+		_numpad_buttons[key] = n_btn
+
+	var action_row := HBoxContainer.new()
+	action_row.add_theme_constant_override("separation", 8)
+	action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_numpad_container.add_child(action_row)
+
+	var back_btn := _create_numpad_button("<-", Color(0.28, 0.24, 0.16, 1.0), Color(0.76, 0.58, 0.28, 1.0))
+	action_row.add_child(back_btn)
+	_numpad_buttons["<-"] = back_btn
+
+	var clear_btn := _create_numpad_button("C", Color(0.34, 0.18, 0.20, 1.0), Color(0.82, 0.36, 0.38, 1.0))
+	action_row.add_child(clear_btn)
+	_numpad_buttons["C"] = clear_btn
+
 	# Submitted status label
 	_sent_label = Label.new()
 	_sent_label.add_theme_font_size_override("font_size", 26)
@@ -338,11 +378,12 @@ func _render_question() -> void:
 	_sent_label.text = TranslationServer.translate("QUIZ_ANSWER_SENT")
 	_sent_label.visible = _answered
 
+	var is_locked: bool = _answered or _time_expired
 	var eliminated: Array = _current_payload.get("eliminated_indices", [])
 	var has_elim: bool = not eliminated.is_empty()
 
 	_bishop_row.visible = (q_type == "multiple_choice" and not _is_final) and (_can_bishop_support or has_elim)
-	_bishop_button.visible = _can_bishop_support and not has_elim and not _answered
+	_bishop_button.visible = _can_bishop_support and not has_elim and not is_locked
 	_bishop_button.text = TranslationServer.translate("UI_BTN_BISHOP_SUPPORT")
 	_bishop_active_label.visible = has_elim
 	_bishop_active_label.text = TranslationServer.translate("QUIZ_BISHOP_ACTIVE")
@@ -350,6 +391,8 @@ func _render_question() -> void:
 	if q_type == "multiple_choice":
 		_mc_container.visible = true
 		_input_container.visible = false
+		if _numpad_container != null:
+			_numpad_container.visible = false
 		var options: Array = _current_payload.get("options", [])
 		var letters: Array[String] = ["A", "B", "C", "D"]
 		for i: int in range(_mc_buttons.size()):
@@ -358,7 +401,7 @@ func _render_question() -> void:
 				btn.visible = true
 				var is_elim: bool = i in eliminated
 				btn.text = "%s) %s" % [letters[i], str(options[i])]
-				btn.disabled = _answered or is_elim
+				btn.disabled = is_locked or is_elim
 				btn.modulate = Color(0.55, 0.55, 0.55, 0.45) if is_elim else Color.WHITE
 			else:
 				btn.visible = false
@@ -366,8 +409,8 @@ func _render_question() -> void:
 		_mc_container.visible = false
 		_input_container.visible = true
 		_submit_button.text = TranslationServer.translate("UI_BTN_SUBMIT")
-		_submit_button.disabled = _answered
-		_answer_input.editable = not _answered
+		_submit_button.disabled = is_locked
+		_answer_input.editable = not is_locked
 
 		if q_type == "numeric_estimation":
 			_mate_side_label.visible = false
@@ -378,12 +421,20 @@ func _render_question() -> void:
 			_unit_label.visible = not unit_str.is_empty()
 			_unit_label.text = TranslationServer.translate("QUIZ_UNIT_LABEL") % unit_str
 			_answer_input.placeholder_text = TranslationServer.translate("QUIZ_INPUT_NUM_PLACEHOLDER")
+			_answer_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
+			if _numpad_container != null:
+				_numpad_container.visible = true
+			for n_btn: Button in _numpad_buttons.values():
+				n_btn.disabled = is_locked
 		else:
+			if _numpad_container != null:
+				_numpad_container.visible = false
+			_answer_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
 			_unit_label.visible = false
 			var fen_str: String = str(_current_payload.get("fen", ""))
 			var has_fen: bool = not fen_str.is_empty()
 			_mini_board.visible = has_fen
-			_mini_board.set_interactive(has_fen and not _answered)
+			_mini_board.set_interactive(has_fen and not is_locked)
 			_mate_side_label.visible = has_fen
 			if has_fen:
 				var side_key: String = "QUIZ_MATE_SIDE_BLACK" if _mini_board.get_side_to_move() == "b" else "QUIZ_MATE_SIDE_WHITE"
@@ -397,7 +448,7 @@ func _render_question() -> void:
 
 
 func _submit_mc_option(option_index: int) -> void:
-	if _answered:
+	if _answered or _time_expired:
 		return
 	_answered = true
 	var elapsed_ms: int = maxi(1, Time.get_ticks_msec() - _opened_msec)
@@ -406,7 +457,7 @@ func _submit_mc_option(option_index: int) -> void:
 
 
 func _submit_text_answer() -> void:
-	if _answered:
+	if _answered or _time_expired:
 		return
 	var raw_text: String = _answer_input.text.strip_edges()
 	if raw_text.is_empty():
@@ -444,6 +495,75 @@ func _on_answer_input_changed(new_text: String) -> void:
 	if _syncing_uci or _mini_board == null or not _mini_board.visible:
 		return
 	_mini_board.set_move_from_uci(new_text)
+
+
+func press_numpad_key(key: String) -> void:
+	if _answered or _time_expired or _answer_input == null:
+		return
+	if str(_current_payload.get("type", "")) != "numeric_estimation":
+		return
+	var current: String = _answer_input.text
+	match key:
+		"C":
+			_answer_input.text = ""
+		"<-":
+			if current.length() > 0:
+				_answer_input.text = current.substr(0, current.length() - 1)
+		"-":
+			if current.is_empty():
+				_answer_input.text = "-"
+		".":
+			if current.find(".") == -1 and current.find(",") == -1:
+				if current.is_empty() or current == "-":
+					_answer_input.text = current + "0."
+				else:
+					_answer_input.text = current + "."
+		_:
+			if key.length() == 1 and key >= "0" and key <= "9":
+				_answer_input.text = current + key
+	_answer_input.caret_column = _answer_input.text.length()
+
+
+func get_numpad_button(key: String) -> Button:
+	return _numpad_buttons.get(key, null)
+
+
+func is_numpad_visible() -> bool:
+	return _numpad_container != null and _numpad_container.visible and _input_container != null and _input_container.visible
+
+
+func get_answer_input_text() -> String:
+	return _answer_input.text if _answer_input != null else ""
+
+
+func submit_current_answer() -> void:
+	_submit_text_answer()
+
+
+func _create_numpad_button(key: String, bg: Color, border: Color) -> Button:
+	var btn := Button.new()
+	btn.text = key
+	btn.custom_minimum_size = Vector2(0, 84)
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.add_theme_font_size_override("font_size", 30)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = bg
+	normal.border_color = border
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(10)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = bg.lightened(0.12)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = bg.darkened(0.15)
+	var disabled := normal.duplicate() as StyleBoxFlat
+	disabled.bg_color = bg.darkened(0.35)
+	disabled.border_color = border.darkened(0.4)
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.add_theme_stylebox_override("disabled", disabled)
+	btn.pressed.connect(func() -> void: press_numpad_key(key))
+	return btn
 
 
 func _get_category_accent_color(category: String) -> Color:
