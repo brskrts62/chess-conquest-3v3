@@ -18,6 +18,7 @@ const RoleSelectView = preload("res://scripts/ui/role_select_view.gd")
 const OnlineLobbyView = preload("res://scripts/ui/online_lobby_view.gd")
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
+const DedicatedServer = preload("res://scripts/network/dedicated_server.gd")
 
 const HUMAN_PIECE_ID: String = "alpha_0"
 
@@ -33,6 +34,7 @@ var _bot_ai: LocalBotAI = LocalBotAI.new()
 var _hud: HudPanel = HudPanel.new()
 var _network_manager: NetworkManager
 var _online_bridge: OnlineMatchBridge
+var _dedicated_server: DedicatedServer = null
 
 var _screen_state: int = ScreenState.MAIN_MENU
 var _selected_human_role: int = GameTypes.PieceRole.KNIGHT
@@ -66,6 +68,23 @@ var _turn_start_roles: Dictionary = {}
 
 
 func _ready() -> void:
+	if DedicatedServer.has_server_flag():
+		_network_manager = NetworkManager.new()
+		_network_manager.name = "NetworkManager"
+		add_child(_network_manager)
+
+		_online_bridge = OnlineMatchBridge.new()
+		_online_bridge.name = "OnlineMatchBridge"
+		add_child(_online_bridge)
+		_online_bridge.bind_network_manager(_network_manager)
+
+		_dedicated_server = DedicatedServer.new()
+		_dedicated_server.name = "DedicatedServer"
+		add_child(_dedicated_server)
+		_dedicated_server.attach_network(_network_manager, _online_bridge)
+		_dedicated_server.start_from_cli()
+		return
+
 	_apply_full_rect(self)
 	_build_scene_tree()
 	_connect_signals()
@@ -76,6 +95,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _dedicated_server != null:
+		return
 	if _screen_state != ScreenState.IN_MATCH:
 		return
 
@@ -348,10 +369,13 @@ func _on_online_lobby_back() -> void:
 
 
 func _on_online_start_requested() -> void:
-	if _network_manager == null or not _network_manager.is_host():
+	if _network_manager == null:
 		return
-	var roster: Dictionary = _network_manager.build_final_match_roster()
-	_online_bridge.host_start_match(roster, _get_active_locale())
+	if _network_manager.is_host() and not _network_manager.is_dedicated_server():
+		var roster: Dictionary = _network_manager.build_final_match_roster()
+		_online_bridge.host_start_match(roster, _get_active_locale())
+	elif _network_manager.can_local_start_match():
+		_network_manager.request_start_match()
 
 
 func _on_role_select_back() -> void:

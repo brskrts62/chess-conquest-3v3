@@ -331,9 +331,21 @@ func _draw_king_hp_bar(rect: Rect2, king_hp: int, font: Font, font_size: int) ->
 	)
 
 
+static func get_resolution_badge_rect(tile_rect: Rect2) -> Rect2:
+	var pill_w: float = clampf(tile_rect.size.x * 0.42, 24.0, tile_rect.size.x * 0.46)
+	var pill_h: float = clampf(tile_rect.size.y * 0.24, 16.0, tile_rect.size.y * 0.28)
+	return Rect2(tile_rect.position.x + 3.0, tile_rect.position.y + 3.0, pill_w, pill_h)
+
+
+static func get_fortification_badge_rect(tile_rect: Rect2) -> Rect2:
+	var side: float = clampf(tile_rect.size.x * 0.34, 18.0, tile_rect.size.x * 0.38)
+	return Rect2(tile_rect.end.x - side - 3.0, tile_rect.position.y + 3.0, side, side)
+
+
 func _draw_fortification_badge(rect: Rect2, fort_hp: int, font: Font, font_size: int) -> void:
-	var s_center := Vector2(rect.end.x - _tile_size * 0.22, rect.position.y + _tile_size * 0.22)
-	var r: float = _tile_size * 0.18
+	var badge_rect: Rect2 = get_fortification_badge_rect(rect)
+	var s_center: Vector2 = badge_rect.get_center()
+	var r: float = badge_rect.size.x * 0.48
 	var pts := PackedVector2Array([
 		s_center + Vector2(-r, -r * 0.8),
 		s_center + Vector2(r, -r * 0.8),
@@ -342,13 +354,14 @@ func _draw_fortification_badge(rect: Rect2, fort_hp: int, font: Font, font_size:
 		s_center + Vector2(-r, r * 0.2),
 	])
 	draw_colored_polygon(pts, Color(0.22, 0.72, 0.95, 0.96))
+	var f_size: int = maxi(11, font_size - 3)
 	draw_string(
 		font,
-		s_center + Vector2(-r * 0.72, r * 0.36),
+		Vector2(badge_rect.position.x, s_center.y + float(f_size) * 0.35),
 		"+%d" % fort_hp,
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		maxi(12, font_size - 2),
+		HORIZONTAL_ALIGNMENT_CENTER,
+		badge_rect.size.x,
+		f_size,
 		Color.WHITE
 	)
 
@@ -427,17 +440,16 @@ func _draw_resolution_badges(font: Font, font_size: int) -> void:
 
 		var rect: Rect2 = _coord_to_rect(target_coord)
 		var col: Color = _get_resolution_color(kind, team)
-		var pill_w: float = maxf(34.0, _tile_size * 0.44)
-		var pill_h: float = maxf(20.0, _tile_size * 0.24)
-		var pill_rect := Rect2(rect.position.x + 4.0, rect.position.y + 4.0, pill_w, pill_h)
+		var pill_rect: Rect2 = get_resolution_badge_rect(rect)
 		draw_rect(pill_rect, Color(0.06, 0.08, 0.12, 0.90), true)
 		draw_rect(pill_rect, col, false, 2.0)
+		var f_size: int = maxi(11, font_size - 3)
 		draw_string(
 			font,
-			Vector2(pill_rect.position.x + 5.0, pill_rect.position.y + float(font_size) - 1.0),
+			Vector2(pill_rect.position.x, pill_rect.get_center().y + float(f_size) * 0.36),
 			badge,
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1,
-			maxi(12, font_size - 2),
+			HORIZONTAL_ALIGNMENT_CENTER,
+			pill_rect.size.x,
+			f_size,
 			col
 		)

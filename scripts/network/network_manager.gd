@@ -1,20 +1,31 @@
 class_name NetworkManager
 extends Node
-## ENetMultiplayerPeer room/lobby manager for Chess Conquest 3v3.
-## Handles Host (server) / Join (client), 6-seat Alpha vs Bravo lobby state,
-## 5-role selection, RPC synchronization, and graceful disconnect/bot-takeover.
+## Dual-transport (ENet LAN + WebSocket Internet) room/lobby manager for Chess Conquest 3v3.
+## Handles Host (server) / Join (client), 4-char Room Code validation,
+## 6-seat Alpha vs Bravo lobby state, 5-role selection, RPC sync, and disconnect takeover.
 
 signal lobby_state_changed(lobby_snapshot: Dictionary)
 signal connection_succeeded(is_host: bool)
 signal connection_failed(reason_key: String)
 signal connection_lost(reason_key: String)
+signal registration_rejected(reason_key: String)
+signal match_start_requested_by_client(peer_id: int)
 signal player_disconnected_mid_match(peer_id: int, piece_id: String, player_name: String)
+
+enum TransportMode {
+	ENET = 0,
+	WEBSOCKET = 1,
+}
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 
 const DEFAULT_PORT: int = 7777
 const DEFAULT_HOST: String = "127.0.0.1"
+const DEFAULT_WS_PORT: int = 8765
+const DEFAULT_WS_URL: String = "ws://127.0.0.1:8765"
 const MAX_PLAYERS: int = 6
+const ROOM_CODE_LENGTH: int = 4
+const ROOM_CODE_ALPHABET: String = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 const SEAT_IDS: Array[String] = [
 	"alpha_0", "alpha_1", "alpha_2",
@@ -29,13 +40,19 @@ const BALANCED_ROLE_ORDER: Array[int] = [
 	GameTypes.PieceRole.PAWN,
 ]
 
-var _peer: ENetMultiplayerPeer = null
+var _peer: MultiplayerPeer = null
 var _is_host: bool = false
 var _in_match: bool = false
 var _local_player_name: String = "Player"
 var _local_locale: String = "en"
 var _host_address: String = DEFAULT_HOST
 var _host_port: int = DEFAULT_PORT
+var _transport_mode: int = TransportMode.ENET
+var _room_code: String = ""
+var _room_code_required: bool = false
+var _ws_url: String = DEFAULT_WS_URL
+var _is_dedicated_server: bool = false
+var _room_owner_peer_id: int = 1
 
 # peer_id (int) -> { peer_id, name, team, role, piece_id, locale }
 var _players: Dictionary = {}
@@ -70,7 +87,118 @@ func _make_empty_seat(piece_id: String, team: int, slot_index: int) -> Dictionar
 	}
 
 
-func host_game(port: int = DEFAULT_PORT, player_name: String = "Host", locale: String = "en") -> Error:
+static func generate_room_code(length: int = ROOM_CODE_LENGTH) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var code: String = ""
+	var alphabet_len: int = ROOM_CODE_ALPHABET.length()
+	for _i: int in range(maxi(1, length)):
+		var idx: int = rng.randi_range(0, alphabet_len - 1)
+		code += ROOM_CODE_ALPHABET.substr(idx, 1)
+	return code
+
+
+static func normalize_room_code(raw_code: String) -> String:
+	return raw_code.strip_edges().to_upper()
+
+
+static func is_valid_room_code(raw_code: String) -> bool:
+	var normalized: String = normalize_room_code(raw_code)
+	if normalized.length() != ROOM_CODE_LENGTH:
+		return false
+	for i: int in range(normalized.length()):
+		if ROOM_CODE_ALPHABET.find(normalized.substr(i, 1)) == -1:
+			return false
+	return true
+
+
+static func normalize_ws_url(raw_url: String, default_port: int = DEFAULT_WS_PORT) -> String:
+	var trimmed: String = raw_url.strip_edges()
+	if trimmed.is_empty():
+		return "ws://%s:%d" % [DEFAULT_HOST, default_port]
+
+	var scheme: String = "ws"
+	var rest: String = trimmed
+	var scheme_sep: int = trimmed.find("://")
+	if scheme_sep != -1:
+		var raw_scheme: String = trimmed.substr(0, scheme_sep).to_lower()
+		rest = trimmed.substr(scheme_sep + 3)
+		if raw_scheme == "wss" or raw_scheme == "https":
+			scheme = "wss"
+		elif raw_scheme == "ws" or raw_scheme == "http":
+			scheme = "ws"
+		else:
+			scheme = raw_scheme
+
+	var path_idx: int = rest.find("/")
+	var authority: String = rest if path_idx == -1 else rest.substr(0, path_idx)
+	var path: String = "" if path_idx == -1 else rest.substr(path_idx)
+
+	if scheme == "ws" and not authority.is_empty() and authority.find(":") == -1:
+		authority = "%s:%d" % [authority, default_port]
+
+	return "%s://%s%s" % [scheme, authority, path]
+
+
+static func is_valid_ws_url(raw_url: String) -> bool:
+	var trimmed: String = raw_url.strip_edges()
+	if trimmed.is_empty():
+		return false
+	if trimmed.find(" ") != -1 or trimmed.find("\t") != -1 or trimmed.find("\n") != -1:
+		return false
+
+	var normalized: String = normalize_ws_url(trimmed)
+	if not (normalized.begins_with("ws://") or normalized.begins_with("wss://")):
+		return false
+
+	var rest: String = normalized.substr(5) if normalized.begins_with("ws://") else normalized.substr(6)
+	var path_idx: int = rest.find("/")
+	var authority: String = rest if path_idx == -1 else rest.substr(0, path_idx)
+	if authority.is_empty():
+		return false
+
+	var colon_idx: int = authority.find(":")
+	var host_part: String = authority if colon_idx == -1 else authority.substr(0, colon_idx)
+	if host_part.is_empty():
+		return false
+	if colon_idx != -1:
+		var port_str: String = authority.substr(colon_idx + 1)
+		if not port_str.is_valid_int():
+			return false
+		var p: int = port_str.to_int()
+		if p < 1 or p > 65535:
+			return false
+	return true
+
+
+static func extract_port_from_ws_url(raw_url: String, fallback_port: int = DEFAULT_WS_PORT) -> int:
+	var normalized: String = normalize_ws_url(raw_url, fallback_port)
+	var scheme_sep: int = normalized.find("://")
+	if scheme_sep == -1:
+		return fallback_port
+	var rest: String = normalized.substr(scheme_sep + 3)
+	var path_idx: int = rest.find("/")
+	var authority: String = rest if path_idx == -1 else rest.substr(0, path_idx)
+	var colon_idx: int = authority.find(":")
+	if colon_idx == -1:
+		return fallback_port
+	var port_str: String = authority.substr(colon_idx + 1)
+	if not port_str.is_valid_int():
+		return fallback_port
+	var p: int = port_str.to_int()
+	if p >= 1 and p <= 65535:
+		return p
+	return fallback_port
+
+
+func host_game(
+	port: int = DEFAULT_PORT,
+	player_name: String = "Host",
+	locale: String = "en",
+	transport_mode: int = TransportMode.ENET,
+	room_code: String = "",
+	dedicated: bool = false
+) -> Error:
 	leave_game()
 
 	var clean_name: String = _sanitize_name(player_name, "Host")
@@ -78,59 +206,138 @@ func host_game(port: int = DEFAULT_PORT, player_name: String = "Host", locale: S
 	_local_locale = locale if not locale.is_empty() else "en"
 	_host_address = DEFAULT_HOST
 	_host_port = port
+	_transport_mode = transport_mode
+	_is_dedicated_server = dedicated
+	_room_owner_peer_id = 0 if dedicated else 1
 
-	var peer := ENetMultiplayerPeer.new()
-	var err: Error = peer.create_server(port, MAX_PLAYERS - 1)
-	if err != OK:
-		connection_failed.emit("ERR_HOST_FAILED")
-		return err
+	var peer: MultiplayerPeer = null
+	if transport_mode == TransportMode.WEBSOCKET:
+		var resolved_code: String = ""
+		if room_code.strip_edges().is_empty():
+			resolved_code = generate_room_code()
+		else:
+			if not is_valid_room_code(room_code):
+				connection_failed.emit("ERR_INVALID_ROOM_CODE")
+				return ERR_INVALID_PARAMETER
+			resolved_code = normalize_room_code(room_code)
+		_room_code = resolved_code
+		_room_code_required = true
+		_ws_url = "ws://%s:%d" % [DEFAULT_HOST, port]
+
+		var ws_peer := WebSocketMultiplayerPeer.new()
+		var ws_err: Error = ws_peer.create_server(port)
+		if ws_err != OK:
+			connection_failed.emit("ERR_HOST_FAILED")
+			return ws_err
+		peer = ws_peer
+	else:
+		_room_code = normalize_room_code(room_code)
+		_room_code_required = not _room_code.is_empty()
+
+		var enet_peer := ENetMultiplayerPeer.new()
+		var enet_err: Error = enet_peer.create_server(port, MAX_PLAYERS - 1)
+		if enet_err != OK:
+			connection_failed.emit("ERR_HOST_FAILED")
+			return enet_err
+		peer = enet_peer
 
 	_peer = peer
 	_is_host = true
 	_in_match = false
 	_bind_multiplayer_signals()
-	if multiplayer != null:
+	if is_inside_tree() and multiplayer != null:
 		multiplayer.multiplayer_peer = _peer
 
 	init_empty_seats()
-	server_register_player(1, _local_player_name, _local_locale)
+	if not dedicated:
+		server_register_player(1, _local_player_name, _local_locale, _room_code)
 	connection_succeeded.emit(true)
 	lobby_state_changed.emit(get_lobby_snapshot())
 	return OK
+
+
+func host_websocket_game(
+	port: int = DEFAULT_WS_PORT,
+	player_name: String = "Host",
+	locale: String = "en",
+	room_code: String = "",
+	dedicated: bool = false
+) -> Error:
+	return host_game(port, player_name, locale, TransportMode.WEBSOCKET, room_code, dedicated)
 
 
 func join_game(
 	address: String = DEFAULT_HOST,
 	port: int = DEFAULT_PORT,
 	player_name: String = "Player",
-	locale: String = "en"
+	locale: String = "en",
+	transport_mode: int = TransportMode.ENET,
+	room_code: String = ""
 ) -> Error:
 	leave_game()
 
-	var clean_addr: String = address.strip_edges()
-	if clean_addr.is_empty():
-		clean_addr = DEFAULT_HOST
 	var clean_name: String = _sanitize_name(player_name, "Player")
-
 	_local_player_name = clean_name
 	_local_locale = locale if not locale.is_empty() else "en"
-	_host_address = clean_addr
-	_host_port = port
+	_transport_mode = transport_mode
+	_is_dedicated_server = false
 
-	var peer := ENetMultiplayerPeer.new()
-	var err: Error = peer.create_client(clean_addr, port)
-	if err != OK:
-		connection_failed.emit("ERR_JOIN_FAILED")
-		return err
+	var peer: MultiplayerPeer = null
+	if transport_mode == TransportMode.WEBSOCKET:
+		if not is_valid_ws_url(address):
+			connection_failed.emit("ERR_INVALID_WS_URL")
+			return ERR_INVALID_PARAMETER
+		var clean_code: String = normalize_room_code(room_code)
+		if not is_valid_room_code(clean_code):
+			connection_failed.emit("ERR_INVALID_ROOM_CODE")
+			return ERR_INVALID_PARAMETER
+
+		var normalized_url: String = normalize_ws_url(address, port)
+		_ws_url = normalized_url
+		_host_address = normalized_url
+		_host_port = extract_port_from_ws_url(normalized_url, port)
+		_room_code = clean_code
+		_room_code_required = true
+
+		var ws_peer := WebSocketMultiplayerPeer.new()
+		var ws_err: Error = ws_peer.create_client(normalized_url)
+		if ws_err != OK:
+			connection_failed.emit("ERR_JOIN_FAILED")
+			return ws_err
+		peer = ws_peer
+	else:
+		var clean_addr: String = address.strip_edges()
+		if clean_addr.is_empty():
+			clean_addr = DEFAULT_HOST
+		_host_address = clean_addr
+		_host_port = port
+		_room_code = normalize_room_code(room_code)
+		_room_code_required = not _room_code.is_empty()
+
+		var enet_peer := ENetMultiplayerPeer.new()
+		var enet_err: Error = enet_peer.create_client(clean_addr, port)
+		if enet_err != OK:
+			connection_failed.emit("ERR_JOIN_FAILED")
+			return enet_err
+		peer = enet_peer
 
 	_peer = peer
 	_is_host = false
 	_in_match = false
 	init_empty_seats()
 	_bind_multiplayer_signals()
-	if multiplayer != null:
+	if is_inside_tree() and multiplayer != null:
 		multiplayer.multiplayer_peer = _peer
 	return OK
+
+
+func join_websocket_game(
+	ws_url: String = DEFAULT_WS_URL,
+	room_code: String = "",
+	player_name: String = "Player",
+	locale: String = "en"
+) -> Error:
+	return join_game(ws_url, DEFAULT_WS_PORT, player_name, locale, TransportMode.WEBSOCKET, room_code)
 
 
 func leave_game() -> void:
@@ -141,6 +348,10 @@ func leave_game() -> void:
 		multiplayer.multiplayer_peer = null
 	_is_host = false
 	_in_match = false
+	_room_code = ""
+	_room_code_required = false
+	_is_dedicated_server = false
+	_room_owner_peer_id = 1
 	init_empty_seats()
 	lobby_state_changed.emit(get_lobby_snapshot())
 
@@ -202,15 +413,67 @@ func get_host_port() -> int:
 	return _host_port
 
 
+func get_transport_mode() -> int:
+	return _transport_mode
+
+
+func get_room_code() -> String:
+	return _room_code
+
+
+func get_ws_url() -> String:
+	return _ws_url
+
+
+func is_dedicated_server() -> bool:
+	return _is_dedicated_server
+
+
+func get_room_owner_peer_id() -> int:
+	return _room_owner_peer_id
+
+
+func can_local_start_match() -> bool:
+	if _is_host and not _is_dedicated_server:
+		return true
+	if _is_dedicated_server:
+		var local_pid: int = get_local_peer_id()
+		return local_pid > 0 and local_pid == _room_owner_peer_id
+	return false
+
+
+func configure_server_room_for_test(
+	room_code: String,
+	transport_mode: int = TransportMode.WEBSOCKET,
+	dedicated: bool = false
+) -> void:
+	_transport_mode = transport_mode
+	_room_code = normalize_room_code(room_code)
+	_room_code_required = not _room_code.is_empty()
+	_is_dedicated_server = dedicated
+	_room_owner_peer_id = 0 if dedicated else 1
+	_is_host = true
+	init_empty_seats()
+
+
 func get_human_player_count() -> int:
 	return _players.size()
 
 
 # --- Server-Authoritative Lobby Mutations (also directly testable headless) ---
 
-func server_register_player(peer_id: int, player_name: String, locale: String = "en") -> Dictionary:
+func server_register_player(
+	peer_id: int,
+	player_name: String,
+	locale: String = "en",
+	room_code: String = ""
+) -> Dictionary:
 	if _seats.is_empty():
 		init_empty_seats()
+
+	if _room_code_required and peer_id != 1:
+		if normalize_room_code(room_code) != _room_code:
+			return {"ok": false, "reason": "ERR_ROOM_CODE_MISMATCH"}
 
 	if _players.has(peer_id):
 		return {"ok": true, "seat": _players[peer_id]}
@@ -250,6 +513,9 @@ func server_register_player(peer_id: int, player_name: String, locale: String = 
 	seat["is_bot"] = false
 	seat["locale"] = clean_locale
 	_seats[seat_id] = seat
+
+	if _is_dedicated_server and _room_owner_peer_id <= 0:
+		_room_owner_peer_id = peer_id
 
 	_broadcast_lobby_state()
 	return {"ok": true, "piece_id": seat_id, "team": assigned_team, "role": assigned_role}
@@ -330,6 +596,11 @@ func server_handle_peer_disconnected(peer_id: int) -> Dictionary:
 		if _in_match:
 			bot_seat["role"] = preserved_role
 		_seats[seat_id] = bot_seat
+
+	if _is_dedicated_server and peer_id == _room_owner_peer_id:
+		var remaining_keys: Array = _players.keys()
+		remaining_keys.sort()
+		_room_owner_peer_id = int(remaining_keys[0]) if not remaining_keys.is_empty() else 0
 
 	if _in_match:
 		player_disconnected_mid_match.emit(peer_id, seat_id, player_name)
@@ -413,12 +684,22 @@ func get_lobby_snapshot() -> Dictionary:
 		"players": _players.duplicate(true),
 		"in_match": _in_match,
 		"host_port": _host_port,
+		"room_code": _room_code,
+		"transport_mode": _transport_mode,
+		"ws_url": _ws_url,
+		"is_dedicated_server": _is_dedicated_server,
+		"room_owner_peer_id": _room_owner_peer_id,
 	}
 
 
 func apply_lobby_snapshot(snapshot: Dictionary) -> void:
 	_in_match = bool(snapshot.get("in_match", false))
 	_host_port = int(snapshot.get("host_port", DEFAULT_PORT))
+	_room_code = str(snapshot.get("room_code", _room_code))
+	_transport_mode = int(snapshot.get("transport_mode", _transport_mode))
+	_ws_url = str(snapshot.get("ws_url", _ws_url))
+	_is_dedicated_server = bool(snapshot.get("is_dedicated_server", false))
+	_room_owner_peer_id = int(snapshot.get("room_owner_peer_id", 1))
 
 	_seats.clear()
 	var raw_seats: Dictionary = snapshot.get("seats", {})
@@ -453,16 +734,55 @@ func request_select_role(role: int) -> void:
 		_rpc_request_select_role.rpc_id(1, role)
 
 
+func request_start_match() -> void:
+	if _is_host and not _is_dedicated_server:
+		match_start_requested_by_client.emit(1)
+		return
+	if _can_send_rpc():
+		_rpc_request_start_match.rpc_id(1)
+
+
 # --- RPCs ---
 
 @rpc("any_peer", "reliable")
-func _rpc_register_player(player_name: String, locale: String) -> void:
+func _rpc_register_player(player_name: String, locale: String, room_code: String = "") -> void:
 	if not _is_host:
 		return
 	var sender_id: int = multiplayer.get_remote_sender_id()
 	if sender_id <= 0:
 		sender_id = 1
-	server_register_player(sender_id, player_name, locale)
+	var res: Dictionary = server_register_player(sender_id, player_name, locale, room_code)
+	if bool(res.get("ok", false)):
+		if sender_id > 1 and _can_send_rpc():
+			_rpc_registration_accepted.rpc_id(sender_id, get_lobby_snapshot())
+	else:
+		var reason_key: String = str(res.get("reason", "ERR_JOIN_FAILED"))
+		if sender_id > 1 and _can_send_rpc():
+			_rpc_registration_rejected.rpc_id(sender_id, reason_key)
+
+
+@rpc("authority", "reliable")
+func _rpc_registration_accepted(snapshot: Dictionary) -> void:
+	apply_lobby_snapshot(snapshot)
+	connection_succeeded.emit(false)
+
+
+@rpc("authority", "reliable")
+func _rpc_registration_rejected(reason_key: String) -> void:
+	leave_game()
+	registration_rejected.emit(reason_key)
+	connection_failed.emit(reason_key)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_request_start_match() -> void:
+	if not _is_host or _in_match:
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		sender_id = 1
+	if sender_id == _room_owner_peer_id:
+		match_start_requested_by_client.emit(sender_id)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -531,8 +851,9 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 func _on_connected_to_server() -> void:
 	if _can_send_rpc():
-		_rpc_register_player.rpc_id(1, _local_player_name, _local_locale)
-	connection_succeeded.emit(false)
+		_rpc_register_player.rpc_id(1, _local_player_name, _local_locale, _room_code)
+	else:
+		connection_succeeded.emit(false)
 
 
 func _on_connection_failed() -> void:

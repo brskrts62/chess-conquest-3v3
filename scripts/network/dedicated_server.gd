@@ -1,0 +1,196 @@
+class_name DedicatedServer
+extends Node
+## Standalone headless WebSocket server runner for Chess Conquest 3v3.
+## Launch: godot --headless --path . -- --server --port=8765 --room=TEST
+
+const NetworkManager = preload("res://scripts/network/network_manager.gd")
+const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
+const QuestionBank = preload("res://scripts/core/question_bank.gd")
+
+const POST_MATCH_RESET_SECONDS: float = 5.0
+
+var _network_manager: NetworkManager = null
+var _online_bridge: OnlineMatchBridge = null
+var _locale: String = "en"
+var _auto_start_players: int = 0
+var _post_match_reset_timer: float = -1.0
+
+
+static func has_server_flag() -> bool:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg == "--server":
+			return true
+	for arg: String in OS.get_cmdline_args():
+		if arg == "--server":
+			return true
+	return false
+
+
+static func parse_cli_args(args: PackedStringArray) -> Dictionary:
+	var config: Dictionary = {
+		"is_server": false,
+		"port": NetworkManager.DEFAULT_WS_PORT,
+		"room_code": "",
+		"locale": "en",
+		"auto_start_players": 0,
+	}
+
+	var i: int = 0
+	while i < args.size():
+		var arg: String = str(args[i]).strip_edges()
+		if arg == "--server":
+			config["is_server"] = true
+		elif arg.begins_with("--port="):
+			var p_str: String = arg.substr("--port=".length()).strip_edges()
+			if p_str.is_valid_int():
+				var p: int = p_str.to_int()
+				if p >= 1 and p <= 65535:
+					config["port"] = p
+		elif arg == "--port" and i + 1 < args.size():
+			var p_next: String = str(args[i + 1]).strip_edges()
+			if p_next.is_valid_int():
+				var p2: int = p_next.to_int()
+				if p2 >= 1 and p2 <= 65535:
+					config["port"] = p2
+			i += 1
+		elif arg.begins_with("--room="):
+			config["room_code"] = NetworkManager.normalize_room_code(arg.substr("--room=".length()))
+		elif arg == "--room" and i + 1 < args.size():
+			config["room_code"] = NetworkManager.normalize_room_code(str(args[i + 1]))
+			i += 1
+		elif arg.begins_with("--locale="):
+			var loc: String = arg.substr("--locale=".length()).strip_edges().to_lower()
+			if not loc.is_empty():
+				config["locale"] = loc
+		elif arg == "--locale" and i + 1 < args.size():
+			var loc2: String = str(args[i + 1]).strip_edges().to_lower()
+			if not loc2.is_empty():
+				config["locale"] = loc2
+			i += 1
+		elif arg.begins_with("--auto-start="):
+			var n_str: String = arg.substr("--auto-start=".length()).strip_edges()
+			if n_str.is_valid_int():
+				config["auto_start_players"] = maxi(0, n_str.to_int())
+		elif arg == "--auto-start" and i + 1 < args.size():
+			var n_next: String = str(args[i + 1]).strip_edges()
+			if n_next.is_valid_int():
+				config["auto_start_players"] = maxi(0, n_next.to_int())
+			i += 1
+		i += 1
+
+	return config
+
+
+func attach_network(net_mgr: NetworkManager, bridge: OnlineMatchBridge) -> void:
+	_network_manager = net_mgr
+	_online_bridge = bridge
+
+
+func start_from_cli() -> Error:
+	var combined := PackedStringArray()
+	combined.append_array(OS.get_cmdline_args())
+	combined.append_array(OS.get_cmdline_user_args())
+	var config: Dictionary = parse_cli_args(combined)
+	return start_server(config)
+
+
+func start_server(config: Dictionary) -> Error:
+	if _network_manager == null:
+		_network_manager = NetworkManager.new()
+		_network_manager.name = "NetworkManager"
+		add_child(_network_manager)
+
+	if _online_bridge == null:
+		_online_bridge = OnlineMatchBridge.new()
+		_online_bridge.name = "OnlineMatchBridge"
+		add_child(_online_bridge)
+		_online_bridge.bind_network_manager(_network_manager)
+
+	var port: int = int(config.get("port", NetworkManager.DEFAULT_WS_PORT))
+	var room_code: String = str(config.get("room_code", ""))
+	_locale = str(config.get("locale", "en"))
+	_auto_start_players = int(config.get("auto_start_players", 0))
+	_post_match_reset_timer = -1.0
+
+	_bind_server_signals()
+
+	var err: Error = _network_manager.host_websocket_game(
+		port,
+		"DedicatedServer",
+		_locale,
+		room_code,
+		true
+	)
+	if err != OK:
+		printerr("[DedicatedServer] Failed to start WebSocket server on port %d (err=%d)" % [port, err])
+		return err
+
+	print("[DedicatedServer] Listening on ws://0.0.0.0:%d | Room Code: %s | Locale: %s" % [
+		port,
+		_network_manager.get_room_code(),
+		_locale,
+	])
+	return OK
+
+
+func _process(delta: float) -> void:
+	if _online_bridge != null and _online_bridge.is_match_active():
+		_online_bridge.process_host_tick(delta)
+
+	if _post_match_reset_timer > 0.0:
+		_post_match_reset_timer -= maxf(0.0, delta)
+		if _post_match_reset_timer <= 0.0:
+			_post_match_reset_timer = -1.0
+			if _online_bridge != null:
+				_online_bridge.stop_match()
+			if _network_manager != null:
+				_network_manager.lobby_state_changed.emit(_network_manager.get_lobby_snapshot())
+			print("[DedicatedServer] Match reset complete; room %s ready for next match." % _network_manager.get_room_code())
+
+
+func _bind_server_signals() -> void:
+	if _network_manager != null:
+		if not _network_manager.lobby_state_changed.is_connected(_on_lobby_state_changed):
+			_network_manager.lobby_state_changed.connect(_on_lobby_state_changed)
+		if not _network_manager.match_start_requested_by_client.is_connected(_on_match_start_requested_by_client):
+			_network_manager.match_start_requested_by_client.connect(_on_match_start_requested_by_client)
+	if _online_bridge != null:
+		if not _online_bridge.online_match_ended.is_connected(_on_online_match_ended):
+			_online_bridge.online_match_ended.connect(_on_online_match_ended)
+
+
+func _on_lobby_state_changed(_snapshot: Dictionary) -> void:
+	if _auto_start_players <= 0 or _network_manager == null or _online_bridge == null:
+		return
+	if _online_bridge.is_match_active():
+		return
+	if _network_manager.get_human_player_count() >= _auto_start_players:
+		_start_match()
+
+
+func _on_match_start_requested_by_client(peer_id: int) -> void:
+	print("[DedicatedServer] Match start requested by room owner peer %d." % peer_id)
+	_start_match()
+
+
+func _start_match() -> void:
+	if _network_manager == null or _online_bridge == null:
+		return
+	if _online_bridge.is_match_active():
+		return
+	var roster: Dictionary = _network_manager.build_final_match_roster()
+	var err: Error = _online_bridge.host_start_match(roster, _locale, QuestionBank.DEFAULT_QUESTIONS_PATH)
+	if err == OK:
+		print("[DedicatedServer] Match started with %d human player(s)." % _network_manager.get_human_player_count())
+	else:
+		printerr("[DedicatedServer] Failed to start match (err=%d)" % err)
+
+
+func _on_online_match_ended(winner_team: int, reason: String, final_turn: int) -> void:
+	print("[DedicatedServer] Match ended (winner=%d, reason=%s, turn=%d). Resetting room in %.1fs." % [
+		winner_team,
+		reason,
+		final_turn,
+		POST_MATCH_RESET_SECONDS,
+	])
+	_post_match_reset_timer = POST_MATCH_RESET_SECONDS

@@ -125,3 +125,19 @@ UI_BTN_SOUND_OFF,Ses: Kapalı,Sound: Off,Звук: Выкл
 QUIZ_MATE_TAP_HINT,"Tahtada önce taşa, sonra hedef kareye dokunun.","Tap a piece, then tap the target square.","Нажмите на фигуру, затем на целевую клетку."
 QUIZ_MATE_SIDE_WHITE,Beyaz oynar,White to move,Ход белых
 QUIZ_MATE_SIDE_BLACK,Siyah oynar,Black to move,Ход чёрных
+LOBBY_TRANSPORT_MODE_LABEL,Bağlantı Modu,Connection Mode,Режим подключения
+LOBBY_MODE_ENET,Yerel Ağ (ENet),Local Network (ENet),Локальная сеть (ENet)
+LOBBY_MODE_WEBSOCKET,İnternet (WebSocket),Internet (WebSocket),Интернет (WebSocket)
+LOBBY_WS_URL_LABEL,Sunucu URL (ws:// veya wss://),Server URL (ws:// or wss://),URL сервера (ws:// или wss://)
+LOBBY_WS_URL_PLACEHOLDER,ws://127.0.0.1:8765,ws://127.0.0.1:8765,ws://127.0.0.1:8765
+LOBBY_ROOM_CODE_LABEL,Oda Kodu (4 Karakter),Room Code (4 Chars),Код комнаты (4 симв.)
+LOBBY_ROOM_CODE_PLACEHOLDER,"Örn. ABCD (Host boş bırakabilir)","e.g. ABCD (Host may leave blank)","Напр. ABCD (хост может оставить пустым)"
+LOBBY_ROOM_CODE_DISPLAY,Oda Kodu: %s,Room Code: %s,Код комнаты: %s
+LOBBY_BTN_COPY_CODE,Kopyala,Copy,Копировать
+LOBBY_STATUS_CODE_COPIED,Oda kodu kopyalandı: %s,Room code copied: %s,Код комнаты скопирован: %s
+LOBBY_STATUS_WS_HOSTING,WebSocket oda kuruldu (%s • Kod: %s). Oyuncular bekleniyor...,WebSocket room hosted (%s • Code: %s). Waiting for players...,WebSocket-комната создана (%s • Код: %s). Ожидание игроков...
+LOBBY_STATUS_WS_CONNECTING,WebSocket bağlanılıyor (%s • Kod: %s)...,Connecting via WebSocket (%s • Code: %s)...,Подключение по WebSocket (%s • Код: %s)...
+LOBBY_STATUS_WS_CONNECTED,WebSocket odaya bağlanıldı (%s • Kod: %s).,Connected to WebSocket room (%s • Code: %s).,Подключено к WebSocket-комнате (%s • Код: %s).
+ERR_INVALID_WS_URL,Geçersiz WebSocket URL (ws:// veya wss:// kullanın).,Invalid WebSocket URL (use ws:// or wss://).,Неверный WebSocket URL (используйте ws:// или wss://).
+ERR_INVALID_ROOM_CODE,"Geçersiz oda kodu (4 karakter: A-Z, 2-9).","Invalid room code (4 chars: A-Z, 2-9).","Неверный код комнаты (4 симв.: A-Z, 2-9)."
+ERR_ROOM_CODE_MISMATCH,Oda kodu eşleşmedi; bağlantı reddedildi.,Room code mismatch; connection rejected.,Код комнаты не совпадает; вход отклонён.

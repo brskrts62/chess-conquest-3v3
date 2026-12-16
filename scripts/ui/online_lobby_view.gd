@@ -20,6 +20,7 @@ const ROLE_DEFS: Array[Dictionary] = [
 
 var _network_manager: NetworkManager = null
 var _is_connected_view: bool = false
+var _selected_transport_mode: int = NetworkManager.TransportMode.ENET
 var _status_key: String = "LOBBY_STATUS_IDLE"
 var _status_args: Array = []
 
@@ -29,17 +30,29 @@ var _status_label: Label
 
 # Connection Section
 var _connect_card: PanelContainer
+var _transport_label: Label
+var _enet_mode_button: Button
+var _ws_mode_button: Button
 var _name_label: Label
 var _name_input: LineEdit
+var _enet_net_row: HBoxContainer
 var _ip_label: Label
 var _ip_input: LineEdit
 var _port_label: Label
 var _port_input: LineEdit
+var _ws_fields_vbox: VBoxContainer
+var _ws_url_label: Label
+var _ws_url_input: LineEdit
+var _room_code_label: Label
+var _room_code_input: LineEdit
 var _host_button: Button
 var _join_button: Button
 
 # Room Section
 var _room_vbox: VBoxContainer
+var _room_code_bar: HBoxContainer
+var _room_code_display_label: Label
+var _copy_room_code_button: Button
 var _room_info_label: Label
 var _leave_button: Button
 var _alpha_header_label: Label
@@ -94,10 +107,18 @@ func refresh_texts() -> void:
 
 	_back_button.text = tr("UI_BTN_BACK")
 	_title_label.text = tr("LOBBY_TITLE")
+	_transport_label.text = tr("LOBBY_TRANSPORT_MODE_LABEL")
+	_enet_mode_button.text = tr("LOBBY_MODE_ENET")
+	_ws_mode_button.text = tr("LOBBY_MODE_WEBSOCKET")
 	_name_label.text = tr("LOBBY_PLAYER_NAME")
 	_name_input.placeholder_text = tr("LOBBY_PLAYER_DEFAULT")
 	_ip_label.text = tr("LOBBY_IP_LABEL")
 	_port_label.text = tr("LOBBY_PORT_LABEL")
+	_ws_url_label.text = tr("LOBBY_WS_URL_LABEL")
+	_ws_url_input.placeholder_text = tr("LOBBY_WS_URL_PLACEHOLDER")
+	_room_code_label.text = tr("LOBBY_ROOM_CODE_LABEL")
+	_room_code_input.placeholder_text = tr("LOBBY_ROOM_CODE_PLACEHOLDER")
+	_copy_room_code_button.text = tr("LOBBY_BTN_COPY_CODE")
 	_host_button.text = tr("LOBBY_BTN_HOST")
 	_join_button.text = tr("LOBBY_BTN_JOIN")
 
@@ -178,8 +199,32 @@ func _build_ui() -> void:
 	root_vbox.add_child(_connect_card)
 
 	var c_vbox := VBoxContainer.new()
-	c_vbox.add_theme_constant_override("separation", 16)
+	c_vbox.add_theme_constant_override("separation", 14)
 	_connect_card.add_child(c_vbox)
+
+	_transport_label = Label.new()
+	_transport_label.add_theme_font_size_override("font_size", 24)
+	c_vbox.add_child(_transport_label)
+
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 12)
+	c_vbox.add_child(mode_row)
+
+	_enet_mode_button = Button.new()
+	_enet_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_enet_mode_button.custom_minimum_size = Vector2(0, 64)
+	_enet_mode_button.add_theme_font_size_override("font_size", 22)
+	_enet_mode_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_enet_mode_button.pressed.connect(func() -> void: _set_transport_mode(NetworkManager.TransportMode.ENET))
+	mode_row.add_child(_enet_mode_button)
+
+	_ws_mode_button = Button.new()
+	_ws_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ws_mode_button.custom_minimum_size = Vector2(0, 64)
+	_ws_mode_button.add_theme_font_size_override("font_size", 22)
+	_ws_mode_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ws_mode_button.pressed.connect(func() -> void: _set_transport_mode(NetworkManager.TransportMode.WEBSOCKET))
+	mode_row.add_child(_ws_mode_button)
 
 	_name_label = Label.new()
 	_name_label.add_theme_font_size_override("font_size", 24)
@@ -187,19 +232,19 @@ func _build_ui() -> void:
 
 	_name_input = LineEdit.new()
 	_name_input.text = "Player"
-	_name_input.custom_minimum_size = Vector2(0, 68)
-	_name_input.add_theme_font_size_override("font_size", 28)
+	_name_input.custom_minimum_size = Vector2(0, 64)
+	_name_input.add_theme_font_size_override("font_size", 26)
 	c_vbox.add_child(_name_input)
 
-	var net_row := HBoxContainer.new()
-	net_row.add_theme_constant_override("separation", 14)
-	c_vbox.add_child(net_row)
+	_enet_net_row = HBoxContainer.new()
+	_enet_net_row.add_theme_constant_override("separation", 14)
+	c_vbox.add_child(_enet_net_row)
 
 	var ip_vbox := VBoxContainer.new()
 	ip_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ip_vbox.size_flags_stretch_ratio = 2.0
 	ip_vbox.add_theme_constant_override("separation", 6)
-	net_row.add_child(ip_vbox)
+	_enet_net_row.add_child(ip_vbox)
 
 	_ip_label = Label.new()
 	_ip_label.add_theme_font_size_override("font_size", 24)
@@ -207,15 +252,15 @@ func _build_ui() -> void:
 
 	_ip_input = LineEdit.new()
 	_ip_input.text = NetworkManager.DEFAULT_HOST
-	_ip_input.custom_minimum_size = Vector2(0, 68)
-	_ip_input.add_theme_font_size_override("font_size", 28)
+	_ip_input.custom_minimum_size = Vector2(0, 64)
+	_ip_input.add_theme_font_size_override("font_size", 26)
 	ip_vbox.add_child(_ip_input)
 
 	var port_vbox := VBoxContainer.new()
 	port_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	port_vbox.size_flags_stretch_ratio = 1.0
 	port_vbox.add_theme_constant_override("separation", 6)
-	net_row.add_child(port_vbox)
+	_enet_net_row.add_child(port_vbox)
 
 	_port_label = Label.new()
 	_port_label.add_theme_font_size_override("font_size", 24)
@@ -223,9 +268,35 @@ func _build_ui() -> void:
 
 	_port_input = LineEdit.new()
 	_port_input.text = str(NetworkManager.DEFAULT_PORT)
-	_port_input.custom_minimum_size = Vector2(0, 68)
-	_port_input.add_theme_font_size_override("font_size", 28)
+	_port_input.custom_minimum_size = Vector2(0, 64)
+	_port_input.add_theme_font_size_override("font_size", 26)
 	port_vbox.add_child(_port_input)
+
+	_ws_fields_vbox = VBoxContainer.new()
+	_ws_fields_vbox.add_theme_constant_override("separation", 10)
+	_ws_fields_vbox.visible = false
+	c_vbox.add_child(_ws_fields_vbox)
+
+	_ws_url_label = Label.new()
+	_ws_url_label.add_theme_font_size_override("font_size", 24)
+	_ws_fields_vbox.add_child(_ws_url_label)
+
+	_ws_url_input = LineEdit.new()
+	_ws_url_input.text = NetworkManager.DEFAULT_WS_URL
+	_ws_url_input.custom_minimum_size = Vector2(0, 64)
+	_ws_url_input.add_theme_font_size_override("font_size", 26)
+	_ws_fields_vbox.add_child(_ws_url_input)
+
+	_room_code_label = Label.new()
+	_room_code_label.add_theme_font_size_override("font_size", 24)
+	_ws_fields_vbox.add_child(_room_code_label)
+
+	_room_code_input = LineEdit.new()
+	_room_code_input.max_length = NetworkManager.ROOM_CODE_LENGTH
+	_room_code_input.custom_minimum_size = Vector2(0, 64)
+	_room_code_input.add_theme_font_size_override("font_size", 28)
+	_room_code_input.text_changed.connect(_on_room_code_text_changed)
+	_ws_fields_vbox.add_child(_room_code_input)
 
 	_host_button = Button.new()
 	_host_button.custom_minimum_size = Vector2(0, 84)
@@ -264,6 +335,24 @@ func _build_ui() -> void:
 	_leave_button.add_theme_font_size_override("font_size", 22)
 	_leave_button.pressed.connect(_on_leave_pressed)
 	room_top.add_child(_leave_button)
+
+	_room_code_bar = HBoxContainer.new()
+	_room_code_bar.add_theme_constant_override("separation", 12)
+	_room_code_bar.visible = false
+	_room_vbox.add_child(_room_code_bar)
+
+	_room_code_display_label = Label.new()
+	_room_code_display_label.add_theme_font_size_override("font_size", 28)
+	_room_code_display_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25, 1.0))
+	_room_code_display_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_code_bar.add_child(_room_code_display_label)
+
+	_copy_room_code_button = Button.new()
+	_copy_room_code_button.custom_minimum_size = Vector2(170, 56)
+	_copy_room_code_button.add_theme_font_size_override("font_size", 22)
+	_apply_button_style(_copy_room_code_button, Color(0.20, 0.34, 0.58, 1.0), Color(0.45, 0.72, 1.0, 1.0))
+	_copy_room_code_button.pressed.connect(_on_copy_room_code_pressed)
+	_room_code_bar.add_child(_copy_room_code_button)
 
 	# Alpha & Bravo Team Panels
 	var teams_scroll := ScrollContainer.new()
@@ -361,14 +450,52 @@ func _build_team_card(parent: VBoxContainer, team: int, accent: Color) -> Label:
 	return header
 
 
+func _set_transport_mode(mode: int) -> void:
+	_selected_transport_mode = mode
+	_update_view_mode()
+
+
+func _on_room_code_text_changed(new_text: String) -> void:
+	var upper: String = NetworkManager.normalize_room_code(new_text)
+	if upper != new_text and _room_code_input != null:
+		var caret: int = _room_code_input.caret_column
+		_room_code_input.text = upper
+		_room_code_input.caret_column = mini(caret, upper.length())
+
+
+func _on_copy_room_code_pressed() -> void:
+	if _network_manager == null:
+		return
+	var code: String = _network_manager.get_room_code()
+	if code.is_empty():
+		return
+	DisplayServer.clipboard_set(code)
+	_set_status("LOBBY_STATUS_CODE_COPIED", [code])
+
+
 func _on_host_pressed() -> void:
 	if _network_manager == null:
 		return
+	var p_name: String = _name_input.text.strip_edges()
+	if _selected_transport_mode == NetworkManager.TransportMode.WEBSOCKET:
+		var ws_port: int = NetworkManager.extract_port_from_ws_url(_ws_url_input.text, NetworkManager.DEFAULT_WS_PORT)
+		var desired_code: String = _room_code_input.text.strip_edges()
+		var ws_err: Error = _network_manager.host_websocket_game(
+			ws_port,
+			p_name,
+			_get_active_locale(),
+			desired_code
+		)
+		if ws_err == OK:
+			_is_connected_view = true
+			_set_status("LOBBY_STATUS_WS_HOSTING", [_network_manager.get_ws_url(), _network_manager.get_room_code()])
+			_update_view_mode()
+		return
+
 	var port: int = _parse_port(_port_input.text)
 	if port <= 0:
 		_set_status("ERR_INVALID_PORT", [])
 		return
-	var p_name: String = _name_input.text.strip_edges()
 	var err: Error = _network_manager.host_game(port, p_name, _get_active_locale())
 	if err == OK:
 		_is_connected_view = true
@@ -379,6 +506,16 @@ func _on_host_pressed() -> void:
 func _on_join_pressed() -> void:
 	if _network_manager == null:
 		return
+	var p_name: String = _name_input.text.strip_edges()
+	if _selected_transport_mode == NetworkManager.TransportMode.WEBSOCKET:
+		var raw_url: String = _ws_url_input.text.strip_edges()
+		if raw_url.is_empty():
+			raw_url = NetworkManager.DEFAULT_WS_URL
+		var code: String = NetworkManager.normalize_room_code(_room_code_input.text)
+		_set_status("LOBBY_STATUS_WS_CONNECTING", [NetworkManager.normalize_ws_url(raw_url), code])
+		_network_manager.join_websocket_game(raw_url, code, p_name, _get_active_locale())
+		return
+
 	var port: int = _parse_port(_port_input.text)
 	if port <= 0:
 		_set_status("ERR_INVALID_PORT", [])
@@ -386,7 +523,6 @@ func _on_join_pressed() -> void:
 	var ip: String = _ip_input.text.strip_edges()
 	if ip.is_empty():
 		ip = NetworkManager.DEFAULT_HOST
-	var p_name: String = _name_input.text.strip_edges()
 	_set_status("LOBBY_STATUS_CONNECTING", [ip, port])
 	_network_manager.join_game(ip, port, p_name, _get_active_locale())
 
@@ -419,10 +555,16 @@ func _on_role_selected(role_id: int) -> void:
 
 func _on_connection_succeeded(is_host_flag: bool) -> void:
 	_is_connected_view = true
-	if is_host_flag:
-		_set_status("LOBBY_STATUS_HOSTING", [_network_manager.get_host_address(), _network_manager.get_host_port()])
+	if _network_manager != null and _network_manager.get_transport_mode() == NetworkManager.TransportMode.WEBSOCKET:
+		if is_host_flag:
+			_set_status("LOBBY_STATUS_WS_HOSTING", [_network_manager.get_ws_url(), _network_manager.get_room_code()])
+		else:
+			_set_status("LOBBY_STATUS_WS_CONNECTED", [_network_manager.get_ws_url(), _network_manager.get_room_code()])
 	else:
-		_set_status("LOBBY_STATUS_CONNECTED", [_network_manager.get_host_address(), _network_manager.get_host_port()])
+		if is_host_flag:
+			_set_status("LOBBY_STATUS_HOSTING", [_network_manager.get_host_address(), _network_manager.get_host_port()])
+		else:
+			_set_status("LOBBY_STATUS_CONNECTED", [_network_manager.get_host_address(), _network_manager.get_host_port()])
 	_update_view_mode()
 	refresh_texts()
 
@@ -454,6 +596,13 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 
 	if _room_info_label != null:
 		_room_info_label.text = tr("LOBBY_ROOM_INFO") % players.size()
+
+	var code: String = str(snapshot.get("room_code", ""))
+	if _room_code_bar != null:
+		_room_code_bar.visible = not code.is_empty()
+		if _room_code_display_label != null and not code.is_empty():
+			_room_code_display_label.text = tr("LOBBY_ROOM_CODE_DISPLAY") % code
+	_update_view_mode()
 
 	for seat_id: String in NetworkManager.SEAT_IDS:
 		var lbl: Label = _seat_labels.get(seat_id, null)
@@ -490,10 +639,23 @@ func _update_view_mode() -> void:
 	_connect_card.visible = not _is_connected_view
 	_room_vbox.visible = _is_connected_view
 
-	var host_flag: bool = _network_manager != null and _network_manager.is_host()
-	_start_match_button.visible = host_flag
-	_start_match_button.disabled = not host_flag
-	_waiting_host_label.visible = _is_connected_view and not host_flag
+	var is_ws: bool = (_selected_transport_mode == NetworkManager.TransportMode.WEBSOCKET)
+	if _enet_net_row != null:
+		_enet_net_row.visible = not is_ws
+	if _ws_fields_vbox != null:
+		_ws_fields_vbox.visible = is_ws
+	if _enet_mode_button != null and _ws_mode_button != null:
+		if is_ws:
+			_apply_button_style(_enet_mode_button, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+			_apply_button_style(_ws_mode_button, Color(0.18, 0.42, 0.78, 1.0), Color(1.0, 0.84, 0.25, 1.0))
+		else:
+			_apply_button_style(_enet_mode_button, Color(0.18, 0.42, 0.78, 1.0), Color(1.0, 0.84, 0.25, 1.0))
+			_apply_button_style(_ws_mode_button, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+
+	var can_start: bool = _network_manager != null and _network_manager.can_local_start_match()
+	_start_match_button.visible = can_start
+	_start_match_button.disabled = not can_start
+	_waiting_host_label.visible = _is_connected_view and not can_start
 
 
 func _set_status(key: String, args: Array) -> void:
