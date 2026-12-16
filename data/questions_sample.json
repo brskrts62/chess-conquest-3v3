@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "questions": [
+    {
+      "id": "mc_01",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "chess_history",
+      "prompt": {
+        "tr": "Satrançta 'Rok' hamlesi hangi iki taş arasında yapılır?",
+        "en": "Which two pieces participate in 'Castling' in chess?",
+        "ru": "Какие две фигуры участвуют в 'Рокировке' в шахматах?"
+      },
+      "options": {
+        "tr": ["Şah ve Vezir", "Şah ve Kale", "Kale ve Fil", "At ve Kale"],
+        "en": ["King and Queen", "King and Rook", "Rook and Bishop", "Knight and Rook"],
+        "ru": ["Король и Ферзь", "Король и Ладья", "Ладья и Слон", "Конь и Ладья"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_02",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Dünyanın yüzölçümü bakımından en büyük ülkesi hangisidir?",
+        "en": "Which country is the largest in the world by land area?",
+        "ru": "Какая страна является самой большой в мире по площади?"
+      },
+      "options": {
+        "tr": ["Kanada", "Çin", "Rusya", "ABD"],
+        "en": ["Canada", "China", "Russia", "USA"],
+        "ru": ["Канада", "Китай", "Россия", "США"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_03",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Suyun deniz seviyesindeki kaynama sıcaklığı kaç °C'dir?",
+        "en": "What is the boiling point of water at sea level in °C?",
+        "ru": "Какова температура кипения воды на уровне моря в °C?"
+      },
+      "options": {
+        "tr": ["90 °C", "95 °C", "100 °C", "110 °C"],
+        "en": ["90 °C", "95 °C", "100 °C", "110 °C"],
+        "ru": ["90 °C", "95 °C", "100 °C", "110 °C"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_04",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "chess_rules",
+      "prompt": {
+        "tr": "Standart bir satranç tahtasında toplam kaç kare vardır?",
+        "en": "How many squares are on a standard chessboard?",
+        "ru": "Сколько клеток на стандартной шахматной доске?"
+      },
+      "options": {
+        "tr": ["64", "72", "80", "100"],
+        "en": ["64", "72", "80", "100"],
+        "ru": ["64", "72", "80", "100"]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "mc_05",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "visual_flag",
+      "prompt": {
+        "tr": "Görsel ipucu: Kırmızı zemin üzerinde beyaz hilal ve beş köşeli yıldız hangi ülkenin bayrağıdır?",
+        "en": "Visual clue: A white crescent and five-pointed star on a red field belongs to which country's flag?",
+        "ru": "Визуальная подсказка: Белый полумесяц и пятиконечная звезда на красном фоне — флаг какой страны?"
+      },
+      "options": {
+        "tr": ["Türkiye", "Polonya", "Avusturya", "İsviçre"],
+        "en": ["Turkey", "Poland", "Austria", "Switzerland"],
+        "ru": ["Турция", "Польша", "Австрия", "Швейцария"]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "mc_06",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "final",
+      "category": "chess_history",
+      "prompt": {
+        "tr": "FİNAL: 1997'de IBM Deep Blue bilgisayarına yenilen dünya satranç şampiyonu kimdir?",
+        "en": "FINAL: Which world chess champion was defeated by IBM Deep Blue in 1997?",
+        "ru": "ФИНАЛ: Какой чемпион мира по шахматам проиграл компьютеру IBM Deep Blue в 1997 году?"
+      },
+      "options": {
+        "tr": ["Anatoli Karpov", "Bobby Fischer", "Garri Kasparov", "Vladimir Kramnik"],
+        "en": ["Anatoly Karpov", "Bobby Fischer", "Garry Kasparov", "Vladimir Kramnik"],
+        "ru": ["Анатолий Карпов", "Бобби Фишер", "Гарри Каспаров", "Владимир Крамник"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "num_01",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Işığın boşluktaki hızı saniyede yaklaşık kaç bin kilometredir?",
+        "en": "Approximately how many thousand kilometers per second is the speed of light in a vacuum?",
+        "ru": "Примерно сколько тысяч километров в секунду составляет скорость света в вакууме?"
+      },
+      "correct_value": 300.0,
+      "tolerance": 25.0,
+      "unit": {
+        "tr": "bin km/s",
+        "en": "thousand km/s",
+        "ru": "тыс. км/с"
+      }
+    },
+    {
+      "id": "num_02",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Everest Dağı'nın yüksekliği deniz seviyesinden yaklaşık kaç metredir?",
+        "en": "Approximately how many meters above sea level is Mount Everest?",
+        "ru": "Какова примерная высота горы Эверест над уровнем моря в метрах?"
+      },
+      "correct_value": 8848.0,
+      "tolerance": 200.0,
+      "unit": {
+        "tr": "metre",
+        "en": "meters",
+        "ru": "метров"
+      }
+    },
+    {
+      "id": "num_03",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "İlk modern Olimpiyat Oyunları Atina'da hangi yılda düzenlenmiştir?",
+        "en": "In what year were the first modern Olympic Games held in Athens?",
+        "ru": "В каком году в Афинах прошли первые современные Олимпийские игры?"
+      },
+      "correct_value": 1896.0,
+      "tolerance": 10.0,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "num_04",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "final",
+      "category": "chess_math",
+      "prompt": {
+        "tr": "FİNAL: Bir satranç tahtasının ilk karesine 1, sonraki her karesine bir önceki karenin 2 katı buğday konursa 10. karede kaç tane buğday olur?",
+        "en": "FINAL: If 1 grain is placed on the 1st square and doubled on each subsequent square, how many grains are on the 10th square?",
+        "ru": "ФИНАЛ: Если на 1-ю клетку положить 1 зерно и удваивать на каждой следующей, сколько зёрен будет на 10-й клетке?"
+      },
+      "correct_value": 512.0,
+      "tolerance": 20.0,
+      "unit": {
+        "tr": "tane",
+        "en": "grains",
+        "ru": "зёрен"
+      }
+    },
+    {
+      "id": "mate_01",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess_puzzle",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Vezir ile mat hamlesini UCI formatında girin.",
+        "en": "Mate in 1 (White to move): Enter the mating move with the Queen in UCI format.",
+        "ru": "Мат в 1 ход (Ход белых): Введите матовый ход ферзём в формате UCI."
+      },
+      "fen": "6k1/5ppp/8/8/8/8/5QPP/6K1 w - - 0 1",
+      "solution_uci": "f2f7"
+    },
+    {
+      "id": "mate_02",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess_puzzle",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Arka sıra matını bulun.",
+        "en": "Mate in 1 (White to move): Find the back-rank checkmate.",
+        "ru": "Мат в 1 ход (Ход белых): Найдите мат по последней горизонтали."
+      },
+      "fen": "6k1/5ppp/8/8/8/8/8/3R2K1 w - - 0 1",
+      "solution_uci": "d1d8"
+    },
+    {
+      "id": "mate_03",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess_puzzle",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Çoban matı karesine saldırın.",
+        "en": "Mate in 1 (White to move): Strike the Scholar's mate square.",
+        "ru": "Мат в 1 ход (Ход белых): Нанесите удар по полю детского мата."
+      },
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+      "solution_uci": "h5f7"
+    },
+    {
+      "id": "mate_04",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess_puzzle",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Boğmaca matı hamlesini yapın.",
+        "en": "Mate in 1 (White to move): Deliver the smothered checkmate.",
+        "ru": "Мат в 1 ход (Ход белых): Поставьте спёртый мат."
+      },
+      "fen": "6rk/6pp/7N/8/8/8/8/6K1 w - - 0 1",
+      "solution_uci": "h6f7"
+    }
+  ]
+}

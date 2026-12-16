@@ -55,7 +55,7 @@ const ALPHA_KING_START: Vector2i = Vector2i(4, 0)
 const BRAVO_KING_START: Vector2i = Vector2i(4, 9)
 
 const POWER_STAR_COORDS: Array[Vector2i] = [
-	Vector2i(2, 5),
+	Vector2i(2, 4),
 	Vector2i(4, 5),
 	Vector2i(6, 5),
 ]
