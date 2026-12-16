@@ -1,0 +1,568 @@
+class_name OnlineLobbyView
+extends Control
+## Pure GDScript Online 3v3 Lobby screen for Chess Conquest 3v3 (1080x1920 portrait).
+## Provides Host / Join (default 127.0.0.1:7777), Alpha vs Bravo 3-seat roster,
+## team switching, 5-piece role selection, and Host-only Start Match button.
+
+signal back_requested
+signal start_online_match_requested
+
+const GameTypes = preload("res://scripts/core/game_types.gd")
+const NetworkManager = preload("res://scripts/network/network_manager.gd")
+
+const ROLE_DEFS: Array[Dictionary] = [
+	{"role": GameTypes.PieceRole.KNIGHT, "code": "N", "name_key": "PIECE_KNIGHT_NAME"},
+	{"role": GameTypes.PieceRole.ROOK, "code": "R", "name_key": "PIECE_ROOK_NAME"},
+	{"role": GameTypes.PieceRole.BISHOP, "code": "B", "name_key": "PIECE_BISHOP_NAME"},
+	{"role": GameTypes.PieceRole.QUEEN, "code": "Q", "name_key": "PIECE_QUEEN_NAME"},
+	{"role": GameTypes.PieceRole.PAWN, "code": "P", "name_key": "PIECE_PAWN_NAME"},
+]
+
+var _network_manager: NetworkManager = null
+var _is_connected_view: bool = false
+var _status_key: String = "LOBBY_STATUS_IDLE"
+var _status_args: Array = []
+
+var _back_button: Button
+var _title_label: Label
+var _status_label: Label
+
+# Connection Section
+var _connect_card: PanelContainer
+var _name_label: Label
+var _name_input: LineEdit
+var _ip_label: Label
+var _ip_input: LineEdit
+var _port_label: Label
+var _port_input: LineEdit
+var _host_button: Button
+var _join_button: Button
+
+# Room Section
+var _room_vbox: VBoxContainer
+var _room_info_label: Label
+var _leave_button: Button
+var _alpha_header_label: Label
+var _bravo_header_label: Label
+var _seat_labels: Dictionary = {}
+var _switch_team_button: Button
+var _role_pick_label: Label
+var _role_buttons: Dictionary = {}
+var _start_match_button: Button
+var _waiting_host_label: Label
+
+
+func _ready() -> void:
+	_apply_full_rect(self)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build_ui()
+
+	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
+	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
+		if not locale_mgr.is_connected("locale_changed", Callable(self, "_on_locale_changed")):
+			locale_mgr.connect("locale_changed", Callable(self, "_on_locale_changed"))
+
+	refresh_texts()
+	_update_view_mode()
+
+
+func bind_network_manager(net_mgr: NetworkManager) -> void:
+	_network_manager = net_mgr
+	if _network_manager == null:
+		return
+	if not _network_manager.lobby_state_changed.is_connected(_on_lobby_state_changed):
+		_network_manager.lobby_state_changed.connect(_on_lobby_state_changed)
+	if not _network_manager.connection_succeeded.is_connected(_on_connection_succeeded):
+		_network_manager.connection_succeeded.connect(_on_connection_succeeded)
+	if not _network_manager.connection_failed.is_connected(_on_connection_failed):
+		_network_manager.connection_failed.connect(_on_connection_failed)
+	if not _network_manager.connection_lost.is_connected(_on_connection_lost):
+		_network_manager.connection_lost.connect(_on_connection_lost)
+
+
+func reset_to_idle() -> void:
+	_is_connected_view = false
+	_status_key = "LOBBY_STATUS_IDLE"
+	_status_args = []
+	_update_view_mode()
+	refresh_texts()
+
+
+func refresh_texts() -> void:
+	if _title_label == null:
+		return
+
+	_back_button.text = tr("UI_BTN_BACK")
+	_title_label.text = tr("LOBBY_TITLE")
+	_name_label.text = tr("LOBBY_PLAYER_NAME")
+	_name_input.placeholder_text = tr("LOBBY_PLAYER_DEFAULT")
+	_ip_label.text = tr("LOBBY_IP_LABEL")
+	_port_label.text = tr("LOBBY_PORT_LABEL")
+	_host_button.text = tr("LOBBY_BTN_HOST")
+	_join_button.text = tr("LOBBY_BTN_JOIN")
+
+	_leave_button.text = tr("LOBBY_BTN_LEAVE")
+	_alpha_header_label.text = tr("TEAM_ALPHA")
+	_bravo_header_label.text = tr("TEAM_BRAVO")
+	_switch_team_button.text = tr("LOBBY_BTN_SWITCH_TEAM")
+	_role_pick_label.text = tr("LOBBY_ROLE_PICK_LABEL")
+	_start_match_button.text = tr("LOBBY_BTN_START_MATCH")
+	_waiting_host_label.text = tr("LOBBY_WAITING_FOR_HOST")
+
+	for def: Dictionary in ROLE_DEFS:
+		var role_id: int = int(def["role"])
+		var btn: Button = _role_buttons.get(role_id, null)
+		if btn != null:
+			btn.text = "%s\n%s" % [str(def["code"]), tr(str(def["name_key"]))]
+
+	_refresh_status_label()
+	if _network_manager != null:
+		_render_lobby_snapshot(_network_manager.get_lobby_snapshot())
+
+
+func _build_ui() -> void:
+	var bg := ColorRect.new()
+	bg.color = Color(0.07, 0.08, 0.11, 1.0)
+	add_child(bg)
+	_apply_full_rect(bg)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_bottom", 28)
+	add_child(margin)
+	_apply_full_rect(margin)
+
+	var root_vbox := VBoxContainer.new()
+	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_vbox.add_theme_constant_override("separation", 16)
+	margin.add_child(root_vbox)
+
+	# Header Row
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 14)
+	root_vbox.add_child(header_row)
+
+	_back_button = Button.new()
+	_back_button.custom_minimum_size = Vector2(140, 70)
+	_back_button.add_theme_font_size_override("font_size", 26)
+	_back_button.pressed.connect(_on_back_pressed)
+	header_row.add_child(_back_button)
+
+	_title_label = Label.new()
+	_title_label.add_theme_font_size_override("font_size", 38)
+	_title_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25, 1.0))
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	header_row.add_child(_title_label)
+
+	# Status Banner
+	_status_label = Label.new()
+	_status_label.add_theme_font_size_override("font_size", 24)
+	_status_label.add_theme_color_override("font_color", Color(0.78, 0.88, 1.0, 1.0))
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root_vbox.add_child(_status_label)
+
+	# Connection Card (Visible when disconnected)
+	_connect_card = PanelContainer.new()
+	_connect_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var c_style := StyleBoxFlat.new()
+	c_style.bg_color = Color(0.11, 0.13, 0.18, 0.98)
+	c_style.border_color = Color(0.26, 0.34, 0.48, 1.0)
+	c_style.set_border_width_all(2)
+	c_style.set_corner_radius_all(18)
+	c_style.set_content_margin_all(28)
+	_connect_card.add_theme_stylebox_override("panel", c_style)
+	root_vbox.add_child(_connect_card)
+
+	var c_vbox := VBoxContainer.new()
+	c_vbox.add_theme_constant_override("separation", 16)
+	_connect_card.add_child(c_vbox)
+
+	_name_label = Label.new()
+	_name_label.add_theme_font_size_override("font_size", 24)
+	c_vbox.add_child(_name_label)
+
+	_name_input = LineEdit.new()
+	_name_input.text = "Player"
+	_name_input.custom_minimum_size = Vector2(0, 68)
+	_name_input.add_theme_font_size_override("font_size", 28)
+	c_vbox.add_child(_name_input)
+
+	var net_row := HBoxContainer.new()
+	net_row.add_theme_constant_override("separation", 14)
+	c_vbox.add_child(net_row)
+
+	var ip_vbox := VBoxContainer.new()
+	ip_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ip_vbox.size_flags_stretch_ratio = 2.0
+	ip_vbox.add_theme_constant_override("separation", 6)
+	net_row.add_child(ip_vbox)
+
+	_ip_label = Label.new()
+	_ip_label.add_theme_font_size_override("font_size", 24)
+	ip_vbox.add_child(_ip_label)
+
+	_ip_input = LineEdit.new()
+	_ip_input.text = NetworkManager.DEFAULT_HOST
+	_ip_input.custom_minimum_size = Vector2(0, 68)
+	_ip_input.add_theme_font_size_override("font_size", 28)
+	ip_vbox.add_child(_ip_input)
+
+	var port_vbox := VBoxContainer.new()
+	port_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	port_vbox.size_flags_stretch_ratio = 1.0
+	port_vbox.add_theme_constant_override("separation", 6)
+	net_row.add_child(port_vbox)
+
+	_port_label = Label.new()
+	_port_label.add_theme_font_size_override("font_size", 24)
+	port_vbox.add_child(_port_label)
+
+	_port_input = LineEdit.new()
+	_port_input.text = str(NetworkManager.DEFAULT_PORT)
+	_port_input.custom_minimum_size = Vector2(0, 68)
+	_port_input.add_theme_font_size_override("font_size", 28)
+	port_vbox.add_child(_port_input)
+
+	_host_button = Button.new()
+	_host_button.custom_minimum_size = Vector2(0, 84)
+	_host_button.add_theme_font_size_override("font_size", 30)
+	_apply_button_style(_host_button, Color(0.16, 0.54, 0.34, 1.0), Color(0.32, 0.88, 0.56, 1.0))
+	_host_button.pressed.connect(_on_host_pressed)
+	c_vbox.add_child(_host_button)
+
+	_join_button = Button.new()
+	_join_button.custom_minimum_size = Vector2(0, 84)
+	_join_button.add_theme_font_size_override("font_size", 30)
+	_apply_button_style(_join_button, Color(0.18, 0.42, 0.78, 1.0), Color(0.42, 0.72, 1.0, 1.0))
+	_join_button.pressed.connect(_on_join_pressed)
+	c_vbox.add_child(_join_button)
+
+	# Room Section (Visible when connected)
+	_room_vbox = VBoxContainer.new()
+	_room_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_room_vbox.add_theme_constant_override("separation", 14)
+	_room_vbox.visible = false
+	root_vbox.add_child(_room_vbox)
+
+	var room_top := HBoxContainer.new()
+	room_top.add_theme_constant_override("separation", 12)
+	_room_vbox.add_child(room_top)
+
+	_room_info_label = Label.new()
+	_room_info_label.add_theme_font_size_override("font_size", 24)
+	_room_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	room_top.add_child(_room_info_label)
+
+	_leave_button = Button.new()
+	_leave_button.custom_minimum_size = Vector2(180, 60)
+	_leave_button.add_theme_font_size_override("font_size", 22)
+	_leave_button.pressed.connect(_on_leave_pressed)
+	room_top.add_child(_leave_button)
+
+	# Alpha & Bravo Team Panels
+	var teams_scroll := ScrollContainer.new()
+	teams_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	teams_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_room_vbox.add_child(teams_scroll)
+
+	var teams_list := VBoxContainer.new()
+	teams_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	teams_list.add_theme_constant_override("separation", 14)
+	teams_scroll.add_child(teams_list)
+
+	_alpha_header_label = _build_team_card(teams_list, GameTypes.Team.ALPHA, Color(0.22, 0.54, 0.92, 1.0))
+	_bravo_header_label = _build_team_card(teams_list, GameTypes.Team.BRAVO, Color(0.88, 0.28, 0.28, 1.0))
+
+	_switch_team_button = Button.new()
+	_switch_team_button.custom_minimum_size = Vector2(0, 70)
+	_switch_team_button.add_theme_font_size_override("font_size", 26)
+	_switch_team_button.pressed.connect(_on_switch_team_pressed)
+	_room_vbox.add_child(_switch_team_button)
+
+	_role_pick_label = Label.new()
+	_role_pick_label.add_theme_font_size_override("font_size", 24)
+	_room_vbox.add_child(_role_pick_label)
+
+	var role_row := HBoxContainer.new()
+	role_row.add_theme_constant_override("separation", 10)
+	_room_vbox.add_child(role_row)
+
+	for def: Dictionary in ROLE_DEFS:
+		var role_id: int = int(def["role"])
+		var btn := Button.new()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 92)
+		btn.add_theme_font_size_override("font_size", 20)
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.pressed.connect(func() -> void: _on_role_selected(role_id))
+		role_row.add_child(btn)
+		_role_buttons[role_id] = btn
+
+	_start_match_button = Button.new()
+	_start_match_button.custom_minimum_size = Vector2(0, 88)
+	_start_match_button.add_theme_font_size_override("font_size", 28)
+	_start_match_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_apply_button_style(_start_match_button, Color(0.16, 0.54, 0.34, 1.0), Color(0.32, 0.88, 0.56, 1.0))
+	_start_match_button.pressed.connect(func() -> void: start_online_match_requested.emit())
+	_room_vbox.add_child(_start_match_button)
+
+	_waiting_host_label = Label.new()
+	_waiting_host_label.add_theme_font_size_override("font_size", 26)
+	_waiting_host_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28, 1.0))
+	_waiting_host_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_waiting_host_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_room_vbox.add_child(_waiting_host_label)
+
+
+func _build_team_card(parent: VBoxContainer, team: int, accent: Color) -> Label:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.11, 0.13, 0.18, 0.96)
+	style.border_color = accent
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(14)
+	style.set_content_margin_all(18)
+	card.add_theme_stylebox_override("panel", style)
+	parent.add_child(card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	card.add_child(vbox)
+
+	var header := Label.new()
+	header.add_theme_font_size_override("font_size", 28)
+	header.add_theme_color_override("font_color", accent)
+	vbox.add_child(header)
+
+	var prefix: String = "alpha_" if team == GameTypes.Team.ALPHA else "bravo_"
+	for i: int in range(GameTypes.TEAM_SIZE):
+		var seat_id: String = "%s%d" % [prefix, i]
+		var seat_panel := PanelContainer.new()
+		var s_style := StyleBoxFlat.new()
+		s_style.bg_color = Color(0.15, 0.18, 0.24, 1.0)
+		s_style.set_corner_radius_all(10)
+		s_style.set_content_margin_all(12)
+		seat_panel.add_theme_stylebox_override("panel", s_style)
+		vbox.add_child(seat_panel)
+
+		var lbl := Label.new()
+		lbl.add_theme_font_size_override("font_size", 24)
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		seat_panel.add_child(lbl)
+		_seat_labels[seat_id] = lbl
+
+	return header
+
+
+func _on_host_pressed() -> void:
+	if _network_manager == null:
+		return
+	var port: int = _parse_port(_port_input.text)
+	if port <= 0:
+		_set_status("ERR_INVALID_PORT", [])
+		return
+	var p_name: String = _name_input.text.strip_edges()
+	var err: Error = _network_manager.host_game(port, p_name, _get_active_locale())
+	if err == OK:
+		_is_connected_view = true
+		_set_status("LOBBY_STATUS_HOSTING", [NetworkManager.DEFAULT_HOST, port])
+		_update_view_mode()
+
+
+func _on_join_pressed() -> void:
+	if _network_manager == null:
+		return
+	var port: int = _parse_port(_port_input.text)
+	if port <= 0:
+		_set_status("ERR_INVALID_PORT", [])
+		return
+	var ip: String = _ip_input.text.strip_edges()
+	if ip.is_empty():
+		ip = NetworkManager.DEFAULT_HOST
+	var p_name: String = _name_input.text.strip_edges()
+	_set_status("LOBBY_STATUS_CONNECTING", [ip, port])
+	_network_manager.join_game(ip, port, p_name, _get_active_locale())
+
+
+func _on_leave_pressed() -> void:
+	if _network_manager != null:
+		_network_manager.leave_game()
+	reset_to_idle()
+
+
+func _on_back_pressed() -> void:
+	if _network_manager != null and _network_manager.is_connected_to_network():
+		_network_manager.leave_game()
+	reset_to_idle()
+	back_requested.emit()
+
+
+func _on_switch_team_pressed() -> void:
+	if _network_manager == null:
+		return
+	var current_team: int = _network_manager.get_local_team()
+	var target_team: int = GameTypes.Team.BRAVO if current_team == GameTypes.Team.ALPHA else GameTypes.Team.ALPHA
+	_network_manager.request_switch_team(target_team)
+
+
+func _on_role_selected(role_id: int) -> void:
+	if _network_manager != null:
+		_network_manager.request_select_role(role_id)
+
+
+func _on_connection_succeeded(is_host_flag: bool) -> void:
+	_is_connected_view = true
+	if is_host_flag:
+		_set_status("LOBBY_STATUS_HOSTING", [_network_manager.get_host_address(), _network_manager.get_host_port()])
+	else:
+		_set_status("LOBBY_STATUS_CONNECTED", [_network_manager.get_host_address(), _network_manager.get_host_port()])
+	_update_view_mode()
+	refresh_texts()
+
+
+func _on_connection_failed(reason_key: String) -> void:
+	_is_connected_view = false
+	_set_status(reason_key, [])
+	_update_view_mode()
+
+
+func _on_connection_lost(reason_key: String) -> void:
+	_is_connected_view = false
+	_set_status(reason_key, [])
+	_update_view_mode()
+
+
+func _on_lobby_state_changed(snapshot: Dictionary) -> void:
+	_render_lobby_snapshot(snapshot)
+
+
+func _render_lobby_snapshot(snapshot: Dictionary) -> void:
+	if _seat_labels.is_empty():
+		return
+
+	var seats: Dictionary = snapshot.get("seats", {})
+	var players: Dictionary = snapshot.get("players", {})
+	var local_peer_id: int = _network_manager.get_local_peer_id() if _network_manager != null else 0
+	var local_role: int = _network_manager.get_local_role() if _network_manager != null else GameTypes.PieceRole.KNIGHT
+
+	if _room_info_label != null:
+		_room_info_label.text = tr("LOBBY_ROOM_INFO") % players.size()
+
+	for seat_id: String in NetworkManager.SEAT_IDS:
+		var lbl: Label = _seat_labels.get(seat_id, null)
+		if lbl == null:
+			continue
+		var seat: Dictionary = seats.get(seat_id, {})
+		var peer_id: int = int(seat.get("peer_id", 0))
+		if peer_id <= 0:
+			lbl.text = "• %s" % tr("LOBBY_SEAT_BOT_AUTO")
+			lbl.add_theme_color_override("font_color", Color(0.58, 0.64, 0.74, 1.0))
+		else:
+			var p_name: String = str(seat.get("name", "Player"))
+			var role_name: String = _get_role_name(int(seat.get("role", GameTypes.PieceRole.KNIGHT)))
+			var tags: Array[String] = []
+			if peer_id == 1:
+				tags.append(tr("LOBBY_BADGE_HOST"))
+			if peer_id == local_peer_id:
+				tags.append(tr("LOBBY_BADGE_YOU"))
+			var tag_str: String = (" [%s]" % ", ".join(tags)) if not tags.is_empty() else ""
+			lbl.text = "• %s%s — %s" % [p_name, tag_str, role_name]
+			lbl.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
+
+	for r_id: int in _role_buttons.keys():
+		var btn: Button = _role_buttons[r_id]
+		if r_id == local_role:
+			_apply_button_style(btn, Color(0.20, 0.42, 0.76, 1.0), Color(1.0, 0.84, 0.25, 1.0))
+		else:
+			_apply_button_style(btn, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+
+
+func _update_view_mode() -> void:
+	if _connect_card == null or _room_vbox == null:
+		return
+	_connect_card.visible = not _is_connected_view
+	_room_vbox.visible = _is_connected_view
+
+	var host_flag: bool = _network_manager != null and _network_manager.is_host()
+	_start_match_button.visible = host_flag
+	_start_match_button.disabled = not host_flag
+	_waiting_host_label.visible = _is_connected_view and not host_flag
+
+
+func _set_status(key: String, args: Array) -> void:
+	_status_key = key
+	_status_args = args.duplicate()
+	_refresh_status_label()
+
+
+func _refresh_status_label() -> void:
+	if _status_label == null:
+		return
+	var raw: String = tr(_status_key)
+	if _status_args.is_empty():
+		_status_label.text = raw
+	else:
+		_status_label.text = raw % _status_args
+
+
+func _parse_port(raw_text: String) -> int:
+	var clean: String = raw_text.strip_edges()
+	if not clean.is_valid_int():
+		return -1
+	var port: int = clean.to_int()
+	if port < 1024 or port > 65535:
+		return -1
+	return port
+
+
+func _get_role_name(role_id: int) -> String:
+	for def: Dictionary in ROLE_DEFS:
+		if int(def["role"]) == role_id:
+			return tr(str(def["name_key"]))
+	return tr("PIECE_KNIGHT_NAME")
+
+
+func _get_active_locale() -> String:
+	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
+	if locale_mgr != null and locale_mgr.has_method("get_locale"):
+		return str(locale_mgr.call("get_locale"))
+	return TranslationServer.get_locale().split("_")[0].to_lower()
+
+
+func _on_locale_changed(_new_locale: String) -> void:
+	refresh_texts()
+
+
+func _apply_button_style(btn: Button, bg: Color, border: Color) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = bg
+	normal.border_color = border
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(12)
+
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = bg.lightened(0.08)
+
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+
+
+func _apply_full_rect(ctrl: Control) -> void:
+	ctrl.anchor_left = 0.0
+	ctrl.anchor_top = 0.0
+	ctrl.anchor_right = 1.0
+	ctrl.anchor_bottom = 1.0
+	ctrl.offset_left = 0.0
+	ctrl.offset_top = 0.0
+	ctrl.offset_right = 0.0
+	ctrl.offset_bottom = 0.0
+	ctrl.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	ctrl.grow_vertical = Control.GROW_DIRECTION_BOTH

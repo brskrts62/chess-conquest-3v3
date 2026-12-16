@@ -1,0 +1,596 @@
+class_name NetworkManager
+extends Node
+## ENetMultiplayerPeer room/lobby manager for Chess Conquest 3v3.
+## Handles Host (server) / Join (client), 6-seat Alpha vs Bravo lobby state,
+## 5-role selection, RPC synchronization, and graceful disconnect/bot-takeover.
+
+signal lobby_state_changed(lobby_snapshot: Dictionary)
+signal connection_succeeded(is_host: bool)
+signal connection_failed(reason_key: String)
+signal connection_lost(reason_key: String)
+signal player_disconnected_mid_match(peer_id: int, piece_id: String, player_name: String)
+
+const GameTypes = preload("res://scripts/core/game_types.gd")
+
+const DEFAULT_PORT: int = 7777
+const DEFAULT_HOST: String = "127.0.0.1"
+const MAX_PLAYERS: int = 6
+
+const SEAT_IDS: Array[String] = [
+	"alpha_0", "alpha_1", "alpha_2",
+	"bravo_0", "bravo_1", "bravo_2",
+]
+
+const BALANCED_ROLE_ORDER: Array[int] = [
+	GameTypes.PieceRole.KNIGHT,
+	GameTypes.PieceRole.ROOK,
+	GameTypes.PieceRole.QUEEN,
+	GameTypes.PieceRole.BISHOP,
+	GameTypes.PieceRole.PAWN,
+]
+
+var _peer: ENetMultiplayerPeer = null
+var _is_host: bool = false
+var _in_match: bool = false
+var _local_player_name: String = "Player"
+var _local_locale: String = "en"
+var _host_address: String = DEFAULT_HOST
+var _host_port: int = DEFAULT_PORT
+
+# peer_id (int) -> { peer_id, name, team, role, piece_id, locale }
+var _players: Dictionary = {}
+# piece_id (String) -> { piece_id, team, slot_index, peer_id, name, role, is_bot, locale }
+var _seats: Dictionary = {}
+
+
+func _ready() -> void:
+	init_empty_seats()
+
+
+func init_empty_seats() -> void:
+	_players.clear()
+	_seats.clear()
+	for i: int in range(GameTypes.TEAM_SIZE):
+		var a_id: String = "alpha_%d" % i
+		_seats[a_id] = _make_empty_seat(a_id, GameTypes.Team.ALPHA, i)
+		var b_id: String = "bravo_%d" % i
+		_seats[b_id] = _make_empty_seat(b_id, GameTypes.Team.BRAVO, i)
+
+
+func _make_empty_seat(piece_id: String, team: int, slot_index: int) -> Dictionary:
+	return {
+		"piece_id": piece_id,
+		"team": team,
+		"slot_index": slot_index,
+		"peer_id": 0,
+		"name": "",
+		"role": GameTypes.PieceRole.KNIGHT,
+		"is_bot": true,
+		"locale": "en",
+	}
+
+
+func host_game(port: int = DEFAULT_PORT, player_name: String = "Host", locale: String = "en") -> Error:
+	leave_game()
+
+	var clean_name: String = _sanitize_name(player_name, "Host")
+	_local_player_name = clean_name
+	_local_locale = locale if not locale.is_empty() else "en"
+	_host_address = DEFAULT_HOST
+	_host_port = port
+
+	var peer := ENetMultiplayerPeer.new()
+	var err: Error = peer.create_server(port, MAX_PLAYERS - 1)
+	if err != OK:
+		connection_failed.emit("ERR_HOST_FAILED")
+		return err
+
+	_peer = peer
+	_is_host = true
+	_in_match = false
+	_bind_multiplayer_signals()
+	if multiplayer != null:
+		multiplayer.multiplayer_peer = _peer
+
+	init_empty_seats()
+	server_register_player(1, _local_player_name, _local_locale)
+	connection_succeeded.emit(true)
+	lobby_state_changed.emit(get_lobby_snapshot())
+	return OK
+
+
+func join_game(
+	address: String = DEFAULT_HOST,
+	port: int = DEFAULT_PORT,
+	player_name: String = "Player",
+	locale: String = "en"
+) -> Error:
+	leave_game()
+
+	var clean_addr: String = address.strip_edges()
+	if clean_addr.is_empty():
+		clean_addr = DEFAULT_HOST
+	var clean_name: String = _sanitize_name(player_name, "Player")
+
+	_local_player_name = clean_name
+	_local_locale = locale if not locale.is_empty() else "en"
+	_host_address = clean_addr
+	_host_port = port
+
+	var peer := ENetMultiplayerPeer.new()
+	var err: Error = peer.create_client(clean_addr, port)
+	if err != OK:
+		connection_failed.emit("ERR_JOIN_FAILED")
+		return err
+
+	_peer = peer
+	_is_host = false
+	_in_match = false
+	init_empty_seats()
+	_bind_multiplayer_signals()
+	if multiplayer != null:
+		multiplayer.multiplayer_peer = _peer
+	return OK
+
+
+func leave_game() -> void:
+	if _peer != null:
+		_peer.close()
+		_peer = null
+	if is_inside_tree() and multiplayer != null and multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer = null
+	_is_host = false
+	_in_match = false
+	init_empty_seats()
+	lobby_state_changed.emit(get_lobby_snapshot())
+
+
+func set_in_match(active: bool) -> void:
+	_in_match = active
+
+
+func is_in_match() -> bool:
+	return _in_match
+
+
+func is_host() -> bool:
+	return _is_host
+
+
+func is_connected_to_network() -> bool:
+	if _peer == null:
+		return false
+	if is_inside_tree() and multiplayer != null and multiplayer.has_multiplayer_peer():
+		return multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED
+	return _is_host
+
+
+func get_local_peer_id() -> int:
+	if _is_host:
+		return 1
+	if is_inside_tree() and multiplayer != null and multiplayer.has_multiplayer_peer():
+		return multiplayer.get_unique_id()
+	return 0
+
+
+func get_local_piece_id() -> String:
+	var pid: int = get_local_peer_id()
+	if _players.has(pid):
+		return str((_players[pid] as Dictionary).get("piece_id", ""))
+	return ""
+
+
+func get_local_team() -> int:
+	var pid: int = get_local_peer_id()
+	if _players.has(pid):
+		return int((_players[pid] as Dictionary).get("team", GameTypes.Team.NONE))
+	return GameTypes.Team.NONE
+
+
+func get_local_role() -> int:
+	var pid: int = get_local_peer_id()
+	if _players.has(pid):
+		return int((_players[pid] as Dictionary).get("role", GameTypes.PieceRole.KNIGHT))
+	return GameTypes.PieceRole.KNIGHT
+
+
+func get_host_address() -> String:
+	return _host_address
+
+
+func get_host_port() -> int:
+	return _host_port
+
+
+func get_human_player_count() -> int:
+	return _players.size()
+
+
+# --- Server-Authoritative Lobby Mutations (also directly testable headless) ---
+
+func server_register_player(peer_id: int, player_name: String, locale: String = "en") -> Dictionary:
+	if _seats.is_empty():
+		init_empty_seats()
+
+	if _players.has(peer_id):
+		return {"ok": true, "seat": _players[peer_id]}
+
+	if _players.size() >= MAX_PLAYERS:
+		return {"ok": false, "reason": "ERR_ROOM_FULL"}
+
+	var alpha_count: int = _count_humans_on_team(GameTypes.Team.ALPHA)
+	var bravo_count: int = _count_humans_on_team(GameTypes.Team.BRAVO)
+	var assigned_team: int = GameTypes.Team.ALPHA if alpha_count <= bravo_count else GameTypes.Team.BRAVO
+
+	var seat_id: String = _find_open_seat_id(assigned_team)
+	if seat_id.is_empty():
+		assigned_team = GameTypes.get_enemy_team(assigned_team)
+		seat_id = _find_open_seat_id(assigned_team)
+	if seat_id.is_empty():
+		return {"ok": false, "reason": "ERR_ROOM_FULL"}
+
+	var clean_name: String = _sanitize_name(player_name, "Player %d" % peer_id)
+	var clean_locale: String = locale if not locale.is_empty() else "en"
+	var assigned_role: int = _pick_unused_role_on_team(assigned_team)
+
+	var player_entry := {
+		"peer_id": peer_id,
+		"name": clean_name,
+		"team": assigned_team,
+		"role": assigned_role,
+		"piece_id": seat_id,
+		"locale": clean_locale,
+	}
+	_players[peer_id] = player_entry
+
+	var seat: Dictionary = _seats[seat_id]
+	seat["peer_id"] = peer_id
+	seat["name"] = clean_name
+	seat["role"] = assigned_role
+	seat["is_bot"] = false
+	seat["locale"] = clean_locale
+	_seats[seat_id] = seat
+
+	_broadcast_lobby_state()
+	return {"ok": true, "piece_id": seat_id, "team": assigned_team, "role": assigned_role}
+
+
+func server_set_player_team(peer_id: int, target_team: int) -> Dictionary:
+	if not _players.has(peer_id):
+		return {"ok": false, "reason": "unknown_peer"}
+	if target_team != GameTypes.Team.ALPHA and target_team != GameTypes.Team.BRAVO:
+		return {"ok": false, "reason": "invalid_team"}
+
+	var player_entry: Dictionary = _players[peer_id]
+	var old_team: int = int(player_entry.get("team", GameTypes.Team.NONE))
+	if old_team == target_team:
+		return {"ok": true, "piece_id": player_entry.get("piece_id", "")}
+
+	var new_seat_id: String = _find_open_seat_id(target_team)
+	if new_seat_id.is_empty():
+		return {"ok": false, "reason": "ERR_TEAM_FULL"}
+
+	var old_seat_id: String = str(player_entry.get("piece_id", ""))
+	if _seats.has(old_seat_id):
+		var old_seat: Dictionary = _seats[old_seat_id]
+		var old_slot: int = int(old_seat.get("slot_index", 0))
+		_seats[old_seat_id] = _make_empty_seat(old_seat_id, old_team, old_slot)
+
+	var role: int = int(player_entry.get("role", GameTypes.PieceRole.KNIGHT))
+	player_entry["team"] = target_team
+	player_entry["piece_id"] = new_seat_id
+	_players[peer_id] = player_entry
+
+	var new_seat: Dictionary = _seats[new_seat_id]
+	new_seat["peer_id"] = peer_id
+	new_seat["name"] = str(player_entry.get("name", ""))
+	new_seat["role"] = role
+	new_seat["is_bot"] = false
+	new_seat["locale"] = str(player_entry.get("locale", "en"))
+	_seats[new_seat_id] = new_seat
+
+	_broadcast_lobby_state()
+	return {"ok": true, "piece_id": new_seat_id, "team": target_team}
+
+
+func server_set_player_role(peer_id: int, role: int) -> Dictionary:
+	if not _players.has(peer_id):
+		return {"ok": false, "reason": "unknown_peer"}
+	if not (role in BALANCED_ROLE_ORDER):
+		return {"ok": false, "reason": "invalid_role"}
+
+	var player_entry: Dictionary = _players[peer_id]
+	player_entry["role"] = role
+	_players[peer_id] = player_entry
+
+	var seat_id: String = str(player_entry.get("piece_id", ""))
+	if _seats.has(seat_id):
+		var seat: Dictionary = _seats[seat_id]
+		seat["role"] = role
+		_seats[seat_id] = seat
+
+	_broadcast_lobby_state()
+	return {"ok": true, "role": role}
+
+
+func server_handle_peer_disconnected(peer_id: int) -> Dictionary:
+	if not _players.has(peer_id):
+		return {"ok": false, "reason": "unknown_peer"}
+
+	var player_entry: Dictionary = _players[peer_id]
+	var seat_id: String = str(player_entry.get("piece_id", ""))
+	var player_name: String = str(player_entry.get("name", ""))
+	var preserved_role: int = int(player_entry.get("role", GameTypes.PieceRole.KNIGHT))
+	var team: int = int(player_entry.get("team", GameTypes.Team.ALPHA))
+	_players.erase(peer_id)
+
+	if _seats.has(seat_id):
+		var slot_idx: int = int((_seats[seat_id] as Dictionary).get("slot_index", 0))
+		var bot_seat: Dictionary = _make_empty_seat(seat_id, team, slot_idx)
+		if _in_match:
+			bot_seat["role"] = preserved_role
+		_seats[seat_id] = bot_seat
+
+	if _in_match:
+		player_disconnected_mid_match.emit(peer_id, seat_id, player_name)
+
+	_broadcast_lobby_state()
+	return {
+		"ok": true,
+		"piece_id": seat_id,
+		"player_name": player_name,
+		"bot_takeover": true,
+	}
+
+
+func build_final_match_roster() -> Dictionary:
+	var final_seats: Dictionary = {}
+	var alpha_roles: Array[int] = []
+	var bravo_roles: Array[int] = []
+	var human_piece_ids: Array[String] = []
+	var peer_to_piece: Dictionary = {}
+	var piece_to_peer: Dictionary = {}
+
+	var used_alpha_roles: Array[int] = []
+	var used_bravo_roles: Array[int] = []
+
+	for seat_id: String in SEAT_IDS:
+		var seat: Dictionary = (_seats.get(seat_id, {}) as Dictionary).duplicate(true)
+		var peer_id: int = int(seat.get("peer_id", 0))
+		var team: int = int(seat.get("team", GameTypes.Team.ALPHA))
+		if peer_id > 0:
+			var r: int = int(seat.get("role", GameTypes.PieceRole.KNIGHT))
+			if team == GameTypes.Team.ALPHA:
+				used_alpha_roles.append(r)
+			else:
+				used_bravo_roles.append(r)
+		final_seats[seat_id] = seat
+
+	for i: int in range(GameTypes.TEAM_SIZE):
+		var a_id: String = "alpha_%d" % i
+		var a_seat: Dictionary = final_seats[a_id]
+		if int(a_seat.get("peer_id", 0)) <= 0:
+			var bot_role_a: int = _pick_bot_role(used_alpha_roles)
+			used_alpha_roles.append(bot_role_a)
+			a_seat["role"] = bot_role_a
+			a_seat["is_bot"] = true
+			a_seat["peer_id"] = 0
+		else:
+			var p_a: int = int(a_seat["peer_id"])
+			human_piece_ids.append(a_id)
+			peer_to_piece[p_a] = a_id
+			piece_to_peer[a_id] = p_a
+		alpha_roles.append(int(a_seat["role"]))
+
+		var b_id: String = "bravo_%d" % i
+		var b_seat: Dictionary = final_seats[b_id]
+		if int(b_seat.get("peer_id", 0)) <= 0:
+			var bot_role_b: int = _pick_bot_role(used_bravo_roles)
+			used_bravo_roles.append(bot_role_b)
+			b_seat["role"] = bot_role_b
+			b_seat["is_bot"] = true
+			b_seat["peer_id"] = 0
+		else:
+			var p_b: int = int(b_seat["peer_id"])
+			human_piece_ids.append(b_id)
+			peer_to_piece[p_b] = b_id
+			piece_to_peer[b_id] = p_b
+		bravo_roles.append(int(b_seat["role"]))
+
+	return {
+		"seats": final_seats,
+		"alpha_roles": alpha_roles,
+		"bravo_roles": bravo_roles,
+		"human_piece_ids": human_piece_ids,
+		"peer_to_piece": peer_to_piece,
+		"piece_to_peer": piece_to_peer,
+	}
+
+
+func get_lobby_snapshot() -> Dictionary:
+	return {
+		"seats": _seats.duplicate(true),
+		"players": _players.duplicate(true),
+		"in_match": _in_match,
+		"host_port": _host_port,
+	}
+
+
+func apply_lobby_snapshot(snapshot: Dictionary) -> void:
+	_in_match = bool(snapshot.get("in_match", false))
+	_host_port = int(snapshot.get("host_port", DEFAULT_PORT))
+
+	_seats.clear()
+	var raw_seats: Dictionary = snapshot.get("seats", {})
+	for key: Variant in raw_seats.keys():
+		var sid: String = str(key)
+		_seats[sid] = (raw_seats[key] as Dictionary).duplicate(true)
+
+	_players.clear()
+	var raw_players: Dictionary = snapshot.get("players", {})
+	for key: Variant in raw_players.keys():
+		var pid: int = int(key)
+		_players[pid] = (raw_players[key] as Dictionary).duplicate(true)
+
+	lobby_state_changed.emit(get_lobby_snapshot())
+
+
+# --- Client Request Wrappers ---
+
+func request_switch_team(target_team: int) -> void:
+	if _is_host:
+		server_set_player_team(1, target_team)
+		return
+	if _can_send_rpc():
+		_rpc_request_switch_team.rpc_id(1, target_team)
+
+
+func request_select_role(role: int) -> void:
+	if _is_host:
+		server_set_player_role(1, role)
+		return
+	if _can_send_rpc():
+		_rpc_request_select_role.rpc_id(1, role)
+
+
+# --- RPCs ---
+
+@rpc("any_peer", "reliable")
+func _rpc_register_player(player_name: String, locale: String) -> void:
+	if not _is_host:
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		sender_id = 1
+	server_register_player(sender_id, player_name, locale)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_switch_team(target_team: int) -> void:
+	if not _is_host:
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		sender_id = 1
+	server_set_player_team(sender_id, target_team)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_select_role(role: int) -> void:
+	if not _is_host:
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		sender_id = 1
+	server_set_player_role(sender_id, role)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_sync_lobby_state(snapshot: Dictionary) -> void:
+	apply_lobby_snapshot(snapshot)
+
+
+# --- Internal Helpers & Multiplayer Signals ---
+
+func _broadcast_lobby_state() -> void:
+	var snap: Dictionary = get_lobby_snapshot()
+	if _is_host and _can_send_rpc():
+		_rpc_sync_lobby_state.rpc(snap)
+	else:
+		lobby_state_changed.emit(snap)
+
+
+func _can_send_rpc() -> bool:
+	return is_inside_tree() and multiplayer != null and multiplayer.has_multiplayer_peer()
+
+
+func _bind_multiplayer_signals() -> void:
+	if not is_inside_tree() or multiplayer == null:
+		return
+	if not multiplayer.peer_connected.is_connected(_on_peer_connected):
+		multiplayer.peer_connected.connect(_on_peer_connected)
+	if not multiplayer.peer_disconnected.is_connected(_on_peer_disconnected):
+		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	if not multiplayer.connected_to_server.is_connected(_on_connected_to_server):
+		multiplayer.connected_to_server.connect(_on_connected_to_server)
+	if not multiplayer.connection_failed.is_connected(_on_connection_failed):
+		multiplayer.connection_failed.connect(_on_connection_failed)
+	if not multiplayer.server_disconnected.is_connected(_on_server_disconnected):
+		multiplayer.server_disconnected.connect(_on_server_disconnected)
+
+
+func _on_peer_connected(_peer_id: int) -> void:
+	if _is_host:
+		_broadcast_lobby_state()
+
+
+func _on_peer_disconnected(peer_id: int) -> void:
+	if _is_host:
+		server_handle_peer_disconnected(peer_id)
+
+
+func _on_connected_to_server() -> void:
+	if _can_send_rpc():
+		_rpc_register_player.rpc_id(1, _local_player_name, _local_locale)
+	connection_succeeded.emit(false)
+
+
+func _on_connection_failed() -> void:
+	leave_game()
+	connection_failed.emit("ERR_JOIN_FAILED")
+
+
+func _on_server_disconnected() -> void:
+	leave_game()
+	connection_lost.emit("ERR_CONNECTION_LOST")
+
+
+func _count_humans_on_team(team: int) -> int:
+	var count: int = 0
+	for seat_id: String in SEAT_IDS:
+		var seat: Dictionary = _seats.get(seat_id, {})
+		if int(seat.get("team", GameTypes.Team.NONE)) == team and int(seat.get("peer_id", 0)) > 0:
+			count += 1
+	return count
+
+
+func _find_open_seat_id(team: int) -> String:
+	var prefix: String = "alpha_" if team == GameTypes.Team.ALPHA else "bravo_"
+	for i: int in range(GameTypes.TEAM_SIZE):
+		var sid: String = "%s%d" % [prefix, i]
+		var seat: Dictionary = _seats.get(sid, {})
+		if int(seat.get("peer_id", 0)) <= 0:
+			return sid
+	return ""
+
+
+func _pick_unused_role_on_team(team: int) -> int:
+	var used: Array[int] = []
+	for seat_id: String in SEAT_IDS:
+		var seat: Dictionary = _seats.get(seat_id, {})
+		if int(seat.get("team", GameTypes.Team.NONE)) == team and int(seat.get("peer_id", 0)) > 0:
+			used.append(int(seat.get("role", GameTypes.PieceRole.KNIGHT)))
+	return _pick_bot_role(used)
+
+
+func _pick_bot_role(used_roles: Array[int]) -> int:
+	var priority: Array[int] = [
+		GameTypes.PieceRole.BISHOP,
+		GameTypes.PieceRole.ROOK,
+		GameTypes.PieceRole.QUEEN,
+		GameTypes.PieceRole.KNIGHT,
+		GameTypes.PieceRole.PAWN,
+	]
+	for r: int in priority:
+		if not (r in used_roles):
+			return r
+	return GameTypes.PieceRole.KNIGHT
+
+
+func _sanitize_name(raw_name: String, fallback: String) -> String:
+	var trimmed: String = raw_name.strip_edges()
+	if trimmed.is_empty():
+		return fallback
+	if trimmed.length() > 18:
+		return trimmed.substr(0, 18)
+	return trimmed

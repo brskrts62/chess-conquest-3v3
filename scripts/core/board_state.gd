@@ -331,9 +331,60 @@ func to_dict() -> Dictionary:
 	for piece: PieceState in _pieces.values():
 		pieces_data.append(piece.to_dict())
 
+	var alpha_king: Vector2i = get_king_coord(GameTypes.Team.ALPHA)
+	var bravo_king: Vector2i = get_king_coord(GameTypes.Team.BRAVO)
+
 	return {
 		"current_turn": current_turn,
 		"castling_used": _castling_used.duplicate(),
+		"king_coords": {
+			GameTypes.Team.ALPHA: [alpha_king.x, alpha_king.y],
+			GameTypes.Team.BRAVO: [bravo_king.x, bravo_king.y],
+		},
 		"tiles": tiles_data,
 		"pieces": pieces_data,
 	}
+
+
+func apply_dict(data: Dictionary) -> void:
+	_reset_internal_state()
+	current_turn = int(data.get("current_turn", 1))
+
+	var raw_castling: Dictionary = data.get("castling_used", {})
+	for key: Variant in raw_castling.keys():
+		var team_id: int = int(key)
+		_castling_used[team_id] = bool(raw_castling[key])
+
+	var raw_tiles: Array = data.get("tiles", [])
+	for tile_entry: Variant in raw_tiles:
+		if not (tile_entry is Dictionary):
+			continue
+		var tile: BoardTile = BoardTile.from_dict(tile_entry as Dictionary)
+		_tiles[tile.coord] = tile
+		if tile.is_king_base() and tile.owner_team != GameTypes.Team.NONE:
+			_king_coords[tile.owner_team] = tile.coord
+
+	var raw_kings: Dictionary = data.get("king_coords", {})
+	for key: Variant in raw_kings.keys():
+		var team_id: int = int(key)
+		var arr: Variant = raw_kings[key]
+		if arr is Array and (arr as Array).size() >= 2:
+			_king_coords[team_id] = Vector2i(int((arr as Array)[0]), int((arr as Array)[1]))
+
+	var raw_pieces: Array = data.get("pieces", [])
+	for piece_entry: Variant in raw_pieces:
+		if not (piece_entry is Dictionary):
+			continue
+		var p_dict: Dictionary = piece_entry as Dictionary
+		var p_coord_arr: Array = p_dict.get("coord", [0, 0])
+		var px: int = int(p_coord_arr[0]) if p_coord_arr.size() >= 1 else 0
+		var py: int = int(p_coord_arr[1]) if p_coord_arr.size() >= 2 else 0
+		var piece := PieceState.new(
+			str(p_dict.get("piece_id", "")),
+			int(p_dict.get("team", GameTypes.Team.NONE)),
+			int(p_dict.get("role", GameTypes.PieceRole.PAWN)),
+			Vector2i(px, py)
+		)
+		piece.has_promoted = bool(p_dict.get("has_promoted", false))
+		piece.ability_cooldown = int(p_dict.get("ability_cooldown", 0))
+		_pieces[piece.piece_id] = piece

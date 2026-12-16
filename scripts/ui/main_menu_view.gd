@@ -5,6 +5,7 @@ extends Control
 ## and a localized How-to-Play modal overlay.
 
 signal local_match_requested
+signal online_match_requested
 signal locale_selected(locale_code: String)
 
 var _menu_card: PanelContainer
@@ -48,7 +49,7 @@ func refresh_texts() -> void:
 	_subtitle_label.text = tr("MENU_SUBTITLE")
 	_lang_header_label.text = tr("MENU_LANG_LABEL")
 	_local_match_button.text = tr("MENU_BTN_LOCAL_MATCH")
-	_online_button.text = tr("MENU_BTN_ONLINE_SOON")
+	_online_button.text = tr("MENU_BTN_ONLINE_3V3")
 	_howto_button.text = tr("MENU_BTN_HOW_TO_PLAY")
 	_footer_label.text = tr("MENU_FOOTER_HINT")
 
@@ -153,12 +154,13 @@ func _build_ui() -> void:
 	_local_match_button.pressed.connect(func() -> void: local_match_requested.emit())
 	vbox.add_child(_local_match_button)
 
-	# Passive Online 3v3 Placeholder Button
+	# Online 3v3 Lobby Button
 	_online_button = Button.new()
-	_online_button.custom_minimum_size = Vector2(0, 84)
-	_online_button.add_theme_font_size_override("font_size", 28)
+	_online_button.custom_minimum_size = Vector2(0, 88)
+	_online_button.add_theme_font_size_override("font_size", 30)
 	_online_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_online_button.disabled = true
+	_apply_secondary_button_style(_online_button)
+	_online_button.pressed.connect(func() -> void: online_match_requested.emit())
 	vbox.add_child(_online_button)
 
 	# How to Play Button
@@ -321,6 +323,21 @@ func _apply_primary_button_style(btn: Button) -> void:
 
 	var hover := normal.duplicate() as StyleBoxFlat
 	hover.bg_color = Color(0.20, 0.64, 0.40, 1.0)
+
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+
+
+func _apply_secondary_button_style(btn: Button) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.18, 0.38, 0.72, 1.0)
+	normal.border_color = Color(0.42, 0.70, 1.0, 1.0)
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(14)
+
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.24, 0.46, 0.82, 1.0)
 
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)

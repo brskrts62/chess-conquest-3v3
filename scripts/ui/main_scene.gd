@@ -15,6 +15,9 @@ const HudPanel = preload("res://scripts/ui/hud_panel.gd")
 const QuestionModal = preload("res://scripts/ui/question_modal.gd")
 const MainMenuView = preload("res://scripts/ui/main_menu_view.gd")
 const RoleSelectView = preload("res://scripts/ui/role_select_view.gd")
+const OnlineLobbyView = preload("res://scripts/ui/online_lobby_view.gd")
+const NetworkManager = preload("res://scripts/network/network_manager.gd")
+const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
 
 const HUMAN_PIECE_ID: String = "alpha_0"
 
@@ -22,18 +25,27 @@ enum ScreenState {
 	MAIN_MENU = 0,
 	ROLE_SELECT = 1,
 	IN_MATCH = 2,
+	ONLINE_LOBBY = 3,
 }
 
 var _match_manager: MatchManager = MatchManager.new()
 var _bot_ai: LocalBotAI = LocalBotAI.new()
 var _hud: HudPanel = HudPanel.new()
+var _network_manager: NetworkManager
+var _online_bridge: OnlineMatchBridge
 
 var _screen_state: int = ScreenState.MAIN_MENU
 var _selected_human_role: int = GameTypes.PieceRole.KNIGHT
+var _is_online_match: bool = false
+var _local_piece_id: String = HUMAN_PIECE_ID
+var _local_team: int = GameTypes.Team.ALPHA
+var _online_last_visual_phase: int = TurnResolver.TurnPhase.IDLE
+var _online_final_turn: int = 1
 
 var _match_container: MarginContainer
 var _main_menu_view: MainMenuView
 var _role_select_view: RoleSelectView
+var _online_lobby_view: OnlineLobbyView
 var _board_view: BoardView
 var _question_modal: QuestionModal
 var _match_over_overlay: Control
@@ -63,7 +75,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _match_manager == null or _screen_state != ScreenState.IN_MATCH:
+	if _screen_state != ScreenState.IN_MATCH:
+		return
+
+	if _is_online_match:
+		_process_online_match(delta)
+		return
+
+	if _match_manager == null:
 		return
 
 	var current_phase: int = _match_manager.get_phase()
@@ -169,7 +188,7 @@ func _build_scene_tree() -> void:
 	# 5. Match Over Overlay
 	_build_match_over_overlay()
 
-	# 6. Main Menu & Role Selection Views
+	# 6. Main Menu, Role Selection & Online Lobby Views
 	_main_menu_view = MainMenuView.new()
 	add_child(_main_menu_view)
 	_apply_full_rect(_main_menu_view)
@@ -178,6 +197,21 @@ func _build_scene_tree() -> void:
 	_role_select_view.visible = false
 	add_child(_role_select_view)
 	_apply_full_rect(_role_select_view)
+
+	_network_manager = NetworkManager.new()
+	_network_manager.name = "NetworkManager"
+	add_child(_network_manager)
+
+	_online_bridge = OnlineMatchBridge.new()
+	_online_bridge.name = "OnlineMatchBridge"
+	add_child(_online_bridge)
+	_online_bridge.bind_network_manager(_network_manager)
+
+	_online_lobby_view = OnlineLobbyView.new()
+	_online_lobby_view.visible = false
+	add_child(_online_lobby_view)
+	_apply_full_rect(_online_lobby_view)
+	_online_lobby_view.bind_network_manager(_network_manager)
 
 
 func _build_match_over_overlay() -> void:
@@ -259,8 +293,20 @@ func _connect_signals() -> void:
 	_hud.restart_requested.connect(_on_restart_requested)
 
 	_main_menu_view.local_match_requested.connect(_on_main_menu_local_match)
+	_main_menu_view.online_match_requested.connect(_on_main_menu_online_match)
 	_role_select_view.back_requested.connect(_on_role_select_back)
 	_role_select_view.role_confirmed.connect(_on_role_confirmed)
+	_online_lobby_view.back_requested.connect(_on_online_lobby_back)
+	_online_lobby_view.start_online_match_requested.connect(_on_online_start_requested)
+
+	_online_bridge.online_match_started.connect(_on_online_match_started)
+	_online_bridge.state_synced.connect(_on_online_state_synced)
+	_online_bridge.question_received.connect(_on_online_question_received)
+	_online_bridge.bishop_support_applied.connect(_on_online_bishop_support_applied)
+	_online_bridge.action_acknowledged.connect(_on_online_action_acknowledged)
+	_online_bridge.turn_resolution_received.connect(_on_online_turn_resolution)
+	_online_bridge.online_match_ended.connect(_on_online_match_ended)
+	_network_manager.connection_lost.connect(_on_network_connection_lost)
 
 	_question_modal.answer_submitted.connect(_on_modal_answer_submitted)
 	_question_modal.bishop_support_requested.connect(_on_bishop_support_requested)
@@ -274,6 +320,7 @@ func _show_screen(target_screen: int) -> void:
 	_screen_state = target_screen
 	_main_menu_view.visible = (target_screen == ScreenState.MAIN_MENU)
 	_role_select_view.visible = (target_screen == ScreenState.ROLE_SELECT)
+	_online_lobby_view.visible = (target_screen == ScreenState.ONLINE_LOBBY)
 	_match_container.visible = (target_screen == ScreenState.IN_MATCH)
 	if target_screen != ScreenState.IN_MATCH:
 		_question_modal.close_modal()
@@ -286,6 +333,23 @@ func _show_screen(target_screen: int) -> void:
 func _on_main_menu_local_match() -> void:
 	_role_select_view.refresh_texts()
 	_show_screen(ScreenState.ROLE_SELECT)
+
+
+func _on_main_menu_online_match() -> void:
+	_online_lobby_view.reset_to_idle()
+	_show_screen(ScreenState.ONLINE_LOBBY)
+
+
+func _on_online_lobby_back() -> void:
+	_main_menu_view.refresh_texts()
+	_show_screen(ScreenState.MAIN_MENU)
+
+
+func _on_online_start_requested() -> void:
+	if _network_manager == null or not _network_manager.is_host():
+		return
+	var roster: Dictionary = _network_manager.build_final_match_roster()
+	_online_bridge.host_start_match(roster, _get_active_locale())
 
 
 func _on_role_select_back() -> void:
@@ -301,6 +365,11 @@ func _on_role_confirmed(selected_role: int) -> void:
 func _on_menu_requested() -> void:
 	_visual_resolution_remaining = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
+	if _is_online_match:
+		_is_online_match = false
+		_online_bridge.stop_match()
+		_network_manager.leave_game()
+	_hud.set_online_mode(false)
 	_match_manager.turn_resolver.start_phase(TurnResolver.TurnPhase.IDLE)
 	_main_menu_view.refresh_texts()
 	_show_screen(ScreenState.MAIN_MENU)
@@ -337,6 +406,11 @@ func _build_balanced_teams(human_role: int) -> Dictionary:
 
 
 func _start_new_match(human_role: int = _selected_human_role) -> void:
+	_is_online_match = false
+	_local_piece_id = HUMAN_PIECE_ID
+	_local_team = GameTypes.Team.ALPHA
+	_hud.set_online_mode(false)
+	_play_again_button.visible = true
 	_selected_human_role = human_role
 	_match_over_overlay.visible = false
 	_question_modal.close_modal()
@@ -439,6 +513,9 @@ func _enter_visual_phase(phase: int) -> void:
 
 
 func _on_board_move_selected(piece_id: String, target_coord: Vector2i) -> void:
+	if _is_online_match:
+		_online_bridge.request_move(target_coord)
+		return
 	var res: Dictionary = _match_manager.submit_move(piece_id, target_coord)
 	if bool(res.get("accepted", false)):
 		_human_acted_this_phase = true
@@ -453,6 +530,9 @@ func _on_board_move_selected(piece_id: String, target_coord: Vector2i) -> void:
 
 
 func _on_castle_requested() -> void:
+	if _is_online_match:
+		_online_bridge.request_castle()
+		return
 	var rook_id: String = ""
 	var board: BoardState = _match_manager.get_board()
 	var human_piece: BoardState.PieceState = board.get_piece(HUMAN_PIECE_ID)
@@ -476,6 +556,9 @@ func _on_castle_requested() -> void:
 
 
 func _on_pass_requested() -> void:
+	if _is_online_match:
+		_online_bridge.request_pass()
+		return
 	var res: Dictionary = _match_manager.submit_pass(HUMAN_PIECE_ID)
 	if bool(res.get("accepted", false)):
 		_human_acted_this_phase = true
@@ -490,6 +573,9 @@ func _on_pass_requested() -> void:
 
 
 func _on_bishop_support_requested() -> void:
+	if _is_online_match:
+		_online_bridge.request_bishop_support(_local_piece_id)
+		return
 	var bishop: BoardState.PieceState = _find_alpha_bishop()
 	if bishop == null:
 		return
@@ -500,6 +586,10 @@ func _on_bishop_support_requested() -> void:
 
 
 func _on_modal_answer_submitted(answer: Variant, response_time_ms: int) -> void:
+	if _is_online_match:
+		_online_bridge.request_answer(answer, response_time_ms)
+		_human_acted_this_phase = true
+		return
 	var res: Dictionary = _match_manager.submit_answer(HUMAN_PIECE_ID, answer, response_time_ms)
 	if bool(res.get("accepted", false)):
 		_human_acted_this_phase = true
@@ -580,7 +670,8 @@ func _update_match_over_texts(winner_team: int) -> void:
 	_winner_label.text = TranslationServer.translate("GAME_WIN_ALPHA") if winner_team == GameTypes.Team.ALPHA else TranslationServer.translate("GAME_WIN_BRAVO")
 	var col: Color = Color(0.45, 0.78, 1.0, 1.0) if winner_team == GameTypes.Team.ALPHA else Color(1.0, 0.45, 0.45, 1.0)
 	_winner_label.add_theme_color_override("font_color", col)
-	_summary_label.text = TranslationServer.translate("GAME_FINAL_SUMMARY") % _match_manager.get_board().current_turn
+	var turn_count: int = _online_final_turn if _is_online_match else _match_manager.get_board().current_turn
+	_summary_label.text = TranslationServer.translate("GAME_FINAL_SUMMARY") % turn_count
 	_play_again_button.text = TranslationServer.translate("UI_BTN_PLAY_AGAIN")
 	if _main_menu_button != null:
 		_main_menu_button.text = TranslationServer.translate("UI_BTN_MAIN_MENU")
@@ -598,7 +689,7 @@ func _record_turn_start_snapshot(board: BoardState) -> void:
 func _build_resolution_feedback(summary: Dictionary) -> Dictionary:
 	var highlights: Array[Dictionary] = []
 	var summary_items: Array[Dictionary] = []
-	var board: BoardState = _match_manager.get_board()
+	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
 	var events: Array = summary.get("events", [])
 
 	for ev: Dictionary in events:
@@ -758,3 +849,196 @@ func _get_active_locale() -> String:
 	if locale_mgr != null and locale_mgr.has_method("get_locale"):
 		return str(locale_mgr.call("get_locale"))
 	return TranslationServer.get_locale()
+
+
+# --- Online 3v3 Match Handlers ---
+
+func _process_online_match(delta: float) -> void:
+	_online_bridge.process_host_tick(delta)
+
+	if _visual_resolution_remaining > 0.0:
+		_visual_resolution_remaining = maxf(0.0, _visual_resolution_remaining - delta)
+		_refresh_online_hud(TurnResolver.TurnPhase.RESOLUTION, _visual_resolution_remaining, float(GameTypes.RESOLUTION_PHASE_SECONDS))
+		if _visual_resolution_remaining <= 0.0:
+			_board_view.clear_resolution_highlights()
+			_hud.hide_resolution_summary()
+			_enter_online_visual_phase(_post_resolution_phase)
+		return
+
+	var phase: int = _online_bridge.get_current_phase()
+	if phase == TurnResolver.TurnPhase.MATCH_OVER or phase == TurnResolver.TurnPhase.IDLE:
+		return
+
+	var remaining: float = _online_bridge.get_phase_time_remaining()
+	var total_dur: float = _online_bridge.get_phase_duration()
+	_refresh_online_hud(phase, remaining, total_dur)
+	if _question_modal.visible:
+		_question_modal.update_timer(remaining, total_dur)
+
+
+func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team: int) -> void:
+	_is_online_match = true
+	_local_piece_id = my_piece_id
+	_local_team = my_team
+	_online_last_visual_phase = TurnResolver.TurnPhase.IDLE
+	_visual_resolution_remaining = 0.0
+	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
+
+	_match_over_overlay.visible = false
+	_play_again_button.visible = false
+	_question_modal.close_modal()
+	_hud.hide_resolution_summary()
+	_hud.set_online_mode(true)
+	_board_view.clear_resolution_highlights()
+
+	_show_screen(ScreenState.IN_MATCH)
+	_enter_online_visual_phase(TurnResolver.TurnPhase.SELECTION)
+
+
+func _on_online_state_synced(phase: int, remaining: float, dur: float, _turn_num: int) -> void:
+	if not _is_online_match:
+		return
+	if _visual_resolution_remaining > 0.0:
+		_post_resolution_phase = phase
+		return
+	if phase != _online_last_visual_phase:
+		_enter_online_visual_phase(phase)
+	_refresh_online_hud(phase, remaining, dur)
+
+
+func _enter_online_visual_phase(phase: int) -> void:
+	_online_last_visual_phase = phase
+	var board: BoardState = _online_bridge.get_display_board()
+	_board_view.set_board_state(board, _local_piece_id)
+
+	if phase == TurnResolver.TurnPhase.SELECTION:
+		_record_turn_start_snapshot(board)
+		_question_modal.close_modal()
+		_human_acted_this_phase = false
+		_human_has_question = false
+		_status_key = "BOARD_SELECT_TARGET"
+		_board_view.set_locked_target(Vector2i(-1, -1))
+		_board_view.set_valid_moves(MoveRules.get_valid_moves(board, _local_piece_id))
+		_board_view.set_interactive(true)
+	elif phase == TurnResolver.TurnPhase.QUESTION or phase == TurnResolver.TurnPhase.FINAL_QUESTION:
+		_board_view.set_interactive(false)
+		_board_view.set_valid_moves([])
+
+	_refresh_online_hud(phase, _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
+
+
+func _on_online_question_received(payload: Dictionary, is_final: bool, can_bishop_support: bool) -> void:
+	if not _is_online_match:
+		return
+	_board_view.set_interactive(false)
+	_board_view.set_valid_moves([])
+	if payload.is_empty():
+		_human_has_question = false
+		_human_acted_this_phase = true
+		_status_key = "BOARD_NO_QUESTION"
+		_question_modal.close_modal()
+	else:
+		_human_has_question = true
+		_human_acted_this_phase = false
+		_question_modal.open_question(payload, is_final, can_bishop_support)
+
+
+func _on_online_bishop_support_applied(_bishop_id: String, ally_piece_id: String, eliminated_indices: Array) -> void:
+	if not _is_online_match:
+		return
+	if ally_piece_id == _local_piece_id:
+		_status_key = "BOARD_BISHOP_APPLIED"
+		_question_modal.apply_bishop_elimination(eliminated_indices)
+
+
+func _on_online_action_acknowledged(action_type: String, accepted: bool, _reason: String, target_coord: Vector2i) -> void:
+	if not _is_online_match or not accepted:
+		return
+	_human_acted_this_phase = true
+	if action_type == "move":
+		_status_key = "BOARD_MOVE_LOCKED"
+		_board_view.set_locked_target(target_coord)
+		_board_view.set_valid_moves([])
+	elif action_type == "castle":
+		_status_key = "BOARD_CASTLE_LOCKED"
+		_board_view.set_locked_target(Vector2i(-1, -1))
+		_board_view.set_valid_moves([])
+	elif action_type == "pass":
+		_status_key = "BOARD_PASS_LOCKED"
+		_board_view.set_locked_target(Vector2i(-1, -1))
+		_board_view.set_valid_moves([])
+	_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
+
+
+func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
+	if not _is_online_match:
+		return
+	_question_modal.close_modal()
+	_board_view.set_valid_moves([])
+	_board_view.set_locked_target(Vector2i(-1, -1))
+	_board_view.set_interactive(false)
+	_board_view.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
+
+	var feedback: Dictionary = _build_resolution_feedback(summary)
+	_board_view.set_resolution_highlights(feedback["highlights"])
+	_hud.show_resolution_summary(feedback["summary_items"])
+	_board_view.refresh_view()
+
+	_visual_resolution_remaining = float(GameTypes.RESOLUTION_PHASE_SECONDS)
+	_post_resolution_phase = next_phase
+	_refresh_online_hud(TurnResolver.TurnPhase.RESOLUTION, _visual_resolution_remaining, float(GameTypes.RESOLUTION_PHASE_SECONDS))
+
+
+func _on_online_match_ended(winner_team: int, _reason: String, final_turn: int) -> void:
+	if not _is_online_match:
+		return
+	_online_final_turn = final_turn
+	_visual_resolution_remaining = 0.0
+	_question_modal.close_modal()
+	_board_view.set_interactive(false)
+	_board_view.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
+	_update_match_over_texts(winner_team)
+	_update_match_over_card_width()
+	_play_again_button.visible = false
+	_match_over_overlay.visible = true
+
+
+func _on_network_connection_lost(_reason_key: String) -> void:
+	if _is_online_match:
+		_is_online_match = false
+		_online_bridge.stop_match()
+		_hud.set_online_mode(false)
+		_show_screen(ScreenState.ONLINE_LOBBY)
+
+
+func _refresh_online_hud(phase: int, time_remaining: float, phase_duration: float) -> void:
+	var board: BoardState = _online_bridge.get_display_board()
+	if board == null:
+		return
+	var alpha_king: BoardTile = board.get_king_tile(GameTypes.Team.ALPHA)
+	var bravo_king: BoardTile = board.get_king_tile(GameTypes.Team.BRAVO)
+	var my_piece: BoardState.PieceState = board.get_piece(_local_piece_id)
+
+	var alpha_hp: int = alpha_king.king_hp if alpha_king != null else 0
+	var bravo_hp: int = bravo_king.king_hp if bravo_king != null else 0
+	var my_role: int = my_piece.role if my_piece != null else GameTypes.PieceRole.KNIGHT
+	var can_castle: bool = _online_bridge.can_local_castle()
+	var castle_used: bool = board.has_used_castling(_local_team)
+	var can_bishop: bool = _online_bridge.can_local_bishop_support()
+	var bishop_cd: int = _online_bridge.get_local_bishop_cooldown()
+
+	_hud.update_hud(
+		board.current_turn,
+		phase,
+		time_remaining,
+		phase_duration,
+		alpha_hp,
+		bravo_hp,
+		my_role,
+		can_castle,
+		castle_used,
+		can_bishop,
+		bishop_cd,
+		_status_key,
+		_local_team
+	)

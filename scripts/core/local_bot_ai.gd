@@ -12,6 +12,7 @@ const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
 const MatchManager = preload("res://scripts/core/match_manager.gd")
 
 var human_piece_id: String = "alpha_0"
+var human_piece_ids: Array[String] = ["alpha_0"]
 var bot_accuracy: float = 0.72
 
 var _rng := RandomNumberGenerator.new()
@@ -27,7 +28,58 @@ func _init() -> void:
 
 func configure(p_human_piece_id: String = "alpha_0", p_accuracy: float = 0.72) -> void:
 	human_piece_id = p_human_piece_id
+	human_piece_ids.clear()
+	if not p_human_piece_id.is_empty():
+		human_piece_ids.append(p_human_piece_id)
 	bot_accuracy = clampf(p_accuracy, 0.0, 1.0)
+
+
+func configure_humans(p_human_piece_ids: Array[String], p_accuracy: float = 0.72) -> void:
+	human_piece_ids.clear()
+	for pid: String in p_human_piece_ids:
+		if not pid.is_empty() and not (pid in human_piece_ids):
+			human_piece_ids.append(pid)
+	human_piece_id = human_piece_ids[0] if not human_piece_ids.is_empty() else ""
+	bot_accuracy = clampf(p_accuracy, 0.0, 1.0)
+
+
+func set_piece_controlled_by_bot(piece_id: String, match_manager: MatchManager = null) -> void:
+	if piece_id.is_empty():
+		return
+	var idx: int = human_piece_ids.find(piece_id)
+	if idx >= 0:
+		human_piece_ids.remove_at(idx)
+	human_piece_id = human_piece_ids[0] if not human_piece_ids.is_empty() else ""
+
+	if match_manager == null:
+		return
+
+	var current_phase: int = match_manager.get_phase()
+	if current_phase != _active_phase:
+		return
+
+	for entry: Dictionary in _scheduled_actions:
+		if str(entry.get("piece_id", "")) == piece_id and str(entry.get("kind", "")) in ["selection", "answer"]:
+			return
+
+	if current_phase == TurnResolver.TurnPhase.SELECTION:
+		_scheduled_actions.append({
+			"kind": "selection",
+			"piece_id": piece_id,
+			"delay": _phase_elapsed + 0.3,
+			"done": false,
+		})
+	elif current_phase == TurnResolver.TurnPhase.QUESTION or current_phase == TurnResolver.TurnPhase.FINAL_QUESTION:
+		var is_final: bool = (current_phase == TurnResolver.TurnPhase.FINAL_QUESTION)
+		if not is_final and match_manager.get_assigned_question(piece_id).is_empty():
+			return
+		_scheduled_actions.append({
+			"kind": "answer",
+			"piece_id": piece_id,
+			"is_final": is_final,
+			"delay": _phase_elapsed + 0.8,
+			"done": false,
+		})
 
 
 func on_phase_started(phase: int, match_manager: MatchManager) -> void:
@@ -164,7 +216,7 @@ func _get_bot_piece_ids(board: BoardState) -> Array[String]:
 	var result: Array[String] = []
 	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 		for piece: BoardState.PieceState in board.get_team_pieces(team):
-			if piece.piece_id != human_piece_id:
+			if not (piece.piece_id in human_piece_ids):
 				result.append(piece.piece_id)
 	return result
 
@@ -263,7 +315,7 @@ func _find_bishop_support_target(
 			continue
 		if q_payload.has("eliminated_indices"):
 			continue
-		if ally.piece_id == human_piece_id:
+		if ally.piece_id in human_piece_ids:
 			return ally.piece_id
 		if fallback_id.is_empty():
 			fallback_id = ally.piece_id

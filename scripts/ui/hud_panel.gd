@@ -47,6 +47,7 @@ var _last_phase_duration: float = 7.0
 var _last_alpha_hp: int = GameTypes.KING_INITIAL_HP
 var _last_bravo_hp: int = GameTypes.KING_INITIAL_HP
 var _last_human_role: int = GameTypes.PieceRole.KNIGHT
+var _last_human_team: int = GameTypes.Team.ALPHA
 var _last_can_castle: bool = false
 var _last_castle_used: bool = false
 var _last_can_bishop: bool = false
@@ -286,6 +287,11 @@ func hide_resolution_summary() -> void:
 		_resolution_banner.visible = false
 
 
+func set_online_mode(is_online: bool) -> void:
+	if _restart_button != null:
+		_restart_button.visible = not is_online
+
+
 func set_status_key(status_key: String) -> void:
 	_last_status_key = status_key
 	if _status_label != null:
@@ -304,7 +310,8 @@ func update_hud(
 	castle_used: bool,
 	can_bishop_support: bool,
 	bishop_cooldown: int,
-	status_key: String = ""
+	status_key: String = "",
+	human_team: int = GameTypes.Team.ALPHA
 ) -> void:
 	_last_turn = turn
 	_last_phase = phase
@@ -313,6 +320,7 @@ func update_hud(
 	_last_alpha_hp = alpha_king_hp
 	_last_bravo_hp = bravo_king_hp
 	_last_human_role = human_role
+	_last_human_team = human_team
 	_last_can_castle = can_castle
 	_last_castle_used = castle_used
 	_last_can_bishop = can_bishop_support
@@ -372,7 +380,7 @@ func _refresh_localized_texts() -> void:
 	_bravo_hp_bar.value = float(_last_bravo_hp)
 
 	var role_name: String = _get_piece_name(_last_human_role)
-	_role_label.text = TranslationServer.translate("HUD_YOU_LABEL") % [role_name, TranslationServer.translate("TEAM_ALPHA")]
+	_role_label.text = TranslationServer.translate("HUD_YOU_LABEL") % [role_name, _get_team_short(_last_human_team)]
 	_status_label.text = TranslationServer.translate(_last_status_key)
 
 	if _last_castle_used:

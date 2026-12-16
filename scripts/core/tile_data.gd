@@ -89,3 +89,20 @@ func to_dict() -> Dictionary:
 		"power_star_active": power_star_active,
 		"is_supplied": is_supplied,
 	}
+
+
+static func from_dict(data: Dictionary) -> BoardTile:
+	var raw_coord: Array = data.get("coord", [0, 0])
+	var cx: int = int(raw_coord[0]) if raw_coord.size() >= 1 else 0
+	var cy: int = int(raw_coord[1]) if raw_coord.size() >= 2 else 0
+	var base_color: int = int(data.get("base_color_type", GameTypes.TileType.WHITE))
+	var tile := BoardTile.new(Vector2i(cx, cy), base_color)
+	tile.tile_type = int(data.get("tile_type", base_color))
+	tile.owner_team = int(data.get("owner_team", GameTypes.Team.NONE))
+	tile.base_hp = int(data.get("base_hp", 0))
+	tile.fortification_hp = int(data.get("fortification_hp", 0))
+	tile.king_hp = int(data.get("king_hp", 0))
+	tile.power_star_type = int(data.get("power_star_type", GameTypes.PowerStarType.NONE))
+	tile.power_star_active = bool(data.get("power_star_active", false))
+	tile.is_supplied = bool(data.get("is_supplied", false))
+	return tile

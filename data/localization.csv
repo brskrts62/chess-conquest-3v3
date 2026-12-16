@@ -93,3 +93,30 @@ RES_SUMMARY_DUEL_DRAW,Düello (%s): Berabere!,Duel (%s): Draw!,Дуэль (%s): 
 RES_SUMMARY_CASTLE,%s Rok yaptı!,%s castled!,%s сделал рокировку!
 RES_SUMMARY_FAIL,%s → %s başarısız,%s → %s failed,%s → %s не удалось
 RES_SUMMARY_QUIET,Bu turda yeni fetih veya çatışma olmadı.,No captures or clashes this turn.,В этом ходу не было захватов или столкновений.
+MENU_BTN_ONLINE_3V3,Online 3v3,Online 3v3,Онлайн 3v3
+LOBBY_TITLE,Online 3v3 Lobi,Online 3v3 Lobby,Онлайн-лобби 3v3
+LOBBY_PLAYER_NAME,Oyuncu Adı,Player Name,Имя игрока
+LOBBY_PLAYER_DEFAULT,Oyuncu,Player,Игрок
+LOBBY_IP_LABEL,Sunucu IP,Server IP,IP сервера
+LOBBY_PORT_LABEL,Port,Port,Порт
+LOBBY_BTN_HOST,Oda Kur (Host),Host Room,Создать комнату
+LOBBY_BTN_JOIN,Odaya Katıl (Join),Join Room,Войти в комнату
+LOBBY_BTN_LEAVE,Odadan Ayrıl,Leave Room,Покинуть комнату
+LOBBY_BTN_SWITCH_TEAM,Takım Değiştir,Switch Team,Сменить команду
+LOBBY_BTN_START_MATCH,Maçı Başlat (Boş Koltuklar Botla Dolar),Start Match (Bots Fill Empty Seats),Начать матч (пустые места займут боты)
+LOBBY_STATUS_IDLE,Oda kurun veya IP:Port ile katılın.,Host a room or join with IP:Port.,Создайте комнату или подключитесь по IP:Port.
+LOBBY_STATUS_HOSTING,Oda kuruldu (%s:%d). Oyuncular bekleniyor...,Room hosted (%s:%d). Waiting for players...,Комната создана (%s:%d). Ожидание игроков...
+LOBBY_STATUS_CONNECTING,Bağlanılıyor (%s:%d)...,Connecting to (%s:%d)...,Подключение к (%s:%d)...
+LOBBY_STATUS_CONNECTED,Odaya bağlanıldı (%s:%d).,Connected to room (%s:%d).,Подключено к комнате (%s:%d).
+LOBBY_WAITING_FOR_HOST,Host'un maçı başlatması bekleniyor...,Waiting for the Host to start the match...,Ожидание запуска матча хостом...
+LOBBY_SEAT_BOT_AUTO,Boş Koltuk (Otomatik Bot),Empty Seat (Auto Bot),Пустое место (Авто-бот)
+LOBBY_BADGE_YOU,SEN,YOU,ВЫ
+LOBBY_BADGE_HOST,HOST,HOST,ХОСТ
+LOBBY_ROLE_PICK_LABEL,Taş Rolünü Seç:,Choose Your Piece Role:,Выберите роль фигуры:
+LOBBY_ROOM_INFO,%d / 6 Gerçek Oyuncu • Boş koltuklar botla dolar,%d / 6 Human Players • Bots fill empty seats,%d / 6 игроков • Пустые места займут боты
+ERR_HOST_FAILED,Oda kurulamadı (port kullanımda olabilir).,Failed to host room (port may be in use).,Не удалось создать комнату (порт занят).
+ERR_JOIN_FAILED,Odaya bağlanılamadı.,Failed to join room.,Не удалось подключиться к комнате.
+ERR_CONNECTION_LOST,Sunucu bağlantısı koptu.,Connection to server lost.,Соединение с сервером потеряно.
+ERR_INVALID_PORT,Geçersiz port numarası.,Invalid port number.,Неверный номер порта.
+ERR_TEAM_FULL,Hedef takım dolu (maks 3 oyuncu).,Target team is full (max 3 players).,Команда заполнена (макс. 3 игрока).
+NET_BOT_TAKEOVER,%s ayrıldı; koltuğu bot devraldı.,%s disconnected; bot took over.,%s отключился; управление передано боту.

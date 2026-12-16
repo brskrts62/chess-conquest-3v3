@@ -1,0 +1,775 @@
+class_name OnlineMatchBridge
+extends Node
+## Server-authoritative 3v3 match bridge.
+## MatchManager and LocalBotAI run ONLY on the Host; clients send move/ability/answer
+## requests via RPC and receive validated board state, phase, timer, and questions.
+
+signal online_match_started(roster: Dictionary, my_piece_id: String, my_team: int)
+signal state_synced(phase: int, time_remaining: float, phase_duration: float, turn_number: int)
+signal question_received(question_payload: Dictionary, is_final: bool, can_bishop_support: bool)
+signal bishop_support_applied(bishop_id: String, ally_piece_id: String, eliminated_indices: Array)
+signal action_acknowledged(action_type: String, accepted: bool, reason: String, target_coord: Vector2i)
+signal turn_resolution_received(summary: Dictionary, next_phase: int)
+signal online_match_ended(winner_team: int, reason: String, final_turn: int)
+signal bot_takeover_notice(piece_id: String, player_name: String)
+
+const GameTypes = preload("res://scripts/core/game_types.gd")
+const BoardTile = preload("res://scripts/core/tile_data.gd")
+const BoardState = preload("res://scripts/core/board_state.gd")
+const MoveRules = preload("res://scripts/core/move_rules.gd")
+const QuestionBank = preload("res://scripts/core/question_bank.gd")
+const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
+const MatchManager = preload("res://scripts/core/match_manager.gd")
+const LocalBotAI = preload("res://scripts/core/local_bot_ai.gd")
+const NetworkManager = preload("res://scripts/network/network_manager.gd")
+
+const SYNC_BROADCAST_INTERVAL: float = 0.4
+
+var _network_manager: NetworkManager = null
+
+# Host-only authoritative instances
+var _match_manager: MatchManager = null
+var _bot_ai: LocalBotAI = null
+var _is_host_authoritative: bool = false
+var _roster: Dictionary = {}
+var _acted_humans: Dictionary = {}
+var _host_resolution_pause: float = 0.0
+var _post_resolution_phase: int = TurnResolver.TurnPhase.IDLE
+var _sync_broadcast_accum: float = 0.0
+
+# Client & shared display state
+var _client_board: BoardState = BoardState.new()
+var _current_phase: int = TurnResolver.TurnPhase.IDLE
+var _phase_time_remaining: float = 0.0
+var _phase_duration: float = 0.0
+var _my_piece_id: String = "alpha_0"
+var _my_team: int = GameTypes.Team.ALPHA
+var _active_question: Dictionary = {}
+var _is_active: bool = false
+
+
+func bind_network_manager(net_mgr: NetworkManager) -> void:
+	_network_manager = net_mgr
+	if _network_manager != null and not _network_manager.player_disconnected_mid_match.is_connected(_on_player_disconnected_mid_match):
+		_network_manager.player_disconnected_mid_match.connect(_on_player_disconnected_mid_match)
+
+
+func stop_match() -> void:
+	_is_active = false
+	_is_host_authoritative = false
+	_match_manager = null
+	_bot_ai = null
+	_roster.clear()
+	_acted_humans.clear()
+	_active_question.clear()
+	_host_resolution_pause = 0.0
+	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
+	_current_phase = TurnResolver.TurnPhase.IDLE
+	if _network_manager != null:
+		_network_manager.set_in_match(false)
+
+
+func is_match_active() -> bool:
+	return _is_active
+
+
+func is_host_authoritative() -> bool:
+	return _is_host_authoritative
+
+
+func get_display_board() -> BoardState:
+	if _is_host_authoritative and _match_manager != null:
+		return _match_manager.get_board()
+	return _client_board
+
+
+func get_host_match_manager() -> MatchManager:
+	return _match_manager
+
+
+func get_host_bot_ai() -> LocalBotAI:
+	return _bot_ai
+
+
+func get_current_phase() -> int:
+	return _current_phase
+
+
+func get_phase_time_remaining() -> float:
+	return _phase_time_remaining
+
+
+func get_phase_duration() -> float:
+	return _phase_duration
+
+
+func get_my_piece_id() -> String:
+	return _my_piece_id
+
+
+func get_my_team() -> int:
+	return _my_team
+
+
+func get_active_question() -> Dictionary:
+	return _active_question.duplicate(true)
+
+
+func host_start_match(
+	roster: Dictionary,
+	host_locale: String = "en",
+	questions_path: String = QuestionBank.DEFAULT_QUESTIONS_PATH
+) -> Error:
+	_roster = roster.duplicate(true)
+	_is_host_authoritative = true
+	_is_active = true
+	_acted_humans.clear()
+	_active_question.clear()
+	_host_resolution_pause = 0.0
+	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
+	_sync_broadcast_accum = 0.0
+
+	var alpha_roles: Array[int] = []
+	for r: Variant in roster.get("alpha_roles", []):
+		alpha_roles.append(int(r))
+	var bravo_roles: Array[int] = []
+	for r: Variant in roster.get("bravo_roles", []):
+		bravo_roles.append(int(r))
+	var human_piece_ids: Array[String] = []
+	for pid: Variant in roster.get("human_piece_ids", []):
+		human_piece_ids.append(str(pid))
+
+	_match_manager = MatchManager.new()
+	_bot_ai = LocalBotAI.new()
+	_bot_ai.configure_humans(human_piece_ids, 0.72)
+
+	_match_manager.phase_changed.connect(_on_host_phase_changed)
+	_match_manager.turn_resolved.connect(_on_host_turn_resolved)
+	_match_manager.match_ended.connect(_on_host_match_ended)
+
+	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, host_locale, questions_path)
+	if err != OK:
+		stop_match()
+		return err
+
+	if _network_manager != null:
+		_network_manager.set_in_match(true)
+
+	var board_dict: Dictionary = _match_manager.get_board().to_dict()
+	var dur: float = _match_manager.turn_resolver.get_phase_duration(TurnResolver.TurnPhase.SELECTION)
+
+	if _can_send_rpc():
+		_rpc_match_started.rpc(roster, board_dict, dur)
+	else:
+		_apply_match_started(roster, board_dict, dur)
+
+	_bot_ai.on_phase_started(TurnResolver.TurnPhase.SELECTION, _match_manager)
+	return OK
+
+
+func process_host_tick(delta: float) -> void:
+	if not _is_active:
+		return
+
+	if not _is_host_authoritative or _match_manager == null:
+		_phase_time_remaining = maxf(0.0, _phase_time_remaining - maxf(0.0, delta))
+		return
+
+	var current_phase: int = _match_manager.get_phase()
+	if current_phase == TurnResolver.TurnPhase.MATCH_OVER or current_phase == TurnResolver.TurnPhase.IDLE:
+		return
+
+	if _host_resolution_pause > 0.0:
+		_host_resolution_pause = maxf(0.0, _host_resolution_pause - maxf(0.0, delta))
+		_phase_time_remaining = _host_resolution_pause
+		if _host_resolution_pause <= 0.0:
+			_finish_host_resolution_pause()
+		return
+
+	var bot_events: Array[Dictionary] = _bot_ai.tick(delta, _match_manager)
+	for ev: Dictionary in bot_events:
+		if str(ev.get("type", "")) == "bishop_support":
+			var bishop_id: String = str(ev.get("bishop_id", ""))
+			var ally_id: String = str(ev.get("ally_id", ""))
+			var res: Dictionary = ev.get("result", {})
+			_broadcast_bishop_support(bishop_id, ally_id, res.get("eliminated_indices", []))
+
+	_match_manager.tick(delta)
+	current_phase = _match_manager.get_phase()
+	if _host_resolution_pause > 0.0 or current_phase == TurnResolver.TurnPhase.MATCH_OVER:
+		return
+
+	if _all_active_humans_acted() and _bot_ai.all_bots_ready(current_phase):
+		if current_phase == TurnResolver.TurnPhase.SELECTION:
+			_match_manager.advance_to_question_phase()
+			return
+		elif current_phase == TurnResolver.TurnPhase.QUESTION:
+			_match_manager.resolve_current_turn()
+			return
+		elif current_phase == TurnResolver.TurnPhase.FINAL_QUESTION:
+			_match_manager.resolve_final_question()
+			return
+
+	_phase_time_remaining = _match_manager.turn_resolver.phase_time_remaining
+	_phase_duration = _match_manager.turn_resolver.get_phase_duration(current_phase)
+
+	_sync_broadcast_accum += delta
+	if _sync_broadcast_accum >= SYNC_BROADCAST_INTERVAL:
+		_sync_broadcast_accum = 0.0
+		_broadcast_state_sync()
+
+
+# --- Client Request API ---
+
+func request_move(target_coord: Vector2i) -> void:
+	if _is_host_authoritative:
+		var res: Dictionary = server_handle_move(1, target_coord)
+		action_acknowledged.emit("move", bool(res.get("accepted", false)), str(res.get("reason", "")), target_coord)
+		return
+	if _can_send_rpc():
+		_rpc_submit_move.rpc_id(1, target_coord.x, target_coord.y)
+
+
+func request_castle() -> void:
+	if _is_host_authoritative:
+		var res: Dictionary = server_handle_castle(1)
+		action_acknowledged.emit("castle", bool(res.get("accepted", false)), str(res.get("reason", "")), Vector2i(-1, -1))
+		return
+	if _can_send_rpc():
+		_rpc_submit_castle.rpc_id(1)
+
+
+func request_pass() -> void:
+	if _is_host_authoritative:
+		var res: Dictionary = server_handle_pass(1)
+		action_acknowledged.emit("pass", bool(res.get("accepted", false)), str(res.get("reason", "")), Vector2i(-1, -1))
+		return
+	if _can_send_rpc():
+		_rpc_submit_pass.rpc_id(1)
+
+
+func request_bishop_support(ally_piece_id: String = "") -> void:
+	if _is_host_authoritative:
+		server_handle_bishop_support(1, ally_piece_id)
+		return
+	if _can_send_rpc():
+		_rpc_request_bishop_support.rpc_id(1, ally_piece_id)
+
+
+func request_answer(answer: Variant, response_time_ms: int) -> void:
+	if _is_host_authoritative:
+		var res: Dictionary = server_handle_answer(1, answer, response_time_ms)
+		action_acknowledged.emit("answer", bool(res.get("accepted", false)), str(res.get("reason", "")), Vector2i(-1, -1))
+		return
+	if _can_send_rpc():
+		_rpc_submit_answer.rpc_id(1, answer, response_time_ms)
+
+
+func can_local_castle() -> bool:
+	if _current_phase != TurnResolver.TurnPhase.SELECTION:
+		return false
+	var board: BoardState = get_display_board()
+	if board == null or board.has_used_castling(_my_team):
+		return false
+	var piece: BoardState.PieceState = board.get_piece(_my_piece_id)
+	if piece == null or piece.role != GameTypes.PieceRole.ROOK:
+		return false
+	return MoveRules.can_castle(board, _my_team, _my_piece_id)
+
+
+func can_local_bishop_support() -> bool:
+	if _current_phase != TurnResolver.TurnPhase.QUESTION:
+		return false
+	if _active_question.is_empty():
+		return false
+	if str(_active_question.get("type", "")) != "multiple_choice":
+		return false
+	if _active_question.has("eliminated_indices"):
+		return false
+	var board: BoardState = get_display_board()
+	if board == null:
+		return false
+	for piece: BoardState.PieceState in board.get_team_pieces(_my_team):
+		if piece.role == GameTypes.PieceRole.BISHOP and piece.ability_cooldown == 0:
+			return true
+	return false
+
+
+func get_local_bishop_cooldown() -> int:
+	var board: BoardState = get_display_board()
+	if board == null:
+		return 0
+	for piece: BoardState.PieceState in board.get_team_pieces(_my_team):
+		if piece.role == GameTypes.PieceRole.BISHOP:
+			return piece.ability_cooldown
+	return 0
+
+
+# --- Server-Authoritative Handlers (Directly Testable) ---
+
+func server_handle_move(sender_peer_id: int, target_coord: Vector2i) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"accepted": false, "reason": "not_host"}
+
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"accepted": false, "reason": "unknown_peer"}
+
+	var res: Dictionary = _match_manager.submit_move(piece_id, target_coord)
+	if bool(res.get("accepted", false)):
+		_acted_humans[piece_id] = true
+	return res
+
+
+func server_handle_castle(sender_peer_id: int) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"accepted": false, "reason": "not_host"}
+
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"accepted": false, "reason": "unknown_peer"}
+
+	var res: Dictionary = _match_manager.submit_castle(piece_id)
+	if bool(res.get("accepted", false)):
+		_acted_humans[piece_id] = true
+	return res
+
+
+func server_handle_pass(sender_peer_id: int) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"accepted": false, "reason": "not_host"}
+
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"accepted": false, "reason": "unknown_peer"}
+
+	var res: Dictionary = _match_manager.submit_pass(piece_id)
+	if bool(res.get("accepted", false)):
+		_acted_humans[piece_id] = true
+	return res
+
+
+func server_handle_bishop_support(sender_peer_id: int, ally_piece_id: String = "") -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"ok": false, "reason": "not_host"}
+
+	var requester_piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if requester_piece_id.is_empty():
+		return {"ok": false, "reason": "unknown_peer"}
+
+	var board: BoardState = _match_manager.get_board()
+	var requester_piece: BoardState.PieceState = board.get_piece(requester_piece_id)
+	if requester_piece == null:
+		return {"ok": false, "reason": "unknown_piece"}
+
+	var target_ally_id: String = ally_piece_id if not ally_piece_id.is_empty() else requester_piece_id
+	var bishop_id: String = ""
+	if requester_piece.role == GameTypes.PieceRole.BISHOP and requester_piece.ability_cooldown == 0:
+		bishop_id = requester_piece_id
+	else:
+		for ally: BoardState.PieceState in board.get_team_pieces(requester_piece.team):
+			if ally.role == GameTypes.PieceRole.BISHOP and ally.ability_cooldown == 0:
+				bishop_id = ally.piece_id
+				break
+
+	if bishop_id.is_empty():
+		return {"ok": false, "reason": "no_available_bishop"}
+
+	var res: Dictionary = _match_manager.use_bishop_support(bishop_id, target_ally_id)
+	if bool(res.get("ok", false)):
+		_broadcast_bishop_support(bishop_id, target_ally_id, res.get("eliminated_indices", []))
+	return res
+
+
+func server_handle_answer(sender_peer_id: int, answer: Variant, response_time_ms: int) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"accepted": false, "reason": "not_host"}
+
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"accepted": false, "reason": "unknown_peer"}
+
+	var max_ms: int = int(roundf(_match_manager.turn_resolver.get_phase_duration(_match_manager.get_phase()) * 1000.0))
+	var clamped_ms: int = clampi(response_time_ms, 0, maxi(1000, max_ms))
+	var res: Dictionary = _match_manager.submit_answer(piece_id, answer, clamped_ms)
+	if bool(res.get("accepted", false)):
+		_acted_humans[piece_id] = true
+	return res
+
+
+func server_handle_disconnect_takeover(peer_id: int, piece_id: String, player_name: String) -> void:
+	if not _is_host_authoritative or not _is_active:
+		return
+
+	var peer_to_piece: Dictionary = _roster.get("peer_to_piece", {})
+	var piece_to_peer: Dictionary = _roster.get("piece_to_peer", {})
+	peer_to_piece.erase(peer_id)
+	piece_to_peer.erase(piece_id)
+	_roster["peer_to_piece"] = peer_to_piece
+	_roster["piece_to_peer"] = piece_to_peer
+
+	var human_ids: Array = _roster.get("human_piece_ids", [])
+	human_ids.erase(piece_id)
+	_roster["human_piece_ids"] = human_ids
+
+	var seats: Dictionary = _roster.get("seats", {})
+	if seats.has(piece_id):
+		var seat: Dictionary = seats[piece_id]
+		seat["peer_id"] = 0
+		seat["is_bot"] = true
+		seats[piece_id] = seat
+		_roster["seats"] = seats
+
+	_acted_humans.erase(piece_id)
+	if _bot_ai != null:
+		_bot_ai.set_piece_controlled_by_bot(piece_id, _match_manager)
+
+	if _can_send_rpc():
+		_rpc_bot_takeover.rpc(piece_id, player_name)
+	else:
+		bot_takeover_notice.emit(piece_id, player_name)
+
+
+# --- Host Event Callbacks ---
+
+func _on_player_disconnected_mid_match(peer_id: int, piece_id: String, player_name: String) -> void:
+	server_handle_disconnect_takeover(peer_id, piece_id, player_name)
+
+
+func _on_host_phase_changed(new_phase: int, duration: float) -> void:
+	if not _is_host_authoritative or _match_manager == null:
+		return
+
+	if _host_resolution_pause > 0.0:
+		_post_resolution_phase = new_phase
+		return
+
+	if new_phase == TurnResolver.TurnPhase.RESOLUTION:
+		return
+
+	_acted_humans.clear()
+	_current_phase = new_phase
+	_phase_duration = duration
+	_phase_time_remaining = duration
+
+	if new_phase == TurnResolver.TurnPhase.SELECTION:
+		_active_question.clear()
+		if _bot_ai != null:
+			_bot_ai.on_phase_started(new_phase, _match_manager)
+		_broadcast_state_sync()
+	elif new_phase == TurnResolver.TurnPhase.QUESTION:
+		if _bot_ai != null:
+			_bot_ai.on_phase_started(new_phase, _match_manager)
+		_broadcast_state_sync()
+		_send_questions_to_humans(false)
+	elif new_phase == TurnResolver.TurnPhase.FINAL_QUESTION:
+		if _bot_ai != null:
+			_bot_ai.on_phase_started(new_phase, _match_manager)
+		_broadcast_state_sync()
+		_send_questions_to_humans(true)
+
+
+func _on_host_turn_resolved(summary: Dictionary) -> void:
+	if not _is_host_authoritative or _match_manager == null:
+		return
+
+	_host_resolution_pause = float(GameTypes.RESOLUTION_PHASE_SECONDS)
+	_post_resolution_phase = _match_manager.get_phase()
+	_current_phase = TurnResolver.TurnPhase.RESOLUTION
+	_phase_duration = float(GameTypes.RESOLUTION_PHASE_SECONDS)
+	_phase_time_remaining = _host_resolution_pause
+
+	var board_dict: Dictionary = _match_manager.get_board().to_dict()
+	if _can_send_rpc():
+		_rpc_turn_resolution.rpc(summary, board_dict, _post_resolution_phase)
+	else:
+		_apply_turn_resolution(summary, board_dict, _post_resolution_phase)
+
+
+func _finish_host_resolution_pause() -> void:
+	if _match_manager == null:
+		return
+	var next_phase: int = _post_resolution_phase
+	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
+	_acted_humans.clear()
+	_current_phase = next_phase
+	_phase_duration = _match_manager.turn_resolver.get_phase_duration(next_phase)
+	_phase_time_remaining = _match_manager.turn_resolver.phase_time_remaining
+
+	if _bot_ai != null and (next_phase == TurnResolver.TurnPhase.SELECTION or next_phase == TurnResolver.TurnPhase.FINAL_QUESTION):
+		_bot_ai.on_phase_started(next_phase, _match_manager)
+
+	_broadcast_state_sync()
+	if next_phase == TurnResolver.TurnPhase.FINAL_QUESTION:
+		_send_questions_to_humans(true)
+
+
+func _on_host_match_ended(winner_team: int, reason: String) -> void:
+	if not _is_host_authoritative or _match_manager == null:
+		return
+
+	_host_resolution_pause = 0.0
+	_current_phase = TurnResolver.TurnPhase.MATCH_OVER
+	var final_turn: int = _match_manager.get_board().current_turn
+	var board_dict: Dictionary = _match_manager.get_board().to_dict()
+
+	if _can_send_rpc():
+		_rpc_match_ended.rpc(winner_team, reason, final_turn, board_dict)
+	else:
+		_apply_match_ended(winner_team, reason, final_turn, board_dict)
+
+
+# --- Host -> Client Broadcast Helpers ---
+
+func _broadcast_state_sync() -> void:
+	if _match_manager == null:
+		return
+	var board: BoardState = _match_manager.get_board()
+	var board_dict: Dictionary = board.to_dict()
+	var phase: int = _current_phase
+	var remaining: float = _phase_time_remaining
+	var dur: float = _phase_duration
+	var turn_num: int = board.current_turn
+
+	if _can_send_rpc():
+		_rpc_sync_state.rpc(phase, remaining, dur, turn_num, board_dict)
+	else:
+		_apply_state_sync(phase, remaining, dur, turn_num, board_dict)
+
+
+func _send_questions_to_humans(is_final: bool) -> void:
+	if _match_manager == null:
+		return
+
+	var peer_to_piece: Dictionary = _roster.get("peer_to_piece", {})
+	var seats: Dictionary = _roster.get("seats", {})
+	var bank: QuestionBank = _match_manager.get_question_bank()
+
+	for raw_peer: Variant in peer_to_piece.keys():
+		var peer_id: int = int(raw_peer)
+		var piece_id: String = str(peer_to_piece[raw_peer])
+		var seat: Dictionary = seats.get(piece_id, {})
+		var player_locale: String = str(seat.get("locale", _match_manager.active_locale))
+
+		var base_payload: Dictionary = (
+			_match_manager.get_final_question_payload()
+			if is_final
+			else _match_manager.get_assigned_question(piece_id)
+		)
+		var localized_payload: Dictionary = {}
+		if not base_payload.is_empty():
+			var q_id: String = str(base_payload.get("id", ""))
+			localized_payload = bank.get_localized_question(q_id, player_locale)
+			if base_payload.has("eliminated_indices"):
+				localized_payload["eliminated_indices"] = (base_payload["eliminated_indices"] as Array).duplicate()
+			if base_payload.has("remaining_indices"):
+				localized_payload["remaining_indices"] = (base_payload["remaining_indices"] as Array).duplicate()
+
+		if localized_payload.is_empty():
+			_acted_humans[piece_id] = true
+
+		if _can_send_rpc():
+			if peer_id == 1:
+				_apply_question_received(localized_payload, is_final)
+			else:
+				_rpc_receive_question.rpc_id(peer_id, localized_payload, is_final)
+		elif peer_id == 1:
+			_apply_question_received(localized_payload, is_final)
+
+
+func _broadcast_bishop_support(bishop_id: String, ally_piece_id: String, eliminated_indices: Array) -> void:
+	if _can_send_rpc():
+		_rpc_bishop_support_applied.rpc(bishop_id, ally_piece_id, eliminated_indices)
+	else:
+		_apply_bishop_support(bishop_id, ally_piece_id, eliminated_indices)
+
+
+# --- Client RPC Receivers & State Applicators ---
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_match_started(roster: Dictionary, board_dict: Dictionary, selection_duration: float) -> void:
+	_apply_match_started(roster, board_dict, selection_duration)
+
+
+func _apply_match_started(roster: Dictionary, board_dict: Dictionary, selection_duration: float) -> void:
+	_roster = roster.duplicate(true)
+	_is_active = true
+	_current_phase = TurnResolver.TurnPhase.SELECTION
+	_phase_duration = selection_duration
+	_phase_time_remaining = selection_duration
+	_active_question.clear()
+	_client_board.apply_dict(board_dict)
+
+	var local_peer: int = _get_local_peer_id()
+	var peer_to_piece: Dictionary = _roster.get("peer_to_piece", {})
+	_my_piece_id = str(peer_to_piece.get(local_peer, "alpha_0"))
+	_my_team = GameTypes.Team.BRAVO if _my_piece_id.begins_with("bravo") else GameTypes.Team.ALPHA
+
+	online_match_started.emit(_roster, _my_piece_id, _my_team)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_sync_state(phase: int, remaining: float, dur: float, turn_num: int, board_dict: Dictionary) -> void:
+	_apply_state_sync(phase, remaining, dur, turn_num, board_dict)
+
+
+func _apply_state_sync(phase: int, remaining: float, dur: float, turn_num: int, board_dict: Dictionary) -> void:
+	if not _is_host_authoritative:
+		_client_board.apply_dict(board_dict)
+	_current_phase = phase
+	_phase_time_remaining = remaining
+	_phase_duration = dur
+	state_synced.emit(phase, remaining, dur, turn_num)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_receive_question(payload: Dictionary, is_final: bool) -> void:
+	_apply_question_received(payload, is_final)
+
+
+func _apply_question_received(payload: Dictionary, is_final: bool) -> void:
+	_active_question = payload.duplicate(true)
+	var can_bishop: bool = (not is_final) and can_local_bishop_support()
+	question_received.emit(_active_question, is_final, can_bishop)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_bishop_support_applied(bishop_id: String, ally_piece_id: String, eliminated_indices: Array) -> void:
+	_apply_bishop_support(bishop_id, ally_piece_id, eliminated_indices)
+
+
+func _apply_bishop_support(bishop_id: String, ally_piece_id: String, eliminated_indices: Array) -> void:
+	if ally_piece_id == _my_piece_id and not _active_question.is_empty():
+		_active_question["eliminated_indices"] = eliminated_indices.duplicate()
+	bishop_support_applied.emit(bishop_id, ally_piece_id, eliminated_indices)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_phase: int) -> void:
+	_apply_turn_resolution(summary, board_dict, next_phase)
+
+
+func _apply_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_phase: int) -> void:
+	if not _is_host_authoritative:
+		_client_board.apply_dict(board_dict)
+	_current_phase = TurnResolver.TurnPhase.RESOLUTION
+	_phase_duration = float(GameTypes.RESOLUTION_PHASE_SECONDS)
+	_phase_time_remaining = float(GameTypes.RESOLUTION_PHASE_SECONDS)
+	_active_question.clear()
+	turn_resolution_received.emit(summary, next_phase)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_match_ended(winner_team: int, reason: String, final_turn: int, board_dict: Dictionary) -> void:
+	_apply_match_ended(winner_team, reason, final_turn, board_dict)
+
+
+func _apply_match_ended(winner_team: int, reason: String, final_turn: int, board_dict: Dictionary) -> void:
+	if not _is_host_authoritative:
+		_client_board.apply_dict(board_dict)
+	_current_phase = TurnResolver.TurnPhase.MATCH_OVER
+	online_match_ended.emit(winner_team, reason, final_turn)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_bot_takeover(piece_id: String, player_name: String) -> void:
+	bot_takeover_notice.emit(piece_id, player_name)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_action_ack(action_type: String, accepted: bool, reason: String, tx: int, ty: int) -> void:
+	action_acknowledged.emit(action_type, accepted, reason, Vector2i(tx, ty))
+
+
+# --- Client -> Host RPCs ---
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_submit_move(tx: int, ty: int) -> void:
+	if not _is_host_authoritative:
+		return
+	var sender_id: int = _get_rpc_sender_id()
+	var res: Dictionary = server_handle_move(sender_id, Vector2i(tx, ty))
+	_send_ack(sender_id, "move", bool(res.get("accepted", false)), str(res.get("reason", "")), tx, ty)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_submit_castle() -> void:
+	if not _is_host_authoritative:
+		return
+	var sender_id: int = _get_rpc_sender_id()
+	var res: Dictionary = server_handle_castle(sender_id)
+	_send_ack(sender_id, "castle", bool(res.get("accepted", false)), str(res.get("reason", "")), -1, -1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_submit_pass() -> void:
+	if not _is_host_authoritative:
+		return
+	var sender_id: int = _get_rpc_sender_id()
+	var res: Dictionary = server_handle_pass(sender_id)
+	_send_ack(sender_id, "pass", bool(res.get("accepted", false)), str(res.get("reason", "")), -1, -1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_bishop_support(ally_piece_id: String) -> void:
+	if not _is_host_authoritative:
+		return
+	var sender_id: int = _get_rpc_sender_id()
+	server_handle_bishop_support(sender_id, ally_piece_id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_submit_answer(answer: Variant, response_time_ms: int) -> void:
+	if not _is_host_authoritative:
+		return
+	var sender_id: int = _get_rpc_sender_id()
+	var res: Dictionary = server_handle_answer(sender_id, answer, response_time_ms)
+	_send_ack(sender_id, "answer", bool(res.get("accepted", false)), str(res.get("reason", "")), -1, -1)
+
+
+# --- Internal Helpers ---
+
+func _send_ack(peer_id: int, action_type: String, accepted: bool, reason: String, tx: int, ty: int) -> void:
+	if _can_send_rpc():
+		if peer_id == 1:
+			action_acknowledged.emit(action_type, accepted, reason, Vector2i(tx, ty))
+		else:
+			_rpc_action_ack.rpc_id(peer_id, action_type, accepted, reason, tx, ty)
+
+
+func _all_active_humans_acted() -> bool:
+	var human_ids: Array = _roster.get("human_piece_ids", [])
+	for pid: Variant in human_ids:
+		if not _acted_humans.has(str(pid)):
+			return false
+	return true
+
+
+func _get_piece_id_for_peer(peer_id: int) -> String:
+	var peer_to_piece: Dictionary = _roster.get("peer_to_piece", {})
+	if peer_to_piece.has(peer_id):
+		return str(peer_to_piece[peer_id])
+	if peer_to_piece.has(str(peer_id)):
+		return str(peer_to_piece[str(peer_id)])
+	return ""
+
+
+func _get_rpc_sender_id() -> int:
+	if is_inside_tree() and multiplayer != null:
+		var sid: int = multiplayer.get_remote_sender_id()
+		return sid if sid > 0 else 1
+	return 1
+
+
+func _get_local_peer_id() -> int:
+	if _network_manager != null:
+		return _network_manager.get_local_peer_id()
+	if _is_host_authoritative:
+		return 1
+	if is_inside_tree() and multiplayer != null and multiplayer.has_multiplayer_peer():
+		return multiplayer.get_unique_id()
+	return 1
+
+
+func _can_send_rpc() -> bool:
+	return is_inside_tree() and multiplayer != null and multiplayer.has_multiplayer_peer()
