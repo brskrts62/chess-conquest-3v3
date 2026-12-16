@@ -9,6 +9,7 @@ const BoardState = preload("res://scripts/core/board_state.gd")
 const MoveRules = preload("res://scripts/core/move_rules.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
 const MatchManager = preload("res://scripts/core/match_manager.gd")
+const MatchStats = preload("res://scripts/core/match_stats.gd")
 const LocalBotAI = preload("res://scripts/core/local_bot_ai.gd")
 const BoardView = preload("res://scripts/ui/board_view.gd")
 const HudPanel = preload("res://scripts/ui/hud_panel.gd")
@@ -54,6 +55,10 @@ var _match_over_overlay: Control
 var _match_over_card: PanelContainer
 var _winner_label: Label
 var _summary_label: Label
+var _mvp_panel: PanelContainer
+var _mvp_label: Label
+var _stats_panel: PanelContainer
+var _stats_container: VBoxContainer
 var _play_again_button: Button
 var _main_menu_button: Button
 
@@ -278,6 +283,39 @@ func _build_match_over_overlay() -> void:
 	_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_summary_label)
+
+	_mvp_panel = PanelContainer.new()
+	var mvp_style := StyleBoxFlat.new()
+	mvp_style.bg_color = Color(0.24, 0.19, 0.06, 0.96)
+	mvp_style.border_color = Color(1.0, 0.84, 0.25, 1.0)
+	mvp_style.set_border_width_all(2)
+	mvp_style.set_corner_radius_all(12)
+	mvp_style.set_content_margin_all(14)
+	_mvp_panel.add_theme_stylebox_override("panel", mvp_style)
+	_mvp_panel.visible = false
+	vbox.add_child(_mvp_panel)
+
+	_mvp_label = Label.new()
+	_mvp_label.add_theme_font_size_override("font_size", 26)
+	_mvp_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0))
+	_mvp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mvp_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mvp_panel.add_child(_mvp_label)
+
+	_stats_panel = PanelContainer.new()
+	var st_style := StyleBoxFlat.new()
+	st_style.bg_color = Color(0.09, 0.11, 0.16, 0.95)
+	st_style.border_color = Color(0.26, 0.34, 0.48, 1.0)
+	st_style.set_border_width_all(2)
+	st_style.set_corner_radius_all(12)
+	st_style.set_content_margin_all(14)
+	_stats_panel.add_theme_stylebox_override("panel", st_style)
+	_stats_panel.visible = false
+	vbox.add_child(_stats_panel)
+
+	_stats_container = VBoxContainer.new()
+	_stats_container.add_theme_constant_override("separation", 6)
+	_stats_panel.add_child(_stats_container)
 
 	_play_again_button = Button.new()
 	_play_again_button.custom_minimum_size = Vector2(0, 80)
@@ -757,9 +795,152 @@ func _update_match_over_texts(winner_team: int) -> void:
 	_winner_label.add_theme_color_override("font_color", col)
 	var turn_count: int = _online_final_turn if _is_online_match else _match_manager.get_board().current_turn
 	_summary_label.text = TranslationServer.translate("GAME_FINAL_SUMMARY") % turn_count
+	var stats_dict: Dictionary = (
+		_online_bridge.get_final_stats_dict()
+		if _is_online_match
+		else _match_manager.get_match_stats().to_dict()
+	)
+	_render_match_over_stats(stats_dict)
 	_play_again_button.text = TranslationServer.translate("UI_BTN_PLAY_AGAIN")
 	if _main_menu_button != null:
 		_main_menu_button.text = TranslationServer.translate("UI_BTN_MAIN_MENU")
+
+
+func _render_match_over_stats(stats_dict: Dictionary) -> void:
+	if _mvp_panel == null or _stats_panel == null or _stats_container == null:
+		return
+
+	for child: Node in _stats_container.get_children():
+		child.queue_free()
+
+	var seats: Dictionary = stats_dict.get("seats", {})
+	if seats.is_empty():
+		_mvp_panel.visible = false
+		_stats_panel.visible = false
+		return
+
+	var mvp_id: String = str(stats_dict.get("mvp_piece_id", ""))
+	if mvp_id.is_empty() or not seats.has(mvp_id):
+		var reconstructed := MatchStats.new()
+		reconstructed.from_dict(stats_dict)
+		mvp_id = reconstructed.get_mvp_piece_id()
+
+	if seats.has(mvp_id):
+		var mvp_entry: Dictionary = seats[mvp_id] as Dictionary
+		var mvp_name: String = _format_stats_player_name(mvp_id, mvp_entry)
+		var mvp_team: String = (
+			TranslationServer.translate("TEAM_ALPHA")
+			if int(mvp_entry.get("team", GameTypes.Team.ALPHA)) == GameTypes.Team.ALPHA
+			else TranslationServer.translate("TEAM_BRAVO")
+		)
+		var mvp_pts: int = int(mvp_entry.get("mvp_score", 0))
+		_mvp_label.text = TranslationServer.translate("STATS_MVP_BADGE") % [mvp_name, mvp_team, mvp_pts]
+		_mvp_panel.visible = true
+	else:
+		_mvp_panel.visible = false
+
+	var title_lbl := Label.new()
+	title_lbl.text = TranslationServer.translate("STATS_TITLE")
+	title_lbl.add_theme_font_size_override("font_size", 22)
+	title_lbl.add_theme_color_override("font_color", Color(0.85, 0.90, 1.0, 1.0))
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stats_container.add_child(title_lbl)
+
+	_add_stats_row(
+		TranslationServer.translate("STATS_COL_PLAYER"),
+		TranslationServer.translate("STATS_COL_TILES"),
+		TranslationServer.translate("STATS_COL_ACC"),
+		TranslationServer.translate("STATS_COL_DMG"),
+		TranslationServer.translate("STATS_COL_MVP"),
+		Color(0.68, 0.76, 0.88, 1.0),
+		true
+	)
+
+	for seat_id: String in MatchStats.SEAT_IDS:
+		if not seats.has(seat_id):
+			continue
+		var entry: Dictionary = seats[seat_id] as Dictionary
+		var is_alpha: bool = int(entry.get("team", GameTypes.Team.ALPHA)) == GameTypes.Team.ALPHA
+		var row_col: Color = Color(0.48, 0.78, 1.0, 1.0) if is_alpha else Color(1.0, 0.52, 0.52, 1.0)
+		if seat_id == mvp_id:
+			row_col = Color(1.0, 0.86, 0.35, 1.0)
+
+		var label_name: String = _format_stats_player_name(seat_id, entry)
+		if seat_id == mvp_id:
+			label_name = "★ " + label_name
+		if seat_id == _local_piece_id:
+			label_name += " [%s]" % TranslationServer.translate("LOBBY_BADGE_YOU")
+
+		var tiles_str: String = str(int(entry.get("tiles_captured", 0)))
+		var q_ok: int = int(entry.get("questions_correct", 0))
+		var q_all: int = int(entry.get("questions_answered", 0))
+		var acc_pct: int = int(entry.get("accuracy_pct", MatchStats.compute_accuracy_percent(q_ok, q_all)))
+		var acc_str: String = "%d/%d (%d%%)" % [q_ok, q_all, acc_pct]
+		var dmg_str: String = str(int(entry.get("king_fort_damage", 0)))
+		var mvp_str: String = str(int(entry.get("mvp_score", 0)))
+
+		_add_stats_row(label_name, tiles_str, acc_str, dmg_str, mvp_str, row_col, false)
+
+	_stats_panel.visible = true
+
+
+func _add_stats_row(
+	col_player: String,
+	col_tiles: String,
+	col_acc: String,
+	col_dmg: String,
+	col_mvp: String,
+	color: Color,
+	is_header: bool
+) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_stats_container.add_child(row)
+
+	var f_size: int = 18 if is_header else 19
+	var specs: Array = [
+		{"text": col_player, "ratio": 2.4, "align": HORIZONTAL_ALIGNMENT_LEFT},
+		{"text": col_tiles, "ratio": 0.7, "align": HORIZONTAL_ALIGNMENT_CENTER},
+		{"text": col_acc, "ratio": 1.3, "align": HORIZONTAL_ALIGNMENT_CENTER},
+		{"text": col_dmg, "ratio": 0.7, "align": HORIZONTAL_ALIGNMENT_CENTER},
+		{"text": col_mvp, "ratio": 0.8, "align": HORIZONTAL_ALIGNMENT_RIGHT},
+	]
+	for spec_var: Variant in specs:
+		var spec: Dictionary = spec_var as Dictionary
+		var lbl := Label.new()
+		lbl.text = str(spec["text"])
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.size_flags_stretch_ratio = float(spec["ratio"])
+		lbl.horizontal_alignment = int(spec["align"])
+		lbl.add_theme_font_size_override("font_size", f_size)
+		lbl.add_theme_color_override("font_color", color)
+		lbl.clip_text = true
+		row.add_child(lbl)
+
+
+func _format_stats_player_name(piece_id: String, entry: Dictionary) -> String:
+	var role_name: String = _get_role_localized_name(int(entry.get("role", GameTypes.PieceRole.KNIGHT)))
+	var disp: String = str(entry.get("display_name", "")).strip_edges()
+	var is_bot: bool = bool(entry.get("is_bot", true))
+	if not disp.is_empty():
+		return "%s (%s)" % [disp, role_name]
+	var tag: String = TranslationServer.translate("STATS_BOT_LABEL") if is_bot else piece_id
+	return "%s (%s)" % [tag, role_name]
+
+
+func _get_role_localized_name(role_id: int) -> String:
+	match role_id:
+		GameTypes.PieceRole.KNIGHT:
+			return TranslationServer.translate("PIECE_KNIGHT_NAME")
+		GameTypes.PieceRole.ROOK:
+			return TranslationServer.translate("PIECE_ROOK_NAME")
+		GameTypes.PieceRole.BISHOP:
+			return TranslationServer.translate("PIECE_BISHOP_NAME")
+		GameTypes.PieceRole.QUEEN:
+			return TranslationServer.translate("PIECE_QUEEN_NAME")
+		GameTypes.PieceRole.PAWN:
+			return TranslationServer.translate("PIECE_PAWN_NAME")
+	return "?"
 
 
 func _record_turn_start_snapshot(board: BoardState) -> void:

@@ -1,0 +1,291 @@
+class_name MatchStats
+extends RefCounted
+## Tracks per-seat 3v3 match statistics (captures, quiz accuracy, King/fort damage,
+## duel wins, MVP score) and provides serialization for online end-of-match sync.
+
+const GameTypes = preload("res://scripts/core/game_types.gd")
+const BoardState = preload("res://scripts/core/board_state.gd")
+const QuestionBank = preload("res://scripts/core/question_bank.gd")
+
+const SEAT_IDS: Array[String] = [
+	"alpha_0", "alpha_1", "alpha_2",
+	"bravo_0", "bravo_1", "bravo_2",
+]
+
+var _seats: Dictionary = {}
+
+
+func _init() -> void:
+	reset()
+
+
+func reset(board: BoardState = null, roster_seats: Dictionary = {}) -> void:
+	_seats.clear()
+	for seat_id: String in SEAT_IDS:
+		var team: int = GameTypes.Team.BRAVO if seat_id.begins_with("bravo") else GameTypes.Team.ALPHA
+		_seats[seat_id] = {
+			"piece_id": seat_id,
+			"team": team,
+			"role": GameTypes.PieceRole.KNIGHT,
+			"display_name": "",
+			"is_bot": true,
+			"tiles_captured": 0,
+			"questions_answered": 0,
+			"questions_correct": 0,
+			"king_fort_damage": 0,
+			"duels_won": 0,
+			"mvp_score": 0,
+			"accuracy_pct": 0,
+		}
+	if board != null:
+		sync_roles_from_board(board)
+	if not roster_seats.is_empty():
+		apply_roster_metadata(roster_seats)
+
+
+func apply_roster_metadata(roster_seats: Dictionary) -> void:
+	for seat_id: String in SEAT_IDS:
+		if not roster_seats.has(seat_id):
+			continue
+		var r_seat: Dictionary = roster_seats[seat_id] as Dictionary
+		var entry: Dictionary = _seats.get(seat_id, {})
+		if entry.is_empty():
+			continue
+		entry["role"] = int(r_seat.get("role", entry.get("role", GameTypes.PieceRole.KNIGHT)))
+		entry["display_name"] = str(r_seat.get("name", ""))
+		entry["is_bot"] = bool(r_seat.get("is_bot", true))
+		_seats[seat_id] = entry
+
+
+func sync_roles_from_board(board: BoardState) -> void:
+	if board == null:
+		return
+	for seat_id: String in SEAT_IDS:
+		var piece: BoardState.PieceState = board.get_piece(seat_id)
+		if piece == null:
+			continue
+		var entry: Dictionary = _seats.get(seat_id, {})
+		if entry.is_empty():
+			continue
+		entry["role"] = piece.role
+		entry["team"] = piece.team
+		_seats[seat_id] = entry
+
+
+func record_question_result(piece_id: String, is_correct: bool) -> void:
+	if not _seats.has(piece_id):
+		return
+	var entry: Dictionary = _seats[piece_id]
+	entry["questions_answered"] = int(entry.get("questions_answered", 0)) + 1
+	if is_correct:
+		entry["questions_correct"] = int(entry.get("questions_correct", 0)) + 1
+	_recompute_entry(entry)
+	_seats[piece_id] = entry
+
+
+func record_tile_capture(piece_id: String) -> void:
+	if not _seats.has(piece_id):
+		return
+	var entry: Dictionary = _seats[piece_id]
+	entry["tiles_captured"] = int(entry.get("tiles_captured", 0)) + 1
+	_recompute_entry(entry)
+	_seats[piece_id] = entry
+
+
+func record_damage(piece_id: String, damage: int) -> void:
+	if damage <= 0 or not _seats.has(piece_id):
+		return
+	var entry: Dictionary = _seats[piece_id]
+	entry["king_fort_damage"] = int(entry.get("king_fort_damage", 0)) + damage
+	_recompute_entry(entry)
+	_seats[piece_id] = entry
+
+
+func record_duel_win(piece_id: String) -> void:
+	if not _seats.has(piece_id):
+		return
+	var entry: Dictionary = _seats[piece_id]
+	entry["duels_won"] = int(entry.get("duels_won", 0)) + 1
+	_recompute_entry(entry)
+	_seats[piece_id] = entry
+
+
+func record_turn_summary(
+	summary: Dictionary,
+	board: BoardState,
+	question_bank: QuestionBank,
+	assignments_ids: Dictionary,
+	submitted_answers: Dictionary
+) -> void:
+	sync_roles_from_board(board)
+
+	# 1) Record question results for every piece that was assigned a question this turn.
+	if question_bank != null:
+		for raw_pid: Variant in assignments_ids.keys():
+			var pid: String = str(raw_pid)
+			var q_id: String = str(assignments_ids[raw_pid])
+			if q_id.is_empty():
+				continue
+			var sub: Dictionary = submitted_answers.get(pid, {})
+			if sub.is_empty():
+				record_question_result(pid, false)
+			else:
+				var eval_res: Dictionary = question_bank.validate_answer(q_id, sub.get("answer", null))
+				record_question_result(pid, bool(eval_res.get("is_correct", false)))
+
+	# 2) Record captures, King/fortification damage, and duel wins from turn events.
+	var events: Array = summary.get("events", [])
+	for ev_var: Variant in events:
+		if typeof(ev_var) != TYPE_DICTIONARY:
+			continue
+		var ev: Dictionary = ev_var as Dictionary
+		var ev_type: String = str(ev.get("type", ""))
+		if ev_type == "move_succeeded":
+			var pid: String = str(ev.get("piece_id", ""))
+			var move_res: Dictionary = ev.get("move_result", {})
+			if bool(move_res.get("captured_tile", false)):
+				record_tile_capture(pid)
+			var dmg: int = int(move_res.get("damage_dealt", 0))
+			if dmg > 0:
+				record_damage(pid, dmg)
+		elif ev_type == "duel_resolved":
+			var winner_pid: String = str(ev.get("winner_piece_id", ""))
+			record_duel_win(winner_pid)
+			var move_res: Dictionary = ev.get("move_result", {})
+			if bool(move_res.get("captured_tile", false)):
+				record_tile_capture(winner_pid)
+			var dmg: int = int(move_res.get("damage_dealt", 0))
+			if dmg > 0:
+				record_damage(winner_pid, dmg)
+
+
+func record_final_question_answers(
+	board: BoardState,
+	question_bank: QuestionBank,
+	final_q_id: String,
+	submitted_answers: Dictionary
+) -> void:
+	sync_roles_from_board(board)
+	if question_bank == null or final_q_id.is_empty():
+		return
+	for seat_id: String in SEAT_IDS:
+		var sub: Dictionary = submitted_answers.get(seat_id, {})
+		if sub.is_empty():
+			record_question_result(seat_id, false)
+		else:
+			var eval_res: Dictionary = question_bank.validate_answer(final_q_id, sub.get("answer", null))
+			record_question_result(seat_id, bool(eval_res.get("is_correct", false)))
+
+
+static func compute_mvp_score(entry: Dictionary) -> int:
+	var tiles: int = int(entry.get("tiles_captured", 0))
+	var correct: int = int(entry.get("questions_correct", 0))
+	var dmg: int = int(entry.get("king_fort_damage", 0))
+	var duels: int = int(entry.get("duels_won", 0))
+	return tiles * 20 + correct * 15 + dmg * 25 + duels * 10
+
+
+static func compute_accuracy_percent(correct: int, answered: int) -> int:
+	if answered <= 0:
+		return 0
+	return int(roundf((float(correct) / float(answered)) * 100.0))
+
+
+func get_mvp_piece_id() -> String:
+	var best_id: String = ""
+	var best_score: int = -1
+	var best_dmg: int = -1
+	var best_correct: int = -1
+	var best_tiles: int = -1
+
+	for seat_id: String in SEAT_IDS:
+		var entry: Dictionary = _seats.get(seat_id, {})
+		if entry.is_empty():
+			continue
+		var score: int = int(entry.get("mvp_score", 0))
+		var dmg: int = int(entry.get("king_fort_damage", 0))
+		var correct: int = int(entry.get("questions_correct", 0))
+		var tiles: int = int(entry.get("tiles_captured", 0))
+
+		var better: bool = false
+		if best_id.is_empty():
+			better = true
+		elif score != best_score:
+			better = score > best_score
+		elif dmg != best_dmg:
+			better = dmg > best_dmg
+		elif correct != best_correct:
+			better = correct > best_correct
+		elif tiles != best_tiles:
+			better = tiles > best_tiles
+
+		if better:
+			best_id = seat_id
+			best_score = score
+			best_dmg = dmg
+			best_correct = correct
+			best_tiles = tiles
+
+	return best_id
+
+
+func get_mvp_entry() -> Dictionary:
+	var mvp_id: String = get_mvp_piece_id()
+	if mvp_id.is_empty():
+		return {}
+	return get_seat_stats(mvp_id)
+
+
+func get_seat_stats(piece_id: String) -> Dictionary:
+	if not _seats.has(piece_id):
+		return {}
+	return (_seats[piece_id] as Dictionary).duplicate(true)
+
+
+func to_dict() -> Dictionary:
+	var seats_copy: Dictionary = {}
+	for seat_id: String in SEAT_IDS:
+		if _seats.has(seat_id):
+			seats_copy[seat_id] = (_seats[seat_id] as Dictionary).duplicate(true)
+	return {
+		"mvp_piece_id": get_mvp_piece_id(),
+		"seats": seats_copy,
+	}
+
+
+func from_dict(data: Dictionary) -> void:
+	reset()
+	var raw_seats: Variant = data.get("seats", {})
+	if typeof(raw_seats) != TYPE_DICTIONARY:
+		return
+	var seats_dict: Dictionary = raw_seats as Dictionary
+	for seat_id: String in SEAT_IDS:
+		if not seats_dict.has(seat_id):
+			continue
+		var src: Dictionary = seats_dict[seat_id] as Dictionary
+		var entry: Dictionary = _seats[seat_id]
+		entry["team"] = int(src.get("team", entry["team"]))
+		entry["role"] = int(src.get("role", entry["role"]))
+		entry["display_name"] = str(src.get("display_name", ""))
+		entry["is_bot"] = bool(src.get("is_bot", true))
+		entry["tiles_captured"] = int(src.get("tiles_captured", 0))
+		entry["questions_answered"] = int(src.get("questions_answered", 0))
+		entry["questions_correct"] = int(src.get("questions_correct", 0))
+		entry["king_fort_damage"] = int(src.get("king_fort_damage", 0))
+		entry["duels_won"] = int(src.get("duels_won", 0))
+		_recompute_entry(entry)
+		_seats[seat_id] = entry
+
+
+static func create_from_dict(data: Dictionary):
+	var stats = new()
+	stats.from_dict(data)
+	return stats
+
+
+func _recompute_entry(entry: Dictionary) -> void:
+	entry["mvp_score"] = compute_mvp_score(entry)
+	entry["accuracy_pct"] = compute_accuracy_percent(
+		int(entry.get("questions_correct", 0)),
+		int(entry.get("questions_answered", 0))
+	)

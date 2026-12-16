@@ -45,6 +45,7 @@ var _phase_duration: float = 0.0
 var _my_piece_id: String = "alpha_0"
 var _my_team: int = GameTypes.Team.ALPHA
 var _active_question: Dictionary = {}
+var _final_stats_dict: Dictionary = {}
 var _is_active: bool = false
 
 
@@ -62,6 +63,7 @@ func stop_match() -> void:
 	_roster.clear()
 	_acted_humans.clear()
 	_active_question.clear()
+	_final_stats_dict.clear()
 	_host_resolution_pause = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 	_current_phase = TurnResolver.TurnPhase.IDLE
@@ -115,6 +117,10 @@ func get_active_question() -> Dictionary:
 	return _active_question.duplicate(true)
 
 
+func get_final_stats_dict() -> Dictionary:
+	return _final_stats_dict.duplicate(true)
+
+
 func host_start_match(
 	roster: Dictionary,
 	host_locale: String = "en",
@@ -125,6 +131,7 @@ func host_start_match(
 	_is_active = true
 	_acted_humans.clear()
 	_active_question.clear()
+	_final_stats_dict.clear()
 	_host_resolution_pause = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 	_sync_broadcast_accum = 0.0
@@ -151,6 +158,8 @@ func host_start_match(
 	if err != OK:
 		stop_match()
 		return err
+
+	_match_manager.set_roster_metadata(roster.get("seats", {}))
 
 	if _network_manager != null:
 		_network_manager.set_in_match(true)
@@ -512,11 +521,12 @@ func _on_host_match_ended(winner_team: int, reason: String) -> void:
 	_current_phase = TurnResolver.TurnPhase.MATCH_OVER
 	var final_turn: int = _match_manager.get_board().current_turn
 	var board_dict: Dictionary = _match_manager.get_board().to_dict()
+	var stats_dict: Dictionary = _match_manager.get_match_stats().to_dict()
 
 	if _can_send_rpc():
-		_rpc_match_ended.rpc(winner_team, reason, final_turn, board_dict)
+		_rpc_match_ended.rpc(winner_team, reason, final_turn, board_dict, stats_dict)
 	else:
-		_apply_match_ended(winner_team, reason, final_turn, board_dict)
+		_apply_match_ended(winner_team, reason, final_turn, board_dict, stats_dict)
 
 
 # --- Host -> Client Broadcast Helpers ---
@@ -660,13 +670,14 @@ func _apply_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_ph
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_match_ended(winner_team: int, reason: String, final_turn: int, board_dict: Dictionary) -> void:
-	_apply_match_ended(winner_team, reason, final_turn, board_dict)
+func _rpc_match_ended(winner_team: int, reason: String, final_turn: int, board_dict: Dictionary, stats_dict: Dictionary = {}) -> void:
+	_apply_match_ended(winner_team, reason, final_turn, board_dict, stats_dict)
 
 
-func _apply_match_ended(winner_team: int, reason: String, final_turn: int, board_dict: Dictionary) -> void:
+func _apply_match_ended(winner_team: int, reason: String, final_turn: int, board_dict: Dictionary, stats_dict: Dictionary = {}) -> void:
 	if not _is_host_authoritative:
 		_client_board.apply_dict(board_dict)
+	_final_stats_dict = stats_dict.duplicate(true)
 	_current_phase = TurnResolver.TurnPhase.MATCH_OVER
 	online_match_ended.emit(winner_team, reason, final_turn)
 

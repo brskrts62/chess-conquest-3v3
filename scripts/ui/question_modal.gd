@@ -19,6 +19,8 @@ var _can_bishop_support: bool = false
 
 var _card_panel: PanelContainer
 var _title_label: Label
+var _category_badge_panel: PanelContainer
+var _category_badge_label: Label
 var _timer_label: Label
 var _timer_bar: ProgressBar
 var _bishop_row: HBoxContainer
@@ -159,6 +161,27 @@ func _build_ui() -> void:
 	_timer_label.add_theme_font_size_override("font_size", 30)
 	top_row.add_child(_timer_label)
 
+	var badge_row := HBoxContainer.new()
+	vbox.add_child(badge_row)
+
+	_category_badge_panel = PanelContainer.new()
+	_category_badge_panel.visible = false
+	var cat_style := StyleBoxFlat.new()
+	cat_style.bg_color = Color(0.18, 0.28, 0.46, 0.96)
+	cat_style.border_color = Color(0.45, 0.72, 1.0, 0.95)
+	cat_style.set_border_width_all(2)
+	cat_style.set_corner_radius_all(10)
+	cat_style.set_content_margin_all(6)
+	cat_style.content_margin_left = 14
+	cat_style.content_margin_right = 14
+	_category_badge_panel.add_theme_stylebox_override("panel", cat_style)
+	badge_row.add_child(_category_badge_panel)
+
+	_category_badge_label = Label.new()
+	_category_badge_label.add_theme_font_size_override("font_size", 20)
+	_category_badge_label.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
+	_category_badge_panel.add_child(_category_badge_label)
+
 	_timer_bar = ProgressBar.new()
 	_timer_bar.custom_minimum_size = Vector2(0, 22)
 	_timer_bar.max_value = 100.0
@@ -298,6 +321,19 @@ func _render_question() -> void:
 		_title_label.text = TranslationServer.translate("QUIZ_WHITE_TITLE")
 		_title_label.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0, 1.0))
 
+	var cat: String = str(_current_payload.get("category", "")).strip_edges().to_lower()
+	if _category_badge_panel != null and _category_badge_label != null:
+		_category_badge_panel.visible = not cat.is_empty()
+		if not cat.is_empty():
+			var cat_key: String = QuestionBank.get_category_localization_key(cat)
+			_category_badge_label.text = TranslationServer.translate(cat_key)
+			var accent: Color = _get_category_accent_color(cat)
+			var style := _category_badge_panel.get_theme_stylebox("panel") as StyleBoxFlat
+			if style != null:
+				style.bg_color = Color(accent.r * 0.28, accent.g * 0.28, accent.b * 0.28, 0.96)
+				style.border_color = accent
+			_category_badge_label.add_theme_color_override("font_color", accent.lightened(0.35))
+
 	_prompt_label.text = str(_current_payload.get("prompt", ""))
 	_sent_label.text = TranslationServer.translate("QUIZ_ANSWER_SENT")
 	_sent_label.visible = _answered
@@ -408,3 +444,20 @@ func _on_answer_input_changed(new_text: String) -> void:
 	if _syncing_uci or _mini_board == null or not _mini_board.visible:
 		return
 	_mini_board.set_move_from_uci(new_text)
+
+
+func _get_category_accent_color(category: String) -> Color:
+	match category:
+		"history":
+			return Color(0.92, 0.64, 0.28, 1.0)
+		"geography":
+			return Color(0.28, 0.78, 0.56, 1.0)
+		"science":
+			return Color(0.36, 0.72, 1.0, 1.0)
+		"culture":
+			return Color(0.84, 0.48, 0.92, 1.0)
+		"sports":
+			return Color(0.95, 0.42, 0.38, 1.0)
+		"chess":
+			return Color(1.0, 0.84, 0.28, 1.0)
+	return Color(0.65, 0.75, 0.90, 1.0)

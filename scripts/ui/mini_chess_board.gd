@@ -15,6 +15,8 @@ const COLOR_FROM_FILL := Color(1.0, 0.82, 0.22, 0.42)
 const COLOR_FROM_BORDER := Color(1.0, 0.84, 0.20, 0.98)
 const COLOR_TO_FILL := Color(0.18, 0.86, 0.44, 0.42)
 const COLOR_TO_BORDER := Color(0.16, 0.94, 0.46, 0.98)
+const COLOR_HINT_EMPTY := Color(0.18, 0.86, 0.44, 0.55)
+const COLOR_HINT_CAPTURE := Color(0.95, 0.36, 0.32, 0.72)
 const COLOR_ARROW := Color(0.20, 0.92, 0.50, 0.85)
 const COLOR_COORD_TEXT := Color(0.76, 0.82, 0.92, 1.0)
 
@@ -23,6 +25,7 @@ var _pieces: Dictionary = {}
 var _side_to_move: String = "w"
 var _from_coord: Vector2i = Vector2i(-1, -1)
 var _to_coord: Vector2i = Vector2i(-1, -1)
+var _valid_targets: Array[Vector2i] = []
 var _interactive: bool = true
 
 var _board_origin: Vector2 = Vector2.ZERO
@@ -112,6 +115,7 @@ func set_fen(fen: String) -> void:
 	_side_to_move = str(parsed.get("side_to_move", "w"))
 	_from_coord = Vector2i(-1, -1)
 	_to_coord = Vector2i(-1, -1)
+	_valid_targets.clear()
 	queue_redraw()
 
 
@@ -123,6 +127,102 @@ func get_piece_count() -> int:
 	return _pieces.size()
 
 
+func get_valid_targets() -> Array[Vector2i]:
+	return _valid_targets.duplicate()
+
+
+func get_basic_legal_targets(from_coord: Vector2i) -> Array[Vector2i]:
+	return compute_basic_targets(_pieces, from_coord)
+
+
+static func compute_basic_targets(pieces: Dictionary, from_coord: Vector2i) -> Array[Vector2i]:
+	var targets: Array[Vector2i] = []
+	if not is_valid_square(from_coord) or not pieces.has(from_coord):
+		return targets
+
+	var p_info: Dictionary = pieces[from_coord] as Dictionary
+	var kind: int = int(p_info.get("kind", ChessPieceIcons.PieceKind.PAWN))
+	var is_white: bool = bool(p_info.get("is_white", true))
+
+	match kind:
+		ChessPieceIcons.PieceKind.KING:
+			for dx: int in range(-1, 2):
+				for dy: int in range(-1, 2):
+					if dx == 0 and dy == 0:
+						continue
+					var dst := from_coord + Vector2i(dx, dy)
+					if _can_land_basic(pieces, dst, is_white):
+						targets.append(dst)
+		ChessPieceIcons.PieceKind.KNIGHT:
+			var offsets: Array[Vector2i] = [
+				Vector2i(1, 2), Vector2i(2, 1), Vector2i(2, -1), Vector2i(1, -2),
+				Vector2i(-1, -2), Vector2i(-2, -1), Vector2i(-2, 1), Vector2i(-1, 2),
+			]
+			for off: Vector2i in offsets:
+				var dst := from_coord + off
+				if _can_land_basic(pieces, dst, is_white):
+					targets.append(dst)
+		ChessPieceIcons.PieceKind.ROOK:
+			_collect_ray_targets(pieces, from_coord, is_white, [
+				Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+			], targets)
+		ChessPieceIcons.PieceKind.BISHOP:
+			_collect_ray_targets(pieces, from_coord, is_white, [
+				Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1),
+			], targets)
+		ChessPieceIcons.PieceKind.QUEEN:
+			_collect_ray_targets(pieces, from_coord, is_white, [
+				Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+				Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1),
+			], targets)
+		ChessPieceIcons.PieceKind.PAWN:
+			var dir_y: int = 1 if is_white else -1
+			var start_rank: int = 1 if is_white else 6
+			var one_step := from_coord + Vector2i(0, dir_y)
+			if is_valid_square(one_step) and not pieces.has(one_step):
+				targets.append(one_step)
+				var two_step := from_coord + Vector2i(0, dir_y * 2)
+				if from_coord.y == start_rank and is_valid_square(two_step) and not pieces.has(two_step):
+					targets.append(two_step)
+			for cap_dx: int in [-1, 1]:
+				var cap_sq := from_coord + Vector2i(cap_dx, dir_y)
+				if is_valid_square(cap_sq) and pieces.has(cap_sq):
+					var cap_info: Dictionary = pieces[cap_sq] as Dictionary
+					if bool(cap_info.get("is_white", true)) != is_white:
+						targets.append(cap_sq)
+
+	return targets
+
+
+static func _can_land_basic(pieces: Dictionary, dst: Vector2i, is_white: bool) -> bool:
+	if not is_valid_square(dst):
+		return false
+	if not pieces.has(dst):
+		return true
+	var dst_info: Dictionary = pieces[dst] as Dictionary
+	return bool(dst_info.get("is_white", true)) != is_white
+
+
+static func _collect_ray_targets(
+	pieces: Dictionary,
+	from_coord: Vector2i,
+	is_white: bool,
+	dirs: Array[Vector2i],
+	out_targets: Array[Vector2i]
+) -> void:
+	for dir: Vector2i in dirs:
+		var cur := from_coord + dir
+		while is_valid_square(cur):
+			if not pieces.has(cur):
+				out_targets.append(cur)
+				cur += dir
+			else:
+				var dst_info: Dictionary = pieces[cur] as Dictionary
+				if bool(dst_info.get("is_white", true)) != is_white:
+					out_targets.append(cur)
+				break
+
+
 func set_interactive(enabled: bool) -> void:
 	_interactive = enabled
 	queue_redraw()
@@ -131,6 +231,7 @@ func set_interactive(enabled: bool) -> void:
 func clear_selection() -> void:
 	_from_coord = Vector2i(-1, -1)
 	_to_coord = Vector2i(-1, -1)
+	_valid_targets.clear()
 	selection_changed.emit("", "")
 	queue_redraw()
 
@@ -171,17 +272,13 @@ func select_coord(coord: Vector2i) -> String:
 	if not is_valid_square(coord):
 		return ""
 
-	var has_piece: bool = _pieces.has(coord)
-	var is_friendly: bool = false
-	if has_piece:
-		var p_info: Dictionary = _pieces[coord]
-		var is_white_piece: bool = bool(p_info.get("is_white", true))
-		is_friendly = (is_white_piece and _side_to_move == "w") or (not is_white_piece and _side_to_move == "b")
+	var is_friendly: bool = _is_side_to_move_piece(coord)
 
 	if not is_valid_square(_from_coord):
-		if is_friendly or (has_piece and not _has_any_friendly_piece()):
+		if is_friendly:
 			_from_coord = coord
 			_to_coord = Vector2i(-1, -1)
+			_valid_targets = get_basic_legal_targets(_from_coord)
 			selection_changed.emit(coord_to_algebraic(_from_coord), "")
 			queue_redraw()
 		return ""
@@ -189,6 +286,7 @@ func select_coord(coord: Vector2i) -> String:
 	if coord == _from_coord:
 		_from_coord = Vector2i(-1, -1)
 		_to_coord = Vector2i(-1, -1)
+		_valid_targets.clear()
 		selection_changed.emit("", "")
 		queue_redraw()
 		return ""
@@ -196,8 +294,12 @@ func select_coord(coord: Vector2i) -> String:
 	if is_friendly:
 		_from_coord = coord
 		_to_coord = Vector2i(-1, -1)
+		_valid_targets = get_basic_legal_targets(_from_coord)
 		selection_changed.emit(coord_to_algebraic(_from_coord), "")
 		queue_redraw()
+		return ""
+
+	if not (coord in _valid_targets):
 		return ""
 
 	_to_coord = coord
@@ -208,13 +310,12 @@ func select_coord(coord: Vector2i) -> String:
 	return uci
 
 
-func _has_any_friendly_piece() -> bool:
-	for coord: Vector2i in _pieces.keys():
-		var p_info: Dictionary = _pieces[coord]
-		var is_white_piece: bool = bool(p_info.get("is_white", true))
-		if (is_white_piece and _side_to_move == "w") or (not is_white_piece and _side_to_move == "b"):
-			return true
-	return false
+func _is_side_to_move_piece(coord: Vector2i) -> bool:
+	if not _pieces.has(coord):
+		return false
+	var p_info: Dictionary = _pieces[coord] as Dictionary
+	var is_white_piece: bool = bool(p_info.get("is_white", true))
+	return (is_white_piece and _side_to_move == "w") or (not is_white_piece and _side_to_move == "b")
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -288,11 +389,20 @@ func _draw() -> void:
 			var is_light: bool = ((x + y) % 2 == 1)
 			draw_rect(rect, COLOR_LIGHT_SQ if is_light else COLOR_DARK_SQ, true)
 
-	# Draw origin & target highlights
+	# Draw origin, legal target hints, & chosen target highlights
 	if is_valid_square(_from_coord):
 		var from_rect: Rect2 = _coord_to_rect(_from_coord)
 		draw_rect(from_rect, COLOR_FROM_FILL, true)
 		draw_rect(from_rect.grow(-2.0), COLOR_FROM_BORDER, false, 3.0)
+
+		for hint_coord: Vector2i in _valid_targets:
+			var h_rect: Rect2 = _coord_to_rect(hint_coord)
+			if _pieces.has(hint_coord):
+				draw_rect(h_rect, Color(COLOR_HINT_CAPTURE.r, COLOR_HINT_CAPTURE.g, COLOR_HINT_CAPTURE.b, 0.24), true)
+				draw_arc(h_rect.get_center(), _tile_size * 0.42, 0.0, TAU, 24, COLOR_HINT_CAPTURE, 2.5, true)
+			else:
+				draw_rect(h_rect, Color(COLOR_HINT_EMPTY.r, COLOR_HINT_EMPTY.g, COLOR_HINT_EMPTY.b, 0.16), true)
+				draw_circle(h_rect.get_center(), maxf(5.0, _tile_size * 0.15), COLOR_HINT_EMPTY)
 
 	if is_valid_square(_to_coord):
 		var to_rect: Rect2 = _coord_to_rect(_to_coord)

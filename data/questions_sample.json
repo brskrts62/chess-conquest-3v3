@@ -1,12 +1,12 @@
 {
-  "version": 1,
+  "version": 2,
   "questions": [
     {
       "id": "mc_01",
       "tile_color": "white",
       "type": "multiple_choice",
       "difficulty": "normal",
-      "category": "chess_history",
+      "category": "chess",
       "prompt": {
         "tr": "Satrançta 'Rok' hamlesi hangi iki taş arasında yapılır?",
         "en": "Which two pieces participate in 'Castling' in chess?",
@@ -60,7 +60,7 @@
       "tile_color": "white",
       "type": "multiple_choice",
       "difficulty": "normal",
-      "category": "chess_rules",
+      "category": "chess",
       "prompt": {
         "tr": "Standart bir satranç tahtasında toplam kaç kare vardır?",
         "en": "How many squares are on a standard chessboard?",
@@ -78,7 +78,7 @@
       "tile_color": "white",
       "type": "multiple_choice",
       "difficulty": "normal",
-      "category": "visual_flag",
+      "category": "geography",
       "prompt": {
         "tr": "Görsel ipucu: Kırmızı zemin üzerinde beyaz hilal ve beş köşeli yıldız hangi ülkenin bayrağıdır?",
         "en": "Visual clue: A white crescent and five-pointed star on a red field belongs to which country's flag?",
@@ -96,7 +96,7 @@
       "tile_color": "white",
       "type": "multiple_choice",
       "difficulty": "final",
-      "category": "chess_history",
+      "category": "chess",
       "prompt": {
         "tr": "FİNAL: 1997'de IBM Deep Blue bilgisayarına yenilen dünya satranç şampiyonu kimdir?",
         "en": "FINAL: Which world chess champion was defeated by IBM Deep Blue in 1997?",
@@ -110,143 +110,11 @@
       "correct_index": 2
     },
     {
-      "id": "num_01",
-      "tile_color": "black",
-      "type": "numeric_estimation",
-      "difficulty": "normal",
-      "category": "science",
-      "prompt": {
-        "tr": "Işığın boşluktaki hızı saniyede yaklaşık kaç bin kilometredir?",
-        "en": "Approximately how many thousand kilometers per second is the speed of light in a vacuum?",
-        "ru": "Примерно сколько тысяч километров в секунду составляет скорость света в вакууме?"
-      },
-      "correct_value": 300.0,
-      "tolerance": 25.0,
-      "unit": {
-        "tr": "bin km/s",
-        "en": "thousand km/s",
-        "ru": "тыс. км/с"
-      }
-    },
-    {
-      "id": "num_02",
-      "tile_color": "black",
-      "type": "numeric_estimation",
-      "difficulty": "normal",
-      "category": "geography",
-      "prompt": {
-        "tr": "Everest Dağı'nın yüksekliği deniz seviyesinden yaklaşık kaç metredir?",
-        "en": "Approximately how many meters above sea level is Mount Everest?",
-        "ru": "Какова примерная высота горы Эверест над уровнем моря в метрах?"
-      },
-      "correct_value": 8848.0,
-      "tolerance": 200.0,
-      "unit": {
-        "tr": "metre",
-        "en": "meters",
-        "ru": "метров"
-      }
-    },
-    {
-      "id": "num_03",
-      "tile_color": "black",
-      "type": "numeric_estimation",
-      "difficulty": "normal",
-      "category": "history",
-      "prompt": {
-        "tr": "İlk modern Olimpiyat Oyunları Atina'da hangi yılda düzenlenmiştir?",
-        "en": "In what year were the first modern Olympic Games held in Athens?",
-        "ru": "В каком году в Афинах прошли первые современные Олимпийские игры?"
-      },
-      "correct_value": 1896.0,
-      "tolerance": 10.0,
-      "unit": {
-        "tr": "yıl",
-        "en": "year",
-        "ru": "год"
-      }
-    },
-    {
-      "id": "num_04",
-      "tile_color": "black",
-      "type": "numeric_estimation",
-      "difficulty": "final",
-      "category": "chess_math",
-      "prompt": {
-        "tr": "FİNAL: Bir satranç tahtasının ilk karesine 1, sonraki her karesine bir önceki karenin 2 katı buğday konursa 10. karede kaç tane buğday olur?",
-        "en": "FINAL: If 1 grain is placed on the 1st square and doubled on each subsequent square, how many grains are on the 10th square?",
-        "ru": "ФИНАЛ: Если на 1-ю клетку положить 1 зерно и удваивать на каждой следующей, сколько зёрен будет на 10-й клетке?"
-      },
-      "correct_value": 512.0,
-      "tolerance": 20.0,
-      "unit": {
-        "tr": "tane",
-        "en": "grains",
-        "ru": "зёрен"
-      }
-    },
-    {
-      "id": "mate_01",
-      "tile_color": "black",
-      "type": "mate_in_1",
-      "difficulty": "normal",
-      "category": "chess_puzzle",
-      "prompt": {
-        "tr": "1 Hamlede Mat (Beyaz oynar): Vezir ile mat hamlesini UCI formatında girin.",
-        "en": "Mate in 1 (White to move): Enter the mating move with the Queen in UCI format.",
-        "ru": "Мат в 1 ход (Ход белых): Введите матовый ход ферзём в формате UCI."
-      },
-      "fen": "6k1/5ppp/8/8/8/8/5QPP/6K1 w - - 0 1",
-      "solution_uci": "f2f7"
-    },
-    {
-      "id": "mate_02",
-      "tile_color": "black",
-      "type": "mate_in_1",
-      "difficulty": "normal",
-      "category": "chess_puzzle",
-      "prompt": {
-        "tr": "1 Hamlede Mat (Beyaz oynar): Arka sıra matını bulun.",
-        "en": "Mate in 1 (White to move): Find the back-rank checkmate.",
-        "ru": "Мат в 1 ход (Ход белых): Найдите мат по последней горизонтали."
-      },
-      "fen": "6k1/5ppp/8/8/8/8/8/3R2K1 w - - 0 1",
-      "solution_uci": "d1d8"
-    },
-    {
-      "id": "mate_03",
-      "tile_color": "black",
-      "type": "mate_in_1",
-      "difficulty": "normal",
-      "category": "chess_puzzle",
-      "prompt": {
-        "tr": "1 Hamlede Mat (Beyaz oynar): Çoban matı karesine saldırın.",
-        "en": "Mate in 1 (White to move): Strike the Scholar's mate square.",
-        "ru": "Мат в 1 ход (Ход белых): Нанесите удар по полю детского мата."
-      },
-      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
-      "solution_uci": "h5f7"
-    },
-    {
-      "id": "mate_04",
-      "tile_color": "black",
-      "type": "mate_in_1",
-      "difficulty": "normal",
-      "category": "chess_puzzle",
-      "prompt": {
-        "tr": "1 Hamlede Mat (Beyaz oynar): Boğmaca matı hamlesini yapın.",
-        "en": "Mate in 1 (White to move): Deliver the smothered checkmate.",
-        "ru": "Мат в 1 ход (Ход белых): Поставьте спёртый мат."
-      },
-      "fen": "6rk/6pp/7N/8/8/8/8/6K1 w - - 0 1",
-      "solution_uci": "h6f7"
-    },
-    {
       "id": "mc_07",
       "tile_color": "white",
       "type": "multiple_choice",
       "difficulty": "normal",
-      "category": "chess_rules",
+      "category": "chess",
       "prompt": {
         "tr": "Satrançta başlangıçta her oyuncunun kaç Piyonu vardır?",
         "en": "How many Pawns does each player start with in standard chess?",
@@ -264,7 +132,7 @@
       "tile_color": "white",
       "type": "multiple_choice",
       "difficulty": "normal",
-      "category": "chess_rules",
+      "category": "chess",
       "prompt": {
         "tr": "Satrançta diğer taşların üzerinden atlayabilen tek taş hangisidir?",
         "en": "Which is the only piece in chess that can jump over other pieces?",
@@ -372,7 +240,7 @@
       "tile_color": "white",
       "type": "multiple_choice",
       "difficulty": "normal",
-      "category": "visual_flag",
+      "category": "geography",
       "prompt": {
         "tr": "Görsel ipucu: Beyaz zemin ortasında kırmızı bir daire bulunan bayrak hangi ülkeye aittir?",
         "en": "Visual clue: A red circle centered on a white background belongs to which country's flag?",
@@ -390,7 +258,7 @@
       "tile_color": "white",
       "type": "multiple_choice",
       "difficulty": "normal",
-      "category": "chess_history",
+      "category": "chess",
       "prompt": {
         "tr": "Satrançta 'En Passant' (Geçerken Alma) hamlesi hangi taşla yapılır?",
         "en": "Which piece can perform the 'En Passant' capture in chess?",
@@ -444,7 +312,7 @@
       "tile_color": "white",
       "type": "multiple_choice",
       "difficulty": "final",
-      "category": "chess_history",
+      "category": "chess",
       "prompt": {
         "tr": "FİNAL: 1886 yılında ilk resmî Dünya Satranç Şampiyonu unvanını kazanan oyuncu kimdir?",
         "en": "FINAL: Who won the first official World Chess Championship in 1886?",
@@ -456,6 +324,838 @@
         "ru": ["Вильгельм Стейниц", "Эмануил Ласкер", "Хосе Рауль Капабланка", "Александр Алехин"]
       },
       "correct_index": 0
+    },
+    {
+      "id": "mc_19",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "Matbaayı Avrupa'da hareketli metal harflerle yaygınlaştıran mucit kimdir?",
+        "en": "Who introduced the mechanical movable-type printing press to Europe?",
+        "ru": "Кто изобрёл печатный станок с подвижными литерами в Европе?"
+      },
+      "options": {
+        "tr": ["Johannes Gutenberg", "Galileo Galilei", "Leonardo da Vinci", "Isaac Newton"],
+        "en": ["Johannes Gutenberg", "Galileo Galilei", "Leonardo da Vinci", "Isaac Newton"],
+        "ru": ["Иоганн Гутенберг", "Галилео Галилей", "Леонардо да Винчи", "Исаак Ньютон"]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "mc_20",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "Antik Mısır'da firavunların mezarları olarak inşa edilen ünlü anıtlar hangileridir?",
+        "en": "Which famous monuments in Ancient Egypt were built as tombs for pharaohs?",
+        "ru": "Какие знаменитые сооружения Древнего Египта строились как гробницы фараонов?"
+      },
+      "options": {
+        "tr": ["Zigguratlar", "Piramitler", "Kolezyumlar", "Akropoller"],
+        "en": ["Ziggurats", "Pyramids", "Colosseums", "Acropolises"],
+        "ru": ["Зиккураты", "Пирамиды", "Колизеи", "Акрополи"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_21",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "İstanbul'un fethi hangi yılda gerçekleşmiştir?",
+        "en": "In which year did the Conquest of Constantinople take place?",
+        "ru": "В каком году произошло завоевание Константинополя?"
+      },
+      "options": {
+        "tr": ["1071", "1299", "1453", "1517"],
+        "en": ["1071", "1299", "1453", "1517"],
+        "ru": ["1071", "1299", "1453", "1517"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_22",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "İpek Yolu tarihsel olarak hangi iki büyük bölgeyi birbirine bağlamıştır?",
+        "en": "Historically, which two major regions did the Silk Road connect?",
+        "ru": "Какие два крупных региона исторически связывал Великий шёлковый путь?"
+      },
+      "options": {
+        "tr": ["Doğu Asya ve Akdeniz", "Kuzey Amerika ve Afrika", "Avustralya ve Avrupa", "Güney Amerika ve Hindistan"],
+        "en": ["East Asia and the Mediterranean", "North America and Africa", "Australia and Europe", "South America and India"],
+        "ru": ["Восточную Азию и Средиземноморье", "Северную Америку и Африку", "Австралию и Европу", "Южную Америку и Индию"]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "mc_23",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "1492 yılında Atlantik'i aşarak Amerika kıtasına ulaşan denizci kimdir?",
+        "en": "Which navigator crossed the Atlantic and reached the Americas in 1492?",
+        "ru": "Какой мореплаватель пересёк Атлантику и достиг Америки в 1492 году?"
+      },
+      "options": {
+        "tr": ["Vasco da Gama", "Kristof Kolomb", "Ferdinand Macellan", "James Cook"],
+        "en": ["Vasco da Gama", "Christopher Columbus", "Ferdinand Magellan", "James Cook"],
+        "ru": ["Васко да Гама", "Христофор Колумб", "Фернан Магеллан", "Джеймс Кук"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_24",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "Antik Yunan'da demokrasinin doğduğu şehir devleti hangisidir?",
+        "en": "Which Ancient Greek city-state is known as the birthplace of democracy?",
+        "ru": "Какой древнегреческий полис считается родиной демократии?"
+      },
+      "options": {
+        "tr": ["Sparta", "Atina", "Korint", "Thebai"],
+        "en": ["Sparta", "Athens", "Corinth", "Thebes"],
+        "ru": ["Спарта", "Афины", "Коринф", "Фивы"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_25",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "Rönesans hareketi Avrupa'da ilk olarak hangi ülkede başlamıştır?",
+        "en": "In which country did the European Renaissance first begin?",
+        "ru": "В какой стране Европы впервые началось движение Возрождения?"
+      },
+      "options": {
+        "tr": ["Fransa", "İngiltere", "İtalya", "İspanya"],
+        "en": ["France", "England", "Italy", "Spain"],
+        "ru": ["Франция", "Англия", "Италия", "Испания"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_26",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "Türkiye Cumhuriyeti'nin kurucusu ve ilk Cumhurbaşkanı kimdir?",
+        "en": "Who was the founder and first President of the Republic of Turkey?",
+        "ru": "Кто был основателем и первым президентом Турецкой Республики?"
+      },
+      "options": {
+        "tr": ["İsmet İnönü", "Mustafa Kemal Atatürk", "Fevzi Çakmak", "Kazım Karabekir"],
+        "en": ["İsmet İnönü", "Mustafa Kemal Atatürk", "Fevzi Çakmak", "Kazım Karabekir"],
+        "ru": ["Исмет Инёню", "Мустафа Кемаль Ататюрк", "Февзи Чакмак", "Кязым Карабекир"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_27",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "final",
+      "category": "history",
+      "prompt": {
+        "tr": "FİNAL: Mezopotamya'da çivi yazısını icat eden uygarlık hangisidir?",
+        "en": "FINAL: Which Mesopotamian civilization invented cuneiform writing?",
+        "ru": "ФИНАЛ: Какая месопотамская цивилизация изобрела клинопись?"
+      },
+      "options": {
+        "tr": ["Sümerler", "Fenikeliler", "Hititler", "Persler"],
+        "en": ["Sumerians", "Phoenicians", "Hittites", "Persians"],
+        "ru": ["Шумеры", "Финикийцы", "Хетты", "Персы"]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "mc_28",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Dünyanın en uzun nehri olarak bilinen Nil Nehri hangi kıtadadır?",
+        "en": "On which continent is the Nile River located?",
+        "ru": "На каком материке протекает река Нил?"
+      },
+      "options": {
+        "tr": ["Asya", "Afrika", "Avrupa", "Güney Amerika"],
+        "en": ["Asia", "Africa", "Europe", "South America"],
+        "ru": ["Азия", "Африка", "Европа", "Южная Америка"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_29",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Kanada'nın başkenti hangi şehirdir?",
+        "en": "What is the capital city of Canada?",
+        "ru": "Какой город является столицей Канады?"
+      },
+      "options": {
+        "tr": ["Toronto", "Vancouver", "Ottawa", "Montreal"],
+        "en": ["Toronto", "Vancouver", "Ottawa", "Montreal"],
+        "ru": ["Торонто", "Ванкувер", "Оттава", "Монреаль"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_30",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Dünyanın en büyük sıcak çölü olan Sahra Çölü nerededir?",
+        "en": "Where is the Sahara, the world's largest hot desert, located?",
+        "ru": "Где расположена Сахара — крупнейшая жаркая пустыня мира?"
+      },
+      "options": {
+        "tr": ["Kuzey Afrika", "Orta Asya", "Avustralya", "Güney Amerika"],
+        "en": ["North Africa", "Central Asia", "Australia", "South America"],
+        "ru": ["Северная Африка", "Центральная Азия", "Австралия", "Южная Америка"]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "mc_31",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Avustralya'nın başkenti neresidir?",
+        "en": "What is the capital city of Australia?",
+        "ru": "Какой город является столицей Австралии?"
+      },
+      "options": {
+        "tr": ["Sidney", "Melbourne", "Canberra", "Perth"],
+        "en": ["Sydney", "Melbourne", "Canberra", "Perth"],
+        "ru": ["Сидней", "Мельбурн", "Канберра", "Перт"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_32",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "final",
+      "category": "geography",
+      "prompt": {
+        "tr": "FİNAL: Hem Asya hem de Avrupa kıtalarında toprağı bulunan şehir hangisidir?",
+        "en": "FINAL: Which city spans across both Europe and Asia?",
+        "ru": "ФИНАЛ: Какой город расположен одновременно в Европе и Азии?"
+      },
+      "options": {
+        "tr": ["Atina", "İstanbul", "Kahire", "Bakü"],
+        "en": ["Athens", "Istanbul", "Cairo", "Baku"],
+        "ru": ["Афины", "Стамбул", "Каир", "Баку"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_33",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Bitkilerin güneş ışığını kullanarak besin üretmesine ne ad verilir?",
+        "en": "What is the process by which plants make food using sunlight called?",
+        "ru": "Как называется процесс, при котором растения производят пищу с помощью солнечного света?"
+      },
+      "options": {
+        "tr": ["Solunum", "Fotosentez", "Fermantasyon", "Osmoz"],
+        "en": ["Respiration", "Photosynthesis", "Fermentation", "Osmosis"],
+        "ru": ["Дыхание", "Фотосинтез", "Брожение", "Осмос"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_34",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Elektrik direncinin SI birimi hangisidir?",
+        "en": "What is the SI unit of electrical resistance?",
+        "ru": "Какая единица измерения электрического сопротивления в системе СИ?"
+      },
+      "options": {
+        "tr": ["Volt", "Amper", "Ohm", "Watt"],
+        "en": ["Volt", "Ampere", "Ohm", "Watt"],
+        "ru": ["Вольт", "Ампер", "Ом", "Ватт"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_35",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "İnsan vücudundaki en büyük iç organ hangisidir?",
+        "en": "Which is the largest internal organ in the human body?",
+        "ru": "Какой внутренний орган является самым крупным в теле человека?"
+      },
+      "options": {
+        "tr": ["Kalp", "Böbrek", "Karaciğer", "Dalak"],
+        "en": ["Heart", "Kidney", "Liver", "Spleen"],
+        "ru": ["Сердце", "Почка", "Печень", "Селезёнка"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_36",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Halk arasında 'Kızıl Gezegen' olarak bilinen gezegen hangisidir?",
+        "en": "Which planet is commonly known as the 'Red Planet'?",
+        "ru": "Какую планету обычно называют 'Красной планетой'?"
+      },
+      "options": {
+        "tr": ["Venüs", "Mars", "Merkür", "Jüpiter"],
+        "en": ["Venus", "Mars", "Mercury", "Jupiter"],
+        "ru": ["Венера", "Марс", "Меркурий", "Юпитер"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_37",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Penisilini 1928 yılında keşfeden bilim insanı kimdir?",
+        "en": "Which scientist discovered penicillin in 1928?",
+        "ru": "Какой учёный открыл пенициллин в 1928 году?"
+      },
+      "options": {
+        "tr": ["Louis Pasteur", "Alexander Fleming", "Marie Curie", "Gregor Mendel"],
+        "en": ["Louis Pasteur", "Alexander Fleming", "Marie Curie", "Gregor Mendel"],
+        "ru": ["Луи Пастер", "Александр Флеминг", "Мария Кюри", "Грегор Мендель"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_38",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "final",
+      "category": "science",
+      "prompt": {
+        "tr": "FİNAL: Atom çekirdeğinde bulunan yüksüz (nötr) temel parçacık hangisidir?",
+        "en": "FINAL: Which subatomic particle in the atomic nucleus has zero electric charge?",
+        "ru": "ФИНАЛ: Какая частица в атомном ядре не имеет электрического заряда?"
+      },
+      "options": {
+        "tr": ["Proton", "Elektron", "Nötron", "Pozitron"],
+        "en": ["Proton", "Electron", "Neutron", "Positron"],
+        "ru": ["Протон", "Электрон", "Нейтрон", "Позитрон"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_39",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "culture",
+      "prompt": {
+        "tr": "Ünlü 'Mona Lisa' tablosu hangi ressama aittir?",
+        "en": "Which artist painted the famous 'Mona Lisa'?",
+        "ru": "Какому художнику принадлежит знаменитая картина 'Мона Лиза'?"
+      },
+      "options": {
+        "tr": ["Michelangelo", "Leonardo da Vinci", "Raphael", "Vincent van Gogh"],
+        "en": ["Michelangelo", "Leonardo da Vinci", "Raphael", "Vincent van Gogh"],
+        "ru": ["Микеланджело", "Леонардо да Винчи", "Рафаэль", "Винсент ван Гог"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_40",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "culture",
+      "prompt": {
+        "tr": "'Suç ve Ceza' romanının yazarı kimdir?",
+        "en": "Who wrote the novel 'Crime and Punishment'?",
+        "ru": "Кто написал роман 'Преступление и наказание'?"
+      },
+      "options": {
+        "tr": ["Lev Tolstoy", "Anton Çehov", "Fyodor Dostoyevski", "İvan Turgenyev"],
+        "en": ["Leo Tolstoy", "Anton Chekhov", "Fyodor Dostoevsky", "Ivan Turgenev"],
+        "ru": ["Лев Толстой", "Антон Чехов", "Фёдор Достоевский", "Иван Тургенев"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_41",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "culture",
+      "prompt": {
+        "tr": "Standart bir akustik veya elektro gitarda genellikle kaç tel vardır?",
+        "en": "How many strings does a standard guitar typically have?",
+        "ru": "Сколько струн обычно у стандартной гитары?"
+      },
+      "options": {
+        "tr": ["4", "5", "6", "8"],
+        "en": ["4", "5", "6", "8"],
+        "ru": ["4", "5", "6", "8"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_42",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "culture",
+      "prompt": {
+        "tr": "'Dokuzuncu Senfoni' ve 'Ay Işığı Sonatı' hangi bestecinin eserleridir?",
+        "en": "Which composer wrote the 'Ninth Symphony' and 'Moonlight Sonata'?",
+        "ru": "Какой композитор создал 'Девятую симфонию' и 'Лунную сонату'?"
+      },
+      "options": {
+        "tr": ["Wolfgang Amadeus Mozart", "Johann Sebastian Bach", "Ludwig van Beethoven", "Frédéric Chopin"],
+        "en": ["Wolfgang Amadeus Mozart", "Johann Sebastian Bach", "Ludwig van Beethoven", "Frédéric Chopin"],
+        "ru": ["Вольфганг Амадей Моцарт", "Иоганн Себастьян Бах", "Людвиг ван Бетховен", "Фредерик Шопен"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_43",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "culture",
+      "prompt": {
+        "tr": "'Romeo ve Juliet' ile 'Hamlet' oyunlarının yazarı kimdir?",
+        "en": "Who wrote the plays 'Romeo and Juliet' and 'Hamlet'?",
+        "ru": "Кто написал пьесы 'Ромео и Джульетта' и 'Гамлет'?"
+      },
+      "options": {
+        "tr": ["Charles Dickens", "William Shakespeare", "Oscar Wilde", "Victor Hugo"],
+        "en": ["Charles Dickens", "William Shakespeare", "Oscar Wilde", "Victor Hugo"],
+        "ru": ["Чарльз Диккенс", "Уильям Шекспир", "Оскар Уайльд", "Виктор Гюго"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_44",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "culture",
+      "prompt": {
+        "tr": "'Yıldızlı Gece' (The Starry Night) tablosunu hangi ressam yapmıştır?",
+        "en": "Which painter created 'The Starry Night'?",
+        "ru": "Какой художник написал картину 'Звёздная ночь'?"
+      },
+      "options": {
+        "tr": ["Claude Monet", "Pablo Picasso", "Vincent van Gogh", "Salvador Dalí"],
+        "en": ["Claude Monet", "Pablo Picasso", "Vincent van Gogh", "Salvador Dalí"],
+        "ru": ["Клод Моне", "Пабло Пикассо", "Винсент ван Гог", "Сальвадор Дали"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_45",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "culture",
+      "prompt": {
+        "tr": "Louvre Müzesi hangi şehirde bulunmaktadır?",
+        "en": "In which city is the Louvre Museum located?",
+        "ru": "В каком городе находится музей Лувр?"
+      },
+      "options": {
+        "tr": ["Roma", "Madrid", "Paris", "Londra"],
+        "en": ["Rome", "Madrid", "Paris", "London"],
+        "ru": ["Рим", "Мадрид", "Париж", "Лондон"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_46",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "culture",
+      "prompt": {
+        "tr": "Japon kağıt katlama sanatına ne ad verilir?",
+        "en": "What is the Japanese art of paper folding called?",
+        "ru": "Как называется японское искусство складывания фигурок из бумаги?"
+      },
+      "options": {
+        "tr": ["Ikebana", "Origami", "Haiku", "Bonsai"],
+        "en": ["Ikebana", "Origami", "Haiku", "Bonsai"],
+        "ru": ["Икебана", "Оригами", "Хайку", "Бонсай"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_47",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "culture",
+      "prompt": {
+        "tr": "'Savaş ve Barış' romanının yazarı kimdir?",
+        "en": "Who is the author of the novel 'War and Peace'?",
+        "ru": "Кто является автором романа 'Война и мир'?"
+      },
+      "options": {
+        "tr": ["Lev Tolstoy", "Nikolay Gogol", "Mihail Bulgakov", "Aleksandr Puşkin"],
+        "en": ["Leo Tolstoy", "Nikolai Gogol", "Mikhail Bulgakov", "Alexander Pushkin"],
+        "ru": ["Лев Толстой", "Николай Гоголь", "Михаил Булгаков", "Александр Пушкин"]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "mc_48",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "final",
+      "category": "culture",
+      "prompt": {
+        "tr": "FİNAL: İspanyol edebiyatının başyapıtı 'Don Kişot'un yazarı kimdir?",
+        "en": "FINAL: Who wrote the Spanish literary classic 'Don Quixote'?",
+        "ru": "ФИНАЛ: Кто написал классический испанский роман 'Дон Кихот'?"
+      },
+      "options": {
+        "tr": ["Gabriel García Márquez", "Miguel de Cervantes", "Jorge Luis Borges", "Pablo Neruda"],
+        "en": ["Gabriel García Márquez", "Miguel de Cervantes", "Jorge Luis Borges", "Pablo Neruda"],
+        "ru": ["Габриэль Гарсиа Маркес", "Мигель де Сервантес", "Хорхе Луис Борхес", "Пабло Неруда"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_49",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "sports",
+      "prompt": {
+        "tr": "Standart bir futbol maçında her takım sahaya kaç oyuncuyla çıkar?",
+        "en": "How many players per team are on the field at the start of a standard soccer match?",
+        "ru": "Сколько игроков каждой команды находится на поле в начале стандартного футбольного матча?"
+      },
+      "options": {
+        "tr": ["9", "10", "11", "12"],
+        "en": ["9", "10", "11", "12"],
+        "ru": ["9", "10", "11", "12"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_50",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "sports",
+      "prompt": {
+        "tr": "Wimbledon tenis turnuvası hangi zemin türünde oynanır?",
+        "en": "On what court surface is the Wimbledon tennis tournament played?",
+        "ru": "На каком покрытии проводится Уимблдонский теннисный турнир?"
+      },
+      "options": {
+        "tr": ["Toprak (Kil)", "Çim", "Sert Zemin", "Halı"],
+        "en": ["Clay", "Grass", "Hard Court", "Carpet"],
+        "ru": ["Грунт", "Трава", "Хард", "Ковёр"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_51",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "sports",
+      "prompt": {
+        "tr": "Olimpiyat bayrağındaki iç içe geçmiş halkaların sayısı kaçtır?",
+        "en": "How many interlocking rings appear on the Olympic flag?",
+        "ru": "Сколько переплетённых колец изображено на олимпийском флаге?"
+      },
+      "options": {
+        "tr": ["4", "5", "6", "7"],
+        "en": ["4", "5", "6", "7"],
+        "ru": ["4", "5", "6", "7"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_52",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "sports",
+      "prompt": {
+        "tr": "Basketbolda serbest atış çizgisinden yapılan başarılı bir atış kaç sayı değerindedir?",
+        "en": "How many points is a successful free throw worth in basketball?",
+        "ru": "Сколько очков приносит точный штрафной бросок в баскетболе?"
+      },
+      "options": {
+        "tr": ["1", "2", "3", "4"],
+        "en": ["1", "2", "3", "4"],
+        "ru": ["1", "2", "3", "4"]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "mc_53",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "sports",
+      "prompt": {
+        "tr": "FIFA Dünya Kupası tarihsel olarak en çok hangi ülke tarafından kazanılmıştır?",
+        "en": "Which country has won the FIFA World Cup the most times?",
+        "ru": "Какая страна выигрывала чемпионат мира по футболу ФИФА больше всех раз?"
+      },
+      "options": {
+        "tr": ["Almanya", "Arjantin", "Brezilya", "İtalya"],
+        "en": ["Germany", "Argentina", "Brazil", "Italy"],
+        "ru": ["Германия", "Аргентина", "Бразилия", "Италия"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_54",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "sports",
+      "prompt": {
+        "tr": "Erkekler 100 metre dünya rekoru (9.58 sn) hangi sprintere aittir?",
+        "en": "Which sprinter holds the men's 100m world record of 9.58 seconds?",
+        "ru": "Какому спринтеру принадлежит мировой рекорд на 100 м среди мужчин (9.58 с)?"
+      },
+      "options": {
+        "tr": ["Carl Lewis", "Usain Bolt", "Tyson Gay", "Yohan Blake"],
+        "en": ["Carl Lewis", "Usain Bolt", "Tyson Gay", "Yohan Blake"],
+        "ru": ["Карл Льюис", "Усэйн Болт", "Тайсон Гэй", "Йохан Блейк"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_55",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "sports",
+      "prompt": {
+        "tr": "Buz hokeyinde sahada aynı anda bir takımda (kaleci dahil) kaç oyuncu bulunur?",
+        "en": "How many players per team (including the goalie) are normally on the ice in ice hockey?",
+        "ru": "Сколько игроков одной команды (включая вратаря) обычно находится на льду в хоккее с шайбой?"
+      },
+      "options": {
+        "tr": ["5", "6", "7", "8"],
+        "en": ["5", "6", "7", "8"],
+        "ru": ["5", "6", "7", "8"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_56",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "sports",
+      "prompt": {
+        "tr": "Voleybolda bir takımın topu karşı sahaya göndermeden önce yapabileceği maksimum pas/dokunuş sayısı kaçtır?",
+        "en": "What is the maximum number of hits a team may use to return the ball in volleyball?",
+        "ru": "Какое максимальное число касаний мяча разрешено команде в волейболе перед отправкой на сторону соперника?"
+      },
+      "options": {
+        "tr": ["2", "3", "4", "5"],
+        "en": ["2", "3", "4", "5"],
+        "ru": ["2", "3", "4", "5"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_57",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "sports",
+      "prompt": {
+        "tr": "Tour de France yarışı hangi spor dalında düzenlenir?",
+        "en": "In which sport is the Tour de France held?",
+        "ru": "В каком виде спорта проводится гонка Тур де Франс?"
+      },
+      "options": {
+        "tr": ["Maraton", "Yol Bisikleti", "Triatlon", "Otomobil Yarışı"],
+        "en": ["Marathon", "Road Cycling", "Triathlon", "Auto Racing"],
+        "ru": ["Марафон", "Шоссейный велоспорт", "Триатлон", "Автогонки"]
+      },
+      "correct_index": 1
+    },
+    {
+      "id": "mc_58",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "final",
+      "category": "sports",
+      "prompt": {
+        "tr": "FİNAL: Bir bovling oyununda art arda atılabilecek tüm strikelarla alınabilecek maksimum puan kaçtır?",
+        "en": "FINAL: What is the maximum possible score in a standard ten-pin bowling game?",
+        "ru": "ФИНАЛ: Какое максимальное количество очков можно набрать в классической игре в боулинг?"
+      },
+      "options": {
+        "tr": ["200", "250", "300", "350"],
+        "en": ["200", "250", "300", "350"],
+        "ru": ["200", "250", "300", "350"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_59",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "Satrançta 'Pat' (Stalemate) durumu oluştuğunda oyunun sonucu ne olur?",
+        "en": "What is the result of a chess game when 'Stalemate' occurs?",
+        "ru": "Чем заканчивается шахматная партия при наступлении 'Пата'?"
+      },
+      "options": {
+        "tr": ["Beyaz kazanır", "Siyah kazanır", "Beraberlik", "Oyun devam eder"],
+        "en": ["White wins", "Black wins", "Draw", "Game continues"],
+        "ru": ["Победа белых", "Победа чёрных", "Ничья", "Игра продолжается"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "mc_60",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "Satrançta göreceli taş değerlerine göre Vezir kaç Piyon değerinde kabul edilir?",
+        "en": "In standard chess piece values, how many Pawns is a Queen worth?",
+        "ru": "Скольким пешкам по стандартной относительной оценке равен Ферзь?"
+      },
+      "options": {
+        "tr": ["5", "7", "9", "12"],
+        "en": ["5", "7", "9", "12"],
+        "ru": ["5", "7", "9", "12"]
+      },
+      "correct_index": 2
+    },
+    {
+      "id": "num_01",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Işığın boşluktaki hızı saniyede yaklaşık kaç bin kilometredir?",
+        "en": "Approximately how many thousand kilometers per second is the speed of light in a vacuum?",
+        "ru": "Примерно сколько тысяч километров в секунду составляет скорость света в вакууме?"
+      },
+      "correct_value": 300.0,
+      "tolerance": 25.0,
+      "unit": {
+        "tr": "bin km/s",
+        "en": "thousand km/s",
+        "ru": "тыс. км/с"
+      }
+    },
+    {
+      "id": "num_02",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Everest Dağı'nın yüksekliği deniz seviyesinden yaklaşık kaç metredir?",
+        "en": "Approximately how many meters above sea level is Mount Everest?",
+        "ru": "Какова примерная высота горы Эверест над уровнем моря в метрах?"
+      },
+      "correct_value": 8848.0,
+      "tolerance": 200.0,
+      "unit": {
+        "tr": "metre",
+        "en": "meters",
+        "ru": "метров"
+      }
+    },
+    {
+      "id": "num_03",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "İlk modern Olimpiyat Oyunları Atina'da hangi yılda düzenlenmiştir?",
+        "en": "In what year were the first modern Olympic Games held in Athens?",
+        "ru": "В каком году в Афинах прошли первые современные Олимпийские игры?"
+      },
+      "correct_value": 1896.0,
+      "tolerance": 10.0,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "num_04",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "final",
+      "category": "chess",
+      "prompt": {
+        "tr": "FİNAL: Bir satranç tahtasının ilk karesine 1, sonraki her karesine bir önceki karenin 2 katı buğday konursa 10. karede kaç tane buğday olur?",
+        "en": "FINAL: If 1 grain is placed on the 1st square and doubled on each subsequent square, how many grains are on the 10th square?",
+        "ru": "ФИНАЛ: Если на 1-ю клетку положить 1 зерно и удваивать на каждой следующей, сколько зёрен будет на 10-й клетке?"
+      },
+      "correct_value": 512.0,
+      "tolerance": 20.0,
+      "unit": {
+        "tr": "tane",
+        "en": "grains",
+        "ru": "зёрен"
+      }
     },
     {
       "id": "num_05",
@@ -538,7 +1238,7 @@
       "tile_color": "black",
       "type": "numeric_estimation",
       "difficulty": "normal",
-      "category": "chess_math",
+      "category": "chess",
       "prompt": {
         "tr": "Standart bir 8x8 satranç tahtasında her iki oyuncunun toplam başlangıç taşı kaçtır?",
         "en": "What is the total number of starting pieces for both players on a standard 8x8 chessboard?",
@@ -572,11 +1272,409 @@
       }
     },
     {
+      "id": "num_11",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Yetişkin bir insanda normalde toplam kaç kemik bulunur?",
+        "en": "How many bones are normally in an adult human body?",
+        "ru": "Сколько костей обычно насчитывается в скелете взрослого человека?"
+      },
+      "correct_value": 206.0,
+      "tolerance": 10.0,
+      "unit": {
+        "tr": "kemik",
+        "en": "bones",
+        "ru": "костей"
+      }
+    },
+    {
+      "id": "num_12",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Güneş ışığının Güneş'ten Dünya'ya ulaşması yaklaşık kaç dakika sürer?",
+        "en": "Approximately how many minutes does it take sunlight to travel from the Sun to Earth?",
+        "ru": "Примерно за сколько минут солнечный свет достигает Земли?"
+      },
+      "correct_value": 8.0,
+      "tolerance": 2.0,
+      "unit": {
+        "tr": "dakika",
+        "en": "minutes",
+        "ru": "минут"
+      }
+    },
+    {
+      "id": "num_13",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "science",
+      "prompt": {
+        "tr": "Mutlak sıfır sıcaklığı yaklaşık kaç °C'dir?",
+        "en": "Approximately what is absolute zero temperature in °C?",
+        "ru": "Чему примерно равна температура абсолютного нуля в °C?"
+      },
+      "correct_value": -273.0,
+      "tolerance": 10.0,
+      "unit": {
+        "tr": "°C",
+        "en": "°C",
+        "ru": "°C"
+      }
+    },
+    {
+      "id": "num_14",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Birleşmiş Milletler'in tanıdığı yaklaşık egemen ülke sayısı kaçtır?",
+        "en": "Approximately how many UN member states are there in the world?",
+        "ru": "Примерно сколько государств входит в состав ООН?"
+      },
+      "correct_value": 193.0,
+      "tolerance": 10.0,
+      "unit": {
+        "tr": "ülke",
+        "en": "countries",
+        "ru": "стран"
+      }
+    },
+    {
+      "id": "num_15",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Kuzey ve Güney Amerika'yı ayıran Panama Kanalı yaklaşık kaç kilometre uzunluğundadır?",
+        "en": "Approximately how many kilometers long is the Panama Canal?",
+        "ru": "Какова примерная длина Панамского канала в километрах?"
+      },
+      "correct_value": 82.0,
+      "tolerance": 12.0,
+      "unit": {
+        "tr": "km",
+        "en": "km",
+        "ru": "км"
+      }
+    },
+    {
+      "id": "num_16",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "geography",
+      "prompt": {
+        "tr": "Dünya yüzeyinin yaklaşık yüzde kaçı sularla kaplıdır?",
+        "en": "Approximately what percentage of Earth's surface is covered by water?",
+        "ru": "Примерно какой процент поверхности Земли покрыт водой?"
+      },
+      "correct_value": 71.0,
+      "tolerance": 5.0,
+      "unit": {
+        "tr": "%",
+        "en": "%",
+        "ru": "%"
+      }
+    },
+    {
+      "id": "num_17",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "Berlin Duvarı hangi yılda yıkılmıştır?",
+        "en": "In what year did the Berlin Wall fall?",
+        "ru": "В каком году пала Берлинская стена?"
+      },
+      "correct_value": 1989.0,
+      "tolerance": 3.0,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "num_18",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "history",
+      "prompt": {
+        "tr": "Wright Kardeşler ilk motorlu uçuşu hangi yılda gerçekleştirdi?",
+        "en": "In what year did the Wright brothers achieve the first powered airplane flight?",
+        "ru": "В каком году братья Райт совершили первый управляемый полёт на самолёте с двигателем?"
+      },
+      "correct_value": 1903.0,
+      "tolerance": 5.0,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "num_19",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "culture",
+      "prompt": {
+        "tr": "Modern bir konser piyanosunda toplam kaç tuş bulunur?",
+        "en": "How many keys are on a standard modern piano?",
+        "ru": "Сколько клавиш у стандартного современного пианино?"
+      },
+      "correct_value": 88.0,
+      "tolerance": 4.0,
+      "unit": {
+        "tr": "tuş",
+        "en": "keys",
+        "ru": "клавиш"
+      }
+    },
+    {
+      "id": "num_20",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "culture",
+      "prompt": {
+        "tr": "Dante'nin 'İlahi Komedya' eseri toplam kaç kantodan oluşur?",
+        "en": "How many cantos are in Dante's 'Divine Comedy'?",
+        "ru": "Из скольких песен состоит 'Божественная комедия' Данте?"
+      },
+      "correct_value": 100.0,
+      "tolerance": 8.0,
+      "unit": {
+        "tr": "kanto",
+        "en": "cantos",
+        "ru": "песен"
+      }
+    },
+    {
+      "id": "num_21",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "culture",
+      "prompt": {
+        "tr": "İlk Oscar (Akademi) Ödülleri töreni hangi yılda düzenlendi?",
+        "en": "In what year were the first Academy Awards (Oscars) held?",
+        "ru": "В каком году состоялась первая церемония вручения премии 'Оскар'?"
+      },
+      "correct_value": 1929.0,
+      "tolerance": 6.0,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "num_22",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "sports",
+      "prompt": {
+        "tr": "Olimpiyat maraton koşusunun standart mesafesi yaklaşık kaç kilometredir?",
+        "en": "Approximately how many kilometers is the standard Olympic marathon distance?",
+        "ru": "Какова стандартная дистанция олимпийского марафона в километрах?"
+      },
+      "correct_value": 42.0,
+      "tolerance": 2.0,
+      "unit": {
+        "tr": "km",
+        "en": "km",
+        "ru": "км"
+      }
+    },
+    {
+      "id": "num_23",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "sports",
+      "prompt": {
+        "tr": "Bir basketbol potasının yerden standart yüksekliği kaç santimetredir?",
+        "en": "What is the standard height of a basketball hoop above the floor in centimeters?",
+        "ru": "Какова стандартная высота баскетбольного кольца над полом в сантиметрах?"
+      },
+      "correct_value": 305.0,
+      "tolerance": 15.0,
+      "unit": {
+        "tr": "cm",
+        "en": "cm",
+        "ru": "см"
+      }
+    },
+    {
+      "id": "num_24",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "sports",
+      "prompt": {
+        "tr": "Standart bir olimpik yüzme havuzunun uzunluğu kaç metredir?",
+        "en": "How many meters long is a standard Olympic-size swimming pool?",
+        "ru": "Какова длина стандартного олимпийского бассейна в метрах?"
+      },
+      "correct_value": 50.0,
+      "tolerance": 3.0,
+      "unit": {
+        "tr": "metre",
+        "en": "meters",
+        "ru": "метров"
+      }
+    },
+    {
+      "id": "num_25",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "8x8 standart satranç tahtasında toplam kaç adet beyaz renkli kare vardır?",
+        "en": "How many light-colored squares are on a standard 8x8 chessboard?",
+        "ru": "Сколько белых клеток на стандартной шахматной доске 8x8?"
+      },
+      "correct_value": 32.0,
+      "tolerance": 2.0,
+      "unit": {
+        "tr": "kare",
+        "en": "squares",
+        "ru": "клеток"
+      }
+    },
+    {
+      "id": "num_26",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "FIDE tarafından Büyükusta (GM) unvanı resmen hangi yılda verilmeye başlandı?",
+        "en": "In what year did FIDE officially begin awarding the Grandmaster (GM) title?",
+        "ru": "В каком году ФИДЕ официально начала присваивать звание гроссмейстера?"
+      },
+      "correct_value": 1950.0,
+      "tolerance": 6.0,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "num_27",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "final",
+      "category": "science",
+      "prompt": {
+        "tr": "FİNAL: Bir günlük (24 saat) sürede toplam kaç dakika vardır?",
+        "en": "FINAL: How many minutes are in a full 24-hour day?",
+        "ru": "ФИНАЛ: Сколько минут в полных 24-часовых сутках?"
+      },
+      "correct_value": 1440.0,
+      "tolerance": 40.0,
+      "unit": {
+        "tr": "dakika",
+        "en": "minutes",
+        "ru": "минут"
+      }
+    },
+    {
+      "id": "num_28",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": "final",
+      "category": "geography",
+      "prompt": {
+        "tr": "FİNAL: Dünyanın en yüksek aktif yanardağlarından Etna Yanardağı yaklaşık kaç metre yüksekliğindedir?",
+        "en": "FINAL: Approximately how many meters tall is Mount Etna in Sicily?",
+        "ru": "ФИНАЛ: Какова примерная высота вулкана Этна на Сицилии в метрах?"
+      },
+      "correct_value": 3357.0,
+      "tolerance": 250.0,
+      "unit": {
+        "tr": "metre",
+        "en": "meters",
+        "ru": "метров"
+      }
+    },
+    {
+      "id": "mate_01",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Vezir ile mat hamlesini bulun.",
+        "en": "Mate in 1 (White to move): Find the mating move with the Queen.",
+        "ru": "Мат в 1 ход (Ход белых): Найдите матовый ход ферзём."
+      },
+      "fen": "6k1/5ppp/8/8/8/8/5QPP/6K1 w - - 0 1",
+      "solution_uci": "f2f7"
+    },
+    {
+      "id": "mate_02",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Arka sıra matını bulun.",
+        "en": "Mate in 1 (White to move): Find the back-rank checkmate.",
+        "ru": "Мат в 1 ход (Ход белых): Найдите мат по последней горизонтали."
+      },
+      "fen": "6k1/5ppp/8/8/8/8/8/3R2K1 w - - 0 1",
+      "solution_uci": "d1d8"
+    },
+    {
+      "id": "mate_03",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Çoban matı karesine saldırın.",
+        "en": "Mate in 1 (White to move): Strike the Scholar's mate square.",
+        "ru": "Мат в 1 ход (Ход белых): Нанесите удар по полю детского мата."
+      },
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+      "solution_uci": "h5f7"
+    },
+    {
+      "id": "mate_04",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Boğmaca matı hamlesini yapın.",
+        "en": "Mate in 1 (White to move): Deliver the smothered checkmate.",
+        "ru": "Мат в 1 ход (Ход белых): Поставьте спёртый мат."
+      },
+      "fen": "6rk/6pp/7N/8/8/8/8/6K1 w - - 0 1",
+      "solution_uci": "h6f7"
+    },
+    {
       "id": "mate_05",
       "tile_color": "black",
       "type": "mate_in_1",
       "difficulty": "normal",
-      "category": "chess_puzzle",
+      "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Kale ve At ile Arap matını yapın.",
         "en": "Mate in 1 (White to move): Deliver the Arabian mate with Rook and Knight.",
@@ -590,7 +1688,7 @@
       "tile_color": "black",
       "type": "mate_in_1",
       "difficulty": "normal",
-      "category": "chess_puzzle",
+      "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Fil desteğiyle Vezir matını bulun.",
         "en": "Mate in 1 (White to move): Find the Queen checkmate supported by the Bishop.",
@@ -604,7 +1702,7 @@
       "tile_color": "black",
       "type": "mate_in_1",
       "difficulty": "normal",
-      "category": "chess_puzzle",
+      "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Çift Kale ile merdiven matını tamamlayın.",
         "en": "Mate in 1 (White to move): Complete the ladder mate with two Rooks.",
@@ -618,7 +1716,7 @@
       "tile_color": "black",
       "type": "mate_in_1",
       "difficulty": "normal",
-      "category": "chess_puzzle",
+      "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Şah desteğiyle Vezir matı yapın.",
         "en": "Mate in 1 (White to move): Deliver Queen checkmate supported by your King.",
@@ -626,6 +1724,174 @@
       },
       "fen": "4k3/8/4K3/8/8/8/8/Q7 w - - 0 1",
       "solution_uci": "a1a8"
+    },
+    {
+      "id": "mate_09",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Fil desteğiyle f7 karesinden mat yapın.",
+        "en": "Mate in 1 (White to move): Checkmate on f7 with Bishop support.",
+        "ru": "Мат в 1 ход (Ход белых): Поставьте мат на f7 при поддержке слона."
+      },
+      "fen": "6k1/5ppp/8/8/8/1B6/5QPP/6K1 w - - 0 1",
+      "solution_uci": "f2f7"
+    },
+    {
+      "id": "mate_10",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Kale ile e8 kalesini alıp arka sıra matı yapın.",
+        "en": "Mate in 1 (White to move): Capture on e8 with the Rook for back-rank mate.",
+        "ru": "Мат в 1 ход (Ход белых): Возьмите ладьёй на e8 для мата по 8-й горизонтали."
+      },
+      "fen": "4r1k1/5ppp/8/8/8/8/5QPP/4R1K1 w - - 0 1",
+      "solution_uci": "e1e8"
+    },
+    {
+      "id": "mate_11",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Kale ile d8 vezirini alıp mat yapın.",
+        "en": "Mate in 1 (White to move): Capture on d8 with the Rook to deliver checkmate.",
+        "ru": "Мат в 1 ход (Ход белых): Заберите ферзя на d8 ладьёй и поставьте мат."
+      },
+      "fen": "3q2k1/5ppp/8/8/8/8/5QPP/3R2K1 w - - 0 1",
+      "solution_uci": "d1d8"
+    },
+    {
+      "id": "mate_12",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): At ile köşedeki şaha boğmaca matı yapın.",
+        "en": "Mate in 1 (White to move): Smothered checkmate with the Knight.",
+        "ru": "Мат в 1 ход (Ход белых): Поставьте спёртый мат конём."
+      },
+      "fen": "6rk/6pp/8/4N3/8/8/8/6K1 w - - 0 1",
+      "solution_uci": "e5f7"
+    },
+    {
+      "id": "mate_13",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Şah desteğiyle Kale matını bulun.",
+        "en": "Mate in 1 (White to move): Deliver Rook checkmate supported by the King.",
+        "ru": "Мат в 1 ход (Ход белых): Поставьте мат ладьёй при поддержке короля."
+      },
+      "fen": "k7/8/1K6/8/8/8/8/2R5 w - - 0 1",
+      "solution_uci": "c1c8"
+    },
+    {
+      "id": "mate_14",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Veziri g7 karesine götürerek mat yapın.",
+        "en": "Mate in 1 (White to move): Move the Queen to g7 for checkmate.",
+        "ru": "Мат в 1 ход (Ход белых): Сыграйте ферзём на g7 и поставьте мат."
+      },
+      "fen": "7k/8/5K1Q/8/8/8/8/8 w - - 0 1",
+      "solution_uci": "h6g7"
+    },
+    {
+      "id": "mate_15",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Kale ile 8. yatayda mat yapın.",
+        "en": "Mate in 1 (White to move): Deliver Rook mate on the 8th rank.",
+        "ru": "Мат в 1 ход (Ход белых): Поставьте мат ладьёй по 8-й горизонтали."
+      },
+      "fen": "4k3/8/4K3/8/8/8/8/7R w - - 0 1",
+      "solution_uci": "h1h8"
+    },
+    {
+      "id": "mate_16",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Vezir ve Fil işbirliğiyle f7'de mat yapın.",
+        "en": "Mate in 1 (White to move): Queen and Bishop battery mate on f7.",
+        "ru": "Мат в 1 ход (Ход белых): Мат ферзём на f7 при поддержке слона."
+      },
+      "fen": "2r3k1/5ppp/8/8/8/1B6/5QPP/6K1 w - - 0 1",
+      "solution_uci": "f2f7"
+    },
+    {
+      "id": "mate_17",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Klasik Çoban Matı hamlesini tamamlayın.",
+        "en": "Mate in 1 (White to move): Complete the classic Scholar's Mate.",
+        "ru": "Мат в 1 ход (Ход белых): Завершите классический детский мат."
+      },
+      "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+      "solution_uci": "f3f7"
+    },
+    {
+      "id": "mate_18",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Beyaz oynar): Kale ile d8'deki kaleyi alıp mat yapın.",
+        "en": "Mate in 1 (White to move): Capture the Rook on d8 for checkmate.",
+        "ru": "Мат в 1 ход (Ход белых): Возьмите ладью на d8 и объявите мат."
+      },
+      "fen": "3r2k1/5ppp/8/8/8/8/2Q2PPP/3R2K1 w - - 0 1",
+      "solution_uci": "d1d8"
+    },
+    {
+      "id": "mate_19",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Siyah oynar): Kale ile beyazların arka sırasına inin.",
+        "en": "Mate in 1 (Black to move): Drop the Rook to White's back rank.",
+        "ru": "Мат в 1 ход (Ход чёрных): Опустите ладью на первую горизонталь белых."
+      },
+      "fen": "3r2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1",
+      "solution_uci": "d8d1"
+    },
+    {
+      "id": "mate_20",
+      "tile_color": "black",
+      "type": "mate_in_1",
+      "difficulty": "normal",
+      "category": "chess",
+      "prompt": {
+        "tr": "1 Hamlede Mat (Siyah oynar): Vezir ile 1. yataydan arka sıra matı yapın.",
+        "en": "Mate in 1 (Black to move): Deliver a back-rank Queen checkmate on rank 1.",
+        "ru": "Мат в 1 ход (Ход чёрных): Поставьте ферзём мат по первой горизонтали."
+      },
+      "fen": "6k1/5ppp/8/8/8/2q5/5PPP/6K1 b - - 0 1",
+      "solution_uci": "c3e1"
     }
   ]
 }

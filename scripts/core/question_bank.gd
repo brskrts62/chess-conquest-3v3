@@ -8,6 +8,7 @@ const GameTypes = preload("res://scripts/core/game_types.gd")
 const SUPPORTED_LOCALES: PackedStringArray = ["tr", "en", "ru"]
 const DEFAULT_LOCALE: String = "en"
 const DEFAULT_QUESTIONS_PATH: String = "res://data/questions_sample.json"
+const VALID_CATEGORIES: PackedStringArray = ["history", "geography", "science", "culture", "sports", "chess"]
 
 var _questions_by_id: Dictionary = {}
 var _white_ids: Array[String] = []
@@ -16,6 +17,24 @@ var _final_ids: Array[String] = []
 var _white_cursor: int = 0
 var _black_cursor: int = 0
 var _final_cursor: int = 0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+static func get_category_localization_key(category: String) -> String:
+	match category.strip_edges().to_lower():
+		"history":
+			return "CAT_HISTORY"
+		"geography":
+			return "CAT_GEOGRAPHY"
+		"science":
+			return "CAT_SCIENCE"
+		"culture":
+			return "CAT_CULTURE"
+		"sports":
+			return "CAT_SPORTS"
+		"chess":
+			return "CAT_CHESS"
+	return "CAT_GENERAL"
 
 
 func load_from_file(path: String = DEFAULT_QUESTIONS_PATH) -> Error:
@@ -68,11 +87,47 @@ func load_from_dict(data: Dictionary) -> Error:
 
 	if _questions_by_id.is_empty():
 		return ERR_INVALID_DATA
+	reset_decks(true)
 	return OK
+
+
+func reset_decks(shuffle: bool = true, seed_val: int = 0) -> void:
+	_white_cursor = 0
+	_black_cursor = 0
+	_final_cursor = 0
+	if not shuffle:
+		return
+	if seed_val != 0:
+		_rng.seed = seed_val
+	else:
+		_rng.randomize()
+	_shuffle_array(_white_ids)
+	_shuffle_array(_black_ids)
+	_shuffle_array(_final_ids)
 
 
 func get_question_count() -> int:
 	return _questions_by_id.size()
+
+
+func get_white_deck_size() -> int:
+	return _white_ids.size()
+
+
+func get_black_deck_size() -> int:
+	return _black_ids.size()
+
+
+func get_final_deck_size() -> int:
+	return _final_ids.size()
+
+
+func get_all_question_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for k: Variant in _questions_by_id.keys():
+		ids.append(str(k))
+	ids.sort()
+	return ids
 
 
 func get_question_raw(question_id: String) -> Dictionary:
@@ -98,29 +153,65 @@ func draw_question_for_tile(
 	var q_id: String = ""
 
 	if is_final_question and not _final_ids.is_empty():
-		q_id = _final_ids[_final_cursor % _final_ids.size()]
-		_final_cursor += 1
+		q_id = _draw_from_deck(_final_ids, "final")
 	else:
 		var effective_color: int = tile_type
 		if tile_type == GameTypes.TileType.POWER_STAR or tile_type == GameTypes.TileType.KING_BASE:
 			effective_color = base_color_type
 
 		if effective_color == GameTypes.TileType.BLACK and not _black_ids.is_empty():
-			q_id = _black_ids[_black_cursor % _black_ids.size()]
-			_black_cursor += 1
+			q_id = _draw_from_deck(_black_ids, "black")
 		elif not _white_ids.is_empty():
-			q_id = _white_ids[_white_cursor % _white_ids.size()]
-			_white_cursor += 1
+			q_id = _draw_from_deck(_white_ids, "white")
 		elif not _black_ids.is_empty():
-			q_id = _black_ids[_black_cursor % _black_ids.size()]
-			_black_cursor += 1
+			q_id = _draw_from_deck(_black_ids, "black")
 		elif not _final_ids.is_empty():
-			q_id = _final_ids[_final_cursor % _final_ids.size()]
-			_final_cursor += 1
+			q_id = _draw_from_deck(_final_ids, "final")
 
 	if q_id.is_empty():
 		return {}
 	return get_localized_question(q_id, locale)
+
+
+func _draw_from_deck(deck: Array[String], deck_kind: String) -> String:
+	if deck.is_empty():
+		return ""
+
+	var cursor: int = 0
+	if deck_kind == "black":
+		cursor = _black_cursor
+	elif deck_kind == "final":
+		cursor = _final_cursor
+	else:
+		cursor = _white_cursor
+
+	if cursor >= deck.size():
+		var last_id: String = deck[deck.size() - 1]
+		_shuffle_array(deck)
+		if deck.size() > 1 and deck[0] == last_id:
+			var swap_idx: int = _rng.randi_range(1, deck.size() - 1)
+			var tmp: String = deck[0]
+			deck[0] = deck[swap_idx]
+			deck[swap_idx] = tmp
+		cursor = 0
+
+	var picked: String = deck[cursor]
+	cursor += 1
+	if deck_kind == "black":
+		_black_cursor = cursor
+	elif deck_kind == "final":
+		_final_cursor = cursor
+	else:
+		_white_cursor = cursor
+	return picked
+
+
+func _shuffle_array(arr: Array[String]) -> void:
+	for i: int in range(arr.size() - 1, 0, -1):
+		var j: int = _rng.randi_range(0, i)
+		var tmp: String = arr[i]
+		arr[i] = arr[j]
+		arr[j] = tmp
 
 
 func get_localized_question(question_id: String, locale: String = "") -> Dictionary:

@@ -13,10 +13,12 @@ const BoardState = preload("res://scripts/core/board_state.gd")
 const MoveRules = preload("res://scripts/core/move_rules.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
+const MatchStats = preload("res://scripts/core/match_stats.gd")
 
 var board: BoardState = BoardState.new()
 var question_bank: QuestionBank = QuestionBank.new()
 var turn_resolver: TurnResolver = TurnResolver.new()
+var match_stats: MatchStats = MatchStats.new()
 
 var active_locale: String = "en"
 var winner_team: int = GameTypes.Team.NONE
@@ -40,6 +42,7 @@ func start_match(
 
 	active_locale = question_bank.resolve_locale(locale)
 	board.setup_default_board(alpha_roles, bravo_roles)
+	match_stats.reset(board)
 	winner_team = GameTypes.Team.NONE
 	_clear_turn_buffers()
 	_final_question_payload.clear()
@@ -71,6 +74,14 @@ func get_final_question_payload() -> Dictionary:
 
 func get_winner_team() -> int:
 	return winner_team
+
+
+func get_match_stats() -> MatchStats:
+	return match_stats
+
+
+func set_roster_metadata(roster_seats: Dictionary) -> void:
+	match_stats.apply_roster_metadata(roster_seats)
 
 
 func submit_move(piece_id: String, target_coord: Vector2i) -> Dictionary:
@@ -230,6 +241,8 @@ func resolve_current_turn() -> Dictionary:
 		_submitted_answers,
 		assignments_ids
 	)
+	match_stats.record_turn_summary(summary, board, question_bank, assignments_ids, _submitted_answers)
+	match_stats.sync_roles_from_board(board)
 	turn_resolved.emit(summary)
 
 	if bool(summary.get("trigger_final_question", false)):
@@ -261,6 +274,7 @@ func resolve_final_question() -> Dictionary:
 		_pending_final_attack,
 		_submitted_answers
 	)
+	match_stats.record_final_question_answers(board, question_bank, final_q_id, _submitted_answers)
 
 	_clear_turn_buffers()
 	_final_question_payload.clear()

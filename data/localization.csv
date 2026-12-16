@@ -141,3 +141,18 @@ LOBBY_STATUS_WS_CONNECTED,WebSocket odaya bağlanıldı (%s • Kod: %s).,Connec
 ERR_INVALID_WS_URL,Geçersiz WebSocket URL (ws:// veya wss:// kullanın).,Invalid WebSocket URL (use ws:// or wss://).,Неверный WebSocket URL (используйте ws:// или wss://).
 ERR_INVALID_ROOM_CODE,"Geçersiz oda kodu (4 karakter: A-Z, 2-9).","Invalid room code (4 chars: A-Z, 2-9).","Неверный код комнаты (4 симв.: A-Z, 2-9)."
 ERR_ROOM_CODE_MISMATCH,Oda kodu eşleşmedi; bağlantı reddedildi.,Room code mismatch; connection rejected.,Код комнаты не совпадает; вход отклонён.
+CAT_HISTORY,Tarih,History,История
+CAT_GEOGRAPHY,Coğrafya,Geography,География
+CAT_SCIENCE,Bilim,Science,Наука
+CAT_CULTURE,Kültür & Sanat,Culture & Arts,Культура
+CAT_SPORTS,Spor,Sports,Спорт
+CAT_CHESS,Satranç,Chess,Шахматы
+CAT_GENERAL,Genel,General,Общее
+STATS_MVP_BADGE,★ MAÇIN MVP'Sİ: %s (%s) • %d Puan,★ MATCH MVP: %s (%s) • %d Pts,★ MVP МАТЧА: %s (%s) • %d очк.
+STATS_TITLE,3v3 Maç İstatistikleri,3v3 Match Statistics,Статистика матча 3v3
+STATS_COL_PLAYER,Oyuncu,Player,Игрок
+STATS_COL_TILES,Kare,Tiles,Клетки
+STATS_COL_ACC,İsabet,Acc.,Точн.
+STATS_COL_DMG,Hasar,Dmg,Урон
+STATS_COL_MVP,MVP,MVP,MVP
+STATS_BOT_LABEL,Bot,Bot,Бот
