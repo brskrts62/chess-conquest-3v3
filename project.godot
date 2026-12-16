@@ -1,0 +1,26 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Chess Conquest 3v3"
+config/features=PackedStringArray("4.7")
+
+[autoload]
+
+LocaleManager="*uid://bge5i2oxd8qv7"
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://data/localization.en.translation", "res://data/localization.ru.translation", "res://data/localization.tr.translation")
+
+[rendering]
+
+renderer/rendering_method="mobile"
