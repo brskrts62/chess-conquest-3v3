@@ -1,0 +1,389 @@
+class_name QuestionModal
+extends Control
+## Pure GDScript modal dialog for White (multiple-choice) and Black (numeric/mate-in-1)
+## questions, including 3v3 Joint Final Question header and Bishop 2-option elimination.
+
+signal answer_submitted(answer: Variant, response_time_ms: int)
+signal bishop_support_requested
+
+const GameTypes = preload("res://scripts/core/game_types.gd")
+const QuestionBank = preload("res://scripts/core/question_bank.gd")
+
+var _question_bank: QuestionBank = null
+var _current_payload: Dictionary = {}
+var _is_final: bool = false
+var _answered: bool = false
+var _opened_msec: int = 0
+var _can_bishop_support: bool = false
+
+var _card_panel: PanelContainer
+var _title_label: Label
+var _timer_label: Label
+var _timer_bar: ProgressBar
+var _bishop_row: HBoxContainer
+var _bishop_button: Button
+var _bishop_active_label: Label
+var _prompt_label: Label
+
+var _mc_container: VBoxContainer
+var _mc_buttons: Array[Button] = []
+
+var _input_container: VBoxContainer
+var _fen_preview_label: Label
+var _fen_raw_label: Label
+var _unit_label: Label
+var _answer_input: LineEdit
+var _submit_button: Button
+var _sent_label: Label
+
+
+func _ready() -> void:
+	_apply_full_rect(self)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+	_build_ui()
+	resized.connect(_update_card_width)
+	_update_card_width()
+
+	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
+	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
+		locale_mgr.connect("locale_changed", Callable(self, "_on_locale_changed"))
+
+
+func set_question_bank(bank: QuestionBank) -> void:
+	_question_bank = bank
+
+
+func open_question(
+	payload: Dictionary,
+	is_final: bool = false,
+	can_bishop_support: bool = false
+) -> void:
+	_current_payload = payload.duplicate(true)
+	_is_final = is_final
+	_answered = false
+	_opened_msec = Time.get_ticks_msec()
+	_can_bishop_support = can_bishop_support
+
+	visible = true
+	_update_card_width()
+	_render_question()
+
+
+func apply_bishop_elimination(eliminated_indices: Array) -> void:
+	if _current_payload.is_empty():
+		return
+	_current_payload["eliminated_indices"] = eliminated_indices.duplicate()
+	_can_bishop_support = false
+	_render_question()
+
+
+func update_timer(time_remaining: float, total_duration: float) -> void:
+	if not visible:
+		return
+	var safe_total: float = maxf(0.01, total_duration)
+	_timer_label.text = TranslationServer.translate("HUD_TIMER_SEC") % int(ceilf(time_remaining))
+	_timer_bar.value = clampf((time_remaining / safe_total) * 100.0, 0.0, 100.0)
+
+
+func close_modal() -> void:
+	visible = false
+	_current_payload.clear()
+	_answered = false
+
+
+func _apply_full_rect(ctrl: Control) -> void:
+	ctrl.anchor_left = 0.0
+	ctrl.anchor_top = 0.0
+	ctrl.anchor_right = 1.0
+	ctrl.anchor_bottom = 1.0
+	ctrl.offset_left = 0.0
+	ctrl.offset_top = 0.0
+	ctrl.offset_right = 0.0
+	ctrl.offset_bottom = 0.0
+	ctrl.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	ctrl.grow_vertical = Control.GROW_DIRECTION_BOTH
+
+
+func _update_card_width() -> void:
+	if _card_panel == null:
+		return
+	var target_w: float = floorf(size.x * 0.90) if size.x > 0.0 else 972.0
+	_card_panel.custom_minimum_size = Vector2(maxf(320.0, target_w), 0.0)
+
+
+func _build_ui() -> void:
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.04, 0.05, 0.08, 0.82)
+	add_child(backdrop)
+	_apply_full_rect(backdrop)
+
+	var center := CenterContainer.new()
+	add_child(center)
+	_apply_full_rect(center)
+
+	_card_panel = PanelContainer.new()
+	_card_panel.custom_minimum_size = Vector2(972, 0)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.13, 0.15, 0.20, 0.98)
+	style.border_color = Color(0.42, 0.54, 0.76, 1.0)
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(18)
+	style.set_content_margin_all(32)
+	_card_panel.add_theme_stylebox_override("panel", style)
+	center.add_child(_card_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 20)
+	_card_panel.add_child(vbox)
+
+	# Header + Timer
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 14)
+	vbox.add_child(top_row)
+
+	_title_label = Label.new()
+	_title_label.add_theme_font_size_override("font_size", 38)
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	top_row.add_child(_title_label)
+
+	_timer_label = Label.new()
+	_timer_label.add_theme_font_size_override("font_size", 30)
+	top_row.add_child(_timer_label)
+
+	_timer_bar = ProgressBar.new()
+	_timer_bar.custom_minimum_size = Vector2(0, 22)
+	_timer_bar.max_value = 100.0
+	_timer_bar.value = 100.0
+	_timer_bar.show_percentage = false
+	vbox.add_child(_timer_bar)
+
+	# Bishop Support Row
+	_bishop_row = HBoxContainer.new()
+	_bishop_row.add_theme_constant_override("separation", 12)
+	vbox.add_child(_bishop_row)
+
+	_bishop_button = Button.new()
+	_bishop_button.custom_minimum_size = Vector2(0, 72)
+	_bishop_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bishop_button.add_theme_font_size_override("font_size", 26)
+	_bishop_button.pressed.connect(func() -> void: bishop_support_requested.emit())
+	_bishop_row.add_child(_bishop_button)
+
+	_bishop_active_label = Label.new()
+	_bishop_active_label.add_theme_font_size_override("font_size", 26)
+	_bishop_active_label.add_theme_color_override("font_color", Color(0.45, 0.90, 0.55, 1.0))
+	_bishop_active_label.visible = false
+	_bishop_row.add_child(_bishop_active_label)
+
+	# Prompt
+	_prompt_label = Label.new()
+	_prompt_label.add_theme_font_size_override("font_size", 30)
+	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_prompt_label)
+
+	# Multiple Choice Options
+	_mc_container = VBoxContainer.new()
+	_mc_container.add_theme_constant_override("separation", 14)
+	vbox.add_child(_mc_container)
+
+	for i: int in range(4):
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(0, 84)
+		btn.add_theme_font_size_override("font_size", 28)
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var option_idx: int = i
+		btn.pressed.connect(func() -> void: _submit_mc_option(option_idx))
+		_mc_container.add_child(btn)
+		_mc_buttons.append(btn)
+
+	# Numeric / Mate-in-1 Input Container
+	_input_container = VBoxContainer.new()
+	_input_container.add_theme_constant_override("separation", 14)
+	vbox.add_child(_input_container)
+
+	_fen_preview_label = Label.new()
+	_fen_preview_label.add_theme_font_size_override("font_size", 24)
+	_fen_preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_input_container.add_child(_fen_preview_label)
+
+	_fen_raw_label = Label.new()
+	_fen_raw_label.add_theme_font_size_override("font_size", 22)
+	_fen_raw_label.add_theme_color_override("font_color", Color(0.75, 0.80, 0.88, 1.0))
+	_fen_raw_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_input_container.add_child(_fen_raw_label)
+
+	_unit_label = Label.new()
+	_unit_label.add_theme_font_size_override("font_size", 26)
+	_input_container.add_child(_unit_label)
+
+	var input_row := HBoxContainer.new()
+	input_row.add_theme_constant_override("separation", 12)
+	_input_container.add_child(input_row)
+
+	_answer_input = LineEdit.new()
+	_answer_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_answer_input.custom_minimum_size = Vector2(0, 76)
+	_answer_input.add_theme_font_size_override("font_size", 28)
+	_answer_input.text_submitted.connect(func(_text: String) -> void: _submit_text_answer())
+	input_row.add_child(_answer_input)
+
+	_submit_button = Button.new()
+	_submit_button.custom_minimum_size = Vector2(220, 76)
+	_submit_button.add_theme_font_size_override("font_size", 28)
+	_submit_button.pressed.connect(_submit_text_answer)
+	input_row.add_child(_submit_button)
+
+	# Submitted status label
+	_sent_label = Label.new()
+	_sent_label.add_theme_font_size_override("font_size", 26)
+	_sent_label.add_theme_color_override("font_color", Color(0.45, 0.92, 0.55, 1.0))
+	_sent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sent_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sent_label.visible = false
+	vbox.add_child(_sent_label)
+
+
+func _on_locale_changed(new_locale: String) -> void:
+	if not visible or _current_payload.is_empty():
+		return
+
+	var q_id: String = str(_current_payload.get("id", ""))
+	if _question_bank != null and not q_id.is_empty():
+		var saved_elim: Array = _current_payload.get("eliminated_indices", [])
+		var refreshed: Dictionary = _question_bank.get_localized_question(q_id, new_locale)
+		if not refreshed.is_empty():
+			_current_payload = refreshed
+			if not saved_elim.is_empty():
+				_current_payload["eliminated_indices"] = saved_elim
+
+	_render_question()
+
+
+func _render_question() -> void:
+	if _current_payload.is_empty():
+		return
+
+	var q_type: String = str(_current_payload.get("type", "multiple_choice"))
+
+	if _is_final:
+		_title_label.text = TranslationServer.translate("QUIZ_FINAL_3V3_TITLE")
+		_title_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.25, 1.0))
+	elif q_type == "numeric_estimation":
+		_title_label.text = TranslationServer.translate("QUIZ_BLACK_NUM_TITLE")
+		_title_label.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95, 1.0))
+	elif q_type == "mate_in_1":
+		_title_label.text = TranslationServer.translate("QUIZ_BLACK_MATE_TITLE")
+		_title_label.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95, 1.0))
+	else:
+		_title_label.text = TranslationServer.translate("QUIZ_WHITE_TITLE")
+		_title_label.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0, 1.0))
+
+	_prompt_label.text = str(_current_payload.get("prompt", ""))
+	_sent_label.text = TranslationServer.translate("QUIZ_ANSWER_SENT")
+	_sent_label.visible = _answered
+
+	var eliminated: Array = _current_payload.get("eliminated_indices", [])
+	var has_elim: bool = not eliminated.is_empty()
+
+	_bishop_row.visible = (q_type == "multiple_choice" and not _is_final) and (_can_bishop_support or has_elim)
+	_bishop_button.visible = _can_bishop_support and not has_elim and not _answered
+	_bishop_button.text = TranslationServer.translate("UI_BTN_BISHOP_SUPPORT")
+	_bishop_active_label.visible = has_elim
+	_bishop_active_label.text = TranslationServer.translate("QUIZ_BISHOP_ACTIVE")
+
+	if q_type == "multiple_choice":
+		_mc_container.visible = true
+		_input_container.visible = false
+		var options: Array = _current_payload.get("options", [])
+		var letters: Array[String] = ["A", "B", "C", "D"]
+		for i: int in range(_mc_buttons.size()):
+			var btn: Button = _mc_buttons[i]
+			if i < options.size():
+				btn.visible = true
+				var is_elim: bool = i in eliminated
+				btn.text = "%s) %s" % [letters[i], str(options[i])]
+				btn.disabled = _answered or is_elim
+				btn.modulate = Color(0.55, 0.55, 0.55, 0.45) if is_elim else Color.WHITE
+			else:
+				btn.visible = false
+	else:
+		_mc_container.visible = false
+		_input_container.visible = true
+		_submit_button.text = TranslationServer.translate("UI_BTN_SUBMIT")
+		_submit_button.disabled = _answered
+		_answer_input.editable = not _answered
+		_answer_input.text = ""
+
+		if q_type == "numeric_estimation":
+			_fen_preview_label.visible = false
+			_fen_raw_label.visible = false
+			var unit_str: String = str(_current_payload.get("unit", ""))
+			_unit_label.visible = not unit_str.is_empty()
+			_unit_label.text = TranslationServer.translate("QUIZ_UNIT_LABEL") % unit_str
+			_answer_input.placeholder_text = TranslationServer.translate("QUIZ_INPUT_NUM_PLACEHOLDER")
+		else:
+			_unit_label.visible = false
+			var fen_str: String = str(_current_payload.get("fen", ""))
+			_fen_preview_label.visible = not fen_str.is_empty()
+			_fen_preview_label.text = _format_fen_board(fen_str)
+			_fen_raw_label.visible = not fen_str.is_empty()
+			_fen_raw_label.text = TranslationServer.translate("QUIZ_FEN_LABEL") % fen_str
+			_answer_input.placeholder_text = TranslationServer.translate("QUIZ_INPUT_UCI_PLACEHOLDER")
+
+
+func _submit_mc_option(option_index: int) -> void:
+	if _answered:
+		return
+	_answered = true
+	var elapsed_ms: int = maxi(1, Time.get_ticks_msec() - _opened_msec)
+	_render_question()
+	answer_submitted.emit(option_index, elapsed_ms)
+
+
+func _submit_text_answer() -> void:
+	if _answered:
+		return
+	var raw_text: String = _answer_input.text.strip_edges()
+	if raw_text.is_empty():
+		return
+
+	var q_type: String = str(_current_payload.get("type", ""))
+	var parsed_answer: Variant = raw_text
+	if q_type == "numeric_estimation":
+		var normalized: String = raw_text.replace(",", ".")
+		if not normalized.is_valid_float():
+			return
+		parsed_answer = normalized.to_float()
+
+	_answered = true
+	var elapsed_ms: int = maxi(1, Time.get_ticks_msec() - _opened_msec)
+	_render_question()
+	answer_submitted.emit(parsed_answer, elapsed_ms)
+
+
+func _format_fen_board(fen: String) -> String:
+	if fen.is_empty():
+		return ""
+	var parts: PackedStringArray = fen.split(" ")
+	if parts.is_empty():
+		return ""
+	var ranks: PackedStringArray = parts[0].split("/")
+	var lines: Array[String] = []
+	var rank_num: int = 8
+	for rank_str: String in ranks:
+		var row_cells: Array[String] = []
+		for ch_idx: int in range(rank_str.length()):
+			var ch: String = rank_str.substr(ch_idx, 1)
+			if ch.is_valid_int():
+				var empty_count: int = ch.to_int()
+				for _k: int in range(empty_count):
+					row_cells.append(".")
+			else:
+				row_cells.append(ch)
+		lines.append("%d | %s" % [rank_num, " ".join(row_cells)])
+		rank_num -= 1
+	lines.append("    a b c d e f g h")
+	return "\n".join(lines)

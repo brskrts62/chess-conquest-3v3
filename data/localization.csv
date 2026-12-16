@@ -3,3 +3,50 @@ GAME_TITLE,Şah ve Bil,Chess & Conquer,Шах и Знание
 UI_BTN_PLAY,Oyna,Play,Играть
 UI_BTN_ATTACK,Saldır,Attack,Атаковать
 UI_BTN_DEFEND,Savun,Defend,Защищать
+HUD_TURN,Tur %d,Turn %d,Ход %d
+HUD_SUDDEN_DEATH,ANİ ÖLÜM (+1 Hasar),SUDDEN DEATH (+1 Dmg),ВНЕЗАПНАЯ СМЕРТЬ (+1 урон)
+HUD_TIMER_SEC,%d sn,%d s,%d с
+PHASE_IDLE,Hazır,Ready,Готово
+PHASE_SELECTION,Kare Seçimi,Select Tile,Выбор клетки
+PHASE_QUESTION,Soru Aşaması,Question Phase,Фаза вопроса
+PHASE_RESOLUTION,Çözümleme,Resolution,Разрешение
+PHASE_FINAL_QUESTION,3v3 Ortak Final Sorusu,3v3 Joint Final Question,Финальный вопрос 3v3
+PHASE_MATCH_OVER,Maç Bitti,Match Over,Матч окончен
+TEAM_ALPHA,Alfa Takımı,Team Alpha,Команда Альфа
+TEAM_BRAVO,Bravo Takımı,Team Bravo,Команда Браво
+HUD_ALPHA_KING,Alfa Şah: %d/5 HP,Alpha King: %d/5 HP,Король Альфа: %d/5 HP
+HUD_BRAVO_KING,Bravo Şah: %d/5 HP,Bravo King: %d/5 HP,Король Браво: %d/5 HP
+HUD_YOU_LABEL,Sen: %s (%s),You: %s (%s),Вы: %s (%s)
+PIECE_KNIGHT_NAME,At,Knight,Конь
+PIECE_ROOK_NAME,Kale,Rook,Ладья
+PIECE_BISHOP_NAME,Fil,Bishop,Слон
+PIECE_QUEEN_NAME,Vezir,Queen,Ферзь
+PIECE_PAWN_NAME,Piyon,Pawn,Пешка
+UI_BTN_CASTLE,Rok Yap,Castle,Рокировка
+UI_BTN_CASTLE_USED,Rok Kullanıldı,Castle Used,Рокировка исп.
+UI_BTN_BISHOP_SUPPORT,Fil Desteği (2 Şık Ele),Bishop Support (-2 Opts),Помощь Слона (-2 вар.)
+UI_BTN_BISHOP_COOLDOWN,Fil Beklemede (%d),Bishop Cooldown (%d),Слон на перезарядке (%d)
+UI_BTN_PASS,Bekle / Savun,Pass / Defend,Пропустить / Защита
+UI_BTN_SUBMIT,Gönder,Submit,Отправить
+UI_BTN_PLAY_AGAIN,Tekrar Oyna,Play Again,Играть снова
+UI_BTN_LANG,Dil: TR,Lang: EN,Язык: RU
+BOARD_SUPPLY_CUT,İkmal Kesik!,Supply Cut!,Снабжение прервано!
+BOARD_SELECT_TARGET,Yeşil karelerden hedef seçin,Select a green target tile,Выберите зелёную клетку
+BOARD_MOVE_LOCKED,Hedef kilitlendi,Target locked,Цель выбрана
+BOARD_CASTLE_LOCKED,Rok hamlesi seçildi,Castling selected,Выбрана рокировка
+BOARD_PASS_LOCKED,Bu tur bekleme seçildi,Pass selected this turn,Выбран пропуск хода
+BOARD_BISHOP_APPLIED,Fil desteği aktif: 2 yanlış şık elendi!,Bishop support active: 2 wrong options removed!,Помощь Слона: 2 неверных варианта убраны!
+BOARD_NO_QUESTION,Bu tur soru yok; çözümleme bekleniyor...,No question this turn; waiting for resolution...,В этом ходу нет вопроса; ожидание разрешения...
+QUIZ_WHITE_TITLE,Beyaz Kare — Çoktan Seçmeli,White Tile — Multiple Choice,Белая клетка — Выбор ответа
+QUIZ_BLACK_NUM_TITLE,Siyah Kare — Sayısal Tahmin,Black Tile — Numeric Estimation,Чёрная клетка — Числовая оценка
+QUIZ_BLACK_MATE_TITLE,Siyah Kare — 1 Hamlede Mat,Black Tile — Mate in 1,Чёрная клетка — Мат в 1 ход
+QUIZ_FINAL_3V3_TITLE,SON CAN! 3v3 Ortak Final Sorusu,LAST HP! 3v3 Joint Final Question,ПОСЛЕДНЕЕ HP! Финал 3v3
+QUIZ_INPUT_NUM_PLACEHOLDER,Sayısal tahmininizi girin...,Enter your numeric estimate...,Введите числовую оценку...
+QUIZ_INPUT_UCI_PLACEHOLDER,"Mat hamlesini girin (örn. f2f7)","Enter mate move (e.g. f2f7)","Введите ход мата (напр. f2f7)"
+QUIZ_FEN_LABEL,FEN: %s,FEN: %s,FEN: %s
+QUIZ_UNIT_LABEL,Birim: %s,Unit: %s,Ед. изм.: %s
+QUIZ_ANSWER_SENT,Cevabınız gönderildi! Diğer oyuncular bekleniyor...,Answer submitted! Waiting for other players...,Ответ отправлен! Ожидание остальных игроков...
+QUIZ_BISHOP_ACTIVE,Fil Desteği Aktif (-2 Şık),Bishop Support Active (-2 Opts),Помощь Слона активна (-2 вар.)
+GAME_WIN_ALPHA,ALFA TAKIMI KAZANDI!,TEAM ALPHA WINS!,ПОБЕДА КОМАНДЫ АЛЬФА!
+GAME_WIN_BRAVO,BRAVO TAKIMI KAZANDI!,TEAM BRAVO WINS!,ПОБЕДА КОМАНДЫ БРАВО!
+GAME_FINAL_SUMMARY,Toplam %d tur oynandı.,Played %d turns total.,Всего сыграно ходов: %d.

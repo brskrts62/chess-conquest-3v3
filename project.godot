@@ -11,11 +11,21 @@ config_version=5
 [application]
 
 config/name="Chess Conquest 3v3"
+run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7")
 
 [autoload]
 
 LocaleManager="*uid://bge5i2oxd8qv7"
+
+[display]
+
+window/size/viewport_width=1080
+window/size/viewport_height=1920
+window/size/window_width_override=540
+window/size/window_height_override=960
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
 
 [internationalization]
 
