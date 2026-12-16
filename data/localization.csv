@@ -148,7 +148,7 @@ CAT_CULTURE,Kültür & Sanat,Culture & Arts,Культура
 CAT_SPORTS,Spor,Sports,Спорт
 CAT_CHESS,Satranç,Chess,Шахматы
 CAT_GENERAL,Genel,General,Общее
-STATS_MVP_BADGE,★ MAÇIN MVP'Sİ: %s (%s) • %d Puan,★ MATCH MVP: %s (%s) • %d Pts,★ MVP МАТЧА: %s (%s) • %d очк.
+STATS_MVP_BADGE,MVP: %s (%s) - %d Puan,MVP: %s (%s) - %d Pts,MVP: %s (%s) - %d очк.
 STATS_TITLE,3v3 Maç İstatistikleri,3v3 Match Statistics,Статистика матча 3v3
 STATS_COL_PLAYER,Oyuncu,Player,Игрок
 STATS_COL_TILES,Kare,Tiles,Клетки

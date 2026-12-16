@@ -875,7 +875,7 @@ func _render_match_over_stats(stats_dict: Dictionary) -> void:
 
 		var label_name: String = _format_stats_player_name(seat_id, entry)
 		if seat_id == mvp_id:
-			label_name = "★ " + label_name
+			label_name = "* " + label_name
 		if seat_id == _local_piece_id and not str(entry.get("display_name", "")).strip_edges().is_empty():
 			label_name += " [%s]" % TranslationServer.translate("LOBBY_BADGE_YOU")
 

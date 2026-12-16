@@ -63,3 +63,40 @@ godot --headless --path . -- --server --port=8765 --room=TEST --locale=tr
 
 ### Üretim Ortamı (`wss://`) Notu
 Oyun **HTTPS** üzerinden yayınlandığında (GitHub Pages, itch.io vb.), tarayıcılar güvensiz `ws://` bağlantılarını engeller. Bu durumda WebSocket sunucunuzun önüne Nginx veya Caddy ile TLS reverse proxy koyarak `wss://alanadiniz.com` üzerinden yayınlayın; istemci HTTPS sayfasından açıldığında `wss://` ön ekini varsayılan olarak kullanır.
+
+---
+
+## 5. GitHub Pages ile Otomatik Web Yayını
+
+Depoda `.github/workflows/deploy-web.yml` iş akışı hazırdır.
+
+1. GitHub deponuzda **Settings → Pages** menüsünü açın.
+2. **Build and deployment → Source** seçeneğini **GitHub Actions** olarak ayarlayın.
+3. `main` dalına her push yaptığınızda (veya **Actions → Deploy Web to GitHub Pages → Run workflow** ile manuel tetiklediğinizde) Godot `4.7.2-stable` Web çıktısı otomatik derlenip GitHub Pages üzerinde yayınlanır.
+
+---
+
+## 6. Uzaktan Dedicated Server (`Dockerfile`) ve Anlık `wss://` Testi
+
+### Bulut Servislerine Dağıtım (Render, Railway, Fly.io vb.)
+Kök dizindeki `Dockerfile`, headless Godot `4.7.2-stable` WebSocket sunucusunu paketler ve `PORT`, `ROOM_CODE`, `LOCALE` ortam değişkenlerini okur:
+
+```bash
+docker build -t chess-conquest-server .
+docker run -p 8765:8765 -e PORT=8765 -e ROOM_CODE=TEST -e LOCALE=tr chess-conquest-server
+```
+
+- Render / Railway / Fly.io üzerinde yeni bir Docker servisi oluşturup depoyu bağlamanız yeterlidir; platformun atadığı `PORT` otomatik kullanılır ve verilen alan adı üzerinden doğrudan `wss://<uygulama-adresi>` ile bağlanabilirsiniz.
+
+### Anlık Telefon / Tarayıcı Testi (`cloudflared`)
+Buluta dağıtmadan kendi bilgisayarınızdaki sunucuyu anında `wss://` ile telefona açmak için:
+
+1. Yerel sunucuyu başlatın:
+   ```bash
+   godot --headless --path . -- --server --port=8765 --room=TEST --locale=tr
+   ```
+2. İkinci bir terminalde Cloudflare Tunnel açın:
+   ```bash
+   cloudflared tunnel --url http://localhost:8765
+   ```
+3. Çıktıdaki `https://<rastgele-alt-alan>.trycloudflare.com` adresini oyun lobisindeki Sunucu URL alanına **`wss://<rastgele-alt-alan>.trycloudflare.com`** olarak girin ve oda kodu (`TEST`) ile katılın.

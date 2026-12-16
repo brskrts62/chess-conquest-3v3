@@ -1,0 +1,11 @@
+.git/
+.github/
+.godot/
+build/
+export_templates/
+export_presets.cfg
+scripts/tests/
+*.md
+.env
+__pycache__/
+*.pyc
