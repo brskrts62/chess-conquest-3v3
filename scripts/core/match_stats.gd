@@ -36,6 +36,7 @@ func reset(board: BoardState = null, roster_seats: Dictionary = {}) -> void:
 			"duels_won": 0,
 			"mvp_score": 0,
 			"accuracy_pct": 0,
+			"answer_history": [],
 		}
 	if board != null:
 		sync_roles_from_board(board)
@@ -83,6 +84,52 @@ func record_question_result(piece_id: String, is_correct: bool) -> void:
 	_seats[piece_id] = entry
 
 
+func record_answer_entry(
+	piece_id: String,
+	turn: int,
+	question_id: String,
+	question_type: String,
+	player_answer: Variant,
+	correct_answer: Variant,
+	is_correct: bool,
+	is_final: bool = false
+) -> void:
+	if not _seats.has(piece_id):
+		return
+	var entry: Dictionary = _seats[piece_id]
+	var history: Array = entry.get("answer_history", [])
+	history.append({
+		"turn": turn,
+		"question_id": question_id,
+		"question_type": question_type,
+		"player_answer": player_answer,
+		"correct_answer": correct_answer,
+		"is_correct": is_correct,
+		"is_final": is_final,
+	})
+	entry["answer_history"] = history
+	_seats[piece_id] = entry
+
+
+func get_seat_answer_history(piece_id: String) -> Array:
+	if not _seats.has(piece_id):
+		return []
+	var entry: Dictionary = _seats[piece_id]
+	var history: Array = entry.get("answer_history", [])
+	return history.duplicate(true)
+
+
+static func _extract_correct_answer(raw_q: Dictionary) -> Variant:
+	var q_type: String = str(raw_q.get("type", ""))
+	if q_type == "multiple_choice":
+		return int(raw_q.get("correct_index", -1))
+	if q_type == "numeric_estimation":
+		return float(raw_q.get("correct_value", 0.0))
+	if q_type == "mate_in_1":
+		return str(raw_q.get("solution_uci", ""))
+	return null
+
+
 func record_tile_capture(piece_id: String) -> void:
 	if not _seats.has(piece_id):
 		return
@@ -119,19 +166,27 @@ func record_turn_summary(
 ) -> void:
 	sync_roles_from_board(board)
 
-	# 1) Record question results for every piece that was assigned a question this turn.
+	# 1) Record question results and answer history for every piece assigned a question this turn.
+	var turn_num: int = int(summary.get("resolved_turn", maxi(1, board.current_turn - 1) if board != null else 1))
 	if question_bank != null:
 		for raw_pid: Variant in assignments_ids.keys():
 			var pid: String = str(raw_pid)
 			var q_id: String = str(assignments_ids[raw_pid])
 			if q_id.is_empty():
 				continue
+			var raw_q: Dictionary = question_bank.get_question_raw(q_id)
+			var q_type: String = str(raw_q.get("type", ""))
+			var correct_ans: Variant = _extract_correct_answer(raw_q)
 			var sub: Dictionary = submitted_answers.get(pid, {})
 			if sub.is_empty():
 				record_question_result(pid, false)
+				record_answer_entry(pid, turn_num, q_id, q_type, null, correct_ans, false, false)
 			else:
-				var eval_res: Dictionary = question_bank.validate_answer(q_id, sub.get("answer", null))
-				record_question_result(pid, bool(eval_res.get("is_correct", false)))
+				var player_ans: Variant = sub.get("answer", null)
+				var eval_res: Dictionary = question_bank.validate_answer(q_id, player_ans)
+				var ok: bool = bool(eval_res.get("is_correct", false))
+				record_question_result(pid, ok)
+				record_answer_entry(pid, turn_num, q_id, q_type, player_ans, correct_ans, ok, false)
 
 	# 2) Record captures, King/fortification damage, and duel wins from turn events.
 	var events: Array = summary.get("events", [])
@@ -168,13 +223,21 @@ func record_final_question_answers(
 	sync_roles_from_board(board)
 	if question_bank == null or final_q_id.is_empty():
 		return
+	var turn_num: int = board.current_turn if board != null else 1
+	var raw_q: Dictionary = question_bank.get_question_raw(final_q_id)
+	var q_type: String = str(raw_q.get("type", ""))
+	var correct_ans: Variant = _extract_correct_answer(raw_q)
 	for seat_id: String in SEAT_IDS:
 		var sub: Dictionary = submitted_answers.get(seat_id, {})
 		if sub.is_empty():
 			record_question_result(seat_id, false)
+			record_answer_entry(seat_id, turn_num, final_q_id, q_type, null, correct_ans, false, true)
 		else:
-			var eval_res: Dictionary = question_bank.validate_answer(final_q_id, sub.get("answer", null))
-			record_question_result(seat_id, bool(eval_res.get("is_correct", false)))
+			var player_ans: Variant = sub.get("answer", null)
+			var eval_res: Dictionary = question_bank.validate_answer(final_q_id, player_ans)
+			var ok: bool = bool(eval_res.get("is_correct", false))
+			record_question_result(seat_id, ok)
+			record_answer_entry(seat_id, turn_num, final_q_id, q_type, player_ans, correct_ans, ok, true)
 
 
 static func compute_mvp_score(entry: Dictionary) -> int:
@@ -273,6 +336,23 @@ func from_dict(data: Dictionary) -> void:
 		entry["questions_correct"] = int(src.get("questions_correct", 0))
 		entry["king_fort_damage"] = int(src.get("king_fort_damage", 0))
 		entry["duels_won"] = int(src.get("duels_won", 0))
+		var hist_out: Array = []
+		var raw_hist: Variant = src.get("answer_history", [])
+		if typeof(raw_hist) == TYPE_ARRAY:
+			for h_var: Variant in raw_hist as Array:
+				if typeof(h_var) != TYPE_DICTIONARY:
+					continue
+				var h: Dictionary = h_var as Dictionary
+				hist_out.append({
+					"turn": int(h.get("turn", 1)),
+					"question_id": str(h.get("question_id", "")),
+					"question_type": str(h.get("question_type", "")),
+					"player_answer": h.get("player_answer", null),
+					"correct_answer": h.get("correct_answer", null),
+					"is_correct": bool(h.get("is_correct", false)),
+					"is_final": bool(h.get("is_final", false)),
+				})
+		entry["answer_history"] = hist_out
 		_recompute_entry(entry)
 		_seats[seat_id] = entry
 

@@ -159,3 +159,15 @@ STATS_BOT_LABEL,Bot,Bot,Бот
 STATS_YOU_LABEL,Sen,You,Вы
 LOBBY_STATUS_IDLE_WEB,WebSocket sunucu URL'si ve 4 haneli oda kodu ile katılın.,Join using a WebSocket server URL and 4-char room code.,Войдите по URL WebSocket-сервера и 4-символьному коду комнаты.
 LOBBY_BTN_EDIT,Düzenle,Edit,Изм.
+REVIEW_TAB_STATS,İstatistikler,Statistics,Статистика
+REVIEW_TAB_ANSWERS,Cevaplarım (%d/%d),My Answers (%d/%d),Мои ответы (%d/%d)
+REVIEW_FILTER_WRONG_ONLY,Sadece Yanlışlarım,Wrong Answers Only,Только ошибки
+REVIEW_YOUR_ANSWER,Senin cevabın: %s,Your answer: %s,Ваш ответ: %s
+REVIEW_CORRECT_ANSWER,Doğru cevap: %s,Correct answer: %s,Правильный ответ: %s
+REVIEW_NO_ANSWER,Süre doldu (Cevap yok),Timed out (No answer),Время вышло (Нет ответа)
+REVIEW_STATUS_CORRECT,Doğru,Correct,Верно
+REVIEW_STATUS_WRONG,Yanlış,Wrong,Неверно
+REVIEW_STATUS_TIMEOUT,Süre Doldu,Timed Out,Время вышло
+REVIEW_FINAL_TAG,Final Sorusu,Final Question,Финальный вопрос
+REVIEW_EMPTY,Bu maçta cevaplanan soru bulunmuyor.,No questions answered in this match.,В этом матче нет отвеченных вопросов.
+REVIEW_NO_WRONG,Harika! Hiç yanlış cevabın yok.,Great! You have no wrong answers.,Отлично! У вас нет неверных ответов.

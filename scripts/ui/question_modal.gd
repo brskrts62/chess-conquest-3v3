@@ -477,6 +477,21 @@ func _submit_mc_option(option_index: int) -> void:
 	answer_submitted.emit(option_index, elapsed_ms)
 
 
+static func sanitize_numeric_input(raw_text: String) -> String:
+	var cleaned: String = raw_text.strip_edges().replace(",", ".")
+	if cleaned.is_empty():
+		return ""
+	if cleaned.ends_with(".") and cleaned.count(".") == 1:
+		cleaned = cleaned.substr(0, cleaned.length() - 1)
+	if cleaned.begins_with("."):
+		cleaned = "0" + cleaned
+	elif cleaned.begins_with("-."):
+		cleaned = "-0." + cleaned.substr(2)
+	if cleaned.is_empty() or not cleaned.is_valid_float():
+		return ""
+	return cleaned
+
+
 func _submit_text_answer() -> void:
 	if _answered or _time_expired:
 		return
@@ -487,9 +502,10 @@ func _submit_text_answer() -> void:
 	var q_type: String = str(_current_payload.get("type", ""))
 	var parsed_answer: Variant = raw_text
 	if q_type == "numeric_estimation":
-		var normalized: String = raw_text.replace(",", ".")
-		if not normalized.is_valid_float():
+		var normalized: String = sanitize_numeric_input(raw_text)
+		if normalized.is_empty():
 			return
+		_answer_input.text = normalized
 		parsed_answer = normalized.to_float()
 
 	_answered = true

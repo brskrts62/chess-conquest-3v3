@@ -7,6 +7,7 @@ const GameTypes = preload("res://scripts/core/game_types.gd")
 const BoardTile = preload("res://scripts/core/tile_data.gd")
 const BoardState = preload("res://scripts/core/board_state.gd")
 const MoveRules = preload("res://scripts/core/move_rules.gd")
+const QuestionBank = preload("res://scripts/core/question_bank.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
 const MatchManager = preload("res://scripts/core/match_manager.gd")
 const MatchStats = preload("res://scripts/core/match_stats.gd")
@@ -57,10 +58,22 @@ var _winner_label: Label
 var _summary_label: Label
 var _mvp_panel: PanelContainer
 var _mvp_label: Label
+var _match_over_tab_row: HBoxContainer
+var _tab_stats_button: Button
+var _tab_answers_button: Button
 var _stats_panel: PanelContainer
 var _stats_container: VBoxContainer
+var _answers_panel: PanelContainer
+var _wrong_only_toggle: CheckButton
+var _answers_scroll: ScrollContainer
+var _answers_list: VBoxContainer
 var _play_again_button: Button
 var _main_menu_button: Button
+
+var _match_over_winner_team: int = GameTypes.Team.NONE
+var _match_over_active_tab: int = 0
+var _review_wrong_only: bool = false
+var _cached_match_over_stats: Dictionary = {}
 
 var _human_acted_this_phase: bool = false
 var _human_has_question: bool = false
@@ -302,6 +315,25 @@ func _build_match_over_overlay() -> void:
 	_mvp_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_mvp_panel.add_child(_mvp_label)
 
+	_match_over_tab_row = HBoxContainer.new()
+	_match_over_tab_row.add_theme_constant_override("separation", 12)
+	_match_over_tab_row.visible = false
+	vbox.add_child(_match_over_tab_row)
+
+	_tab_stats_button = Button.new()
+	_tab_stats_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tab_stats_button.custom_minimum_size = Vector2(0, 56)
+	_tab_stats_button.add_theme_font_size_override("font_size", 22)
+	_tab_stats_button.pressed.connect(func() -> void: _select_match_over_tab(0))
+	_match_over_tab_row.add_child(_tab_stats_button)
+
+	_tab_answers_button = Button.new()
+	_tab_answers_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tab_answers_button.custom_minimum_size = Vector2(0, 56)
+	_tab_answers_button.add_theme_font_size_override("font_size", 22)
+	_tab_answers_button.pressed.connect(func() -> void: _select_match_over_tab(1))
+	_match_over_tab_row.add_child(_tab_answers_button)
+
 	_stats_panel = PanelContainer.new()
 	var st_style := StyleBoxFlat.new()
 	st_style.bg_color = Color(0.09, 0.11, 0.16, 0.95)
@@ -316,6 +348,33 @@ func _build_match_over_overlay() -> void:
 	_stats_container = VBoxContainer.new()
 	_stats_container.add_theme_constant_override("separation", 6)
 	_stats_panel.add_child(_stats_container)
+
+	_answers_panel = PanelContainer.new()
+	_answers_panel.add_theme_stylebox_override("panel", st_style.duplicate())
+	_answers_panel.visible = false
+	vbox.add_child(_answers_panel)
+
+	var answers_vbox := VBoxContainer.new()
+	answers_vbox.add_theme_constant_override("separation", 10)
+	_answers_panel.add_child(answers_vbox)
+
+	_wrong_only_toggle = CheckButton.new()
+	_wrong_only_toggle.add_theme_font_size_override("font_size", 22)
+	_wrong_only_toggle.custom_minimum_size = Vector2(0, 48)
+	_wrong_only_toggle.toggled.connect(_on_review_wrong_only_toggled)
+	answers_vbox.add_child(_wrong_only_toggle)
+
+	_answers_scroll = ScrollContainer.new()
+	_answers_scroll.custom_minimum_size = Vector2(0, 420)
+	_answers_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_answers_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_answers_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	answers_vbox.add_child(_answers_scroll)
+
+	_answers_list = VBoxContainer.new()
+	_answers_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_answers_list.add_theme_constant_override("separation", 10)
+	_answers_scroll.add_child(_answers_list)
 
 	_play_again_button = Button.new()
 	_play_again_button.custom_minimum_size = Vector2(0, 80)
@@ -477,6 +536,7 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	_play_again_button.visible = true
 	_selected_human_role = human_role
 	_match_over_overlay.visible = false
+	_reset_match_over_review_state(true)
 	_question_modal.close_modal()
 	_hud.hide_resolution_summary()
 	_board_view.clear_resolution_highlights()
@@ -539,6 +599,7 @@ func _on_match_ended(winner_team: int, _reason: String) -> void:
 	_question_modal.close_modal()
 	_board_view.set_interactive(false)
 	_board_view.refresh_view()
+	_reset_match_over_review_state(false)
 	_update_match_over_texts(winner_team)
 	_update_match_over_card_width()
 	_match_over_overlay.visible = true
@@ -735,7 +796,7 @@ func _play_resolution_sfx(summary: Dictionary) -> void:
 func _on_locale_changed(new_locale: String) -> void:
 	_match_manager.active_locale = _match_manager.get_question_bank().resolve_locale(new_locale)
 	if _match_over_overlay.visible:
-		_update_match_over_texts(_match_manager.get_winner_team())
+		_update_match_over_texts(_match_over_winner_team)
 
 
 func _refresh_hud(phase: int, time_remaining: float, phase_duration: float) -> void:
@@ -798,6 +859,7 @@ func _can_alpha_bishop_support() -> bool:
 
 
 func _update_match_over_texts(winner_team: int) -> void:
+	_match_over_winner_team = winner_team
 	_winner_label.text = TranslationServer.translate("GAME_WIN_ALPHA") if winner_team == GameTypes.Team.ALPHA else TranslationServer.translate("GAME_WIN_BRAVO")
 	var col: Color = Color(0.45, 0.78, 1.0, 1.0) if winner_team == GameTypes.Team.ALPHA else Color(1.0, 0.45, 0.45, 1.0)
 	_winner_label.add_theme_color_override("font_color", col)
@@ -808,7 +870,10 @@ func _update_match_over_texts(winner_team: int) -> void:
 		if _is_online_match
 		else _match_manager.get_match_stats().to_dict()
 	)
+	_cached_match_over_stats = stats_dict
 	_render_match_over_stats(stats_dict)
+	_render_match_over_answers(stats_dict)
+	_update_match_over_tabs(stats_dict)
 	_play_again_button.text = TranslationServer.translate("UI_BTN_PLAY_AGAIN")
 	if _main_menu_button != null:
 		_main_menu_button.text = TranslationServer.translate("UI_BTN_MAIN_MENU")
@@ -890,6 +955,212 @@ func _render_match_over_stats(stats_dict: Dictionary) -> void:
 		_add_stats_row(label_name, tiles_str, acc_str, dmg_str, mvp_str, row_col, false)
 
 	_stats_panel.visible = true
+
+
+func _reset_match_over_review_state(clear_cache: bool = false) -> void:
+	_match_over_active_tab = 0
+	_review_wrong_only = false
+	if _wrong_only_toggle != null:
+		_wrong_only_toggle.set_pressed_no_signal(false)
+	if clear_cache:
+		_cached_match_over_stats.clear()
+		if _answers_panel != null:
+			_answers_panel.visible = false
+
+
+func _select_match_over_tab(tab_idx: int) -> void:
+	_match_over_active_tab = clampi(tab_idx, 0, 1)
+	_update_match_over_tabs(_cached_match_over_stats)
+
+
+func _on_review_wrong_only_toggled(toggled_on: bool) -> void:
+	_review_wrong_only = toggled_on
+	_render_match_over_answers(_cached_match_over_stats)
+
+
+func _update_match_over_tabs(stats_dict: Dictionary) -> void:
+	var seats: Dictionary = stats_dict.get("seats", {})
+	var has_seats: bool = not seats.is_empty()
+	if _match_over_tab_row != null:
+		_match_over_tab_row.visible = has_seats
+	if _stats_panel != null:
+		_stats_panel.visible = has_seats and _match_over_active_tab == 0
+	if _answers_panel != null:
+		_answers_panel.visible = has_seats and _match_over_active_tab == 1
+
+	var history: Array = []
+	if seats.has(_local_piece_id):
+		var local_entry: Dictionary = seats[_local_piece_id] as Dictionary
+		var raw_hist: Variant = local_entry.get("answer_history", [])
+		if typeof(raw_hist) == TYPE_ARRAY:
+			history = raw_hist as Array
+	var total_count: int = history.size()
+	var correct_count: int = 0
+	for item_v: Variant in history:
+		if typeof(item_v) == TYPE_DICTIONARY and bool((item_v as Dictionary).get("is_correct", false)):
+			correct_count += 1
+
+	if _tab_stats_button != null:
+		_tab_stats_button.text = TranslationServer.translate("REVIEW_TAB_STATS")
+		_apply_tab_button_style(_tab_stats_button, _match_over_active_tab == 0)
+	if _tab_answers_button != null:
+		_tab_answers_button.text = TranslationServer.translate("REVIEW_TAB_ANSWERS") % [correct_count, total_count]
+		_apply_tab_button_style(_tab_answers_button, _match_over_active_tab == 1)
+	if _wrong_only_toggle != null:
+		_wrong_only_toggle.text = TranslationServer.translate("REVIEW_FILTER_WRONG_ONLY")
+
+
+func _apply_tab_button_style(btn: Button, is_active: bool) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.22, 0.34, 0.56, 1.0) if is_active else Color(0.12, 0.14, 0.20, 0.95)
+	sb.border_color = Color(0.55, 0.78, 1.0, 1.0) if is_active else Color(0.28, 0.34, 0.46, 1.0)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	btn.add_theme_stylebox_override("normal", sb)
+	var hover := sb.duplicate() as StyleBoxFlat
+	hover.bg_color = sb.bg_color.lightened(0.08)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", sb.duplicate() as StyleBoxFlat)
+	btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0) if is_active else Color(0.74, 0.80, 0.90, 1.0))
+
+
+func _get_review_question_bank() -> QuestionBank:
+	var bank: QuestionBank = _match_manager.get_question_bank()
+	if bank.get_question_count() == 0:
+		bank.load_from_file()
+	return bank
+
+
+func _render_match_over_answers(stats_dict: Dictionary) -> void:
+	if _answers_list == null:
+		return
+	for child: Node in _answers_list.get_children():
+		child.queue_free()
+
+	var seats: Dictionary = stats_dict.get("seats", {})
+	var history: Array = []
+	if seats.has(_local_piece_id):
+		var local_entry: Dictionary = seats[_local_piece_id] as Dictionary
+		var raw_hist: Variant = local_entry.get("answer_history", [])
+		if typeof(raw_hist) == TYPE_ARRAY:
+			history = raw_hist as Array
+
+	var filtered: Array = []
+	for item_v: Variant in history:
+		if typeof(item_v) != TYPE_DICTIONARY:
+			continue
+		var item: Dictionary = item_v as Dictionary
+		if _review_wrong_only and bool(item.get("is_correct", false)):
+			continue
+		filtered.append(item)
+
+	if filtered.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.text = TranslationServer.translate("REVIEW_NO_WRONG" if _review_wrong_only and not history.is_empty() else "REVIEW_EMPTY")
+		empty_lbl.add_theme_font_size_override("font_size", 22)
+		empty_lbl.add_theme_color_override("font_color", Color(0.75, 0.82, 0.92, 1.0))
+		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_lbl.custom_minimum_size = Vector2(0, 80)
+		_answers_list.add_child(empty_lbl)
+		return
+
+	var bank: QuestionBank = _get_review_question_bank()
+	var active_loc: String = _get_active_locale()
+
+	for item_v: Variant in filtered:
+		var item: Dictionary = item_v as Dictionary
+		var is_correct: bool = bool(item.get("is_correct", false))
+		var player_ans: Variant = item.get("player_answer", null)
+		var correct_ans: Variant = item.get("correct_answer", null)
+		var q_id: String = str(item.get("question_id", ""))
+		var q_type: String = str(item.get("question_type", ""))
+		var turn_num: int = int(item.get("turn", 1))
+		var is_final: bool = bool(item.get("is_final", false))
+		var timed_out: bool = (player_ans == null)
+
+		var localized_q: Dictionary = bank.get_localized_question(q_id, active_loc) if not q_id.is_empty() else {}
+		if q_type.is_empty() and not localized_q.is_empty():
+			q_type = str(localized_q.get("type", ""))
+		var prompt_text: String = str(localized_q.get("prompt", q_id))
+
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var card_style := StyleBoxFlat.new()
+		card_style.bg_color = Color(0.11, 0.14, 0.20, 0.98)
+		card_style.border_color = Color(0.28, 0.72, 0.42, 0.9) if is_correct else Color(0.84, 0.34, 0.34, 0.9)
+		card_style.set_border_width_all(2)
+		card_style.set_corner_radius_all(10)
+		card_style.set_content_margin_all(12)
+		card.add_theme_stylebox_override("panel", card_style)
+		_answers_list.add_child(card)
+
+		var card_vbox := VBoxContainer.new()
+		card_vbox.add_theme_constant_override("separation", 6)
+		card.add_child(card_vbox)
+
+		var header_row := HBoxContainer.new()
+		card_vbox.add_child(header_row)
+
+		var turn_text: String = TranslationServer.translate("HUD_TURN") % turn_num
+		if is_final:
+			turn_text += " • %s" % TranslationServer.translate("REVIEW_FINAL_TAG")
+		var turn_lbl := Label.new()
+		turn_lbl.text = turn_text
+		turn_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		turn_lbl.add_theme_font_size_override("font_size", 18)
+		turn_lbl.add_theme_color_override("font_color", Color(0.70, 0.80, 0.95, 1.0))
+		header_row.add_child(turn_lbl)
+
+		var status_key: String = "REVIEW_STATUS_CORRECT" if is_correct else ("REVIEW_STATUS_TIMEOUT" if timed_out else "REVIEW_STATUS_WRONG")
+		var status_lbl := Label.new()
+		status_lbl.text = TranslationServer.translate(status_key)
+		status_lbl.add_theme_font_size_override("font_size", 18)
+		status_lbl.add_theme_color_override("font_color", Color(0.45, 0.92, 0.55, 1.0) if is_correct else Color(1.0, 0.45, 0.45, 1.0))
+		header_row.add_child(status_lbl)
+
+		var prompt_lbl := Label.new()
+		prompt_lbl.text = prompt_text
+		prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		prompt_lbl.add_theme_font_size_override("font_size", 20)
+		prompt_lbl.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
+		card_vbox.add_child(prompt_lbl)
+
+		var player_str: String = TranslationServer.translate("REVIEW_NO_ANSWER") if timed_out else _format_review_answer(player_ans, q_type, localized_q)
+		var player_lbl := Label.new()
+		player_lbl.text = TranslationServer.translate("REVIEW_YOUR_ANSWER") % player_str
+		player_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		player_lbl.add_theme_font_size_override("font_size", 19)
+		player_lbl.add_theme_color_override("font_color", Color(0.45, 0.92, 0.55, 1.0) if is_correct else Color(1.0, 0.48, 0.48, 1.0))
+		card_vbox.add_child(player_lbl)
+
+		if not is_correct:
+			var correct_str: String = _format_review_answer(correct_ans, q_type, localized_q)
+			var correct_lbl := Label.new()
+			correct_lbl.text = TranslationServer.translate("REVIEW_CORRECT_ANSWER") % correct_str
+			correct_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			correct_lbl.add_theme_font_size_override("font_size", 19)
+			correct_lbl.add_theme_color_override("font_color", Color(0.58, 0.92, 0.68, 1.0))
+			card_vbox.add_child(correct_lbl)
+
+
+func _format_review_answer(answer_val: Variant, q_type: String, localized_q: Dictionary) -> String:
+	if answer_val == null:
+		return TranslationServer.translate("REVIEW_NO_ANSWER")
+	if q_type == "multiple_choice":
+		var idx: int = int(answer_val)
+		var options: Array = localized_q.get("options", [])
+		var letters: Array[String] = ["A", "B", "C", "D"]
+		if idx >= 0 and idx < options.size():
+			var prefix: String = letters[idx] if idx < letters.size() else str(idx + 1)
+			return "%s) %s" % [prefix, str(options[idx])]
+		return str(answer_val)
+	if q_type == "numeric_estimation":
+		var num: float = float(answer_val)
+		var num_str: String = str(int(roundf(num))) if is_equal_approx(num, roundf(num)) else str(num)
+		var unit_str: String = str(localized_q.get("unit", "")).strip_edges()
+		return ("%s %s" % [num_str, unit_str]) if not unit_str.is_empty() else num_str
+	return str(answer_val)
 
 
 func _add_stats_row(
@@ -1154,6 +1425,7 @@ func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team:
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 
 	_match_over_overlay.visible = false
+	_reset_match_over_review_state(true)
 	_play_again_button.visible = false
 	_question_modal.close_modal()
 	_hud.hide_resolution_summary()
@@ -1269,6 +1541,7 @@ func _on_online_match_ended(winner_team: int, _reason: String, final_turn: int) 
 	_question_modal.close_modal()
 	_board_view.set_interactive(false)
 	_board_view.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
+	_reset_match_over_review_state(false)
 	_update_match_over_texts(winner_team)
 	_update_match_over_card_width()
 	_play_again_button.visible = false
