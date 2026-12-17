@@ -62,12 +62,42 @@ func set_question_bank(bank: QuestionBank) -> void:
 	_question_bank = bank
 
 
+func _ensure_question_bank() -> void:
+	if _question_bank == null:
+		_question_bank = QuestionBank.new()
+		_question_bank.load_from_file()
+
+
+func _get_active_locale() -> String:
+	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
+	if locale_mgr != null and locale_mgr.has_method("get_locale"):
+		return str(locale_mgr.call("get_locale"))
+	return ""
+
+
+func _localize_payload_for_locale(payload: Dictionary, target_locale: String) -> Dictionary:
+	var localized: Dictionary = payload.duplicate(true)
+	var q_id: String = str(localized.get("id", ""))
+	if q_id.is_empty() or target_locale.is_empty():
+		return localized
+	_ensure_question_bank()
+	var refreshed: Dictionary = _question_bank.get_localized_question(q_id, target_locale)
+	if refreshed.is_empty():
+		return localized
+	if localized.has("eliminated_indices"):
+		refreshed["eliminated_indices"] = (localized["eliminated_indices"] as Array).duplicate()
+	if localized.has("remaining_indices"):
+		refreshed["remaining_indices"] = (localized["remaining_indices"] as Array).duplicate()
+	return refreshed
+
+
 func open_question(
 	payload: Dictionary,
 	is_final: bool = false,
 	can_bishop_support: bool = false
 ) -> void:
-	_current_payload = payload.duplicate(true)
+	var active_loc: String = _get_active_locale()
+	_current_payload = _localize_payload_for_locale(payload, active_loc) if not active_loc.is_empty() else payload.duplicate(true)
 	_is_final = is_final
 	_answered = false
 	_time_expired = false
@@ -329,16 +359,7 @@ func _build_ui() -> void:
 func _on_locale_changed(new_locale: String) -> void:
 	if not visible or _current_payload.is_empty():
 		return
-
-	var q_id: String = str(_current_payload.get("id", ""))
-	if _question_bank != null and not q_id.is_empty():
-		var saved_elim: Array = _current_payload.get("eliminated_indices", [])
-		var refreshed: Dictionary = _question_bank.get_localized_question(q_id, new_locale)
-		if not refreshed.is_empty():
-			_current_payload = refreshed
-			if not saved_elim.is_empty():
-				_current_payload["eliminated_indices"] = saved_elim
-
+	_current_payload = _localize_payload_for_locale(_current_payload, new_locale)
 	_render_question()
 
 

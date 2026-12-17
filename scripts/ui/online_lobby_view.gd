@@ -9,6 +9,8 @@ signal start_online_match_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
+const LOBBY_SETTINGS_PATH: String = "user://settings.cfg"
+const LOBBY_SETTINGS_SECTION: String = "online_lobby"
 
 const ROLE_DEFS: Array[Dictionary] = [
 	{"role": GameTypes.PieceRole.KNIGHT, "code": "N", "name_key": "PIECE_KNIGHT_NAME"},
@@ -74,6 +76,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
 	_apply_platform_constraints()
+	_restore_saved_lobby_inputs()
 
 	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
 	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
@@ -103,6 +106,7 @@ func reset_to_idle() -> void:
 	_status_key = "LOBBY_STATUS_IDLE_WEB" if _is_web_mode() else "LOBBY_STATUS_IDLE"
 	_status_args = []
 	_apply_platform_constraints()
+	_restore_saved_lobby_inputs()
 	refresh_texts()
 
 
@@ -623,7 +627,9 @@ func _on_join_pressed() -> void:
 		if raw_url.is_empty():
 			raw_url = _detect_browser_ws_url()
 		var code: String = NetworkManager.normalize_room_code(_room_code_input.text)
-		_set_status("LOBBY_STATUS_WS_CONNECTING", [NetworkManager.normalize_ws_url(raw_url), code])
+		var norm_url: String = NetworkManager.normalize_ws_url(raw_url)
+		_save_lobby_inputs(p_name, norm_url, code)
+		_set_status("LOBBY_STATUS_WS_CONNECTING", [norm_url, code])
 		_network_manager.join_websocket_game(raw_url, code, p_name, _get_active_locale())
 		return
 
@@ -667,6 +673,7 @@ func _on_role_selected(role_id: int) -> void:
 func _on_connection_succeeded(is_host_flag: bool) -> void:
 	_is_connected_view = true
 	if _network_manager != null and _network_manager.get_transport_mode() == NetworkManager.TransportMode.WEBSOCKET:
+		_save_lobby_inputs(_name_input.text.strip_edges(), _network_manager.get_ws_url(), _network_manager.get_room_code())
 		if is_host_flag:
 			_set_status("LOBBY_STATUS_WS_HOSTING", [_network_manager.get_ws_url(), _network_manager.get_room_code()])
 		else:
@@ -886,3 +893,45 @@ func _apply_full_rect(ctrl: Control) -> void:
 	ctrl.offset_bottom = 0.0
 	ctrl.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	ctrl.grow_vertical = Control.GROW_DIRECTION_BOTH
+
+
+func _save_lobby_inputs(p_name: String, ws_url: String, room: String) -> void:
+	if _web_mode_override != -1 or DisplayServer.get_name() == "headless":
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(LOBBY_SETTINGS_PATH)
+	for kv: Array in [["player_name", p_name], ["ws_url", ws_url], ["room_code", room]]:
+		var k: String = str(kv[0])
+		var v: String = str(kv[1]).strip_edges()
+		if v.is_empty():
+			continue
+		cfg.set_value(LOBBY_SETTINGS_SECTION, k, v)
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("try{localStorage.setItem(%s,%s);}catch(e){}" % [JSON.stringify("cc3v3_" + k), JSON.stringify(v)], true)
+	cfg.save(LOBBY_SETTINGS_PATH)
+
+
+func _read_web_value(s_key: String, q_key: String) -> String:
+	if not OS.has_feature("web"):
+		return ""
+	var js: String = "(function(){try{var p=new URLSearchParams(window.location.search);var q=p.get(%s);if(q)return String(q);var s=localStorage.getItem(%s);return s?String(s):'';}catch(e){return '';}})()" % [JSON.stringify(q_key), JSON.stringify(s_key)]
+	var val: Variant = JavaScriptBridge.eval(js, true)
+	var txt: String = "" if val == null else str(val).strip_edges()
+	return "" if txt == "null" else txt
+
+
+func _restore_saved_lobby_inputs() -> void:
+	if _web_mode_override != -1 or DisplayServer.get_name() == "headless":
+		return
+	var cfg := ConfigFile.new()
+	var ok: bool = (cfg.load(LOBBY_SETTINGS_PATH) == OK)
+	for item: Array in [["player_name", "name", _name_input, false], ["ws_url", "ws", _ws_url_input, false], ["room_code", "room", _room_code_input, true]]:
+		var k: String = str(item[0])
+		var inp: LineEdit = item[2] as LineEdit
+		if inp == null:
+			continue
+		var v: String = _read_web_value("cc3v3_" + k, str(item[1]))
+		if v.is_empty() and ok:
+			v = str(cfg.get_value(LOBBY_SETTINGS_SECTION, k, "")).strip_edges()
+		if not v.is_empty():
+			inp.text = NetworkManager.normalize_room_code(v) if bool(item[3]) else v

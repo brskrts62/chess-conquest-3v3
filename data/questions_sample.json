@@ -13,9 +13,24 @@
         "ru": "Какие две фигуры участвуют в 'Рокировке' в шахматах?"
       },
       "options": {
-        "tr": ["Şah ve Vezir", "Şah ve Kale", "Kale ve Fil", "At ve Kale"],
-        "en": ["King and Queen", "King and Rook", "Rook and Bishop", "Knight and Rook"],
-        "ru": ["Король и Ферзь", "Король и Ладья", "Ладья и Слон", "Конь и Ладья"]
+        "tr": [
+          "Şah ve Vezir",
+          "Şah ve Kale",
+          "Kale ve Fil",
+          "At ve Kale"
+        ],
+        "en": [
+          "King and Queen",
+          "King and Rook",
+          "Rook and Bishop",
+          "Knight and Rook"
+        ],
+        "ru": [
+          "Король и Ферзь",
+          "Король и Ладья",
+          "Ладья и Слон",
+          "Конь и Ладья"
+        ]
       },
       "correct_index": 1
     },
@@ -31,9 +46,24 @@
         "ru": "Какая страна является самой большой в мире по площади?"
       },
       "options": {
-        "tr": ["Kanada", "Çin", "Rusya", "ABD"],
-        "en": ["Canada", "China", "Russia", "USA"],
-        "ru": ["Канада", "Китай", "Россия", "США"]
+        "tr": [
+          "Kanada",
+          "Çin",
+          "Rusya",
+          "ABD"
+        ],
+        "en": [
+          "Canada",
+          "China",
+          "Russia",
+          "USA"
+        ],
+        "ru": [
+          "Канада",
+          "Китай",
+          "Россия",
+          "США"
+        ]
       },
       "correct_index": 2
     },
@@ -49,9 +79,24 @@
         "ru": "Какова температура кипения воды на уровне моря в °C?"
       },
       "options": {
-        "tr": ["90 °C", "95 °C", "100 °C", "110 °C"],
-        "en": ["90 °C", "95 °C", "100 °C", "110 °C"],
-        "ru": ["90 °C", "95 °C", "100 °C", "110 °C"]
+        "tr": [
+          "90 °C",
+          "95 °C",
+          "100 °C",
+          "110 °C"
+        ],
+        "en": [
+          "90 °C",
+          "95 °C",
+          "100 °C",
+          "110 °C"
+        ],
+        "ru": [
+          "90 °C",
+          "95 °C",
+          "100 °C",
+          "110 °C"
+        ]
       },
       "correct_index": 2
     },
@@ -67,9 +112,24 @@
         "ru": "Сколько клеток на стандартной шахматной доске?"
       },
       "options": {
-        "tr": ["64", "72", "80", "100"],
-        "en": ["64", "72", "80", "100"],
-        "ru": ["64", "72", "80", "100"]
+        "tr": [
+          "64",
+          "72",
+          "80",
+          "100"
+        ],
+        "en": [
+          "64",
+          "72",
+          "80",
+          "100"
+        ],
+        "ru": [
+          "64",
+          "72",
+          "80",
+          "100"
+        ]
       },
       "correct_index": 0
     },
@@ -85,9 +145,24 @@
         "ru": "Визуальная подсказка: Белый полумесяц и пятиконечная звезда на красном фоне — флаг какой страны?"
       },
       "options": {
-        "tr": ["Türkiye", "Polonya", "Avusturya", "İsviçre"],
-        "en": ["Turkey", "Poland", "Austria", "Switzerland"],
-        "ru": ["Турция", "Польша", "Австрия", "Швейцария"]
+        "tr": [
+          "Türkiye",
+          "Polonya",
+          "Avusturya",
+          "İsviçre"
+        ],
+        "en": [
+          "Turkey",
+          "Poland",
+          "Austria",
+          "Switzerland"
+        ],
+        "ru": [
+          "Турция",
+          "Польша",
+          "Австрия",
+          "Швейцария"
+        ]
       },
       "correct_index": 0
     },
@@ -103,9 +178,24 @@
         "ru": "ФИНАЛ: Какой чемпион мира по шахматам проиграл компьютеру IBM Deep Blue в 1997 году?"
       },
       "options": {
-        "tr": ["Anatoli Karpov", "Bobby Fischer", "Garri Kasparov", "Vladimir Kramnik"],
-        "en": ["Anatoly Karpov", "Bobby Fischer", "Garry Kasparov", "Vladimir Kramnik"],
-        "ru": ["Анатолий Карпов", "Бобби Фишер", "Гарри Каспаров", "Владимир Крамник"]
+        "tr": [
+          "Anatoli Karpov",
+          "Bobby Fischer",
+          "Garri Kasparov",
+          "Vladimir Kramnik"
+        ],
+        "en": [
+          "Anatoly Karpov",
+          "Bobby Fischer",
+          "Garry Kasparov",
+          "Vladimir Kramnik"
+        ],
+        "ru": [
+          "Анатолий Карпов",
+          "Бобби Фишер",
+          "Гарри Каспаров",
+          "Владимир Крамник"
+        ]
       },
       "correct_index": 2
     },
@@ -121,9 +211,24 @@
         "ru": "Сколько пешек у каждого игрока в начале стандартной шахматной партии?"
       },
       "options": {
-        "tr": ["6", "7", "8", "10"],
-        "en": ["6", "7", "8", "10"],
-        "ru": ["6", "7", "8", "10"]
+        "tr": [
+          "6",
+          "7",
+          "8",
+          "10"
+        ],
+        "en": [
+          "6",
+          "7",
+          "8",
+          "10"
+        ],
+        "ru": [
+          "6",
+          "7",
+          "8",
+          "10"
+        ]
       },
       "correct_index": 2
     },
@@ -139,9 +244,24 @@
         "ru": "Какая единственная фигура в шахматах может перепрыгивать через другие фигуры?"
       },
       "options": {
-        "tr": ["Fil", "At", "Kale", "Vezir"],
-        "en": ["Bishop", "Knight", "Rook", "Queen"],
-        "ru": ["Слон", "Конь", "Ладья", "Ферзь"]
+        "tr": [
+          "Fil",
+          "At",
+          "Kale",
+          "Vezir"
+        ],
+        "en": [
+          "Bishop",
+          "Knight",
+          "Rook",
+          "Queen"
+        ],
+        "ru": [
+          "Слон",
+          "Конь",
+          "Ладья",
+          "Ферзь"
+        ]
       },
       "correct_index": 1
     },
@@ -157,9 +277,24 @@
         "ru": "Какой город является столицей Японии?"
       },
       "options": {
-        "tr": ["Osaka", "Kyoto", "Tokyo", "Yokohama"],
-        "en": ["Osaka", "Kyoto", "Tokyo", "Yokohama"],
-        "ru": ["Осака", "Киото", "Токио", "Иокогама"]
+        "tr": [
+          "Osaka",
+          "Kyoto",
+          "Tokyo",
+          "Yokohama"
+        ],
+        "en": [
+          "Osaka",
+          "Kyoto",
+          "Tokyo",
+          "Yokohama"
+        ],
+        "ru": [
+          "Осака",
+          "Киото",
+          "Токио",
+          "Иокогама"
+        ]
       },
       "correct_index": 2
     },
@@ -175,9 +310,24 @@
         "ru": "Какая планета является самой большой в Солнечной системе?"
       },
       "options": {
-        "tr": ["Satürn", "Jüpiter", "Neptün", "Uranüs"],
-        "en": ["Saturn", "Jupiter", "Neptune", "Uranus"],
-        "ru": ["Сатурн", "Юпитер", "Нептун", "Уран"]
+        "tr": [
+          "Satürn",
+          "Jüpiter",
+          "Neptün",
+          "Uranüs"
+        ],
+        "en": [
+          "Saturn",
+          "Jupiter",
+          "Neptune",
+          "Uranus"
+        ],
+        "ru": [
+          "Сатурн",
+          "Юпитер",
+          "Нептун",
+          "Уран"
+        ]
       },
       "correct_index": 1
     },
@@ -193,9 +343,24 @@
         "ru": "Какой химический символ у золота?"
       },
       "options": {
-        "tr": ["Ag", "Fe", "Au", "Gd"],
-        "en": ["Ag", "Fe", "Au", "Gd"],
-        "ru": ["Ag", "Fe", "Au", "Gd"]
+        "tr": [
+          "Ag",
+          "Fe",
+          "Au",
+          "Gd"
+        ],
+        "en": [
+          "Ag",
+          "Fe",
+          "Au",
+          "Gd"
+        ],
+        "ru": [
+          "Ag",
+          "Fe",
+          "Au",
+          "Gd"
+        ]
       },
       "correct_index": 2
     },
@@ -211,9 +376,24 @@
         "ru": "На каком материке протекает река Амазонка?"
       },
       "options": {
-        "tr": ["Afrika", "Asya", "Güney Amerika", "Avustralya"],
-        "en": ["Africa", "Asia", "South America", "Australia"],
-        "ru": ["Африка", "Азия", "Южная Америка", "Австралия"]
+        "tr": [
+          "Afrika",
+          "Asya",
+          "Güney Amerika",
+          "Avustralya"
+        ],
+        "en": [
+          "Africa",
+          "Asia",
+          "South America",
+          "Australia"
+        ],
+        "ru": [
+          "Африка",
+          "Азия",
+          "Южная Америка",
+          "Австралия"
+        ]
       },
       "correct_index": 2
     },
@@ -229,9 +409,24 @@
         "ru": "Кто был первым астронавтом, ступившим на Луну?"
       },
       "options": {
-        "tr": ["Buzz Aldrin", "Neil Armstrong", "Yuri Gagarin", "Michael Collins"],
-        "en": ["Buzz Aldrin", "Neil Armstrong", "Yuri Gagarin", "Michael Collins"],
-        "ru": ["Базз Олдрин", "Нил Армстронг", "Юрий Гагарин", "Майкл Коллинз"]
+        "tr": [
+          "Buzz Aldrin",
+          "Neil Armstrong",
+          "Yuri Gagarin",
+          "Michael Collins"
+        ],
+        "en": [
+          "Buzz Aldrin",
+          "Neil Armstrong",
+          "Yuri Gagarin",
+          "Michael Collins"
+        ],
+        "ru": [
+          "Базз Олдрин",
+          "Нил Армстронг",
+          "Юрий Гагарин",
+          "Майкл Коллинз"
+        ]
       },
       "correct_index": 1
     },
@@ -247,9 +442,24 @@
         "ru": "Визуальная подсказка: Красный круг в центре белого полотна — флаг какой страны?"
       },
       "options": {
-        "tr": ["Güney Kore", "Japonya", "Bangladeş", "İsviçre"],
-        "en": ["South Korea", "Japan", "Bangladesh", "Switzerland"],
-        "ru": ["Южная Корея", "Япония", "Бангладеш", "Швейцария"]
+        "tr": [
+          "Güney Kore",
+          "Japonya",
+          "Bangladeş",
+          "İsviçre"
+        ],
+        "en": [
+          "South Korea",
+          "Japan",
+          "Bangladesh",
+          "Switzerland"
+        ],
+        "ru": [
+          "Южная Корея",
+          "Япония",
+          "Бангладеш",
+          "Швейцария"
+        ]
       },
       "correct_index": 1
     },
@@ -265,9 +475,24 @@
         "ru": "Какая фигура может выполнить взятие на проходе ('En Passant')?"
       },
       "options": {
-        "tr": ["Piyon", "At", "Fil", "Şah"],
-        "en": ["Pawn", "Knight", "Bishop", "King"],
-        "ru": ["Пешка", "Конь", "Слон", "Король"]
+        "tr": [
+          "Piyon",
+          "At",
+          "Fil",
+          "Şah"
+        ],
+        "en": [
+          "Pawn",
+          "Knight",
+          "Bishop",
+          "King"
+        ],
+        "ru": [
+          "Пешка",
+          "Конь",
+          "Слон",
+          "Король"
+        ]
       },
       "correct_index": 0
     },
@@ -283,9 +508,24 @@
         "ru": "В каком океане находится Марианская впадина — глубочайшая точка Земли?"
       },
       "options": {
-        "tr": ["Atlas Okyanusu", "Hint Okyanusu", "Büyük (Pasifik) Okyanus", "Arktik Okyanus"],
-        "en": ["Atlantic Ocean", "Indian Ocean", "Pacific Ocean", "Arctic Ocean"],
-        "ru": ["Атлантический океан", "Индийский океан", "Тихий океан", "Северный Ледовитый океан"]
+        "tr": [
+          "Atlas Okyanusu",
+          "Hint Okyanusu",
+          "Büyük (Pasifik) Okyanus",
+          "Arktik Okyanus"
+        ],
+        "en": [
+          "Atlantic Ocean",
+          "Indian Ocean",
+          "Pacific Ocean",
+          "Arctic Ocean"
+        ],
+        "ru": [
+          "Атлантический океан",
+          "Индийский океан",
+          "Тихий океан",
+          "Северный Ледовитый океан"
+        ]
       },
       "correct_index": 2
     },
@@ -301,9 +541,24 @@
         "ru": "Какой газ составляет наибольшую долю в атмосфере Земли?"
       },
       "options": {
-        "tr": ["Oksijen", "Azot", "Karbondioksit", "Argon"],
-        "en": ["Oxygen", "Nitrogen", "Carbon Dioxide", "Argon"],
-        "ru": ["Кислород", "Азот", "Углекислый газ", "Аргон"]
+        "tr": [
+          "Oksijen",
+          "Azot",
+          "Karbondioksit",
+          "Argon"
+        ],
+        "en": [
+          "Oxygen",
+          "Nitrogen",
+          "Carbon Dioxide",
+          "Argon"
+        ],
+        "ru": [
+          "Кислород",
+          "Азот",
+          "Углекислый газ",
+          "Аргон"
+        ]
       },
       "correct_index": 1
     },
@@ -319,9 +574,24 @@
         "ru": "ФИНАЛ: Кто стал первым официальным чемпионом мира по шахматам в 1886 году?"
       },
       "options": {
-        "tr": ["Wilhelm Steinitz", "Emanuel Lasker", "José Raúl Capablanca", "Alexander Alekhine"],
-        "en": ["Wilhelm Steinitz", "Emanuel Lasker", "José Raúl Capablanca", "Alexander Alekhine"],
-        "ru": ["Вильгельм Стейниц", "Эмануил Ласкер", "Хосе Рауль Капабланка", "Александр Алехин"]
+        "tr": [
+          "Wilhelm Steinitz",
+          "Emanuel Lasker",
+          "José Raúl Capablanca",
+          "Alexander Alekhine"
+        ],
+        "en": [
+          "Wilhelm Steinitz",
+          "Emanuel Lasker",
+          "José Raúl Capablanca",
+          "Alexander Alekhine"
+        ],
+        "ru": [
+          "Вильгельм Стейниц",
+          "Эмануил Ласкер",
+          "Хосе Рауль Капабланка",
+          "Александр Алехин"
+        ]
       },
       "correct_index": 0
     },
@@ -337,9 +607,24 @@
         "ru": "Кто изобрёл печатный станок с подвижными литерами в Европе?"
       },
       "options": {
-        "tr": ["Johannes Gutenberg", "Galileo Galilei", "Leonardo da Vinci", "Isaac Newton"],
-        "en": ["Johannes Gutenberg", "Galileo Galilei", "Leonardo da Vinci", "Isaac Newton"],
-        "ru": ["Иоганн Гутенберг", "Галилео Галилей", "Леонардо да Винчи", "Исаак Ньютон"]
+        "tr": [
+          "Johannes Gutenberg",
+          "Galileo Galilei",
+          "Leonardo da Vinci",
+          "Isaac Newton"
+        ],
+        "en": [
+          "Johannes Gutenberg",
+          "Galileo Galilei",
+          "Leonardo da Vinci",
+          "Isaac Newton"
+        ],
+        "ru": [
+          "Иоганн Гутенберг",
+          "Галилео Галилей",
+          "Леонардо да Винчи",
+          "Исаак Ньютон"
+        ]
       },
       "correct_index": 0
     },
@@ -355,9 +640,24 @@
         "ru": "Какие знаменитые сооружения Древнего Египта строились как гробницы фараонов?"
       },
       "options": {
-        "tr": ["Zigguratlar", "Piramitler", "Kolezyumlar", "Akropoller"],
-        "en": ["Ziggurats", "Pyramids", "Colosseums", "Acropolises"],
-        "ru": ["Зиккураты", "Пирамиды", "Колизеи", "Акрополи"]
+        "tr": [
+          "Zigguratlar",
+          "Piramitler",
+          "Kolezyumlar",
+          "Akropoller"
+        ],
+        "en": [
+          "Ziggurats",
+          "Pyramids",
+          "Colosseums",
+          "Acropolises"
+        ],
+        "ru": [
+          "Зиккураты",
+          "Пирамиды",
+          "Колизеи",
+          "Акрополи"
+        ]
       },
       "correct_index": 1
     },
@@ -373,9 +673,24 @@
         "ru": "В каком году произошло завоевание Константинополя?"
       },
       "options": {
-        "tr": ["1071", "1299", "1453", "1517"],
-        "en": ["1071", "1299", "1453", "1517"],
-        "ru": ["1071", "1299", "1453", "1517"]
+        "tr": [
+          "1071",
+          "1299",
+          "1453",
+          "1517"
+        ],
+        "en": [
+          "1071",
+          "1299",
+          "1453",
+          "1517"
+        ],
+        "ru": [
+          "1071",
+          "1299",
+          "1453",
+          "1517"
+        ]
       },
       "correct_index": 2
     },
@@ -391,9 +706,24 @@
         "ru": "Какие два крупных региона исторически связывал Великий шёлковый путь?"
       },
       "options": {
-        "tr": ["Doğu Asya ve Akdeniz", "Kuzey Amerika ve Afrika", "Avustralya ve Avrupa", "Güney Amerika ve Hindistan"],
-        "en": ["East Asia and the Mediterranean", "North America and Africa", "Australia and Europe", "South America and India"],
-        "ru": ["Восточную Азию и Средиземноморье", "Северную Америку и Африку", "Австралию и Европу", "Южную Америку и Индию"]
+        "tr": [
+          "Doğu Asya ve Akdeniz",
+          "Kuzey Amerika ve Afrika",
+          "Avustralya ve Avrupa",
+          "Güney Amerika ve Hindistan"
+        ],
+        "en": [
+          "East Asia and the Mediterranean",
+          "North America and Africa",
+          "Australia and Europe",
+          "South America and India"
+        ],
+        "ru": [
+          "Восточную Азию и Средиземноморье",
+          "Северную Америку и Африку",
+          "Австралию и Европу",
+          "Южную Америку и Индию"
+        ]
       },
       "correct_index": 0
     },
@@ -409,9 +739,24 @@
         "ru": "Какой мореплаватель пересёк Атлантику и достиг Америки в 1492 году?"
       },
       "options": {
-        "tr": ["Vasco da Gama", "Kristof Kolomb", "Ferdinand Macellan", "James Cook"],
-        "en": ["Vasco da Gama", "Christopher Columbus", "Ferdinand Magellan", "James Cook"],
-        "ru": ["Васко да Гама", "Христофор Колумб", "Фернан Магеллан", "Джеймс Кук"]
+        "tr": [
+          "Vasco da Gama",
+          "Kristof Kolomb",
+          "Ferdinand Macellan",
+          "James Cook"
+        ],
+        "en": [
+          "Vasco da Gama",
+          "Christopher Columbus",
+          "Ferdinand Magellan",
+          "James Cook"
+        ],
+        "ru": [
+          "Васко да Гама",
+          "Христофор Колумб",
+          "Фернан Магеллан",
+          "Джеймс Кук"
+        ]
       },
       "correct_index": 1
     },
@@ -427,9 +772,24 @@
         "ru": "Какой древнегреческий полис считается родиной демократии?"
       },
       "options": {
-        "tr": ["Sparta", "Atina", "Korint", "Thebai"],
-        "en": ["Sparta", "Athens", "Corinth", "Thebes"],
-        "ru": ["Спарта", "Афины", "Коринф", "Фивы"]
+        "tr": [
+          "Sparta",
+          "Atina",
+          "Korint",
+          "Thebai"
+        ],
+        "en": [
+          "Sparta",
+          "Athens",
+          "Corinth",
+          "Thebes"
+        ],
+        "ru": [
+          "Спарта",
+          "Афины",
+          "Коринф",
+          "Фивы"
+        ]
       },
       "correct_index": 1
     },
@@ -445,9 +805,24 @@
         "ru": "В какой стране Европы впервые началось движение Возрождения?"
       },
       "options": {
-        "tr": ["Fransa", "İngiltere", "İtalya", "İspanya"],
-        "en": ["France", "England", "Italy", "Spain"],
-        "ru": ["Франция", "Англия", "Италия", "Испания"]
+        "tr": [
+          "Fransa",
+          "İngiltere",
+          "İtalya",
+          "İspanya"
+        ],
+        "en": [
+          "France",
+          "England",
+          "Italy",
+          "Spain"
+        ],
+        "ru": [
+          "Франция",
+          "Англия",
+          "Италия",
+          "Испания"
+        ]
       },
       "correct_index": 2
     },
@@ -463,9 +838,24 @@
         "ru": "Кто был основателем и первым президентом Турецкой Республики?"
       },
       "options": {
-        "tr": ["İsmet İnönü", "Mustafa Kemal Atatürk", "Fevzi Çakmak", "Kazım Karabekir"],
-        "en": ["İsmet İnönü", "Mustafa Kemal Atatürk", "Fevzi Çakmak", "Kazım Karabekir"],
-        "ru": ["Исмет Инёню", "Мустафа Кемаль Ататюрк", "Февзи Чакмак", "Кязым Карабекир"]
+        "tr": [
+          "İsmet İnönü",
+          "Mustafa Kemal Atatürk",
+          "Fevzi Çakmak",
+          "Kazım Karabekir"
+        ],
+        "en": [
+          "İsmet İnönü",
+          "Mustafa Kemal Atatürk",
+          "Fevzi Çakmak",
+          "Kazım Karabekir"
+        ],
+        "ru": [
+          "Исмет Инёню",
+          "Мустафа Кемаль Ататюрк",
+          "Февзи Чакмак",
+          "Кязым Карабекир"
+        ]
       },
       "correct_index": 1
     },
@@ -481,9 +871,24 @@
         "ru": "ФИНАЛ: Какая месопотамская цивилизация изобрела клинопись?"
       },
       "options": {
-        "tr": ["Sümerler", "Fenikeliler", "Hititler", "Persler"],
-        "en": ["Sumerians", "Phoenicians", "Hittites", "Persians"],
-        "ru": ["Шумеры", "Финикийцы", "Хетты", "Персы"]
+        "tr": [
+          "Sümerler",
+          "Fenikeliler",
+          "Hititler",
+          "Persler"
+        ],
+        "en": [
+          "Sumerians",
+          "Phoenicians",
+          "Hittites",
+          "Persians"
+        ],
+        "ru": [
+          "Шумеры",
+          "Финикийцы",
+          "Хетты",
+          "Персы"
+        ]
       },
       "correct_index": 0
     },
@@ -499,9 +904,24 @@
         "ru": "На каком материке протекает река Нил?"
       },
       "options": {
-        "tr": ["Asya", "Afrika", "Avrupa", "Güney Amerika"],
-        "en": ["Asia", "Africa", "Europe", "South America"],
-        "ru": ["Азия", "Африка", "Европа", "Южная Америка"]
+        "tr": [
+          "Asya",
+          "Afrika",
+          "Avrupa",
+          "Güney Amerika"
+        ],
+        "en": [
+          "Asia",
+          "Africa",
+          "Europe",
+          "South America"
+        ],
+        "ru": [
+          "Азия",
+          "Африка",
+          "Европа",
+          "Южная Америка"
+        ]
       },
       "correct_index": 1
     },
@@ -517,9 +937,24 @@
         "ru": "Какой город является столицей Канады?"
       },
       "options": {
-        "tr": ["Toronto", "Vancouver", "Ottawa", "Montreal"],
-        "en": ["Toronto", "Vancouver", "Ottawa", "Montreal"],
-        "ru": ["Торонто", "Ванкувер", "Оттава", "Монреаль"]
+        "tr": [
+          "Toronto",
+          "Vancouver",
+          "Ottawa",
+          "Montreal"
+        ],
+        "en": [
+          "Toronto",
+          "Vancouver",
+          "Ottawa",
+          "Montreal"
+        ],
+        "ru": [
+          "Торонто",
+          "Ванкувер",
+          "Оттава",
+          "Монреаль"
+        ]
       },
       "correct_index": 2
     },
@@ -535,9 +970,24 @@
         "ru": "Где расположена Сахара — крупнейшая жаркая пустыня мира?"
       },
       "options": {
-        "tr": ["Kuzey Afrika", "Orta Asya", "Avustralya", "Güney Amerika"],
-        "en": ["North Africa", "Central Asia", "Australia", "South America"],
-        "ru": ["Северная Африка", "Центральная Азия", "Австралия", "Южная Америка"]
+        "tr": [
+          "Kuzey Afrika",
+          "Orta Asya",
+          "Avustralya",
+          "Güney Amerika"
+        ],
+        "en": [
+          "North Africa",
+          "Central Asia",
+          "Australia",
+          "South America"
+        ],
+        "ru": [
+          "Северная Африка",
+          "Центральная Азия",
+          "Австралия",
+          "Южная Америка"
+        ]
       },
       "correct_index": 0
     },
@@ -553,9 +1003,24 @@
         "ru": "Какой город является столицей Австралии?"
       },
       "options": {
-        "tr": ["Sidney", "Melbourne", "Canberra", "Perth"],
-        "en": ["Sydney", "Melbourne", "Canberra", "Perth"],
-        "ru": ["Сидней", "Мельбурн", "Канберра", "Перт"]
+        "tr": [
+          "Sidney",
+          "Melbourne",
+          "Canberra",
+          "Perth"
+        ],
+        "en": [
+          "Sydney",
+          "Melbourne",
+          "Canberra",
+          "Perth"
+        ],
+        "ru": [
+          "Сидней",
+          "Мельбурн",
+          "Канберра",
+          "Перт"
+        ]
       },
       "correct_index": 2
     },
@@ -571,9 +1036,24 @@
         "ru": "ФИНАЛ: Какой город расположен одновременно в Европе и Азии?"
       },
       "options": {
-        "tr": ["Atina", "İstanbul", "Kahire", "Bakü"],
-        "en": ["Athens", "Istanbul", "Cairo", "Baku"],
-        "ru": ["Афины", "Стамбул", "Каир", "Баку"]
+        "tr": [
+          "Atina",
+          "İstanbul",
+          "Kahire",
+          "Bakü"
+        ],
+        "en": [
+          "Athens",
+          "Istanbul",
+          "Cairo",
+          "Baku"
+        ],
+        "ru": [
+          "Афины",
+          "Стамбул",
+          "Каир",
+          "Баку"
+        ]
       },
       "correct_index": 1
     },
@@ -589,9 +1069,24 @@
         "ru": "Как называется процесс, при котором растения производят пищу с помощью солнечного света?"
       },
       "options": {
-        "tr": ["Solunum", "Fotosentez", "Fermantasyon", "Osmoz"],
-        "en": ["Respiration", "Photosynthesis", "Fermentation", "Osmosis"],
-        "ru": ["Дыхание", "Фотосинтез", "Брожение", "Осмос"]
+        "tr": [
+          "Solunum",
+          "Fotosentez",
+          "Fermantasyon",
+          "Osmoz"
+        ],
+        "en": [
+          "Respiration",
+          "Photosynthesis",
+          "Fermentation",
+          "Osmosis"
+        ],
+        "ru": [
+          "Дыхание",
+          "Фотосинтез",
+          "Брожение",
+          "Осмос"
+        ]
       },
       "correct_index": 1
     },
@@ -607,9 +1102,24 @@
         "ru": "Какая единица измерения электрического сопротивления в системе СИ?"
       },
       "options": {
-        "tr": ["Volt", "Amper", "Ohm", "Watt"],
-        "en": ["Volt", "Ampere", "Ohm", "Watt"],
-        "ru": ["Вольт", "Ампер", "Ом", "Ватт"]
+        "tr": [
+          "Volt",
+          "Amper",
+          "Ohm",
+          "Watt"
+        ],
+        "en": [
+          "Volt",
+          "Ampere",
+          "Ohm",
+          "Watt"
+        ],
+        "ru": [
+          "Вольт",
+          "Ампер",
+          "Ом",
+          "Ватт"
+        ]
       },
       "correct_index": 2
     },
@@ -625,9 +1135,24 @@
         "ru": "Какой внутренний орган является самым крупным в теле человека?"
       },
       "options": {
-        "tr": ["Kalp", "Böbrek", "Karaciğer", "Dalak"],
-        "en": ["Heart", "Kidney", "Liver", "Spleen"],
-        "ru": ["Сердце", "Почка", "Печень", "Селезёнка"]
+        "tr": [
+          "Kalp",
+          "Böbrek",
+          "Karaciğer",
+          "Dalak"
+        ],
+        "en": [
+          "Heart",
+          "Kidney",
+          "Liver",
+          "Spleen"
+        ],
+        "ru": [
+          "Сердце",
+          "Почка",
+          "Печень",
+          "Селезёнка"
+        ]
       },
       "correct_index": 2
     },
@@ -643,9 +1168,24 @@
         "ru": "Какую планету обычно называют 'Красной планетой'?"
       },
       "options": {
-        "tr": ["Venüs", "Mars", "Merkür", "Jüpiter"],
-        "en": ["Venus", "Mars", "Mercury", "Jupiter"],
-        "ru": ["Венера", "Марс", "Меркурий", "Юпитер"]
+        "tr": [
+          "Venüs",
+          "Mars",
+          "Merkür",
+          "Jüpiter"
+        ],
+        "en": [
+          "Venus",
+          "Mars",
+          "Mercury",
+          "Jupiter"
+        ],
+        "ru": [
+          "Венера",
+          "Марс",
+          "Меркурий",
+          "Юпитер"
+        ]
       },
       "correct_index": 1
     },
@@ -661,9 +1201,24 @@
         "ru": "Какой учёный открыл пенициллин в 1928 году?"
       },
       "options": {
-        "tr": ["Louis Pasteur", "Alexander Fleming", "Marie Curie", "Gregor Mendel"],
-        "en": ["Louis Pasteur", "Alexander Fleming", "Marie Curie", "Gregor Mendel"],
-        "ru": ["Луи Пастер", "Александр Флеминг", "Мария Кюри", "Грегор Мендель"]
+        "tr": [
+          "Louis Pasteur",
+          "Alexander Fleming",
+          "Marie Curie",
+          "Gregor Mendel"
+        ],
+        "en": [
+          "Louis Pasteur",
+          "Alexander Fleming",
+          "Marie Curie",
+          "Gregor Mendel"
+        ],
+        "ru": [
+          "Луи Пастер",
+          "Александр Флеминг",
+          "Мария Кюри",
+          "Грегор Мендель"
+        ]
       },
       "correct_index": 1
     },
@@ -679,9 +1234,24 @@
         "ru": "ФИНАЛ: Какая частица в атомном ядре не имеет электрического заряда?"
       },
       "options": {
-        "tr": ["Proton", "Elektron", "Nötron", "Pozitron"],
-        "en": ["Proton", "Electron", "Neutron", "Positron"],
-        "ru": ["Протон", "Электрон", "Нейтрон", "Позитрон"]
+        "tr": [
+          "Proton",
+          "Elektron",
+          "Nötron",
+          "Pozitron"
+        ],
+        "en": [
+          "Proton",
+          "Electron",
+          "Neutron",
+          "Positron"
+        ],
+        "ru": [
+          "Протон",
+          "Электрон",
+          "Нейтрон",
+          "Позитрон"
+        ]
       },
       "correct_index": 2
     },
@@ -697,9 +1267,24 @@
         "ru": "Какому художнику принадлежит знаменитая картина 'Мона Лиза'?"
       },
       "options": {
-        "tr": ["Michelangelo", "Leonardo da Vinci", "Raphael", "Vincent van Gogh"],
-        "en": ["Michelangelo", "Leonardo da Vinci", "Raphael", "Vincent van Gogh"],
-        "ru": ["Микеланджело", "Леонардо да Винчи", "Рафаэль", "Винсент ван Гог"]
+        "tr": [
+          "Michelangelo",
+          "Leonardo da Vinci",
+          "Raphael",
+          "Vincent van Gogh"
+        ],
+        "en": [
+          "Michelangelo",
+          "Leonardo da Vinci",
+          "Raphael",
+          "Vincent van Gogh"
+        ],
+        "ru": [
+          "Микеланджело",
+          "Леонардо да Винчи",
+          "Рафаэль",
+          "Винсент ван Гог"
+        ]
       },
       "correct_index": 1
     },
@@ -715,9 +1300,24 @@
         "ru": "Кто написал роман 'Преступление и наказание'?"
       },
       "options": {
-        "tr": ["Lev Tolstoy", "Anton Çehov", "Fyodor Dostoyevski", "İvan Turgenyev"],
-        "en": ["Leo Tolstoy", "Anton Chekhov", "Fyodor Dostoevsky", "Ivan Turgenev"],
-        "ru": ["Лев Толстой", "Антон Чехов", "Фёдор Достоевский", "Иван Тургенев"]
+        "tr": [
+          "Lev Tolstoy",
+          "Anton Çehov",
+          "Fyodor Dostoyevski",
+          "İvan Turgenyev"
+        ],
+        "en": [
+          "Leo Tolstoy",
+          "Anton Chekhov",
+          "Fyodor Dostoevsky",
+          "Ivan Turgenev"
+        ],
+        "ru": [
+          "Лев Толстой",
+          "Антон Чехов",
+          "Фёдор Достоевский",
+          "Иван Тургенев"
+        ]
       },
       "correct_index": 2
     },
@@ -733,9 +1333,24 @@
         "ru": "Сколько струн обычно у стандартной гитары?"
       },
       "options": {
-        "tr": ["4", "5", "6", "8"],
-        "en": ["4", "5", "6", "8"],
-        "ru": ["4", "5", "6", "8"]
+        "tr": [
+          "4",
+          "5",
+          "6",
+          "8"
+        ],
+        "en": [
+          "4",
+          "5",
+          "6",
+          "8"
+        ],
+        "ru": [
+          "4",
+          "5",
+          "6",
+          "8"
+        ]
       },
       "correct_index": 2
     },
@@ -751,9 +1366,24 @@
         "ru": "Какой композитор создал 'Девятую симфонию' и 'Лунную сонату'?"
       },
       "options": {
-        "tr": ["Wolfgang Amadeus Mozart", "Johann Sebastian Bach", "Ludwig van Beethoven", "Frédéric Chopin"],
-        "en": ["Wolfgang Amadeus Mozart", "Johann Sebastian Bach", "Ludwig van Beethoven", "Frédéric Chopin"],
-        "ru": ["Вольфганг Амадей Моцарт", "Иоганн Себастьян Бах", "Людвиг ван Бетховен", "Фредерик Шопен"]
+        "tr": [
+          "Wolfgang Amadeus Mozart",
+          "Johann Sebastian Bach",
+          "Ludwig van Beethoven",
+          "Frédéric Chopin"
+        ],
+        "en": [
+          "Wolfgang Amadeus Mozart",
+          "Johann Sebastian Bach",
+          "Ludwig van Beethoven",
+          "Frédéric Chopin"
+        ],
+        "ru": [
+          "Вольфганг Амадей Моцарт",
+          "Иоганн Себастьян Бах",
+          "Людвиг ван Бетховен",
+          "Фредерик Шопен"
+        ]
       },
       "correct_index": 2
     },
@@ -769,9 +1399,24 @@
         "ru": "Кто написал пьесы 'Ромео и Джульетта' и 'Гамлет'?"
       },
       "options": {
-        "tr": ["Charles Dickens", "William Shakespeare", "Oscar Wilde", "Victor Hugo"],
-        "en": ["Charles Dickens", "William Shakespeare", "Oscar Wilde", "Victor Hugo"],
-        "ru": ["Чарльз Диккенс", "Уильям Шекспир", "Оскар Уайльд", "Виктор Гюго"]
+        "tr": [
+          "Charles Dickens",
+          "William Shakespeare",
+          "Oscar Wilde",
+          "Victor Hugo"
+        ],
+        "en": [
+          "Charles Dickens",
+          "William Shakespeare",
+          "Oscar Wilde",
+          "Victor Hugo"
+        ],
+        "ru": [
+          "Чарльз Диккенс",
+          "Уильям Шекспир",
+          "Оскар Уайльд",
+          "Виктор Гюго"
+        ]
       },
       "correct_index": 1
     },
@@ -787,9 +1432,24 @@
         "ru": "Какой художник написал картину 'Звёздная ночь'?"
       },
       "options": {
-        "tr": ["Claude Monet", "Pablo Picasso", "Vincent van Gogh", "Salvador Dalí"],
-        "en": ["Claude Monet", "Pablo Picasso", "Vincent van Gogh", "Salvador Dalí"],
-        "ru": ["Клод Моне", "Пабло Пикассо", "Винсент ван Гог", "Сальвадор Дали"]
+        "tr": [
+          "Claude Monet",
+          "Pablo Picasso",
+          "Vincent van Gogh",
+          "Salvador Dalí"
+        ],
+        "en": [
+          "Claude Monet",
+          "Pablo Picasso",
+          "Vincent van Gogh",
+          "Salvador Dalí"
+        ],
+        "ru": [
+          "Клод Моне",
+          "Пабло Пикассо",
+          "Винсент ван Гог",
+          "Сальвадор Дали"
+        ]
       },
       "correct_index": 2
     },
@@ -805,9 +1465,24 @@
         "ru": "В каком городе находится музей Лувр?"
       },
       "options": {
-        "tr": ["Roma", "Madrid", "Paris", "Londra"],
-        "en": ["Rome", "Madrid", "Paris", "London"],
-        "ru": ["Рим", "Мадрид", "Париж", "Лондон"]
+        "tr": [
+          "Roma",
+          "Madrid",
+          "Paris",
+          "Londra"
+        ],
+        "en": [
+          "Rome",
+          "Madrid",
+          "Paris",
+          "London"
+        ],
+        "ru": [
+          "Рим",
+          "Мадрид",
+          "Париж",
+          "Лондон"
+        ]
       },
       "correct_index": 2
     },
@@ -823,9 +1498,24 @@
         "ru": "Как называется японское искусство складывания фигурок из бумаги?"
       },
       "options": {
-        "tr": ["Ikebana", "Origami", "Haiku", "Bonsai"],
-        "en": ["Ikebana", "Origami", "Haiku", "Bonsai"],
-        "ru": ["Икебана", "Оригами", "Хайку", "Бонсай"]
+        "tr": [
+          "Ikebana",
+          "Origami",
+          "Haiku",
+          "Bonsai"
+        ],
+        "en": [
+          "Ikebana",
+          "Origami",
+          "Haiku",
+          "Bonsai"
+        ],
+        "ru": [
+          "Икебана",
+          "Оригами",
+          "Хайку",
+          "Бонсай"
+        ]
       },
       "correct_index": 1
     },
@@ -841,9 +1531,24 @@
         "ru": "Кто является автором романа 'Война и мир'?"
       },
       "options": {
-        "tr": ["Lev Tolstoy", "Nikolay Gogol", "Mihail Bulgakov", "Aleksandr Puşkin"],
-        "en": ["Leo Tolstoy", "Nikolai Gogol", "Mikhail Bulgakov", "Alexander Pushkin"],
-        "ru": ["Лев Толстой", "Николай Гоголь", "Михаил Булгаков", "Александр Пушкин"]
+        "tr": [
+          "Lev Tolstoy",
+          "Nikolay Gogol",
+          "Mihail Bulgakov",
+          "Aleksandr Puşkin"
+        ],
+        "en": [
+          "Leo Tolstoy",
+          "Nikolai Gogol",
+          "Mikhail Bulgakov",
+          "Alexander Pushkin"
+        ],
+        "ru": [
+          "Лев Толстой",
+          "Николай Гоголь",
+          "Михаил Булгаков",
+          "Александр Пушкин"
+        ]
       },
       "correct_index": 0
     },
@@ -859,9 +1564,24 @@
         "ru": "ФИНАЛ: Кто написал классический испанский роман 'Дон Кихот'?"
       },
       "options": {
-        "tr": ["Gabriel García Márquez", "Miguel de Cervantes", "Jorge Luis Borges", "Pablo Neruda"],
-        "en": ["Gabriel García Márquez", "Miguel de Cervantes", "Jorge Luis Borges", "Pablo Neruda"],
-        "ru": ["Габриэль Гарсиа Маркес", "Мигель де Сервантес", "Хорхе Луис Борхес", "Пабло Неруда"]
+        "tr": [
+          "Gabriel García Márquez",
+          "Miguel de Cervantes",
+          "Jorge Luis Borges",
+          "Pablo Neruda"
+        ],
+        "en": [
+          "Gabriel García Márquez",
+          "Miguel de Cervantes",
+          "Jorge Luis Borges",
+          "Pablo Neruda"
+        ],
+        "ru": [
+          "Габриэль Гарсиа Маркес",
+          "Мигель де Сервантес",
+          "Хорхе Луис Борхес",
+          "Пабло Неруда"
+        ]
       },
       "correct_index": 1
     },
@@ -877,9 +1597,24 @@
         "ru": "Сколько игроков каждой команды находится на поле в начале стандартного футбольного матча?"
       },
       "options": {
-        "tr": ["9", "10", "11", "12"],
-        "en": ["9", "10", "11", "12"],
-        "ru": ["9", "10", "11", "12"]
+        "tr": [
+          "9",
+          "10",
+          "11",
+          "12"
+        ],
+        "en": [
+          "9",
+          "10",
+          "11",
+          "12"
+        ],
+        "ru": [
+          "9",
+          "10",
+          "11",
+          "12"
+        ]
       },
       "correct_index": 2
     },
@@ -895,9 +1630,24 @@
         "ru": "На каком покрытии проводится Уимблдонский теннисный турнир?"
       },
       "options": {
-        "tr": ["Toprak (Kil)", "Çim", "Sert Zemin", "Halı"],
-        "en": ["Clay", "Grass", "Hard Court", "Carpet"],
-        "ru": ["Грунт", "Трава", "Хард", "Ковёр"]
+        "tr": [
+          "Toprak (Kil)",
+          "Çim",
+          "Sert Zemin",
+          "Halı"
+        ],
+        "en": [
+          "Clay",
+          "Grass",
+          "Hard Court",
+          "Carpet"
+        ],
+        "ru": [
+          "Грунт",
+          "Трава",
+          "Хард",
+          "Ковёр"
+        ]
       },
       "correct_index": 1
     },
@@ -913,9 +1663,24 @@
         "ru": "Сколько переплетённых колец изображено на олимпийском флаге?"
       },
       "options": {
-        "tr": ["4", "5", "6", "7"],
-        "en": ["4", "5", "6", "7"],
-        "ru": ["4", "5", "6", "7"]
+        "tr": [
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "en": [
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "ru": [
+          "4",
+          "5",
+          "6",
+          "7"
+        ]
       },
       "correct_index": 1
     },
@@ -931,9 +1696,24 @@
         "ru": "Сколько очков приносит точный штрафной бросок в баскетболе?"
       },
       "options": {
-        "tr": ["1", "2", "3", "4"],
-        "en": ["1", "2", "3", "4"],
-        "ru": ["1", "2", "3", "4"]
+        "tr": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "en": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "ru": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
       },
       "correct_index": 0
     },
@@ -949,9 +1729,24 @@
         "ru": "Какая страна выигрывала чемпионат мира по футболу ФИФА больше всех раз?"
       },
       "options": {
-        "tr": ["Almanya", "Arjantin", "Brezilya", "İtalya"],
-        "en": ["Germany", "Argentina", "Brazil", "Italy"],
-        "ru": ["Германия", "Аргентина", "Бразилия", "Италия"]
+        "tr": [
+          "Almanya",
+          "Arjantin",
+          "Brezilya",
+          "İtalya"
+        ],
+        "en": [
+          "Germany",
+          "Argentina",
+          "Brazil",
+          "Italy"
+        ],
+        "ru": [
+          "Германия",
+          "Аргентина",
+          "Бразилия",
+          "Италия"
+        ]
       },
       "correct_index": 2
     },
@@ -967,9 +1762,24 @@
         "ru": "Какому спринтеру принадлежит мировой рекорд на 100 м среди мужчин (9.58 с)?"
       },
       "options": {
-        "tr": ["Carl Lewis", "Usain Bolt", "Tyson Gay", "Yohan Blake"],
-        "en": ["Carl Lewis", "Usain Bolt", "Tyson Gay", "Yohan Blake"],
-        "ru": ["Карл Льюис", "Усэйн Болт", "Тайсон Гэй", "Йохан Блейк"]
+        "tr": [
+          "Carl Lewis",
+          "Usain Bolt",
+          "Tyson Gay",
+          "Yohan Blake"
+        ],
+        "en": [
+          "Carl Lewis",
+          "Usain Bolt",
+          "Tyson Gay",
+          "Yohan Blake"
+        ],
+        "ru": [
+          "Карл Льюис",
+          "Усэйн Болт",
+          "Тайсон Гэй",
+          "Йохан Блейк"
+        ]
       },
       "correct_index": 1
     },
@@ -985,9 +1795,24 @@
         "ru": "Сколько игроков одной команды (включая вратаря) обычно находится на льду в хоккее с шайбой?"
       },
       "options": {
-        "tr": ["5", "6", "7", "8"],
-        "en": ["5", "6", "7", "8"],
-        "ru": ["5", "6", "7", "8"]
+        "tr": [
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "en": [
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "ru": [
+          "5",
+          "6",
+          "7",
+          "8"
+        ]
       },
       "correct_index": 1
     },
@@ -1003,9 +1828,24 @@
         "ru": "Какое максимальное число касаний мяча разрешено команде в волейболе перед отправкой на сторону соперника?"
       },
       "options": {
-        "tr": ["2", "3", "4", "5"],
-        "en": ["2", "3", "4", "5"],
-        "ru": ["2", "3", "4", "5"]
+        "tr": [
+          "2",
+          "3",
+          "4",
+          "5"
+        ],
+        "en": [
+          "2",
+          "3",
+          "4",
+          "5"
+        ],
+        "ru": [
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
       },
       "correct_index": 1
     },
@@ -1021,9 +1861,24 @@
         "ru": "В каком виде спорта проводится гонка Тур де Франс?"
       },
       "options": {
-        "tr": ["Maraton", "Yol Bisikleti", "Triatlon", "Otomobil Yarışı"],
-        "en": ["Marathon", "Road Cycling", "Triathlon", "Auto Racing"],
-        "ru": ["Марафон", "Шоссейный велоспорт", "Триатлон", "Автогонки"]
+        "tr": [
+          "Maraton",
+          "Yol Bisikleti",
+          "Triatlon",
+          "Otomobil Yarışı"
+        ],
+        "en": [
+          "Marathon",
+          "Road Cycling",
+          "Triathlon",
+          "Auto Racing"
+        ],
+        "ru": [
+          "Марафон",
+          "Шоссейный велоспорт",
+          "Триатлон",
+          "Автогонки"
+        ]
       },
       "correct_index": 1
     },
@@ -1039,9 +1894,24 @@
         "ru": "ФИНАЛ: Какое максимальное количество очков можно набрать в классической игре в боулинг?"
       },
       "options": {
-        "tr": ["200", "250", "300", "350"],
-        "en": ["200", "250", "300", "350"],
-        "ru": ["200", "250", "300", "350"]
+        "tr": [
+          "200",
+          "250",
+          "300",
+          "350"
+        ],
+        "en": [
+          "200",
+          "250",
+          "300",
+          "350"
+        ],
+        "ru": [
+          "200",
+          "250",
+          "300",
+          "350"
+        ]
       },
       "correct_index": 2
     },
@@ -1057,9 +1927,24 @@
         "ru": "Чем заканчивается шахматная партия при наступлении 'Пата'?"
       },
       "options": {
-        "tr": ["Beyaz kazanır", "Siyah kazanır", "Beraberlik", "Oyun devam eder"],
-        "en": ["White wins", "Black wins", "Draw", "Game continues"],
-        "ru": ["Победа белых", "Победа чёрных", "Ничья", "Игра продолжается"]
+        "tr": [
+          "Beyaz kazanır",
+          "Siyah kazanır",
+          "Beraberlik",
+          "Oyun devam eder"
+        ],
+        "en": [
+          "White wins",
+          "Black wins",
+          "Draw",
+          "Game continues"
+        ],
+        "ru": [
+          "Победа белых",
+          "Победа чёрных",
+          "Ничья",
+          "Игра продолжается"
+        ]
       },
       "correct_index": 2
     },
@@ -1075,9 +1960,24 @@
         "ru": "Скольким пешкам по стандартной относительной оценке равен Ферзь?"
       },
       "options": {
-        "tr": ["5", "7", "9", "12"],
-        "en": ["5", "7", "9", "12"],
-        "ru": ["5", "7", "9", "12"]
+        "tr": [
+          "5",
+          "7",
+          "9",
+          "12"
+        ],
+        "en": [
+          "5",
+          "7",
+          "9",
+          "12"
+        ],
+        "ru": [
+          "5",
+          "7",
+          "9",
+          "12"
+        ]
       },
       "correct_index": 2
     },
@@ -1624,7 +2524,7 @@
         "en": "Mate in 1 (White to move): Find the mating move with the Queen.",
         "ru": "Мат в 1 ход (Ход белых): Найдите матовый ход ферзём."
       },
-      "fen": "6k1/5ppp/8/8/8/8/5QPP/6K1 w - - 0 1",
+      "fen": "6kr/5ppp/8/8/8/1B6/5QPP/6K1 w - - 0 1",
       "solution_uci": "f2f7"
     },
     {
@@ -1680,8 +2580,8 @@
         "en": "Mate in 1 (White to move): Deliver the Arabian mate with Rook and Knight.",
         "ru": "Мат в 1 ход (Ход белых): Поставьте арабский мат ладьёй и конём."
       },
-      "fen": "7k/6p1/5N2/8/8/8/8/5K1R w - - 0 1",
-      "solution_uci": "h1h7"
+      "fen": "7k/7p/5N2/8/8/8/7R/6K1 w - - 0 1",
+      "solution_uci": "h2h7"
     },
     {
       "id": "mate_06",
@@ -1694,7 +2594,7 @@
         "en": "Mate in 1 (White to move): Find the Queen checkmate supported by the Bishop.",
         "ru": "Мат в 1 ход (Ход белых): Найдите мат ферзём при поддержке слона."
       },
-      "fen": "5rk1/5p1p/7Q/8/8/2B5/6PP/6K1 w - - 0 1",
+      "fen": "5rk1/5ppp/7Q/8/8/2B5/6PP/6K1 w - - 0 1",
       "solution_uci": "h6g7"
     },
     {
@@ -1722,8 +2622,8 @@
         "en": "Mate in 1 (White to move): Deliver Queen checkmate supported by your King.",
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат ферзём при поддержке своего короля."
       },
-      "fen": "4k3/8/4K3/8/8/8/8/Q7 w - - 0 1",
-      "solution_uci": "a1a8"
+      "fen": "4k3/8/4K3/8/8/8/8/1Q6 w - - 0 1",
+      "solution_uci": "b1b8"
     },
     {
       "id": "mate_09",
@@ -1732,12 +2632,12 @@
       "difficulty": "normal",
       "category": "chess",
       "prompt": {
-        "tr": "1 Hamlede Mat (Beyaz oynar): Fil desteğiyle f7 karesinden mat yapın.",
-        "en": "Mate in 1 (White to move): Checkmate on f7 with Bishop support.",
-        "ru": "Мат в 1 ход (Ход белых): Поставьте мат на f7 при поддержке слона."
+        "tr": "1 Hamlede Mat (Beyaz oynar): Fil desteğiyle mat hamlesini bulun.",
+        "en": "Mate in 1 (White to move): Find the checkmate supported by the Bishop.",
+        "ru": "Мат в 1 ход (Ход белых): Найдите мат при поддержке слона."
       },
-      "fen": "6k1/5ppp/8/8/8/1B6/5QPP/6K1 w - - 0 1",
-      "solution_uci": "f2f7"
+      "fen": "5rk1/5ppp/8/8/8/3B4/7Q/6K1 w - - 0 1",
+      "solution_uci": "h2h7"
     },
     {
       "id": "mate_10",
@@ -1746,9 +2646,9 @@
       "difficulty": "normal",
       "category": "chess",
       "prompt": {
-        "tr": "1 Hamlede Mat (Beyaz oynar): Kale ile e8 kalesini alıp arka sıra matı yapın.",
-        "en": "Mate in 1 (White to move): Capture on e8 with the Rook for back-rank mate.",
-        "ru": "Мат в 1 ход (Ход белых): Возьмите ладьёй на e8 для мата по 8-й горизонтали."
+        "tr": "1 Hamlede Mat (Beyaz oynar): Arka sıra zayıflığından yararlanın.",
+        "en": "Mate in 1 (White to move): Exploit the back-rank weakness.",
+        "ru": "Мат в 1 ход (Ход белых): Используйте слабость последней горизонтали."
       },
       "fen": "4r1k1/5ppp/8/8/8/8/5QPP/4R1K1 w - - 0 1",
       "solution_uci": "e1e8"
@@ -1760,9 +2660,9 @@
       "difficulty": "normal",
       "category": "chess",
       "prompt": {
-        "tr": "1 Hamlede Mat (Beyaz oynar): Kale ile d8 vezirini alıp mat yapın.",
-        "en": "Mate in 1 (White to move): Capture on d8 with the Rook to deliver checkmate.",
-        "ru": "Мат в 1 ход (Ход белых): Заберите ферзя на d8 ладьёй и поставьте мат."
+        "tr": "1 Hamlede Mat (Beyaz oynar): Kale ile mat hamlesini bulun.",
+        "en": "Mate in 1 (White to move): Find the checkmate with the Rook.",
+        "ru": "Мат в 1 ход (Ход белых): Найдите матовый ход ладьёй."
       },
       "fen": "3q2k1/5ppp/8/8/8/8/5QPP/3R2K1 w - - 0 1",
       "solution_uci": "d1d8"
@@ -1802,12 +2702,12 @@
       "difficulty": "normal",
       "category": "chess",
       "prompt": {
-        "tr": "1 Hamlede Mat (Beyaz oynar): Veziri g7 karesine götürerek mat yapın.",
-        "en": "Mate in 1 (White to move): Move the Queen to g7 for checkmate.",
-        "ru": "Мат в 1 ход (Ход белых): Сыграйте ферзём на g7 и поставьте мат."
+        "tr": "1 Hamlede Mat (Beyaz oynar): Şah ve Vezir işbirliğiyle mat yapın.",
+        "en": "Mate in 1 (White to move): Deliver checkmate with King and Queen.",
+        "ru": "Мат в 1 ход (Ход белых): Поставьте мат взаимодействием короля и ферзя."
       },
-      "fen": "7k/8/5K1Q/8/8/8/8/8 w - - 0 1",
-      "solution_uci": "h6g7"
+      "fen": "4r2k/5p1p/5K2/8/8/6Q1/8/8 w - - 0 1",
+      "solution_uci": "g3g7"
     },
     {
       "id": "mate_15",
@@ -1830,12 +2730,12 @@
       "difficulty": "normal",
       "category": "chess",
       "prompt": {
-        "tr": "1 Hamlede Mat (Beyaz oynar): Vezir ve Fil işbirliğiyle f7'de mat yapın.",
-        "en": "Mate in 1 (White to move): Queen and Bishop battery mate on f7.",
-        "ru": "Мат в 1 ход (Ход белых): Мат ферзём на f7 при поддержке слона."
+        "tr": "1 Hamlede Mat (Beyaz oynar): Vezir ve Fil bataryasıyla mat yapın.",
+        "en": "Mate in 1 (White to move): Deliver checkmate with the Queen and Bishop battery.",
+        "ru": "Мат в 1 ход (Ход белых): Поставьте мат батареей ферзя и слона."
       },
-      "fen": "2r3k1/5ppp/8/8/8/1B6/5QPP/6K1 w - - 0 1",
-      "solution_uci": "f2f7"
+      "fen": "r4rk1/pb3ppp/8/8/8/2Q5/1B3PPP/6K1 w - - 0 1",
+      "solution_uci": "c3g7"
     },
     {
       "id": "mate_17",
@@ -1858,9 +2758,9 @@
       "difficulty": "normal",
       "category": "chess",
       "prompt": {
-        "tr": "1 Hamlede Mat (Beyaz oynar): Kale ile d8'deki kaleyi alıp mat yapın.",
-        "en": "Mate in 1 (White to move): Capture the Rook on d8 for checkmate.",
-        "ru": "Мат в 1 ход (Ход белых): Возьмите ладью на d8 и объявите мат."
+        "tr": "1 Hamlede Mat (Beyaz oynar): Arka sıradaki mat hamlesini bulun.",
+        "en": "Mate in 1 (White to move): Find the back-rank checkmate.",
+        "ru": "Мат в 1 ход (Ход белых): Найдите мат по последней горизонтали."
       },
       "fen": "3r2k1/5ppp/8/8/8/8/2Q2PPP/3R2K1 w - - 0 1",
       "solution_uci": "d1d8"
@@ -1886,11 +2786,11 @@
       "difficulty": "normal",
       "category": "chess",
       "prompt": {
-        "tr": "1 Hamlede Mat (Siyah oynar): Vezir ile 1. yataydan arka sıra matı yapın.",
-        "en": "Mate in 1 (Black to move): Deliver a back-rank Queen checkmate on rank 1.",
+        "tr": "1 Hamlede Mat (Siyah oynar): Vezir ile arka sıra matı yapın.",
+        "en": "Mate in 1 (Black to move): Deliver a back-rank Queen checkmate.",
         "ru": "Мат в 1 ход (Ход чёрных): Поставьте ферзём мат по первой горизонтали."
       },
-      "fen": "6k1/5ppp/8/8/8/2q5/5PPP/6K1 b - - 0 1",
+      "fen": "6k1/5ppp/8/8/8/1Nq5/5PPP/6K1 b - - 0 1",
       "solution_uci": "c3e1"
     }
   ]
