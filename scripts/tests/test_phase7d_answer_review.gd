@@ -29,6 +29,7 @@ func _process(_delta: float) -> bool:
 	_test_numeric_input_sanitization_and_modal_submit()
 	_test_review_localization_keys()
 	_test_online_client_answer_review_and_reset()
+	_test_numeric_review_exact_value_display()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed_count, _failed_count])
 	quit(0 if _failed_count == 0 else 1)
@@ -364,5 +365,69 @@ func _test_online_client_answer_review_and_reset() -> void:
 	)
 
 	TranslationServer.set_locale(prev_locale)
+	root.remove_child(scene)
+	scene.free()
+
+
+func _test_numeric_review_exact_value_display() -> void:
+	var bank := QuestionBank.new()
+	bank.load_from_file()
+
+	var num_id: String = ""
+	var q_raw: Dictionary = {}
+	for q_id: String in bank.get_all_question_ids():
+		var q: Dictionary = bank.get_question_raw(q_id)
+		if str(q.get("type", "")) == "numeric_estimation" and float(q.get("tolerance", 0.0)) > 0.0:
+			num_id = q_id
+			q_raw = q
+			break
+
+	_assert_true(not num_id.is_empty(), "Found numeric_estimation question with positive tolerance")
+	if num_id.is_empty():
+		return
+
+	var correct_val: float = float(q_raw.get("correct_value", 0.0))
+	var tol: float = float(q_raw.get("tolerance", 1.0))
+	var tolerated_guess: float = correct_val + (1.0 if tol >= 1.0 else tol * 0.5)
+
+	var stats := MatchStats.new()
+	stats.record_answer_entry("alpha_0", 1, num_id, "numeric_estimation", tolerated_guess, correct_val, true, false)
+	stats.record_answer_entry("alpha_0", 2, num_id, "numeric_estimation", correct_val, correct_val, true, false)
+
+	var scene := MainScene.new()
+	root.add_child(scene)
+	scene._is_online_match = true
+	scene._local_piece_id = "alpha_0"
+	scene._local_team = GameTypes.Team.ALPHA
+	scene._online_bridge._final_stats_dict = stats.to_dict()
+
+	scene._on_online_match_ended(GameTypes.Team.ALPHA, "king_captured", 2)
+	scene._select_match_over_tab(1)
+
+	_assert_true(
+		scene._answers_list.get_child_count() == 2,
+		"Numeric review renders 2 answer cards"
+	)
+
+	if scene._answers_list.get_child_count() == 2:
+		var loc: String = scene._get_active_locale()
+		var localized_q: Dictionary = bank.get_localized_question(num_id, loc)
+		var expected_correct_label: String = TranslationServer.translate("REVIEW_CORRECT_ANSWER") % scene._format_review_answer(correct_val, "numeric_estimation", localized_q)
+		var status_correct: String = TranslationServer.translate("REVIEW_STATUS_CORRECT")
+
+		var tolerated_card_text: String = _collect_label_texts(scene._answers_list.get_child(0))
+		var exact_card_text: String = _collect_label_texts(scene._answers_list.get_child(1))
+
+		_assert_true(
+			tolerated_card_text.find(status_correct) != -1
+			and tolerated_card_text.find(expected_correct_label) != -1,
+			"Tolerated-correct numeric review card shows both Correct status and exact correct value"
+		)
+		_assert_true(
+			exact_card_text.find(status_correct) != -1
+			and exact_card_text.find(expected_correct_label) == -1,
+			"Exact-match numeric review card shows Correct status without duplicate correct value"
+		)
+
 	root.remove_child(scene)
 	scene.free()

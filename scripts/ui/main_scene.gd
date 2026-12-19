@@ -1134,7 +1134,10 @@ func _render_match_over_answers(stats_dict: Dictionary) -> void:
 		player_lbl.add_theme_color_override("font_color", Color(0.45, 0.92, 0.55, 1.0) if is_correct else Color(1.0, 0.48, 0.48, 1.0))
 		card_vbox.add_child(player_lbl)
 
-		if not is_correct:
+		var show_correct_answer: bool = not is_correct
+		if not show_correct_answer and q_type == "numeric_estimation" and player_ans != null and correct_ans != null:
+			show_correct_answer = not is_equal_approx(float(player_ans), float(correct_ans))
+		if show_correct_answer:
 			var correct_str: String = _format_review_answer(correct_ans, q_type, localized_q)
 			var correct_lbl := Label.new()
 			correct_lbl.text = TranslationServer.translate("REVIEW_CORRECT_ANSWER") % correct_str
