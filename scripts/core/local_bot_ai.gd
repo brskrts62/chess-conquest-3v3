@@ -63,6 +63,14 @@ func set_piece_controlled_by_bot(piece_id: String, match_manager: MatchManager =
 			return
 
 	if current_phase == TurnResolver.TurnPhase.SELECTION:
+		var act: int = match_manager.get_current_act()
+		if act == GameTypes.MatchAct.ACT_1_OPENING and piece_id != match_manager.get_active_piece_id():
+			return
+		var piece_obj: BoardState.PieceState = match_manager.get_board().get_piece(piece_id)
+		if act == GameTypes.MatchAct.ACT_2_TEAM_WAR and (piece_obj == null or piece_obj.team != match_manager.get_active_attacking_team()):
+			return
+		if act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL or act == GameTypes.MatchAct.OVERTIME:
+			return
 		_scheduled_actions.append({
 			"kind": "selection",
 			"piece_id": piece_id,
@@ -96,7 +104,7 @@ func on_phase_started(phase: int, match_manager: MatchManager) -> void:
 		return
 
 	if phase == TurnResolver.TurnPhase.SELECTION:
-		_schedule_selection_actions(board)
+		_schedule_selection_actions(board, match_manager)
 	elif phase == TurnResolver.TurnPhase.QUESTION:
 		_schedule_question_actions(board, match_manager, false)
 	elif phase == TurnResolver.TurnPhase.FINAL_QUESTION:
@@ -131,6 +139,17 @@ func tick(delta: float, match_manager: MatchManager) -> Array[Dictionary]:
 				"type": "bot_selection",
 				"piece_id": piece_id,
 				"result": res,
+			})
+		elif kind == "risk":
+			var team_id: int = int(entry.get("team", GameTypes.Team.BRAVO))
+			var mult_choices: Array[int] = [GameTypes.RiskMultiplier.SAFE, GameTypes.RiskMultiplier.BOLD, GameTypes.RiskMultiplier.ALL_IN]
+			var mult: int = mult_choices[_rng.randi_range(0, mult_choices.size() - 1)]
+			var res: Dictionary = match_manager.submit_risk_multiplier(team_id, mult)
+			emitted_events.append({
+				"type": "bot_risk",
+				"team": team_id,
+				"multiplier": mult,
+				"accepted": bool(res.get("accepted", false)),
 			})
 		elif kind == "bishop_support":
 			var ally_id: String = str(entry.get("ally_id", ""))
@@ -171,14 +190,43 @@ func all_bots_ready(phase: int) -> bool:
 	return true
 
 
-func _schedule_selection_actions(board: BoardState) -> void:
-	for bot_id: String in _get_bot_piece_ids(board):
-		_scheduled_actions.append({
-			"kind": "selection",
-			"piece_id": bot_id,
-			"delay": _rng.randf_range(0.4, 2.4),
-			"done": false,
-		})
+func _schedule_selection_actions(board: BoardState, match_manager: MatchManager) -> void:
+	var act: int = match_manager.get_current_act()
+	if act == GameTypes.MatchAct.ACT_1_OPENING:
+		var active_pid: String = match_manager.get_active_piece_id()
+		if not active_pid.is_empty() and not (active_pid in human_piece_ids):
+			_scheduled_actions.append({
+				"kind": "selection",
+				"piece_id": active_pid,
+				"delay": _rng.randf_range(0.4, 1.4),
+				"done": false,
+			})
+	elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+		var atk_team: int = match_manager.get_active_attacking_team()
+		for piece: BoardState.PieceState in board.get_team_pieces(atk_team):
+			if not (piece.piece_id in human_piece_ids):
+				_scheduled_actions.append({
+					"kind": "selection",
+					"piece_id": piece.piece_id,
+					"delay": _rng.randf_range(0.4, 1.8),
+					"done": false,
+				})
+	elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
+		for team_id: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+			var prefix: String = "alpha_" if team_id == GameTypes.Team.ALPHA else "bravo_"
+			var has_human: bool = false
+			for h_id: String in human_piece_ids:
+				if h_id.begins_with(prefix):
+					has_human = true
+					break
+			if not has_human:
+				_scheduled_actions.append({
+					"kind": "risk",
+					"team": team_id,
+					"piece_id": "",
+					"delay": _rng.randf_range(0.5, 1.5),
+					"done": false,
+				})
 
 
 func _schedule_question_actions(board: BoardState, match_manager: MatchManager, is_final: bool) -> void:

@@ -172,3 +172,17 @@ REVIEW_FINAL_TAG,Final Sorusu,Final Question,Финальный вопрос
 REVIEW_EMPTY,Bu maçta cevaplanan soru bulunmuyor.,No questions answered in this match.,В этом матче нет отвеченных вопросов.
 REVIEW_NO_WRONG,Harika! Hiç yanlış cevabın yok.,Great! You have no wrong answers.,Отлично! У вас нет неверных ответов.
 BOARD_HINT_OWN_PIECE_ONLY,Sadece kendi taşını (%s) hareket ettirebilirsin.,You only control your own piece (%s).,Вы управляете только своей фигурой (%s).
+ACT_1_OPENING,1. Perde - Açılış,Act 1 - Opening,Акт 1 - Дебют
+ACT_2_TEAM_WAR,2. Perde - Takım Savaşı,Act 2 - Team War,Акт 2 - Командная битва
+ACT_3_GOLDEN_FINAL,3. Perde - Altın Final,Act 3 - Golden Final,Акт 3 - Золотой финал
+ACT_OVERTIME,Altın Uzatma,Golden Overtime,Золотой овертайм
+STAGE_WAIT_TURN,Sıra diğer oyuncuda...,Waiting for active turn...,Ожидание активного хода...
+STAGE_DEFENSE_BLOCKED,Savunma hamleyi engelledi!,Defense blocked the move!,Защита заблокировала ход!
+STAGE_CENTER_BONUS,Merkez Hâkimiyeti: +%d puan!,Center Control: +%d pts!,Контроль центра: +%d очк.!
+CAPTAIN_ASSIGNED,Yeni Kaptan: %s,New Captain: %s,Новый капитан: %s
+RISK_SAFE,x1 Güvenli,x1 Safe,x1 Безопасно
+RISK_BOLD,x2 Cesur,x2 Bold,x2 Смело
+RISK_ALL_IN,x3 Rest,x3 All-In,x3 Ва-банк
+SURRENDER_TOO_EARLY,Teslim olma 12. turdan itibaren açılır.,Surrender unlocks at Turn 12.,Сдача открывается с 12-го хода.
+SURRENDER_ALREADY_USED,Maç başına yalnızca 1 kez teslim oylaması başlatabilirsin.,You can only start a surrender vote once per match.,Голосование за сдачу можно начать лишь 1 раз за матч.
+SURRENDER_ACCEPTED,Takım teslim oldu. Şah devrildi.,Team surrendered. King toppled.,Команда сдалась. Король повержен.

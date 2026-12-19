@@ -15,6 +15,7 @@ var king_hp: int = 0
 var power_star_type: int = GameTypes.PowerStarType.NONE
 var power_star_active: bool = false
 var is_supplied: bool = false
+var category: String = ""
 
 
 func _init(p_coord: Vector2i = Vector2i.ZERO, p_base_color_type: int = GameTypes.TileType.WHITE) -> void:
@@ -88,6 +89,7 @@ func to_dict() -> Dictionary:
 		"power_star_type": power_star_type,
 		"power_star_active": power_star_active,
 		"is_supplied": is_supplied,
+		"category": category,
 	}
 
 
@@ -105,4 +107,5 @@ static func from_dict(data: Dictionary) -> BoardTile:
 	tile.power_star_type = int(data.get("power_star_type", GameTypes.PowerStarType.NONE))
 	tile.power_star_active = bool(data.get("power_star_active", false))
 	tile.is_supplied = bool(data.get("is_supplied", false))
+	tile.category = str(data.get("category", ""))
 	return tile

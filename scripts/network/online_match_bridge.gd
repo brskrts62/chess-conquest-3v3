@@ -406,6 +406,27 @@ func server_handle_answer(sender_peer_id: int, answer: Variant, response_time_ms
 	return res
 
 
+func server_handle_risk_multiplier(sender_peer_id: int, multiplier: int) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"accepted": false, "reason": "not_host"}
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"accepted": false, "reason": "unknown_peer"}
+	var res: Dictionary = _match_manager.submit_risk_multiplier(piece_id, multiplier)
+	if bool(res.get("accepted", false)):
+		_acted_humans[piece_id] = true
+	return res
+
+
+func server_handle_surrender(sender_peer_id: int) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"ok": false, "reason": "not_host"}
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"ok": false, "reason": "unknown_peer"}
+	return _match_manager.request_surrender(piece_id)
+
+
 func server_handle_disconnect_takeover(peer_id: int, piece_id: String, player_name: String) -> void:
 	if not _is_host_authoritative or not _is_active:
 		return
@@ -750,6 +771,24 @@ func _send_ack(peer_id: int, action_type: String, accepted: bool, reason: String
 
 func _all_active_humans_acted() -> bool:
 	var human_ids: Array = _roster.get("human_piece_ids", [])
+	if _match_manager != null and _match_manager.get_phase() == TurnResolver.TurnPhase.SELECTION:
+		var act: int = _match_manager.get_current_act()
+		if act == GameTypes.MatchAct.ACT_1_OPENING:
+			var active_pid: String = _match_manager.get_active_piece_id()
+			if active_pid in human_ids:
+				return _acted_humans.has(active_pid)
+			return true
+		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+			var atk_team: int = _match_manager.get_active_attacking_team()
+			var prefix: String = "alpha_" if atk_team == GameTypes.Team.ALPHA else "bravo_"
+			for pid: Variant in human_ids:
+				var s_pid: String = str(pid)
+				if s_pid.begins_with(prefix) and not _acted_humans.has(s_pid):
+					return false
+			return true
+		elif act == GameTypes.MatchAct.OVERTIME:
+			return true
+
 	for pid: Variant in human_ids:
 		if not _acted_humans.has(str(pid)):
 			return false

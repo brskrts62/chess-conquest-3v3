@@ -8,6 +8,7 @@ const GameTypes = preload("res://scripts/core/game_types.gd")
 const SUPPORTED_LOCALES: PackedStringArray = ["tr", "en", "ru"]
 const DEFAULT_LOCALE: String = "en"
 const DEFAULT_QUESTIONS_PATH: String = "res://data/questions_sample.json"
+const DEFAULT_SEEN_HISTORY_PATH: String = "user://seen_questions.json"
 const VALID_CATEGORIES: PackedStringArray = ["history", "geography", "science", "culture", "sports", "chess"]
 
 var _questions_by_id: Dictionary = {}
@@ -18,6 +19,12 @@ var _white_cursor: int = 0
 var _black_cursor: int = 0
 var _final_cursor: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _seen_history_path: String = DEFAULT_SEEN_HISTORY_PATH
+var _persistence_enabled: bool = true
+var _disk_fallback_active: bool = false
+var _seen_question_ids: Dictionary = {}
+var _session_seen_ids: Dictionary = {}
+var _last_drawn_by_deck: Dictionary = {}
 
 
 static func get_category_localization_key(category: String) -> String:
@@ -87,6 +94,8 @@ func load_from_dict(data: Dictionary) -> Error:
 
 	if _questions_by_id.is_empty():
 		return ERR_INVALID_DATA
+	if _persistence_enabled and _seen_question_ids.is_empty():
+		load_seen_history()
 	reset_decks(true)
 	return OK
 
@@ -95,6 +104,8 @@ func reset_decks(shuffle: bool = true, seed_val: int = 0) -> void:
 	_white_cursor = 0
 	_black_cursor = 0
 	_final_cursor = 0
+	_session_seen_ids.clear()
+	_last_drawn_by_deck.clear()
 	if not shuffle:
 		return
 	if seed_val != 0:
@@ -104,6 +115,92 @@ func reset_decks(shuffle: bool = true, seed_val: int = 0) -> void:
 	_shuffle_array(_white_ids)
 	_shuffle_array(_black_ids)
 	_shuffle_array(_final_ids)
+
+
+func configure_history_persistence(path: String = DEFAULT_SEEN_HISTORY_PATH, enabled: bool = true) -> void:
+	_seen_history_path = path if not path.is_empty() else DEFAULT_SEEN_HISTORY_PATH
+	_persistence_enabled = enabled
+	_disk_fallback_active = false
+
+
+func load_seen_history() -> bool:
+	if not _persistence_enabled:
+		return false
+	if not FileAccess.file_exists(_seen_history_path):
+		return false
+	var file := FileAccess.open(_seen_history_path, FileAccess.READ)
+	if file == null:
+		_disk_fallback_active = true
+		return false
+	var text: String = file.get_as_text()
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var data: Dictionary = parsed as Dictionary
+	var raw_seen: Variant = data.get("seen_ids", [])
+	if typeof(raw_seen) != TYPE_ARRAY:
+		return false
+	_seen_question_ids.clear()
+	for entry: Variant in (raw_seen as Array):
+		var q_id: String = str(entry)
+		if not q_id.is_empty():
+			_seen_question_ids[q_id] = true
+	return true
+
+
+func save_seen_history() -> bool:
+	if not _persistence_enabled:
+		return false
+	var file := FileAccess.open(_seen_history_path, FileAccess.WRITE)
+	if file == null:
+		_disk_fallback_active = true
+		return false
+	var seen_list: Array[String] = get_seen_question_ids()
+	var payload: Dictionary = {
+		"version": 1,
+		"seen_ids": seen_list,
+	}
+	file.store_string(JSON.stringify(payload))
+	file.close()
+	_disk_fallback_active = false
+	return true
+
+
+func clear_seen_history(save_to_disk: bool = true) -> void:
+	_seen_question_ids.clear()
+	_session_seen_ids.clear()
+	_last_drawn_by_deck.clear()
+	if save_to_disk and _persistence_enabled:
+		save_seen_history()
+
+
+func get_seen_question_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for k: Variant in _seen_question_ids.keys():
+		ids.append(str(k))
+	ids.sort()
+	return ids
+
+
+func is_disk_fallback_active() -> bool:
+	return _disk_fallback_active
+
+
+func get_unseen_count(deck_kind: String = "all") -> int:
+	var target_ids: Array[String] = []
+	if deck_kind == "white":
+		target_ids = _white_ids
+	elif deck_kind == "black":
+		target_ids = _black_ids
+	elif deck_kind == "final":
+		target_ids = _final_ids
+	else:
+		target_ids = get_all_question_ids()
+	var count: int = 0
+	for q_id: String in target_ids:
+		if not _seen_question_ids.has(q_id):
+			count += 1
+	return count
 
 
 func get_question_count() -> int:
@@ -148,61 +245,93 @@ func draw_question_for_tile(
 	tile_type: int,
 	base_color_type: int,
 	locale: String = "",
-	is_final_question: bool = false
+	is_final_question: bool = false,
+	preferred_category: String = ""
 ) -> Dictionary:
 	var q_id: String = ""
 
 	if is_final_question and not _final_ids.is_empty():
-		q_id = _draw_from_deck(_final_ids, "final")
+		q_id = _draw_from_deck(_final_ids, "final", preferred_category)
 	else:
 		var effective_color: int = tile_type
 		if tile_type == GameTypes.TileType.POWER_STAR or tile_type == GameTypes.TileType.KING_BASE:
 			effective_color = base_color_type
 
 		if effective_color == GameTypes.TileType.BLACK and not _black_ids.is_empty():
-			q_id = _draw_from_deck(_black_ids, "black")
+			q_id = _draw_from_deck(_black_ids, "black", preferred_category)
 		elif not _white_ids.is_empty():
-			q_id = _draw_from_deck(_white_ids, "white")
+			q_id = _draw_from_deck(_white_ids, "white", preferred_category)
 		elif not _black_ids.is_empty():
-			q_id = _draw_from_deck(_black_ids, "black")
+			q_id = _draw_from_deck(_black_ids, "black", preferred_category)
 		elif not _final_ids.is_empty():
-			q_id = _draw_from_deck(_final_ids, "final")
+			q_id = _draw_from_deck(_final_ids, "final", preferred_category)
 
 	if q_id.is_empty():
 		return {}
 	return get_localized_question(q_id, locale)
 
 
-func _draw_from_deck(deck: Array[String], deck_kind: String) -> String:
+func draw_question_for_golden_final(locale: String = "") -> Dictionary:
+	var q_id: String = ""
+	if not _final_ids.is_empty():
+		q_id = _draw_from_deck(_final_ids, "final")
+	elif not _white_ids.is_empty():
+		q_id = _draw_from_deck(_white_ids, "white")
+	elif not _black_ids.is_empty():
+		q_id = _draw_from_deck(_black_ids, "black")
+	if q_id.is_empty():
+		return {}
+	return get_localized_question(q_id, locale)
+
+
+func _draw_from_deck(deck: Array[String], deck_kind: String, preferred_category: String = "") -> String:
 	if deck.is_empty():
 		return ""
 
-	var cursor: int = 0
-	if deck_kind == "black":
-		cursor = _black_cursor
-	elif deck_kind == "final":
-		cursor = _final_cursor
-	else:
-		cursor = _white_cursor
+	var candidates: Array[String] = []
+	for q_id: String in deck:
+		if not _seen_question_ids.has(q_id) and not _session_seen_ids.has(q_id):
+			candidates.append(q_id)
 
-	if cursor >= deck.size():
-		var last_id: String = deck[deck.size() - 1]
+	if candidates.is_empty():
+		# Exhausted unseen questions in this deck -> clean reset for this deck's persistent history.
+		for q_id: String in deck:
+			_seen_question_ids.erase(q_id)
+		for q_id: String in deck:
+			if not _session_seen_ids.has(q_id):
+				candidates.append(q_id)
+
+	if candidates.is_empty():
+		# Exhausted entire deck within this single session -> reset session history for this deck.
+		for q_id: String in deck:
+			_session_seen_ids.erase(q_id)
 		_shuffle_array(deck)
-		if deck.size() > 1 and deck[0] == last_id:
-			var swap_idx: int = _rng.randi_range(1, deck.size() - 1)
-			var tmp: String = deck[0]
-			deck[0] = deck[swap_idx]
-			deck[swap_idx] = tmp
-		cursor = 0
+		var last_id: String = str(_last_drawn_by_deck.get(deck_kind, ""))
+		for q_id: String in deck:
+			candidates.append(q_id)
+		if candidates.size() > 1 and candidates[0] == last_id:
+			var swap_idx: int = _rng.randi_range(1, candidates.size() - 1)
+			var tmp: String = candidates[0]
+			candidates[0] = candidates[swap_idx]
+			candidates[swap_idx] = tmp
 
-	var picked: String = deck[cursor]
-	cursor += 1
-	if deck_kind == "black":
-		_black_cursor = cursor
-	elif deck_kind == "final":
-		_final_cursor = cursor
-	else:
-		_white_cursor = cursor
+	var pool: Array[String] = candidates
+	var norm_cat: String = preferred_category.strip_edges().to_lower()
+	if not norm_cat.is_empty():
+		var cat_matches: Array[String] = []
+		for q_id: String in candidates:
+			var raw_q: Dictionary = get_question_raw(q_id)
+			if str(raw_q.get("category", "")).strip_edges().to_lower() == norm_cat:
+				cat_matches.append(q_id)
+		if not cat_matches.is_empty():
+			pool = cat_matches
+
+	var picked: String = pool[0]
+	_seen_question_ids[picked] = true
+	_session_seen_ids[picked] = true
+	_last_drawn_by_deck[deck_kind] = picked
+	if _persistence_enabled:
+		save_seen_history()
 	return picked
 
 

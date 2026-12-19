@@ -31,10 +31,59 @@ enum PowerStarType {
 	TACTICAL_SHIELD = 3,
 }
 
+enum MatchAct {
+	ACT_1_OPENING = 1,
+	ACT_2_TEAM_WAR = 2,
+	ACT_3_GOLDEN_FINAL = 3,
+	OVERTIME = 4,
+}
+
+enum RiskMultiplier {
+	SAFE = 1,
+	BOLD = 2,
+	ALL_IN = 3,
+}
+
 const BOARD_WIDTH: int = 8
 const BOARD_HEIGHT: int = 10
 const TOTAL_TILES: int = 80
 const TEAM_SIZE: int = 3
+
+const ACT_1_END_TURN: int = 6
+const ACT_2_START_TURN: int = 7
+const ACT_2_END_TURN: int = 18
+const GOLDEN_FINAL_TURN: int = 19
+const OVERTIME_START_TURN: int = 20
+const SURRENDER_MIN_TURN: int = 12
+const CENTER_CONTROL_MIN_TILES: int = 3
+const CENTER_CONTROL_BONUS_POINTS: int = 5
+const GOLDEN_FINAL_BASE_POINTS: int = 20
+const OVERTIME_WIN_POINTS: int = 10
+
+const CENTER_CONTROL_COORDS: Array[Vector2i] = [
+	Vector2i(3, 4),
+	Vector2i(4, 4),
+	Vector2i(3, 5),
+	Vector2i(4, 5),
+]
+
+const ACT_1_TURN_ORDER: Array[String] = [
+	"alpha_0",
+	"bravo_0",
+	"alpha_1",
+	"bravo_1",
+	"alpha_2",
+	"bravo_2",
+]
+
+const WHITE_TILE_CATEGORIES: PackedStringArray = [
+	"history",
+	"geography",
+	"science",
+	"culture",
+	"sports",
+]
+const BLACK_TILE_CATEGORY: String = "chess"
 
 const KING_INITIAL_HP: int = 5
 const KING_FINAL_QUESTION_HP: int = 1
@@ -130,3 +179,25 @@ static func get_base_color_type(coord: Vector2i) -> int:
 	if (coord.x + coord.y) % 2 == 1:
 		return TileType.WHITE
 	return TileType.BLACK
+
+
+static func get_match_act(turn: int) -> int:
+	if turn <= ACT_1_END_TURN:
+		return MatchAct.ACT_1_OPENING
+	if turn <= ACT_2_END_TURN:
+		return MatchAct.ACT_2_TEAM_WAR
+	if turn == GOLDEN_FINAL_TURN:
+		return MatchAct.ACT_3_GOLDEN_FINAL
+	return MatchAct.OVERTIME
+
+
+static func get_act1_active_piece_id(turn: int) -> String:
+	if turn >= 1 and turn <= ACT_1_END_TURN:
+		return ACT_1_TURN_ORDER[turn - 1]
+	return ""
+
+
+static func get_act2_attacking_team(turn: int) -> int:
+	if turn < ACT_2_START_TURN or turn > ACT_2_END_TURN:
+		return Team.NONE
+	return Team.ALPHA if (turn % 2 == 1) else Team.BRAVO

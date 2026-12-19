@@ -616,12 +616,28 @@ func _enter_visual_phase(phase: int) -> void:
 	if phase == TurnResolver.TurnPhase.SELECTION:
 		_record_turn_start_snapshot(board)
 		_question_modal.close_modal()
-		_human_acted_this_phase = false
 		_human_has_question = false
-		_status_key = "BOARD_SELECT_TARGET"
 		_board_view.set_locked_target(Vector2i(-1, -1))
-		_board_view.set_valid_moves(MoveRules.get_valid_moves(board, HUMAN_PIECE_ID))
-		_board_view.set_interactive(true)
+		var act: int = _match_manager.get_current_act()
+		var can_human_select: bool = false
+		if act == GameTypes.MatchAct.ACT_1_OPENING:
+			can_human_select = (_match_manager.get_active_piece_id() == HUMAN_PIECE_ID)
+		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+			can_human_select = (_match_manager.get_active_attacking_team() == _local_team)
+		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
+			if _match_manager.get_team_risk_multiplier(_local_team) == 0:
+				_match_manager.submit_risk_multiplier(_local_team, GameTypes.RiskMultiplier.SAFE)
+
+		if can_human_select:
+			_human_acted_this_phase = false
+			_status_key = "BOARD_SELECT_TARGET"
+			_board_view.set_valid_moves(MoveRules.get_valid_moves(board, HUMAN_PIECE_ID))
+			_board_view.set_interactive(true)
+		else:
+			_human_acted_this_phase = true
+			_status_key = "STAGE_WAIT_TURN"
+			_board_view.set_valid_moves([])
+			_board_view.set_interactive(false)
 		_bot_ai.on_phase_started(phase, _match_manager)
 
 	elif phase == TurnResolver.TurnPhase.QUESTION:
@@ -811,7 +827,7 @@ func _play_resolution_sfx(summary: Dictionary) -> void:
 				local_succeeded = true
 			elif str(ev.get("loser_piece_id", "")) == _local_piece_id:
 				local_failed = true
-		elif ev_type == "move_failed_wrong_answer" or ev_type == "move_failed_no_answer":
+		elif ev_type == "move_failed_wrong_answer" or ev_type == "move_failed_no_answer" or ev_type == "move_blocked_by_defense" or ev_type == "team_attack_blocked":
 			if str(ev.get("piece_id", "")) == _local_piece_id:
 				local_failed = true
 
@@ -1378,7 +1394,7 @@ func _build_resolution_feedback(summary: Dictionary) -> Dictionary:
 				"role": GameTypes.PieceRole.PAWN,
 				"coord_str": _coord_to_algebraic(target),
 			})
-		elif ev_type == "move_failed_wrong_answer" or ev_type == "move_failed_no_answer":
+		elif ev_type == "move_failed_wrong_answer" or ev_type == "move_failed_no_answer" or ev_type == "move_blocked_by_defense" or ev_type == "team_attack_blocked":
 			var pid: String = str(ev.get("piece_id", ""))
 			var target: Vector2i = ev.get("target_coord", Vector2i(-1, -1))
 			var piece: BoardState.PieceState = board.get_piece(pid)

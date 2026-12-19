@@ -73,6 +73,10 @@ func setup_default_board(
 			var coord := Vector2i(x, y)
 			var base_color: int = GameTypes.get_base_color_type(coord)
 			var tile := BoardTile.new(coord, base_color)
+			if base_color == GameTypes.TileType.BLACK:
+				tile.category = GameTypes.BLACK_TILE_CATEGORY
+			else:
+				tile.category = GameTypes.WHITE_TILE_CATEGORIES[(x + y * 2) % GameTypes.WHITE_TILE_CATEGORIES.size()]
 			_tiles[coord] = tile
 
 	# Place the 3 central special power star tiles.
@@ -139,6 +143,43 @@ func _configure_king_tile(team: int, coord: Vector2i) -> void:
 
 func get_tile(coord: Vector2i) -> BoardTile:
 	return _tiles.get(coord, null)
+
+
+func get_tile_category(coord: Vector2i) -> String:
+	var tile: BoardTile = get_tile(coord)
+	return tile.category if tile != null else ""
+
+
+func get_center_control_coords() -> Array[Vector2i]:
+	return GameTypes.CENTER_CONTROL_COORDS.duplicate()
+
+
+func get_center_control_counts() -> Dictionary:
+	var alpha_count: int = 0
+	var bravo_count: int = 0
+	for coord: Vector2i in GameTypes.CENTER_CONTROL_COORDS:
+		var tile: BoardTile = get_tile(coord)
+		if tile == null:
+			continue
+		if tile.owner_team == GameTypes.Team.ALPHA:
+			alpha_count += 1
+		elif tile.owner_team == GameTypes.Team.BRAVO:
+			bravo_count += 1
+	return {
+		GameTypes.Team.ALPHA: alpha_count,
+		GameTypes.Team.BRAVO: bravo_count,
+	}
+
+
+func get_center_control_owner() -> int:
+	var counts: Dictionary = get_center_control_counts()
+	var alpha_count: int = int(counts.get(GameTypes.Team.ALPHA, 0))
+	var bravo_count: int = int(counts.get(GameTypes.Team.BRAVO, 0))
+	if alpha_count >= GameTypes.CENTER_CONTROL_MIN_TILES:
+		return GameTypes.Team.ALPHA
+	if bravo_count >= GameTypes.CENTER_CONTROL_MIN_TILES:
+		return GameTypes.Team.BRAVO
+	return GameTypes.Team.NONE
 
 
 func get_tile_count() -> int:

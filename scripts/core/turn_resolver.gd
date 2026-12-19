@@ -309,3 +309,119 @@ func _score_team_final_answers(
 		"avg_time_ms": int(total_time_ms / team_size),
 		"avg_error": total_error / float(team_size),
 	}
+
+
+func score_team_answers(
+	board: BoardState,
+	question_bank: QuestionBank,
+	question_id: String,
+	team: int,
+	answers: Dictionary
+) -> Dictionary:
+	var correct_count: int = 0
+	var total_time_ms: int = 0
+	var total_error: float = 0.0
+	var answered_count: int = 0
+	var best_piece_id: String = ""
+	var best_submission: Dictionary = {}
+	var per_seat: Dictionary = {}
+
+	for piece: BoardState.PieceState in board.get_team_pieces(team):
+		var sub: Dictionary = answers.get(piece.piece_id, {})
+		if sub.is_empty():
+			total_time_ms += GameTypes.QUESTION_PHASE_SECONDS * 1000
+			total_error += 1000.0
+			per_seat[piece.piece_id] = {
+				"answered": false,
+				"is_correct": false,
+				"error_distance": INF,
+				"response_time_ms": GameTypes.QUESTION_PHASE_SECONDS * 1000,
+			}
+			continue
+
+		answered_count += 1
+		var eval_res: Dictionary = question_bank.validate_answer(question_id, sub.get("answer", null))
+		var is_ok: bool = bool(eval_res.get("is_correct", false))
+		if is_ok:
+			correct_count += 1
+		var err_dist: float = float(eval_res.get("error_distance", 1.0))
+		total_error += 1000.0 if is_inf(err_dist) else err_dist
+		var resp_ms: int = int(sub.get("response_time_ms", GameTypes.QUESTION_PHASE_SECONDS * 1000))
+		total_time_ms += resp_ms
+
+		per_seat[piece.piece_id] = {
+			"answered": true,
+			"is_correct": is_ok,
+			"error_distance": err_dist,
+			"response_time_ms": resp_ms,
+		}
+
+		if best_piece_id.is_empty():
+			best_piece_id = piece.piece_id
+			best_submission = sub
+		else:
+			var cmp: int = question_bank.compare_duel_answers(question_id, sub, best_submission)
+			if cmp > 0:
+				best_piece_id = piece.piece_id
+				best_submission = sub
+
+	var team_size: int = maxi(1, board.get_team_pieces(team).size())
+	return {
+		"team": team,
+		"correct_count": correct_count,
+		"answered_count": answered_count,
+		"avg_time_ms": int(total_time_ms / team_size),
+		"avg_error": total_error / float(team_size),
+		"best_piece_id": best_piece_id,
+		"best_submission": best_submission,
+		"per_seat": per_seat,
+	}
+
+
+func compare_team_answers(
+	question_bank: QuestionBank,
+	question_id: String,
+	attack_stats: Dictionary,
+	defend_stats: Dictionary
+) -> int:
+	var atk_correct: int = int(attack_stats.get("correct_count", 0))
+	var def_correct: int = int(defend_stats.get("correct_count", 0))
+	if atk_correct != def_correct:
+		return 1 if atk_correct > def_correct else -1
+
+	var raw_q: Dictionary = question_bank.get_question_raw(question_id)
+	var q_type: String = str(raw_q.get("type", "multiple_choice"))
+	var atk_err: float = float(attack_stats.get("avg_error", 0.0))
+	var def_err: float = float(defend_stats.get("avg_error", 0.0))
+	if (q_type == "numeric_estimation" or not is_equal_approx(atk_err, def_err)) and not is_equal_approx(atk_err, def_err):
+		return 1 if atk_err < def_err else -1
+
+	var atk_time: int = int(attack_stats.get("avg_time_ms", 0))
+	var def_time: int = int(defend_stats.get("avg_time_ms", 0))
+	if atk_time != def_time:
+		return 1 if atk_time < def_time else -1
+
+	return 0
+
+
+func execute_single_stage_move(
+	board: BoardState,
+	piece_id: String,
+	target_coord: Vector2i
+) -> Dictionary:
+	var target_tile: BoardTile = board.get_tile(target_coord)
+	var piece: BoardState.PieceState = board.get_piece(piece_id)
+	if target_tile == null or piece == null:
+		return {"success": false, "reason": "invalid_target"}
+
+	var was_enemy_king: bool = target_tile.is_king_base() and target_tile.owner_team == GameTypes.get_enemy_team(piece.team)
+	var move_res: Dictionary = MoveRules.execute_move(board, piece_id, target_coord)
+	if not bool(move_res.get("success", false)):
+		return move_res
+
+	if was_enemy_king and target_tile.king_hp <= 0:
+		move_res["king_knockout"] = true
+		move_res["winner_team"] = piece.team
+	else:
+		move_res["king_knockout"] = false
+	return move_res

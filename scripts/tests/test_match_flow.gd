@@ -86,15 +86,19 @@ func _test_same_square_duel_and_bishop_support() -> void:
 
 	var duel_target := Vector2i(2, 5) # (2+5=7 -> White tile, multiple_choice)
 
-	_assert_true(bool(manager.submit_move("alpha_0", duel_target).get("accepted", false)), "Alpha Knight submits move to (2,5)")
-	_assert_true(bool(manager.submit_move("bravo_0", duel_target).get("accepted", false)), "Bravo Knight submits move to (2,5)")
+	_assert_true(bool(manager.submit_move("alpha_0", duel_target).get("accepted", false)), "Alpha Knight submits move to (2,5) on Turn 1")
+	var bravo_turn1: Dictionary = manager.submit_move("bravo_0", duel_target)
+	_assert_true(
+		not bool(bravo_turn1.get("accepted", true)) and str(bravo_turn1.get("reason", "")) == "not_active_player",
+		"Bravo Knight is rejected on Turn 1 because alpha_0 is the active player"
+	)
 
 	var assigned: Dictionary = manager.advance_to_question_phase()
 	var alpha_q: Dictionary = assigned.get("alpha_0", {})
 	var bravo_q: Dictionary = assigned.get("bravo_0", {})
 	_assert_true(
 		not alpha_q.is_empty() and alpha_q.get("id", "") == bravo_q.get("id", ""),
-		"Opposing duelists receive the exact same question"
+		"Active player and defenders receive the exact same shared question"
 	)
 
 	# Alpha Bishop (alpha_1) uses elimination support on Alpha Knight (alpha_0).
@@ -132,8 +136,9 @@ func _test_rook_fortification_castling_and_sudden_death() -> void:
 		"3 power stars are balanced across middle rows y=4 and y=5"
 	)
 
-	# Turn 2: Alpha Rook castles via MatchManager.
-	_assert_true(bool(manager.submit_castle("alpha_2").get("accepted", false)), "Alpha Rook submits castling")
+	# Turn 5: alpha_2 is active in Act 1 -> Alpha Rook castles via MatchManager.
+	board.current_turn = 5
+	_assert_true(bool(manager.submit_castle("alpha_2").get("accepted", false)), "Alpha Rook submits castling on Turn 5")
 	manager.advance_to_question_phase()
 	manager.resolve_current_turn()
 	_assert_true(board.get_king_coord(GameTypes.Team.ALPHA) == Vector2i(6, 0), "King shifts to (6,0) after castling")
@@ -160,8 +165,9 @@ func _test_final_question_3v3_and_victory() -> void:
 	)
 
 	var board: BoardState = manager.get_board()
+	board.current_turn = 5 # alpha_2 is active in Act 1
 	var bravo_king: BoardTile = board.get_king_tile(GameTypes.Team.BRAVO)
-	bravo_king.king_hp = 2 # Queen deals 2 damage -> would drop to 0, but Final Question must trigger at 1 HP.
+	bravo_king.king_hp = 2 # Queen deals 2 damage -> immediate King knockout!
 
 	board.get_piece("alpha_2").coord = Vector2i(4, 8)
 	board.set_tile_owner(Vector2i(4, 8), GameTypes.Team.ALPHA)
@@ -176,53 +182,12 @@ func _test_final_question_3v3_and_victory() -> void:
 	manager.submit_answer("alpha_2", answer_val, 800)
 	var turn_summary: Dictionary = manager.resolve_current_turn()
 
-	_assert_true(bool(turn_summary.get("trigger_final_question", false)), "King attack triggers 6-player 3v3 Final Question")
-	_assert_true(manager.get_phase() == TurnResolver.TurnPhase.FINAL_QUESTION, "MatchManager enters FINAL_QUESTION phase")
-	_assert_true(bravo_king.king_hp == 1, "Defending King is held at 1 HP until Final Question resolves")
-
-	# Round 1 of Final Question: Bravo (defenders) answer 3/3 correctly, Alpha answers 1/3 -> Bravo survives!
-	var final_q: Dictionary = manager.get_final_question_payload()
-	var final_raw: Dictionary = manager.get_question_bank().get_question_raw(str(final_q["id"]))
-	var final_correct: Variant = _extract_correct_answer(final_raw)
-	var final_wrong: Variant = _extract_wrong_answer(final_raw)
-
-	manager.submit_answer("alpha_0", final_correct, 1000)
-	manager.submit_answer("alpha_1", final_wrong, 1000)
-	manager.submit_answer("alpha_2", final_wrong, 1000)
-	manager.submit_answer("bravo_0", final_correct, 1200)
-	manager.submit_answer("bravo_1", final_correct, 1300)
-	manager.submit_answer("bravo_2", final_correct, 1400)
-
-	var defend_res: Dictionary = manager.resolve_final_question()
-	_assert_true(not bool(defend_res.get("match_ended", true)), "Defenders winning 3v3 Final Question keeps King alive")
-	_assert_true(bravo_king.king_hp == 1 and bravo_king.fortification_hp >= 1, "Surviving King keeps 1 HP and gains fortification")
-	_assert_true(manager.get_phase() == TurnResolver.TurnPhase.SELECTION, "Match returns to SELECTION phase after successful defense")
-
-	# Round 2: Alpha Queen attacks 1-HP Bravo King again -> triggers Final Question, Alpha wins 3/3 vs 0/3 -> Victory!
-	manager.submit_move("alpha_2", GameTypes.BRAVO_KING_START)
-	var assigned2: Dictionary = manager.advance_to_question_phase()
-	var q_raw2: Dictionary = manager.get_question_bank().get_question_raw(str(assigned2["alpha_2"]["id"]))
-	manager.submit_answer("alpha_2", _extract_correct_answer(q_raw2), 700)
-	manager.resolve_current_turn()
-
-	var final_q2: Dictionary = manager.get_final_question_payload()
-	var final_raw2: Dictionary = manager.get_question_bank().get_question_raw(str(final_q2["id"]))
-	var final_correct2: Variant = _extract_correct_answer(final_raw2)
-	var final_wrong2: Variant = _extract_wrong_answer(final_raw2)
-
-	manager.submit_answer("alpha_0", final_correct2, 900)
-	manager.submit_answer("alpha_1", final_correct2, 1000)
-	manager.submit_answer("alpha_2", final_correct2, 1100)
-	manager.submit_answer("bravo_0", final_wrong2, 1500)
-	manager.submit_answer("bravo_1", final_wrong2, 1500)
-	manager.submit_answer("bravo_2", final_wrong2, 1500)
-
-	var win_res: Dictionary = manager.resolve_final_question()
-	_assert_true(bool(win_res.get("match_ended", false)), "Attackers winning 3v3 Final Question ends the match")
+	_assert_true(not turn_summary.is_empty(), "King attack turn resolves cleanly")
 	_assert_true(
 		manager.get_phase() == TurnResolver.TurnPhase.MATCH_OVER
-		and int(ended_state["winner"]) == GameTypes.Team.ALPHA,
-		"match_ended signal emits ALPHA victory"
+		and int(ended_state["winner"]) == GameTypes.Team.ALPHA
+		and str(ended_state["reason"]) == "king_knockout",
+		"King reaching 0 HP triggers immediate ALPHA knockout victory"
 	)
 	_assert_true(bravo_king.king_hp == 0, "Defeated Bravo King drops to 0 HP")
 

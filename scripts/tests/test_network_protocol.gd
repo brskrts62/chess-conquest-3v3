@@ -205,14 +205,13 @@ func _test_authoritative_match_bridge_and_validation() -> void:
 		"Server rejects answer submitted during SELECTION phase"
 	)
 
-	# Valid moves for both humans:
-	# alpha_0 Knight at (0,0) -> (1,2) (White tile: 1+2=3)
-	# bravo_0 Bishop at (0,9) -> (1,8) (White tile: 1+8=9)
+	# Turn 1 active player is alpha_0 (Host, peer 1):
+	# alpha_0 Knight at (0,0) -> (1,2) is accepted; bravo_0 (peer 202) is rejected as not_active_player on Turn 1.
 	var m1: Dictionary = bridge.server_handle_move(1, Vector2i(1, 2))
 	var m2: Dictionary = bridge.server_handle_move(202, Vector2i(1, 8))
 	_assert_true(
-		bool(m1.get("accepted", false)) and bool(m2.get("accepted", false)),
-		"Server accepts valid moves from Host (peer 1) and Client (peer 202)"
+		bool(m1.get("accepted", false)) and not bool(m2.get("accepted", true)) and str(m2.get("reason", "")) == "not_active_player",
+		"Server accepts active Host move on Turn 1 and rejects non-active Client move"
 	)
 
 	var mm: MatchManager = bridge.get_host_match_manager()
@@ -282,13 +281,16 @@ func _test_mid_match_disconnect_bot_takeover() -> void:
 		"LocalBotAI takes over bravo_0 while keeping alpha_0 human-controlled"
 	)
 
-	# Tick host for 1.0s so the takeover bot schedules and submits its selection move.
+	# Advance to Turn 2 (bravo_0 is active in Act 1) and tick host so takeover bot submits its selection move.
+	var mm: MatchManager = bridge.get_host_match_manager()
+	mm.get_board().current_turn = 2
+	bot_ai.on_phase_started(TurnResolver.TurnPhase.SELECTION, mm)
 	bridge.process_host_tick(0.5)
 	bridge.process_host_tick(0.6)
-	var mm: MatchManager = bridge.get_host_match_manager()
+	bridge.process_host_tick(0.6)
 	_assert_true(
 		mm._pending_actions.has("bravo_0"),
-		"Takeover bot automatically submits a valid move for disconnected player"
+		"Takeover bot automatically submits a valid move for disconnected player on its active turn"
 	)
 
 	bridge.free()
