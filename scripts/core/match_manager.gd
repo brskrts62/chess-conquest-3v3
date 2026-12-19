@@ -222,6 +222,7 @@ func get_stage_snapshot() -> Dictionary:
 		"locked_action": _locked_stage_action.duplicate(true),
 		"golden_final_category": get_golden_final_category(),
 		"risk_multipliers": _team_risk_multipliers.duplicate(),
+		"seats": match_stats.to_dict().get("seats", {}),
 	}
 
 
@@ -1221,11 +1222,21 @@ func _get_shared_question_id() -> String:
 	return ""
 
 
+func get_phase_duration(phase: int) -> float:
+	if phase == TurnResolver.TurnPhase.SELECTION:
+		var act: int = get_current_act()
+		if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+			return float(GameTypes.ACT_2_SELECTION_SECONDS)
+		if act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
+			return float(GameTypes.ACT_3_SELECTION_SECONDS)
+		return float(GameTypes.SELECTION_PHASE_SECONDS)
+	return turn_resolver.get_phase_duration(phase)
+
+
 func _enter_phase(new_phase: int) -> void:
-	var duration: float = turn_resolver.start_phase(new_phase)
-	if new_phase == TurnResolver.TurnPhase.SELECTION and get_current_act() == GameTypes.MatchAct.ACT_2_TEAM_WAR:
-		duration = float(GameTypes.ACT_2_SELECTION_SECONDS)
-		turn_resolver.phase_time_remaining = duration
+	var duration: float = get_phase_duration(new_phase)
+	turn_resolver.start_phase(new_phase)
+	turn_resolver.phase_time_remaining = duration
 	phase_changed.emit(new_phase, duration)
 
 

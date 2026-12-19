@@ -36,6 +36,7 @@ func _process(_delta: float) -> bool:
 	print("=== Chess Conquest 3v3 Phase 7F-B Single-Stage UI & Protocol Tests ===")
 	_test_board_view_icons_pins_and_act2_selection()
 	_test_hud_stage_scores_signals_and_quiet_controls()
+	_test_phase7fc_timers_readable_names_and_clean_titles()
 	_test_team_signals_spam_guard_and_bot_behavior()
 	_test_turn_reveal_card_and_golden_final_panel()
 	_test_onboarding_tracker_3_tips_and_fallback()
@@ -162,6 +163,105 @@ func _test_hud_stage_scores_signals_and_quiet_controls() -> void:
 	root.remove_child(bot)
 	top.free()
 	bot.free()
+
+
+func _test_phase7fc_timers_readable_names_and_clean_titles() -> void:
+	var mm := MatchManager.new()
+	mm.get_question_bank().configure_history_persistence("", false)
+	mm.start_match([], [], "tr")
+
+	_assert_true(
+		is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.SELECTION), 15.0)
+		and is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.QUESTION), 30.0),
+		"Act 1 Selection is 15s and Question is 30s"
+	)
+
+	mm.get_board().current_turn = 7
+	_assert_true(
+		is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.SELECTION), 18.0)
+		and is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.QUESTION), 30.0),
+		"Act 2 Selection is 18s and Question is 30s"
+	)
+
+	mm.get_board().current_turn = 19
+	_assert_true(
+		is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.SELECTION), 15.0)
+		and is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.QUESTION), 30.0),
+		"Act 3 Golden Final Selection is 15s and Question is 30s"
+	)
+
+	var prev_locale: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("tr")
+	var hud := HudPanel.new()
+	var top: PanelContainer = hud.create_top_panel()
+	var bot: PanelContainer = hud.create_bottom_panel()
+	root.add_child(top)
+	root.add_child(bot)
+
+	var seats_sample := {
+		"alpha_0": {"role": GameTypes.PieceRole.KNIGHT, "display_name": "", "is_bot": false},
+		"alpha_1": {"role": GameTypes.PieceRole.BISHOP, "display_name": "", "is_bot": true},
+	}
+	hud.update_hud(2, TurnResolver.TurnPhase.SELECTION, 15.0, 15.0, 5, 5, GameTypes.PieceRole.KNIGHT, false, false, false, 0, "BOARD_SELECT_TARGET", GameTypes.Team.ALPHA)
+	hud.update_stage_hud({
+		"turn": 2,
+		"act": GameTypes.MatchAct.ACT_1_OPENING,
+		"active_piece_id": "alpha_1",
+		"attacking_team": GameTypes.Team.BRAVO,
+		"team_scores": {GameTypes.Team.ALPHA: 0, GameTypes.Team.BRAVO: 0},
+		"team_captains": {},
+		"center_owner": GameTypes.Team.NONE,
+		"local_piece_id": "alpha_0",
+		"local_team": GameTypes.Team.ALPHA,
+		"seats": seats_sample,
+	})
+	var actor_txt: String = hud.get_stage_actor_text()
+	_assert_true(
+		actor_txt.find("ALPHA_1") == -1 and actor_txt.find(TranslationServer.translate("STATS_BOT_LABEL")) != -1,
+		"HUD active player displays readable Bot (Role) label instead of raw ALPHA_1"
+	)
+
+	hud.update_stage_hud({
+		"turn": 20,
+		"act": GameTypes.MatchAct.OVERTIME,
+		"active_piece_id": "",
+		"attacking_team": GameTypes.Team.NONE,
+		"team_scores": {GameTypes.Team.ALPHA: 60, GameTypes.Team.BRAVO: 60},
+		"team_captains": {},
+		"center_owner": GameTypes.Team.NONE,
+		"local_piece_id": "alpha_0",
+		"local_team": GameTypes.Team.ALPHA,
+		"seats": seats_sample,
+	})
+	var ot_title: String = hud.get_turn_label_text()
+	_assert_true(
+		ot_title.count("Uzatma") == 1,
+		"Overtime HUD header has no duplicate 'Uzatma' word (got '%s')" % ot_title
+	)
+
+	var card := TurnRevealCard.new()
+	root.add_child(card)
+	card.open_reveal({
+		"turn": 19,
+		"act": GameTypes.MatchAct.ACT_3_GOLDEN_FINAL,
+		"category": "geography",
+		"question_id": "",
+		"seats": {},
+		"team_scores_before": {},
+		"team_scores_after": {},
+	}, mm.get_question_bank(), seats_sample, "alpha_0")
+	var rev_title: String = card.get_title_text()
+	_assert_true(
+		rev_title.find("#19") == -1 and rev_title.find("19/19") != -1,
+		"TurnRevealCard title has no duplicate '#19' (got '%s')" % rev_title
+	)
+	root.remove_child(card)
+	card.free()
+	root.remove_child(top)
+	root.remove_child(bot)
+	top.free()
+	bot.free()
+	TranslationServer.set_locale(prev_locale)
 
 
 func _test_team_signals_spam_guard_and_bot_behavior() -> void:

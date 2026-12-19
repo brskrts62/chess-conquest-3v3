@@ -180,7 +180,7 @@ func host_start_match(
 		_network_manager.set_in_match(true)
 
 	var board_dict: Dictionary = _match_manager.get_board().to_dict()
-	var dur: float = _match_manager.turn_resolver.get_phase_duration(TurnResolver.TurnPhase.SELECTION)
+	var dur: float = _match_manager.get_phase_duration(TurnResolver.TurnPhase.SELECTION)
 
 	if _can_send_rpc():
 		_rpc_match_started.rpc(roster, board_dict, dur)
@@ -235,7 +235,7 @@ func process_host_tick(delta: float) -> void:
 			return
 
 	_phase_time_remaining = _match_manager.turn_resolver.phase_time_remaining
-	_phase_duration = _match_manager.turn_resolver.get_phase_duration(current_phase)
+	_phase_duration = _match_manager.get_phase_duration(current_phase)
 
 	_sync_broadcast_accum += delta
 	if _sync_broadcast_accum >= SYNC_BROADCAST_INTERVAL:
@@ -629,7 +629,7 @@ func _finish_host_resolution_pause() -> void:
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 	_acted_humans.clear()
 	_current_phase = next_phase
-	_phase_duration = _match_manager.turn_resolver.get_phase_duration(next_phase)
+	_phase_duration = _match_manager.get_phase_duration(next_phase)
 	_phase_time_remaining = _match_manager.turn_resolver.phase_time_remaining
 
 	if _bot_ai != null and (next_phase == TurnResolver.TurnPhase.SELECTION or next_phase == TurnResolver.TurnPhase.FINAL_QUESTION):

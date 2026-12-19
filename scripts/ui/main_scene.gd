@@ -159,7 +159,7 @@ func _process(delta: float) -> void:
 		elif ev_type == "bot_selection" and _match_manager.get_current_act() == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 			_board_view.set_team_vote_pins(_match_manager.get_team_move_votes(), _match_manager.get_locked_stage_action())
 		elif ev_type == "bot_signal" and int(ev.get("team", GameTypes.Team.NONE)) == _local_team:
-			_hud.show_team_signal_toast(str(ev.get("piece_id", "")).to_upper(), int(ev.get("signal_id", 1)))
+			_hud.show_team_signal_toast(_format_display_name_for_seat(str(ev.get("piece_id", ""))), int(ev.get("signal_id", 1)))
 
 	_match_manager.tick(delta)
 
@@ -181,7 +181,7 @@ func _process(delta: float) -> void:
 			return
 
 	var remaining: float = _match_manager.turn_resolver.phase_time_remaining
-	var total_dur: float = _match_manager.turn_resolver.get_phase_duration(current_phase)
+	var total_dur: float = _match_manager.get_phase_duration(current_phase)
 	_refresh_hud(current_phase, remaining, total_dur)
 	if _question_modal.visible:
 		_question_modal.update_timer(remaining, total_dur)
@@ -772,7 +772,7 @@ func _enter_visual_phase(phase: int) -> void:
 		_bot_ai.on_phase_started(phase, _match_manager)
 
 	var remaining: float = _match_manager.turn_resolver.phase_time_remaining
-	var total_dur: float = _match_manager.turn_resolver.get_phase_duration(phase)
+	var total_dur: float = _match_manager.get_phase_duration(phase)
 	_refresh_hud(phase, remaining, total_dur)
 
 
@@ -1013,9 +1013,27 @@ func _on_team_signal_requested(signal_id: int) -> void:
 	_match_manager.send_team_signal(HUMAN_PIECE_ID, signal_id)
 
 
+func _format_display_name_for_seat(piece_id: String) -> String:
+	var seats: Dictionary = (
+		_online_bridge.get_stage_snapshot().get("seats", {})
+		if _is_online_match
+		else _match_manager.get_match_stats().to_dict().get("seats", {})
+	)
+	var entry: Dictionary = seats.get(piece_id, {})
+	var role_id: int = int(entry.get("role", GameTypes.PieceRole.KNIGHT))
+	var role_name: String = _hud._get_piece_name(role_id)
+	return MatchStats.format_seat_display_name(
+		piece_id,
+		entry,
+		role_name,
+		_local_piece_id,
+		not _is_online_match
+	)
+
+
 func _on_local_team_signal_emitted(team: int, piece_id: String, signal_id: int) -> void:
 	if team == _local_team:
-		_hud.show_team_signal_toast(piece_id.to_upper(), signal_id)
+		_hud.show_team_signal_toast(_format_display_name_for_seat(piece_id), signal_id)
 
 
 func _on_surrender_requested() -> void:
@@ -1038,7 +1056,7 @@ func _on_local_surrender_vote_updated(team: int, state: Dictionary) -> void:
 	if bool(state.get("cancelled", false)):
 		_hud.hide_surrender_vote_bar()
 	else:
-		_hud.show_surrender_vote_bar(str(state.get("initiator", "")).to_upper())
+		_hud.show_surrender_vote_bar(_format_display_name_for_seat(str(state.get("initiator", ""))))
 
 
 func _on_captain_transfer_requested() -> void:

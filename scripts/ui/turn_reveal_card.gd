@@ -53,10 +53,14 @@ func open_reveal(
 
 	var turn_num: int = int(reveal_data.get("turn", 1))
 	var cat_key: String = QuestionBank.get_category_localization_key(str(reveal_data.get("category", "")))
-	_title_label.text = "%s • %s #%d • %s" % [
+	var turn_seg: String = (
+		"%s • %s" % [TranslationServer.translate("ACT_OVERTIME"), TranslationServer.translate("HUD_TURN") % turn_num]
+		if turn_num >= GameTypes.OVERTIME_START_TURN
+		else TranslationServer.translate("HUD_TURN_OF_19") % turn_num
+	)
+	_title_label.text = "%s • %s • %s" % [
 		TranslationServer.translate("REVEAL_TITLE"),
-		TranslationServer.translate("ACT_OVERTIME") if turn_num >= GameTypes.OVERTIME_START_TURN else TranslationServer.translate("HUD_TURN_OF_19") % turn_num,
-		turn_num,
+		turn_seg,
 		TranslationServer.translate(cat_key),
 	]
 
@@ -161,6 +165,10 @@ func get_last_reveal_data() -> Dictionary:
 
 func get_displayed_seat_rows() -> Dictionary:
 	return _displayed_rows.duplicate(true)
+
+
+func get_title_text() -> String:
+	return _title_label.text if _title_label != null else ""
 
 
 func _ensure_built() -> void:

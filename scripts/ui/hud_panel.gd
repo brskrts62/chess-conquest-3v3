@@ -18,6 +18,7 @@ signal onboarding_tip_dismissed
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
+const MatchStats = preload("res://scripts/core/match_stats.gd")
 const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
 
 var _top_panel: PanelContainer
@@ -59,6 +60,7 @@ var _tip_label: Label
 var _tip_close_btn: Button
 
 var _stage_info: Dictionary = {}
+var _is_online_mode: bool = false
 
 var _role_label: Label
 var _status_label: Label
@@ -460,6 +462,7 @@ func hide_resolution_summary() -> void:
 
 
 func set_online_mode(is_online: bool) -> void:
+	_is_online_mode = is_online
 	if _restart_button != null:
 		_restart_button.visible = not is_online
 
@@ -553,6 +556,36 @@ func are_team_signals_visible() -> bool:
 	return _signal_row != null and _signal_row.visible
 
 
+func get_turn_label_text() -> String:
+	return _turn_label.text if _turn_label != null else ""
+
+
+func get_stage_actor_text() -> String:
+	return _stage_actor_label.text if _stage_actor_label != null else ""
+
+
+func get_signal_toast_text() -> String:
+	return _signal_toast_label.text if _signal_toast_label != null else ""
+
+
+func format_seat_label(piece_id: String, stage_info: Dictionary = _stage_info) -> String:
+	if piece_id.is_empty():
+		return "-"
+	var seats: Dictionary = stage_info.get("seats", {})
+	var entry: Dictionary = seats.get(piece_id, {})
+	var local_pid: String = str(stage_info.get("local_piece_id", "alpha_0"))
+	var role_id: int = int(entry.get("role", _last_human_role if piece_id == local_pid else GameTypes.PieceRole.KNIGHT))
+	if entry.is_empty() and not _is_online_mode:
+		entry = {"is_bot": piece_id != local_pid, "display_name": ""}
+	return MatchStats.format_seat_display_name(
+		piece_id,
+		entry,
+		_get_piece_name(role_id),
+		local_pid,
+		not _is_online_mode
+	)
+
+
 func _make_compact_banner(bg_col: Color, border_col: Color) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.visible = false
@@ -583,7 +616,7 @@ func _refresh_stage_hud_texts() -> void:
 		act_key = "ACT_OVERTIME"
 
 	if turn_num >= GameTypes.OVERTIME_START_TURN:
-		_turn_label.text = "%s • %s" % [TranslationServer.translate(act_key), TranslationServer.translate("HUD_OVERTIME_TURN") % turn_num]
+		_turn_label.text = "%s • %s" % [TranslationServer.translate(act_key), TranslationServer.translate("HUD_TURN") % turn_num]
 	else:
 		_turn_label.text = "%s • %s" % [TranslationServer.translate(act_key), TranslationServer.translate("HUD_TURN_OF_19") % turn_num]
 
@@ -612,10 +645,10 @@ func _refresh_stage_hud_texts() -> void:
 
 	if _stage_actor_label != null:
 		if act == GameTypes.MatchAct.ACT_1_OPENING and not active_pid.is_empty():
-			_stage_actor_label.text = TranslationServer.translate("HUD_ACTIVE_PLAYER_LABEL") % active_pid.to_upper()
+			_stage_actor_label.text = TranslationServer.translate("HUD_ACTIVE_PLAYER_LABEL") % format_seat_label(active_pid, _stage_info)
 		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 			var atk_str: String = _get_team_short(atk_team)
-			var cap_str: String = TranslationServer.translate("HUD_CAPTAIN_LABEL") % (my_cap.to_upper() if not my_cap.is_empty() else "-")
+			var cap_str: String = TranslationServer.translate("HUD_CAPTAIN_LABEL") % format_seat_label(my_cap, _stage_info)
 			_stage_actor_label.text = "%s  •  [K] %s" % [atk_str, cap_str]
 		else:
 			_stage_actor_label.text = TranslationServer.translate(act_key)
