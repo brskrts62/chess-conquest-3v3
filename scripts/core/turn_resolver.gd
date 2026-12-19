@@ -22,9 +22,13 @@ var current_phase: int = TurnPhase.IDLE
 var phase_time_remaining: float = 0.0
 
 
-func get_phase_duration(phase: int) -> float:
+func get_phase_duration(phase: int, act: int = GameTypes.MatchAct.ACT_1_OPENING) -> float:
 	match phase:
 		TurnPhase.SELECTION:
+			if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+				return float(GameTypes.ACT_2_SELECTION_SECONDS)
+			if act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
+				return float(GameTypes.ACT_3_SELECTION_SECONDS)
 			return float(GameTypes.SELECTION_PHASE_SECONDS)
 		TurnPhase.QUESTION:
 			return float(GameTypes.QUESTION_PHASE_SECONDS)

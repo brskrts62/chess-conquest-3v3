@@ -795,7 +795,7 @@ func _on_board_invalid_piece_tapped(_clicked_piece_id: String, _coord: Vector2i)
 	_refresh_hud(
 		_match_manager.get_phase(),
 		_match_manager.turn_resolver.phase_time_remaining,
-		_match_manager.turn_resolver.get_phase_duration(_match_manager.get_phase())
+		_match_manager.get_phase_duration(_match_manager.get_phase())
 	)
 
 
@@ -997,7 +997,7 @@ func _on_board_team_vote_selected(target_piece_id: String, target_coord: Vector2
 		_board_view.set_locked_target(target_coord)
 		_board_view.set_team_vote_pins(_match_manager.get_team_move_votes(), _match_manager.get_locked_stage_action())
 		_play_sfx("play_tile_select")
-		_refresh_hud(_match_manager.get_phase(), _match_manager.turn_resolver.phase_time_remaining, _match_manager.turn_resolver.get_phase_duration(_match_manager.get_phase()))
+		_refresh_hud(_match_manager.get_phase(), _match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(_match_manager.get_phase()))
 
 
 func _on_board_ally_piece_selected(piece_id: String) -> void:

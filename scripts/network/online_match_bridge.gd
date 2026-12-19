@@ -463,7 +463,7 @@ func server_handle_answer(sender_peer_id: int, answer: Variant, response_time_ms
 	if piece_id.is_empty():
 		return {"accepted": false, "reason": "unknown_peer"}
 
-	var max_ms: int = int(roundf(_match_manager.turn_resolver.get_phase_duration(_match_manager.get_phase()) * 1000.0))
+	var max_ms: int = int(roundf(_match_manager.get_phase_duration(_match_manager.get_phase()) * 1000.0))
 	var clamped_ms: int = clampi(response_time_ms, 0, maxi(1000, max_ms))
 	var res: Dictionary = _match_manager.submit_answer(piece_id, answer, clamped_ms)
 	if bool(res.get("accepted", false)):
@@ -609,10 +609,16 @@ func _on_host_turn_resolved(summary: Dictionary) -> void:
 	if not _is_host_authoritative or _match_manager == null:
 		return
 
-	_host_resolution_pause = float(GameTypes.RESOLUTION_PHASE_SECONDS)
+	var reveal_data: Dictionary = summary.get("reveal_data", {})
+	var res_dur: float = (
+		GameTypes.REVEAL_CARD_DURATION_SECONDS
+		if not str(reveal_data.get("question_id", "")).is_empty()
+		else float(GameTypes.RESOLUTION_PHASE_SECONDS)
+	)
+	_host_resolution_pause = res_dur
 	_post_resolution_phase = _match_manager.get_phase()
 	_current_phase = TurnResolver.TurnPhase.RESOLUTION
-	_phase_duration = float(GameTypes.RESOLUTION_PHASE_SECONDS)
+	_phase_duration = res_dur
 	_phase_time_remaining = _host_resolution_pause
 
 	var board_dict: Dictionary = _match_manager.get_board().to_dict()
@@ -793,9 +799,15 @@ func _rpc_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_phas
 func _apply_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_phase: int) -> void:
 	if not _is_host_authoritative:
 		_client_board.apply_dict(board_dict)
+	var reveal_data: Dictionary = summary.get("reveal_data", {})
+	var res_dur: float = (
+		GameTypes.REVEAL_CARD_DURATION_SECONDS
+		if not str(reveal_data.get("question_id", "")).is_empty()
+		else float(GameTypes.RESOLUTION_PHASE_SECONDS)
+	)
 	_current_phase = TurnResolver.TurnPhase.RESOLUTION
-	_phase_duration = float(GameTypes.RESOLUTION_PHASE_SECONDS)
-	_phase_time_remaining = float(GameTypes.RESOLUTION_PHASE_SECONDS)
+	_phase_duration = res_dur
+	_phase_time_remaining = res_dur
 	_active_question.clear()
 	turn_resolution_received.emit(summary, next_phase)
 

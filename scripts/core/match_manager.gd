@@ -1223,14 +1223,7 @@ func _get_shared_question_id() -> String:
 
 
 func get_phase_duration(phase: int) -> float:
-	if phase == TurnResolver.TurnPhase.SELECTION:
-		var act: int = get_current_act()
-		if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
-			return float(GameTypes.ACT_2_SELECTION_SECONDS)
-		if act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
-			return float(GameTypes.ACT_3_SELECTION_SECONDS)
-		return float(GameTypes.SELECTION_PHASE_SECONDS)
-	return turn_resolver.get_phase_duration(phase)
+	return turn_resolver.get_phase_duration(phase, get_current_act())
 
 
 func _enter_phase(new_phase: int) -> void:

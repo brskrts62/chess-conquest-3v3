@@ -76,7 +76,7 @@ var _resolution_items: Array[Dictionary] = []
 var _last_turn: int = 1
 var _last_phase: int = TurnResolver.TurnPhase.IDLE
 var _last_time_remaining: float = 0.0
-var _last_phase_duration: float = 7.0
+var _last_phase_duration: float = float(GameTypes.SELECTION_PHASE_SECONDS)
 var _last_alpha_hp: int = GameTypes.KING_INITIAL_HP
 var _last_bravo_hp: int = GameTypes.KING_INITIAL_HP
 var _last_human_role: int = GameTypes.PieceRole.KNIGHT
@@ -575,7 +575,7 @@ func format_seat_label(piece_id: String, stage_info: Dictionary = _stage_info) -
 	var entry: Dictionary = seats.get(piece_id, {})
 	var local_pid: String = str(stage_info.get("local_piece_id", "alpha_0"))
 	var role_id: int = int(entry.get("role", _last_human_role if piece_id == local_pid else GameTypes.PieceRole.KNIGHT))
-	if entry.is_empty() and not _is_online_mode:
+	if entry.is_empty():
 		entry = {"is_bot": piece_id != local_pid, "display_name": ""}
 	return MatchStats.format_seat_display_name(
 		piece_id,
@@ -642,13 +642,14 @@ func _refresh_stage_hud_texts() -> void:
 	var my_cap: String = str(captains.get(local_team, captains.get(str(local_team), "")))
 	var active_pid: String = str(_stage_info.get("active_piece_id", ""))
 	var atk_team: int = int(_stage_info.get("attacking_team", GameTypes.Team.NONE))
+	var atk_cap: String = str(captains.get(atk_team, captains.get(str(atk_team), "")))
 
 	if _stage_actor_label != null:
 		if act == GameTypes.MatchAct.ACT_1_OPENING and not active_pid.is_empty():
 			_stage_actor_label.text = TranslationServer.translate("HUD_ACTIVE_PLAYER_LABEL") % format_seat_label(active_pid, _stage_info)
 		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 			var atk_str: String = _get_team_short(atk_team)
-			var cap_str: String = TranslationServer.translate("HUD_CAPTAIN_LABEL") % format_seat_label(my_cap, _stage_info)
+			var cap_str: String = TranslationServer.translate("HUD_CAPTAIN_LABEL") % format_seat_label(atk_cap, _stage_info)
 			_stage_actor_label.text = "%s  •  [K] %s" % [atk_str, cap_str]
 		else:
 			_stage_actor_label.text = TranslationServer.translate(act_key)

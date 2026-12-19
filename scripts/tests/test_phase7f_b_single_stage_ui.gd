@@ -172,8 +172,10 @@ func _test_phase7fc_timers_readable_names_and_clean_titles() -> void:
 
 	_assert_true(
 		is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.SELECTION), 15.0)
-		and is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.QUESTION), 30.0),
-		"Act 1 Selection is 15s and Question is 30s"
+		and is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.QUESTION), 30.0)
+		and is_equal_approx(mm.turn_resolver.get_phase_duration(TurnResolver.TurnPhase.SELECTION, GameTypes.MatchAct.ACT_2_TEAM_WAR), 18.0)
+		and is_equal_approx(mm.turn_resolver.get_phase_duration(TurnResolver.TurnPhase.SELECTION, GameTypes.MatchAct.ACT_3_GOLDEN_FINAL), 15.0),
+		"TurnResolver and MatchManager share SSOT durations (15s/18s/15s selection, 30s question)"
 	)
 
 	mm.get_board().current_turn = 7
@@ -201,6 +203,8 @@ func _test_phase7fc_timers_readable_names_and_clean_titles() -> void:
 	var seats_sample := {
 		"alpha_0": {"role": GameTypes.PieceRole.KNIGHT, "display_name": "", "is_bot": false},
 		"alpha_1": {"role": GameTypes.PieceRole.BISHOP, "display_name": "", "is_bot": true},
+		"alpha_2": {"role": GameTypes.PieceRole.ROOK, "display_name": "AlphaCap", "is_bot": false},
+		"bravo_0": {"role": GameTypes.PieceRole.QUEEN, "display_name": "BravoCap", "is_bot": true},
 	}
 	hud.update_hud(2, TurnResolver.TurnPhase.SELECTION, 15.0, 15.0, 5, 5, GameTypes.PieceRole.KNIGHT, false, false, false, 0, "BOARD_SELECT_TARGET", GameTypes.Team.ALPHA)
 	hud.update_stage_hud({
@@ -219,6 +223,24 @@ func _test_phase7fc_timers_readable_names_and_clean_titles() -> void:
 	_assert_true(
 		actor_txt.find("ALPHA_1") == -1 and actor_txt.find(TranslationServer.translate("STATS_BOT_LABEL")) != -1,
 		"HUD active player displays readable Bot (Role) label instead of raw ALPHA_1"
+	)
+
+	hud.update_stage_hud({
+		"turn": 8,
+		"act": GameTypes.MatchAct.ACT_2_TEAM_WAR,
+		"active_piece_id": "",
+		"attacking_team": GameTypes.Team.BRAVO,
+		"team_scores": {GameTypes.Team.ALPHA: 20, GameTypes.Team.BRAVO: 15},
+		"team_captains": {GameTypes.Team.ALPHA: "alpha_2", GameTypes.Team.BRAVO: "bravo_0"},
+		"center_owner": GameTypes.Team.NONE,
+		"local_piece_id": "alpha_0",
+		"local_team": GameTypes.Team.ALPHA,
+		"seats": seats_sample,
+	})
+	var bravo_actor_txt: String = hud.get_stage_actor_text()
+	_assert_true(
+		bravo_actor_txt.find("BravoCap") != -1 and bravo_actor_txt.find("AlphaCap") == -1,
+		"Bravo attacking turn displays Bravo's captain (BravoCap), not Alpha's captain"
 	)
 
 	hud.update_stage_hud({
@@ -420,6 +442,12 @@ func _test_online_bridge_phase7fb_protocol() -> void:
 	_assert_true(
 		bool(surr_init.get("pending_unanimity", false)) and bool(surr_vote.get("surrendered", false)),
 		"OnlineMatchBridge coordinates multi-human surrender unanimity"
+	)
+
+	bridge._apply_turn_resolution({"reveal_data": {"question_id": "mc_01"}}, mm.get_board().to_dict(), TurnResolver.TurnPhase.SELECTION)
+	_assert_true(
+		is_equal_approx(bridge.get_phase_duration(), GameTypes.REVEAL_CARD_DURATION_SECONDS),
+		"OnlineMatchBridge syncs resolution duration to REVEAL_CARD_DURATION_SECONDS (5.0s) when reveal_data has question_id"
 	)
 
 	bridge.free()
