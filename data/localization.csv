@@ -171,3 +171,4 @@ REVIEW_STATUS_TIMEOUT,Süre Doldu,Timed Out,Время вышло
 REVIEW_FINAL_TAG,Final Sorusu,Final Question,Финальный вопрос
 REVIEW_EMPTY,Bu maçta cevaplanan soru bulunmuyor.,No questions answered in this match.,В этом матче нет отвеченных вопросов.
 REVIEW_NO_WRONG,Harika! Hiç yanlış cevabın yok.,Great! You have no wrong answers.,Отлично! У вас нет неверных ответов.
+BOARD_HINT_OWN_PIECE_ONLY,Sadece kendi taşını (%s) hareket ettirebilirsin.,You only control your own piece (%s).,Вы управляете только своей фигурой (%s).

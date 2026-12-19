@@ -327,7 +327,24 @@ func set_online_mode(is_online: bool) -> void:
 func set_status_key(status_key: String) -> void:
 	_last_status_key = status_key
 	if _status_label != null:
-		_status_label.text = TranslationServer.translate(status_key)
+		_status_label.text = _format_status_text(status_key, _get_piece_name(_last_human_role))
+		_status_label.add_theme_color_override("font_color", _get_status_color(status_key))
+
+
+func get_status_text() -> String:
+	return _status_label.text if _status_label != null else ""
+
+
+func _format_status_text(status_key: String, role_name: String) -> String:
+	if status_key == "BOARD_HINT_OWN_PIECE_ONLY":
+		return TranslationServer.translate(status_key) % role_name
+	return TranslationServer.translate(status_key)
+
+
+func _get_status_color(status_key: String) -> Color:
+	if status_key == "BOARD_HINT_OWN_PIECE_ONLY":
+		return Color(1.0, 0.86, 0.42, 1.0)
+	return Color(0.85, 0.92, 0.98, 1.0)
 
 
 func update_hud(
@@ -415,7 +432,8 @@ func _refresh_localized_texts() -> void:
 
 	var role_name: String = _get_piece_name(_last_human_role)
 	_role_label.text = TranslationServer.translate("HUD_YOU_LABEL") % [role_name, _get_team_short(_last_human_team)]
-	_status_label.text = TranslationServer.translate(_last_status_key)
+	_status_label.text = _format_status_text(_last_status_key, role_name)
+	_status_label.add_theme_color_override("font_color", _get_status_color(_last_status_key))
 
 	if _last_castle_used:
 		_castle_button.text = TranslationServer.translate("UI_BTN_CASTLE_USED")

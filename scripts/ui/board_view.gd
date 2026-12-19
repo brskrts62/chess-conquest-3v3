@@ -6,6 +6,7 @@ extends Control
 
 signal move_selected(piece_id: String, target_coord: Vector2i)
 signal piece_clicked(piece_id: String)
+signal invalid_piece_tapped(clicked_piece_id: String, coord: Vector2i)
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const BoardTile = preload("res://scripts/core/tile_data.gd")
@@ -23,6 +24,7 @@ const COLOR_SUPPLY_WARN := Color(1.0, 0.62, 0.12, 0.98)
 const COLOR_STAR_ACTIVE := Color(1.0, 0.84, 0.15, 1.0)
 const COLOR_STAR_IDLE := Color(0.82, 0.70, 0.30, 0.78)
 const COLOR_KING_GOLD := Color(1.0, 0.82, 0.20, 1.0)
+const ATTENTION_FLASH_DURATION: float = 0.6
 
 var _board: BoardState = null
 var _human_piece_id: String = "alpha_0"
@@ -34,6 +36,8 @@ var _resolution_highlights: Array[Dictionary] = []
 
 var _board_origin: Vector2 = Vector2.ZERO
 var _tile_size: float = 96.0
+var _pulse_time: float = 0.0
+var _attention_flash_remaining: float = 0.0
 
 
 func _ready() -> void:
@@ -42,6 +46,23 @@ func _ready() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	resized.connect(queue_redraw)
+	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
+	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
+		if not locale_mgr.is_connected("locale_changed", Callable(self, "_on_locale_changed")):
+			locale_mgr.connect("locale_changed", Callable(self, "_on_locale_changed"))
+	set_process(_interactive or _attention_flash_remaining > 0.0)
+
+
+func _process(delta: float) -> void:
+	if _interactive:
+		_pulse_time += delta
+	if _attention_flash_remaining > 0.0:
+		_attention_flash_remaining = maxf(0.0, _attention_flash_remaining - delta)
+	if _interactive or _attention_flash_remaining > 0.0:
+		queue_redraw()
+	else:
+		set_process(false)
+		queue_redraw()
 
 
 func set_board_state(board: BoardState, human_piece_id: String = "alpha_0") -> void:
@@ -63,6 +84,23 @@ func set_locked_target(coord: Vector2i) -> void:
 
 func set_interactive(enabled: bool) -> void:
 	_interactive = enabled
+	if not enabled:
+		_attention_flash_remaining = 0.0
+	set_process(_interactive or _attention_flash_remaining > 0.0)
+	queue_redraw()
+
+
+func trigger_local_piece_attention(duration: float = ATTENTION_FLASH_DURATION) -> void:
+	_attention_flash_remaining = maxf(_attention_flash_remaining, duration)
+	set_process(true)
+	queue_redraw()
+
+
+func is_attention_flash_active() -> bool:
+	return _attention_flash_remaining > 0.0
+
+
+func _on_locale_changed(_new_locale: String) -> void:
 	queue_redraw()
 
 
@@ -114,6 +152,19 @@ func _handle_tile_click(coord: Vector2i) -> void:
 
 	if _show_valid_moves and coord in _valid_moves:
 		move_selected.emit(_human_piece_id, coord)
+		return
+
+	var clicked_piece: BoardState.PieceState = _board.get_piece_at(coord)
+	if clicked_piece != null and clicked_piece.piece_id != _human_piece_id:
+		trigger_local_piece_attention()
+		invalid_piece_tapped.emit(clicked_piece.piece_id, coord)
+		return
+
+	var clicked_tile: BoardTile = _board.get_tile(coord)
+	if clicked_tile != null and clicked_tile.is_king_base():
+		var king_id: String = "king_alpha" if clicked_tile.owner_team == GameTypes.Team.ALPHA else "king_bravo"
+		trigger_local_piece_attention()
+		invalid_piece_tapped.emit(king_id, coord)
 
 
 func _compute_board_metrics() -> void:
@@ -240,14 +291,22 @@ func _draw() -> void:
 	_draw_resolution_badges(font, badge_font_size)
 
 
-func _draw_piece(piece: BoardState.PieceState, _font: Font) -> void:
+func _draw_piece(piece: BoardState.PieceState, font: Font) -> void:
 	var rect: Rect2 = _coord_to_rect(piece.coord)
 	var center: Vector2 = rect.get_center()
 	var radius: float = _tile_size * 0.38
 	var is_human: bool = piece.piece_id == _human_piece_id
 
-	# Human highlight halo.
+	# Human highlight halo, subtle selection pulse, and attention flash.
 	if is_human:
+		var pulse: float = (0.5 + 0.5 * sin(_pulse_time * 3.2)) if _interactive else 0.0
+		var flash_t: float = clampf(_attention_flash_remaining / ATTENTION_FLASH_DURATION, 0.0, 1.0)
+		if flash_t > 0.0:
+			draw_rect(rect.grow(-2.0), Color(1.0, 0.90, 0.25, 0.95 * flash_t), false, maxf(3.0, _tile_size * 0.05))
+		if _interactive or flash_t > 0.0:
+			var pulse_r: float = radius + maxf(7.0, _tile_size * 0.09) + pulse * (_tile_size * 0.04) + flash_t * (_tile_size * 0.05)
+			var pulse_col := Color(1.0, 0.88, 0.24, maxf(0.28 + 0.34 * pulse, 0.92 * flash_t))
+			draw_arc(center, pulse_r, 0.0, TAU, 36, pulse_col, 2.5 + 2.5 * flash_t, true)
 		draw_circle(center, radius + maxf(5.0, _tile_size * 0.06), COLOR_KING_GOLD)
 
 	var fill_col: Color = Color(0.14, 0.44, 0.90, 1.0) if piece.team == GameTypes.Team.ALPHA else Color(0.84, 0.20, 0.22, 1.0)
@@ -264,6 +323,9 @@ func _draw_piece(piece: BoardState.PieceState, _font: Font) -> void:
 		Color(0.08, 0.10, 0.16, 0.96),
 		2.0
 	)
+
+	if is_human:
+		_draw_local_you_badge(rect, font)
 
 
 func _get_role_code(role: int) -> String:
@@ -340,6 +402,31 @@ static func get_resolution_badge_rect(tile_rect: Rect2) -> Rect2:
 static func get_fortification_badge_rect(tile_rect: Rect2) -> Rect2:
 	var side: float = clampf(tile_rect.size.x * 0.34, 18.0, tile_rect.size.x * 0.38)
 	return Rect2(tile_rect.end.x - side - 3.0, tile_rect.position.y + 3.0, side, side)
+
+
+static func get_local_you_badge_rect(tile_rect: Rect2) -> Rect2:
+	var badge_w: float = minf(maxf(tile_rect.size.x * 0.56, 26.0), tile_rect.size.x - 4.0)
+	var badge_h: float = minf(maxf(tile_rect.size.y * 0.23, 13.0), tile_rect.size.y * 0.28)
+	var x: float = tile_rect.position.x + (tile_rect.size.x - badge_w) * 0.5
+	var y: float = tile_rect.end.y - badge_h - 2.0
+	return Rect2(x, y, badge_w, badge_h)
+
+
+func _draw_local_you_badge(tile_rect: Rect2, font: Font) -> void:
+	var badge_rect: Rect2 = get_local_you_badge_rect(tile_rect)
+	draw_rect(badge_rect, Color(0.08, 0.10, 0.15, 0.92), true)
+	draw_rect(badge_rect, COLOR_KING_GOLD, false, 1.5)
+	var label_text: String = TranslationServer.translate("LOBBY_BADGE_YOU")
+	var f_size: int = maxi(10, int(badge_rect.size.y * 0.68))
+	draw_string(
+		font,
+		Vector2(badge_rect.position.x, badge_rect.get_center().y + float(f_size) * 0.36),
+		label_text,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		badge_rect.size.x,
+		f_size,
+		COLOR_KING_GOLD
+	)
 
 
 func _draw_fortification_badge(rect: Rect2, fort_hp: int, font: Font, font_size: int) -> void:

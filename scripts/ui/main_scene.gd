@@ -404,6 +404,7 @@ func _connect_signals() -> void:
 	_match_manager.match_ended.connect(_on_match_ended)
 
 	_board_view.move_selected.connect(_on_board_move_selected)
+	_board_view.invalid_piece_tapped.connect(_on_board_invalid_piece_tapped)
 	_hud.castle_requested.connect(_on_castle_requested)
 	_hud.bishop_support_requested.connect(_on_bishop_support_requested)
 	_hud.pass_requested.connect(_on_pass_requested)
@@ -582,6 +583,8 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 	_board_view.set_valid_moves([])
 	_board_view.set_locked_target(Vector2i(-1, -1))
 	_board_view.set_interactive(false)
+	if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
+		_status_key = "BOARD_SELECT_TARGET"
 
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
@@ -622,6 +625,8 @@ func _enter_visual_phase(phase: int) -> void:
 		_bot_ai.on_phase_started(phase, _match_manager)
 
 	elif phase == TurnResolver.TurnPhase.QUESTION:
+		if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
+			_status_key = "BOARD_SELECT_TARGET"
 		_board_view.set_interactive(false)
 		_board_view.set_valid_moves([])
 		var q_payload: Dictionary = _match_manager.get_assigned_question(HUMAN_PIECE_ID)
@@ -635,6 +640,8 @@ func _enter_visual_phase(phase: int) -> void:
 		_bot_ai.on_phase_started(phase, _match_manager)
 
 	elif phase == TurnResolver.TurnPhase.FINAL_QUESTION:
+		if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
+			_status_key = "BOARD_SELECT_TARGET"
 		_board_view.set_interactive(false)
 		_board_view.set_valid_moves([])
 		_human_has_question = true
@@ -647,6 +654,29 @@ func _enter_visual_phase(phase: int) -> void:
 	var remaining: float = _match_manager.turn_resolver.phase_time_remaining
 	var total_dur: float = _match_manager.turn_resolver.get_phase_duration(phase)
 	_refresh_hud(phase, remaining, total_dur)
+
+
+func _on_board_invalid_piece_tapped(_clicked_piece_id: String, _coord: Vector2i) -> void:
+	if _human_acted_this_phase:
+		return
+	if _is_online_match:
+		if _online_bridge.get_current_phase() != TurnResolver.TurnPhase.SELECTION:
+			return
+		_status_key = "BOARD_HINT_OWN_PIECE_ONLY"
+		_refresh_online_hud(
+			_online_bridge.get_current_phase(),
+			_online_bridge.get_phase_time_remaining(),
+			_online_bridge.get_phase_duration()
+		)
+		return
+	if _match_manager.get_phase() != TurnResolver.TurnPhase.SELECTION:
+		return
+	_status_key = "BOARD_HINT_OWN_PIECE_ONLY"
+	_refresh_hud(
+		_match_manager.get_phase(),
+		_match_manager.turn_resolver.phase_time_remaining,
+		_match_manager.turn_resolver.get_phase_duration(_match_manager.get_phase())
+	)
 
 
 func _on_board_move_selected(piece_id: String, target_coord: Vector2i) -> void:
@@ -795,6 +825,8 @@ func _play_resolution_sfx(summary: Dictionary) -> void:
 
 func _on_locale_changed(new_locale: String) -> void:
 	_match_manager.active_locale = _match_manager.get_question_bank().resolve_locale(new_locale)
+	if _board_view != null:
+		_board_view.refresh_view()
 	if _match_over_overlay.visible:
 		_update_match_over_texts(_match_over_winner_team)
 
@@ -1465,6 +1497,8 @@ func _enter_online_visual_phase(phase: int) -> void:
 		_board_view.set_valid_moves(MoveRules.get_valid_moves(board, _local_piece_id))
 		_board_view.set_interactive(true)
 	elif phase == TurnResolver.TurnPhase.QUESTION or phase == TurnResolver.TurnPhase.FINAL_QUESTION:
+		if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
+			_status_key = "BOARD_SELECT_TARGET"
 		_board_view.set_interactive(false)
 		_board_view.set_valid_moves([])
 
@@ -1524,6 +1558,8 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 	_board_view.set_locked_target(Vector2i(-1, -1))
 	_board_view.set_interactive(false)
 	_board_view.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
+	if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
+		_status_key = "BOARD_SELECT_TARGET"
 
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
