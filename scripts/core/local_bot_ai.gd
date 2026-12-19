@@ -142,8 +142,7 @@ func tick(delta: float, match_manager: MatchManager) -> Array[Dictionary]:
 			})
 		elif kind == "risk":
 			var team_id: int = int(entry.get("team", GameTypes.Team.BRAVO))
-			var mult_choices: Array[int] = [GameTypes.RiskMultiplier.SAFE, GameTypes.RiskMultiplier.BOLD, GameTypes.RiskMultiplier.ALL_IN]
-			var mult: int = mult_choices[_rng.randi_range(0, mult_choices.size() - 1)]
+			var mult: int = _pick_smart_risk_multiplier(match_manager, team_id)
 			var res: Dictionary = match_manager.submit_risk_multiplier(team_id, mult)
 			emitted_events.append({
 				"type": "bot_risk",
@@ -151,6 +150,16 @@ func tick(delta: float, match_manager: MatchManager) -> Array[Dictionary]:
 				"multiplier": mult,
 				"accepted": bool(res.get("accepted", false)),
 			})
+		elif kind == "signal":
+			var sig_id: int = int(entry.get("signal_id", GameTypes.TeamSignal.GOT_THIS))
+			var res: Dictionary = match_manager.send_team_signal(piece_id, sig_id)
+			if bool(res.get("ok", false)):
+				emitted_events.append({
+					"type": "bot_signal",
+					"piece_id": piece_id,
+					"team": int(res.get("team", GameTypes.Team.ALPHA)),
+					"signal_id": sig_id,
+				})
 		elif kind == "bishop_support":
 			var ally_id: String = str(entry.get("ally_id", ""))
 			var res: Dictionary = match_manager.use_bishop_support(piece_id, ally_id)
@@ -203,6 +212,7 @@ func _schedule_selection_actions(board: BoardState, match_manager: MatchManager)
 			})
 	elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 		var atk_team: int = match_manager.get_active_attacking_team()
+		var signal_scheduled: bool = false
 		for piece: BoardState.PieceState in board.get_team_pieces(atk_team):
 			if not (piece.piece_id in human_piece_ids):
 				_scheduled_actions.append({
@@ -211,6 +221,21 @@ func _schedule_selection_actions(board: BoardState, match_manager: MatchManager)
 					"delay": _rng.randf_range(0.4, 1.8),
 					"done": false,
 				})
+				if not signal_scheduled and _rng.randf() < 0.55:
+					signal_scheduled = true
+					var sig_choices: Array[int] = [
+						GameTypes.TeamSignal.GOT_THIS,
+						GameTypes.TeamSignal.PUSH_KING,
+						GameTypes.TeamSignal.HOLD_CENTER,
+						GameTypes.TeamSignal.PLAY_SAFE,
+					]
+					_scheduled_actions.append({
+						"kind": "signal",
+						"piece_id": piece.piece_id,
+						"signal_id": sig_choices[_rng.randi_range(0, sig_choices.size() - 1)],
+						"delay": _rng.randf_range(0.6, 1.6),
+						"done": false,
+					})
 	elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 		for team_id: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 			var prefix: String = "alpha_" if team_id == GameTypes.Team.ALPHA else "bravo_"
@@ -227,6 +252,17 @@ func _schedule_selection_actions(board: BoardState, match_manager: MatchManager)
 					"delay": _rng.randf_range(0.5, 1.5),
 					"done": false,
 				})
+
+
+func _pick_smart_risk_multiplier(match_manager: MatchManager, team_id: int) -> int:
+	var my_score: int = match_manager.get_team_score(team_id)
+	var enemy_score: int = match_manager.get_team_score(GameTypes.get_enemy_team(team_id))
+	var diff: int = my_score - enemy_score
+	if diff <= -20:
+		return GameTypes.RiskMultiplier.ALL_IN
+	if diff >= 25:
+		return GameTypes.RiskMultiplier.SAFE
+	return GameTypes.RiskMultiplier.BOLD if _rng.randf() < 0.6 else GameTypes.RiskMultiplier.SAFE
 
 
 func _schedule_question_actions(board: BoardState, match_manager: MatchManager, is_final: bool) -> void:

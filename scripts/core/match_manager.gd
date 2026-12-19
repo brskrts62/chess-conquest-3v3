@@ -9,6 +9,7 @@ signal turn_resolved(turn_summary: Dictionary)
 signal match_ended(winner_team: int, reason: String)
 signal captain_changed(team: int, new_captain_id: String, reason: String)
 signal surrender_vote_updated(team: int, state: Dictionary)
+signal team_signal_emitted(team: int, piece_id: String, signal_id: int)
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const BoardTile = preload("res://scripts/core/tile_data.gd")
@@ -62,6 +63,7 @@ var _team_risk_multipliers: Dictionary = {
 var _human_piece_ids: Array[String] = []
 var _surrender_initiators: Dictionary = {}
 var _active_surrender_votes: Dictionary = {}
+var _turn_signal_counts: Dictionary = {}
 
 
 func start_match(
@@ -107,6 +109,7 @@ func start_match(
 	}
 	_surrender_initiators.clear()
 	_active_surrender_votes.clear()
+	_turn_signal_counts.clear()
 	_golden_final_question.clear()
 	_clear_turn_buffers()
 	_final_question_payload.clear()
@@ -440,6 +443,33 @@ func request_captain_transfer(voter_piece_id: String) -> Dictionary:
 	return {"ok": true, "transferred": false, "vote_count": reqs.size()}
 
 
+func send_team_signal(piece_id: String, signal_id: int) -> Dictionary:
+	var piece: BoardState.PieceState = board.get_piece(piece_id)
+	if piece == null:
+		return {"ok": false, "reason": "unknown_piece"}
+	if not (signal_id in [
+		GameTypes.TeamSignal.GOT_THIS,
+		GameTypes.TeamSignal.PUSH_KING,
+		GameTypes.TeamSignal.HOLD_CENTER,
+		GameTypes.TeamSignal.PLAY_SAFE,
+	]):
+		return {"ok": false, "reason": "invalid_signal"}
+
+	var used: int = int(_turn_signal_counts.get(piece_id, 0))
+	if used >= GameTypes.TEAM_SIGNAL_MAX_PER_TURN:
+		return {"ok": false, "reason": "signal_rate_limited", "remaining": 0}
+
+	_turn_signal_counts[piece_id] = used + 1
+	team_signal_emitted.emit(piece.team, piece_id, signal_id)
+	return {
+		"ok": true,
+		"team": piece.team,
+		"piece_id": piece_id,
+		"signal_id": signal_id,
+		"remaining": GameTypes.TEAM_SIGNAL_MAX_PER_TURN - (used + 1),
+	}
+
+
 func request_surrender(requester_piece_id: String) -> Dictionary:
 	if get_phase() == TurnResolver.TurnPhase.MATCH_OVER:
 		return {"ok": false, "reason": "match_already_over"}
@@ -631,6 +661,10 @@ func resolve_current_turn() -> Dictionary:
 	var act: int = get_current_act()
 	var resolved_turn: int = board.current_turn
 	var shared_q_id: String = _get_shared_question_id()
+	var scores_before: Dictionary = team_scores.duplicate()
+	var active_pid_snapshot: String = get_active_piece_id()
+	var atk_team_snapshot: int = get_active_attacking_team()
+	var locked_snapshot: Dictionary = _locked_stage_action.duplicate(true)
 	var assignments_ids: Dictionary = {}
 	for pid: String in _assigned_questions.keys():
 		assignments_ids[pid] = str((_assigned_questions[pid] as Dictionary).get("id", ""))
@@ -680,16 +714,34 @@ func resolve_current_turn() -> Dictionary:
 	match_stats.sync_roles_from_board(board)
 
 	# Center 4-square passive +5 bonus at end of turn (if not already knocked out).
+	var center_bonus_team: int = GameTypes.Team.NONE
+	var center_bonus_points: int = 0
 	if not match_should_end:
 		var center_owner: int = board.get_center_control_owner()
 		if center_owner == GameTypes.Team.ALPHA or center_owner == GameTypes.Team.BRAVO:
 			add_team_score(center_owner, GameTypes.CENTER_CONTROL_BONUS_POINTS)
+			center_bonus_team = center_owner
+			center_bonus_points = GameTypes.CENTER_CONTROL_BONUS_POINTS
 			events.append({
 				"type": "center_control_bonus",
 				"team": center_owner,
 				"points": GameTypes.CENTER_CONTROL_BONUS_POINTS,
 			})
 			summary["team_scores"] = team_scores.duplicate()
+
+	summary["reveal_data"] = _build_reveal_data(
+		resolved_turn,
+		act,
+		shared_q_id,
+		active_pid_snapshot,
+		atk_team_snapshot,
+		locked_snapshot,
+		events,
+		scores_before,
+		team_scores.duplicate(),
+		center_bonus_team,
+		center_bonus_points
+	)
 
 	# Check Turn 19 final score decision after Center bonus.
 	if not match_should_end and act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
@@ -1171,6 +1223,9 @@ func _get_shared_question_id() -> String:
 
 func _enter_phase(new_phase: int) -> void:
 	var duration: float = turn_resolver.start_phase(new_phase)
+	if new_phase == TurnResolver.TurnPhase.SELECTION and get_current_act() == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+		duration = float(GameTypes.ACT_2_SELECTION_SECONDS)
+		turn_resolver.phase_time_remaining = duration
 	phase_changed.emit(new_phase, duration)
 
 
@@ -1180,3 +1235,87 @@ func _clear_turn_buffers() -> void:
 	_locked_stage_action.clear()
 	_assigned_questions.clear()
 	_submitted_answers.clear()
+	_turn_signal_counts.clear()
+
+
+func _build_reveal_data(
+	resolved_turn: int,
+	act: int,
+	q_id: String,
+	active_pid: String,
+	atk_team: int,
+	locked_action: Dictionary,
+	events: Array[Dictionary],
+	scores_before: Dictionary,
+	scores_after: Dictionary,
+	center_bonus_team: int,
+	center_bonus_points: int
+) -> Dictionary:
+	var raw_q: Dictionary = question_bank.get_question_raw(q_id) if not q_id.is_empty() else {}
+	var q_type: String = str(raw_q.get("type", ""))
+	var category: String = str(raw_q.get("category", ""))
+	var correct_ans: Variant = MatchStats._extract_correct_answer(raw_q) if not raw_q.is_empty() else null
+
+	var target_coord: Vector2i = locked_action.get("target_coord", Vector2i(-1, -1))
+	var captured_by_team: int = GameTypes.Team.NONE
+	var move_blocked: bool = false
+	var golden_changes: Dictionary = {}
+
+	for ev: Dictionary in events:
+		var ev_type: String = str(ev.get("type", ""))
+		if ev_type == "move_succeeded":
+			var pid: String = str(ev.get("piece_id", ""))
+			var p: BoardState.PieceState = board.get_piece(pid)
+			captured_by_team = p.team if p != null else atk_team
+		elif ev_type == "move_blocked_by_defense" or ev_type == "team_attack_blocked":
+			move_blocked = true
+		elif ev_type == "golden_final_resolved":
+			golden_changes = (ev.get("score_changes", {}) as Dictionary).duplicate(true)
+
+	var def_team: int = GameTypes.get_enemy_team(atk_team)
+	var seats_out: Dictionary = {}
+	for seat_id: String in MatchStats.SEAT_IDS:
+		var piece: BoardState.PieceState = board.get_piece(seat_id)
+		var seat_team: int = piece.team if piece != null else (GameTypes.Team.BRAVO if seat_id.begins_with("bravo") else GameTypes.Team.ALPHA)
+		var seat_role: int = piece.role if piece != null else GameTypes.PieceRole.KNIGHT
+		var sub: Dictionary = _submitted_answers.get(seat_id, {})
+		var answered: bool = not sub.is_empty()
+		var player_ans: Variant = sub.get("answer", null) if answered else null
+		var is_ok: bool = false
+		if answered and not q_id.is_empty():
+			var eval_res: Dictionary = question_bank.validate_answer(q_id, player_ans)
+			is_ok = bool(eval_res.get("is_correct", false))
+		var included: bool = true
+		if act == GameTypes.MatchAct.ACT_1_OPENING:
+			included = (seat_id == active_pid) or (seat_team == def_team)
+
+		seats_out[seat_id] = {
+			"team": seat_team,
+			"role": seat_role,
+			"answered": answered,
+			"player_answer": player_ans,
+			"is_correct": is_ok,
+			"response_time_ms": int(sub.get("response_time_ms", 0)) if answered else 0,
+			"included_in_act": included,
+		}
+
+	return {
+		"turn": resolved_turn,
+		"act": act,
+		"question_id": q_id,
+		"question_type": q_type,
+		"category": category,
+		"correct_answer": correct_ans,
+		"target_coord": [target_coord.x, target_coord.y],
+		"captured_by_team": captured_by_team,
+		"move_blocked": move_blocked,
+		"active_piece_id": active_pid,
+		"attacking_team": atk_team,
+		"center_bonus_team": center_bonus_team,
+		"center_bonus_points": center_bonus_points,
+		"team_scores_before": scores_before,
+		"team_scores_after": scores_after,
+		"risk_multipliers": _team_risk_multipliers.duplicate() if act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL else {},
+		"golden_score_changes": golden_changes,
+		"seats": seats_out,
+	}

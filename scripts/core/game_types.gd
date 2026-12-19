@@ -44,6 +44,13 @@ enum RiskMultiplier {
 	ALL_IN = 3,
 }
 
+enum TeamSignal {
+	GOT_THIS = 1,
+	PUSH_KING = 2,
+	HOLD_CENTER = 3,
+	PLAY_SAFE = 4,
+}
+
 const BOARD_WIDTH: int = 8
 const BOARD_HEIGHT: int = 10
 const TOTAL_TILES: int = 80
@@ -59,6 +66,10 @@ const CENTER_CONTROL_MIN_TILES: int = 3
 const CENTER_CONTROL_BONUS_POINTS: int = 5
 const GOLDEN_FINAL_BASE_POINTS: int = 20
 const OVERTIME_WIN_POINTS: int = 10
+const TEAM_SIGNAL_MAX_PER_TURN: int = 2
+const ACT_2_SELECTION_SECONDS: int = 10
+const REVEAL_CARD_DURATION_SECONDS: float = 5.0
+const SURRENDER_VOTE_SECONDS: float = 10.0
 
 const CENTER_CONTROL_COORDS: Array[Vector2i] = [
 	Vector2i(3, 4),
@@ -201,3 +212,16 @@ static func get_act2_attacking_team(turn: int) -> int:
 	if turn < ACT_2_START_TURN or turn > ACT_2_END_TURN:
 		return Team.NONE
 	return Team.ALPHA if (turn % 2 == 1) else Team.BRAVO
+
+
+static func get_team_signal_key(signal_id: int) -> String:
+	match signal_id:
+		TeamSignal.GOT_THIS:
+			return "SIGNAL_GOT_THIS"
+		TeamSignal.PUSH_KING:
+			return "SIGNAL_PUSH_KING"
+		TeamSignal.HOLD_CENTER:
+			return "SIGNAL_HOLD_CENTER"
+		TeamSignal.PLAY_SAFE:
+			return "SIGNAL_PLAY_SAFE"
+	return "SIGNAL_PLAY_SAFE"

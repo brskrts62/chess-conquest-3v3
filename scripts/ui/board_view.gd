@@ -5,6 +5,8 @@ extends Control
 ## 3 Power Star tiles, supply-cut warnings, pieces, and valid move highlights.
 
 signal move_selected(piece_id: String, target_coord: Vector2i)
+signal team_vote_selected(target_piece_id: String, target_coord: Vector2i)
+signal ally_piece_selected(piece_id: String)
 signal piece_clicked(piece_id: String)
 signal invalid_piece_tapped(clicked_piece_id: String, coord: Vector2i)
 
@@ -33,6 +35,10 @@ var _show_valid_moves: bool = true
 var _locked_target: Vector2i = Vector2i(-1, -1)
 var _interactive: bool = true
 var _resolution_highlights: Array[Dictionary] = []
+var _active_stage_piece_id: String = ""
+var _selectable_team: int = GameTypes.Team.NONE
+var _selected_piece_id: String = "alpha_0"
+var _team_vote_pins: Array[Dictionary] = []
 
 var _board_origin: Vector2 = Vector2.ZERO
 var _tile_size: float = 96.0
@@ -68,7 +74,81 @@ func _process(delta: float) -> void:
 func set_board_state(board: BoardState, human_piece_id: String = "alpha_0") -> void:
 	_board = board
 	_human_piece_id = human_piece_id
+	if _selected_piece_id.is_empty():
+		_selected_piece_id = human_piece_id
 	queue_redraw()
+
+
+func set_active_stage_piece(piece_id: String) -> void:
+	_active_stage_piece_id = piece_id
+	queue_redraw()
+
+
+func set_act2_team_selection(team: int, selected_piece_id: String = "") -> void:
+	_selectable_team = team
+	if not selected_piece_id.is_empty():
+		_selected_piece_id = selected_piece_id
+	elif not _human_piece_id.is_empty():
+		_selected_piece_id = _human_piece_id
+	queue_redraw()
+
+
+func get_selected_piece_id() -> String:
+	return _selected_piece_id
+
+
+func set_team_vote_pins(votes: Dictionary, locked_action: Dictionary = {}) -> void:
+	_team_vote_pins.clear()
+	if _board == null:
+		queue_redraw()
+		return
+
+	var grouped: Dictionary = {}
+	for voter_var: Variant in votes.keys():
+		var vote: Dictionary = votes[voter_var] as Dictionary
+		if str(vote.get("type", "")) != "move":
+			continue
+		var target_pid: String = str(vote.get("piece_id", ""))
+		var target_coord: Vector2i = vote.get("target_coord", Vector2i(-1, -1))
+		if target_pid.is_empty() or not GameTypes.is_valid_coord(target_coord):
+			continue
+		var key: String = "%s|%d,%d" % [target_pid, target_coord.x, target_coord.y]
+		if not grouped.has(key):
+			var p: BoardState.PieceState = _board.get_piece(target_pid)
+			grouped[key] = {
+				"piece_id": target_pid,
+				"team": p.team if p != null else GameTypes.Team.ALPHA,
+				"from_coord": p.coord if p != null else Vector2i(-1, -1),
+				"target_coord": target_coord,
+				"count": 0,
+				"voters": [],
+				"is_locked": false,
+			}
+		var entry: Dictionary = grouped[key] as Dictionary
+		entry["count"] = int(entry["count"]) + 1
+		(entry["voters"] as Array).append(str(voter_var))
+
+	var locked_pid: String = str(locked_action.get("piece_id", ""))
+	var locked_coord: Vector2i = locked_action.get("target_coord", Vector2i(-1, -1))
+	for entry_var: Variant in grouped.values():
+		var entry: Dictionary = entry_var as Dictionary
+		var cnt: int = int(entry.get("count", 0))
+		if cnt >= 2 or (str(entry.get("piece_id", "")) == locked_pid and entry.get("target_coord", Vector2i(-1, -1)) == locked_coord):
+			entry["is_locked"] = true
+		_team_vote_pins.append(entry)
+
+	queue_redraw()
+
+
+func clear_team_vote_pins() -> void:
+	if _team_vote_pins.is_empty():
+		return
+	_team_vote_pins.clear()
+	queue_redraw()
+
+
+func get_grouped_vote_pins() -> Array[Dictionary]:
+	return _team_vote_pins.duplicate(true)
 
 
 func set_valid_moves(moves: Array[Vector2i]) -> void:
@@ -140,6 +220,21 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _handle_tile_click(coord: Vector2i) -> void:
+	if _selectable_team != GameTypes.Team.NONE:
+		var clicked_ally: BoardState.PieceState = _board.get_piece_at(coord)
+		if clicked_ally != null and clicked_ally.team == _selectable_team:
+			_selected_piece_id = clicked_ally.piece_id
+			_show_valid_moves = true
+			ally_piece_selected.emit(_selected_piece_id)
+			var sfx_ally: Node = get_node_or_null("/root/SfxManager")
+			if sfx_ally != null and sfx_ally.has_method("play_tile_select"):
+				sfx_ally.call("play_tile_select")
+			queue_redraw()
+			return
+		if _show_valid_moves and coord in _valid_moves:
+			team_vote_selected.emit(_selected_piece_id, coord)
+			return
+
 	var human_piece: BoardState.PieceState = _board.get_piece(_human_piece_id)
 	if human_piece != null and coord == human_piece.coord:
 		_show_valid_moves = not _show_valid_moves
@@ -240,6 +335,20 @@ func _draw() -> void:
 			# Subtle grid line.
 			draw_rect(rect, Color(0.08, 0.09, 0.12, 0.45), false, 1.0)
 
+			# Subtle Category Icon (non-king, non-star tiles).
+			if not tile.is_king_base() and not tile.is_power_star() and not tile.category.is_empty():
+				_draw_tile_category_icon(rect, tile.category, tile.base_color_type)
+
+			# Center 4-Square (d4, e4, d5, e5) warm amber frame + active control highlight.
+			if coord in GameTypes.CENTER_CONTROL_COORDS:
+				var center_owner: int = _board.get_center_control_owner()
+				var center_col := Color(0.95, 0.76, 0.28, 0.76)
+				if center_owner == GameTypes.Team.ALPHA:
+					center_col = Color(0.32, 0.68, 1.0, 0.88)
+				elif center_owner == GameTypes.Team.BRAVO:
+					center_col = Color(1.0, 0.40, 0.36, 0.88)
+				draw_rect(rect.grow(-1.5), center_col, false, 2.2)
+
 			# Special Power Star marker.
 			if tile.is_power_star():
 				var star_col: Color = COLOR_STAR_ACTIVE if tile.power_star_active else COLOR_STAR_IDLE
@@ -279,6 +388,9 @@ func _draw() -> void:
 		var l_rect: Rect2 = _coord_to_rect(_locked_target)
 		draw_rect(l_rect.grow(-4.0), COLOR_LOCKED_TARGET, false, 4.5)
 
+	# 3.2) Draw Act 2 ghost vote pins and arrows.
+	_draw_team_vote_pins(font, badge_font_size)
+
 	# 3.5) Draw resolution phase attack lines and target highlights.
 	_draw_resolution_highlights(font, badge_font_size)
 
@@ -296,6 +408,13 @@ func _draw_piece(piece: BoardState.PieceState, font: Font) -> void:
 	var center: Vector2 = rect.get_center()
 	var radius: float = _tile_size * 0.38
 	var is_human: bool = piece.piece_id == _human_piece_id
+	var is_stage_focus: bool = (
+		(not _active_stage_piece_id.is_empty() and piece.piece_id == _active_stage_piece_id)
+		or (_selectable_team != GameTypes.Team.NONE and piece.piece_id == _selected_piece_id)
+	)
+
+	if is_stage_focus and not is_human:
+		draw_arc(center, radius + maxf(5.0, _tile_size * 0.07), 0.0, TAU, 36, Color(0.32, 0.92, 0.96, 0.90), 2.8, true)
 
 	# Human highlight halo, subtle selection pulse, and attention flash.
 	if is_human:
@@ -410,6 +529,89 @@ static func get_local_you_badge_rect(tile_rect: Rect2) -> Rect2:
 	var x: float = tile_rect.position.x + (tile_rect.size.x - badge_w) * 0.5
 	var y: float = tile_rect.end.y - badge_h - 2.0
 	return Rect2(x, y, badge_w, badge_h)
+
+
+static func get_category_icon_rect(tile_rect: Rect2) -> Rect2:
+	var side: float = clampf(tile_rect.size.x * 0.24, 10.0, 22.0)
+	return Rect2(tile_rect.position.x + 3.0, tile_rect.end.y - side - 3.0, side, side)
+
+
+static func get_vote_pin_badge_rect(tile_rect: Rect2) -> Rect2:
+	var pill_w: float = clampf(tile_rect.size.x * 0.44, 24.0, tile_rect.size.x * 0.48)
+	var pill_h: float = clampf(tile_rect.size.y * 0.24, 15.0, tile_rect.size.y * 0.28)
+	return Rect2(tile_rect.position.x + 3.0, tile_rect.position.y + 3.0, pill_w, pill_h)
+
+
+func _draw_tile_category_icon(tile_rect: Rect2, category: String, base_color: int) -> void:
+	var icon_rect: Rect2 = get_category_icon_rect(tile_rect)
+	var c: Vector2 = icon_rect.get_center()
+	var r: float = icon_rect.size.x * 0.42
+	var col := Color(0.14, 0.16, 0.22, 0.24) if base_color == GameTypes.TileType.WHITE else Color(0.92, 0.94, 0.98, 0.20)
+
+	match category:
+		"history":
+			draw_rect(Rect2(c.x - r * 0.6, c.y - r * 0.7, r * 1.2, r * 0.25), col, true)
+			draw_rect(Rect2(c.x - r * 0.4, c.y - r * 0.45, r * 0.24, r * 0.95), col, true)
+			draw_rect(Rect2(c.x + r * 0.16, c.y - r * 0.45, r * 0.24, r * 0.95), col, true)
+			draw_rect(Rect2(c.x - r * 0.6, c.y + r * 0.5, r * 1.2, r * 0.25), col, true)
+		"geography":
+			draw_arc(c, r * 0.75, 0.0, TAU, 18, col, 1.4, true)
+			draw_line(Vector2(c.x - r * 0.75, c.y), Vector2(c.x + r * 0.75, c.y), col, 1.2, true)
+			draw_line(Vector2(c.x, c.y - r * 0.75), Vector2(c.x, c.y + r * 0.75), col, 1.2, true)
+		"science":
+			draw_circle(c, r * 0.24, col)
+			draw_arc(c, r * 0.72, 0.2, PI - 0.2, 12, col, 1.3, true)
+			draw_arc(c, r * 0.72, PI + 0.2, TAU - 0.2, 12, col, 1.3, true)
+		"culture":
+			draw_rect(Rect2(c.x - r * 0.7, c.y - r * 0.55, r * 0.62, r * 1.1), col, false, 1.3)
+			draw_rect(Rect2(c.x + r * 0.08, c.y - r * 0.55, r * 0.62, r * 1.1), col, false, 1.3)
+		"sports":
+			var pts := PackedVector2Array([
+				c + Vector2(-r * 0.6, -r * 0.6),
+				c + Vector2(r * 0.6, -r * 0.6),
+				c + Vector2(r * 0.35, r * 0.2),
+				c + Vector2(-r * 0.35, r * 0.2),
+			])
+			draw_colored_polygon(pts, col)
+			draw_line(c + Vector2(0.0, r * 0.2), c + Vector2(0.0, r * 0.7), col, 1.5, true)
+		"chess":
+			_draw_crown(c, r * 1.3, col)
+
+
+func _draw_team_vote_pins(font: Font, font_size: int) -> void:
+	if _team_vote_pins.is_empty():
+		return
+	for pin: Dictionary in _team_vote_pins:
+		var from_coord: Vector2i = pin.get("from_coord", Vector2i(-1, -1))
+		var target_coord: Vector2i = pin.get("target_coord", Vector2i(-1, -1))
+		if not GameTypes.is_valid_coord(target_coord):
+			continue
+		var is_locked: bool = bool(pin.get("is_locked", false))
+		var cnt: int = int(pin.get("count", 1))
+		var col: Color = Color(0.20, 0.94, 0.54, 0.94) if is_locked else Color(0.45, 0.82, 1.0, 0.76)
+
+		var t_rect: Rect2 = _coord_to_rect(target_coord)
+		draw_rect(t_rect.grow(-4.0), Color(col.r, col.g, col.b, 0.20), true)
+		draw_rect(t_rect.grow(-4.0), col, false, 3.0 if is_locked else 2.0)
+
+		if GameTypes.is_valid_coord(from_coord) and from_coord != target_coord:
+			var p_from: Vector2 = _coord_to_rect(from_coord).get_center()
+			var p_to: Vector2 = t_rect.get_center()
+			draw_line(p_from, p_to, Color(col.r, col.g, col.b, 0.58), 3.0, true)
+
+		var pill_rect: Rect2 = get_vote_pin_badge_rect(t_rect)
+		draw_rect(pill_rect, Color(0.06, 0.08, 0.12, 0.92), true)
+		draw_rect(pill_rect, col, false, 1.8)
+		var f_size: int = maxi(10, font_size - 3)
+		draw_string(
+			font,
+			Vector2(pill_rect.position.x, pill_rect.get_center().y + float(f_size) * 0.36),
+			"%d/3" % cnt,
+			HORIZONTAL_ALIGNMENT_CENTER,
+			pill_rect.size.x,
+			f_size,
+			col
+		)
 
 
 func _draw_local_you_badge(tile_rect: Rect2, font: Font) -> void:

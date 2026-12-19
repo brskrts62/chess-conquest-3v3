@@ -186,3 +186,33 @@ RISK_ALL_IN,x3 Rest,x3 All-In,x3 Ва-банк
 SURRENDER_TOO_EARLY,Teslim olma 12. turdan itibaren açılır.,Surrender unlocks at Turn 12.,Сдача открывается с 12-го хода.
 SURRENDER_ALREADY_USED,Maç başına yalnızca 1 kez teslim oylaması başlatabilirsin.,You can only start a surrender vote once per match.,Голосование за сдачу можно начать лишь 1 раз за матч.
 SURRENDER_ACCEPTED,Takım teslim oldu. Şah devrildi.,Team surrendered. King toppled.,Команда сдалась. Король повержен.
+SIGNAL_GOT_THIS,Bu Konu Bende,I've Got This,Беру на себя
+SIGNAL_PUSH_KING,Şah'a Yüklen,Push the King,Давим на Короля
+SIGNAL_HOLD_CENTER,Merkezi Tut,Hold the Center,Держим центр
+SIGNAL_PLAY_SAFE,Risk Alma,Play Safe,Играем осторожно
+UI_BTN_SURRENDER,Teslim Ol,Surrender,Сдаться
+UI_BTN_CAPTAIN_TRANSFER,Kaptan Devir,Pass Captain,Сменить капитана
+UI_BTN_AGREE,Onayla,Agree,Согласен
+UI_BTN_DECLINE,Reddet,Decline,Отказать
+UI_BTN_CONTINUE,Devam Et,Continue,Продолжить
+HUD_SCORE_PTS,%d Puan,%d Pts,%d Очк.
+HUD_CENTER_BONUS_BADGE,(+5 Merkez),(+5 Center),(+5 Центр)
+HUD_CAPTAIN_LABEL,Kaptan: %s,Captain: %s,Капитан: %s
+HUD_ACTIVE_PLAYER_LABEL,Aktif: %s,Active: %s,Ход: %s
+HUD_TURN_OF_19,Tur %d/19,Turn %d/19,Ход %d/19
+HUD_OVERTIME_TURN,Uzatma • Tur %d,Overtime • Turn %d,Овертайм • Ход %d
+REVEAL_TITLE,Tur Sonucu,Turn Reveal,Итог хода
+REVEAL_CORRECT_ANSWER,Doğru Cevap: %s,Correct Answer: %s,Правильный ответ: %s
+REVEAL_NO_ANSWER,Cevap Yok,No Answer,Нет ответа
+REVEAL_TILE_CAPTURED,%s %s karesini aldı!,%s captured %s!,%s захватила %s!
+REVEAL_ATTACK_BLOCKED,Savunma saldırıyı durdurdu!,Defense blocked the attack!,Защита отбила атаку!
+REVEAL_RISK_SUMMARY,Risk Çarpanları — Alfa: x%d | Bravo: x%d,Risk Multipliers — Alpha: x%d | Bravo: x%d,Множители риска — Альфа: x%d | Браво: x%d
+GOLDEN_FINAL_TITLE,3. Perde — Altın Final,Act 3 — Golden Final,Акт 3 — Золотой финал
+GOLDEN_FINAL_CATEGORY_FMT,Açık Kategori: %s,Open Category: %s,Открытая категория: %s
+GOLDEN_FINAL_GAP_FMT,Alfa: %d  |  Bravo: %d  (Fark: %s),Alpha: %d  |  Bravo: %d  (Gap: %s),Альфа: %d  |  Браво: %d  (Разница: %s)
+GOLDEN_FINAL_LOCKED_FMT,Risk Seçildi: x%d,Risk Locked: x%d,Риск выбран: x%d
+GOLDEN_FINAL_STAKE_FMT,±%d Puan,±%d Pts,±%d Очк.
+SURRENDER_VOTE_BANNER,%s teslim oylaması başlattı:,%s started a surrender vote:,%s предложил сдаться:
+TIP_ACT1_OPENING,Açılış (Tur 1-6): Sıra sende hamle seç; ortak soruda rakibi hızlı cevapla durdur.,Opening (Turns 1-6): Move on your turn; block rivals with fast answers.,Дебют (Ходы 1-6): Ходите в свой ход; блокируйте соперника быстрым ответом.
+TIP_ACT2_TEAM_WAR,Takım Savaşı (Tur 7-18): 2/3 oy çoğunluğu kaptanı geçer; tüm takım aynı soruyu çözer.,Team War (Turns 7-18): 2/3 team votes lock the move; all 6 answer together.,Командная битва (Ходы 7-18): 2/3 голосов фиксируют ход; отвечают все 6 игроков.
+TIP_ACT3_GOLDEN_FINAL,Altın Final (Tur 19): Gizli risk çarpanını (x1/x2/x3) seç; puan 0'ın altına düşmez.,Golden Final (Turn 19): Pick secret risk (x1/x2/x3); score never drops below 0.,Золотой финал (Ход 19): Выберите скрытый риск (x1/x2/x3); счёт не уходит ниже 0.

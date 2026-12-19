@@ -10,6 +10,11 @@ signal language_cycle_requested
 signal menu_requested
 signal restart_requested
 signal mute_toggle_requested
+signal team_signal_requested(signal_id: int)
+signal surrender_requested
+signal surrender_vote_submitted(agree: bool)
+signal captain_transfer_requested
+signal onboarding_tip_dismissed
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
@@ -31,8 +36,29 @@ var _timer_label: Label
 var _timer_bar: ProgressBar
 var _alpha_hp_label: Label
 var _alpha_hp_bar: ProgressBar
+var _alpha_score_label: Label
 var _bravo_hp_label: Label
 var _bravo_hp_bar: ProgressBar
+var _bravo_score_label: Label
+
+var _stage_info_row: HBoxContainer
+var _stage_actor_label: Label
+var _captain_transfer_button: Button
+var _surrender_button: Button
+
+var _signal_row: HBoxContainer
+var _signal_buttons: Dictionary = {}
+var _signal_toast_panel: PanelContainer
+var _signal_toast_label: Label
+var _surrender_vote_bar: PanelContainer
+var _surrender_vote_label: Label
+var _surrender_agree_btn: Button
+var _surrender_decline_btn: Button
+var _tip_panel: PanelContainer
+var _tip_label: Label
+var _tip_close_btn: Button
+
+var _stage_info: Dictionary = {}
 
 var _role_label: Label
 var _status_label: Label
@@ -167,7 +193,7 @@ func create_top_panel() -> PanelContainer:
 	_timer_bar = _make_progress_bar(22, 100.0, Color(0.24, 0.72, 0.96, 1.0))
 	top_vbox.add_child(_timer_bar)
 
-	# Row 3: Alpha vs Bravo King HP Bars
+	# Row 3: Alpha vs Bravo King HP Bars + Live Team Scores
 	var hp_row := HBoxContainer.new()
 	hp_row.add_theme_constant_override("separation", 18)
 	top_vbox.add_child(hp_row)
@@ -177,10 +203,21 @@ func create_top_panel() -> PanelContainer:
 	alpha_box.add_theme_constant_override("separation", 6)
 	hp_row.add_child(alpha_box)
 
+	var alpha_hdr := HBoxContainer.new()
+	alpha_hdr.add_theme_constant_override("separation", 8)
+	alpha_box.add_child(alpha_hdr)
+
 	_alpha_hp_label = Label.new()
-	_alpha_hp_label.add_theme_font_size_override("font_size", 26)
+	_alpha_hp_label.add_theme_font_size_override("font_size", 24)
 	_alpha_hp_label.add_theme_color_override("font_color", Color(0.45, 0.75, 1.0, 1.0))
-	alpha_box.add_child(_alpha_hp_label)
+	_alpha_hp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	alpha_hdr.add_child(_alpha_hp_label)
+
+	_alpha_score_label = Label.new()
+	_alpha_score_label.add_theme_font_size_override("font_size", 24)
+	_alpha_score_label.add_theme_color_override("font_color", Color(0.76, 0.90, 1.0, 1.0))
+	_alpha_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	alpha_hdr.add_child(_alpha_score_label)
 
 	_alpha_hp_bar = _make_progress_bar(20, float(GameTypes.KING_INITIAL_HP), Color(0.22, 0.58, 0.96, 1.0))
 	alpha_box.add_child(_alpha_hp_bar)
@@ -190,14 +227,96 @@ func create_top_panel() -> PanelContainer:
 	bravo_box.add_theme_constant_override("separation", 6)
 	hp_row.add_child(bravo_box)
 
+	var bravo_hdr := HBoxContainer.new()
+	bravo_hdr.add_theme_constant_override("separation", 8)
+	bravo_box.add_child(bravo_hdr)
+
+	_bravo_score_label = Label.new()
+	_bravo_score_label.add_theme_font_size_override("font_size", 24)
+	_bravo_score_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.78, 1.0))
+	bravo_hdr.add_child(_bravo_score_label)
+
 	_bravo_hp_label = Label.new()
-	_bravo_hp_label.add_theme_font_size_override("font_size", 26)
+	_bravo_hp_label.add_theme_font_size_override("font_size", 24)
 	_bravo_hp_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45, 1.0))
 	_bravo_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	bravo_box.add_child(_bravo_hp_label)
+	_bravo_hp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bravo_hdr.add_child(_bravo_hp_label)
 
 	_bravo_hp_bar = _make_progress_bar(20, float(GameTypes.KING_INITIAL_HP), Color(0.92, 0.28, 0.28, 1.0))
 	bravo_box.add_child(_bravo_hp_bar)
+
+	# Row 4: Stage Actor / Captain + Quiet Corner Controls (Captain Transfer & Surrender)
+	_stage_info_row = HBoxContainer.new()
+	_stage_info_row.add_theme_constant_override("separation", 10)
+	top_vbox.add_child(_stage_info_row)
+
+	_stage_actor_label = Label.new()
+	_stage_actor_label.add_theme_font_size_override("font_size", 21)
+	_stage_actor_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.56, 1.0))
+	_stage_actor_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stage_info_row.add_child(_stage_actor_label)
+
+	_captain_transfer_button = Button.new()
+	_captain_transfer_button.custom_minimum_size = Vector2(140, 44)
+	_captain_transfer_button.add_theme_font_size_override("font_size", 18)
+	_captain_transfer_button.visible = false
+	_captain_transfer_button.pressed.connect(func() -> void: captain_transfer_requested.emit())
+	_stage_info_row.add_child(_captain_transfer_button)
+
+	_surrender_button = Button.new()
+	_surrender_button.custom_minimum_size = Vector2(130, 44)
+	_surrender_button.add_theme_font_size_override("font_size", 18)
+	_surrender_button.pressed.connect(func() -> void: surrender_requested.emit())
+	_stage_info_row.add_child(_surrender_button)
+
+	# Quiet Toast, Surrender Vote Bar, and Onboarding Mini-Tip Strip
+	_signal_toast_panel = _make_compact_banner(Color(0.14, 0.22, 0.34, 0.96), Color(0.45, 0.78, 1.0, 0.90))
+	_signal_toast_label = Label.new()
+	_signal_toast_label.add_theme_font_size_override("font_size", 20)
+	_signal_toast_label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0, 1.0))
+	_signal_toast_panel.add_child(_signal_toast_label)
+	top_vbox.add_child(_signal_toast_panel)
+
+	_surrender_vote_bar = _make_compact_banner(Color(0.24, 0.12, 0.12, 0.96), Color(0.94, 0.42, 0.42, 0.95))
+	var sv_row := HBoxContainer.new()
+	sv_row.add_theme_constant_override("separation", 8)
+	_surrender_vote_bar.add_child(sv_row)
+	_surrender_vote_label = Label.new()
+	_surrender_vote_label.add_theme_font_size_override("font_size", 19)
+	_surrender_vote_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sv_row.add_child(_surrender_vote_label)
+	_surrender_agree_btn = Button.new()
+	_surrender_agree_btn.custom_minimum_size = Vector2(96, 40)
+	_surrender_agree_btn.add_theme_font_size_override("font_size", 18)
+	_surrender_agree_btn.pressed.connect(func() -> void: surrender_vote_submitted.emit(true))
+	sv_row.add_child(_surrender_agree_btn)
+	_surrender_decline_btn = Button.new()
+	_surrender_decline_btn.custom_minimum_size = Vector2(96, 40)
+	_surrender_decline_btn.add_theme_font_size_override("font_size", 18)
+	_surrender_decline_btn.pressed.connect(func() -> void: surrender_vote_submitted.emit(false))
+	sv_row.add_child(_surrender_decline_btn)
+	top_vbox.add_child(_surrender_vote_bar)
+
+	_tip_panel = _make_compact_banner(Color(0.16, 0.19, 0.12, 0.96), Color(0.84, 0.78, 0.34, 0.90))
+	var tip_row := HBoxContainer.new()
+	tip_row.add_theme_constant_override("separation", 8)
+	_tip_panel.add_child(tip_row)
+	_tip_label = Label.new()
+	_tip_label.add_theme_font_size_override("font_size", 19)
+	_tip_label.add_theme_color_override("font_color", Color(0.98, 0.96, 0.84, 1.0))
+	_tip_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip_row.add_child(_tip_label)
+	_tip_close_btn = Button.new()
+	_tip_close_btn.text = "OK"
+	_tip_close_btn.custom_minimum_size = Vector2(56, 36)
+	_tip_close_btn.pressed.connect(func() -> void:
+		hide_onboarding_tip()
+		onboarding_tip_dismissed.emit()
+	)
+	tip_row.add_child(_tip_close_btn)
+	top_vbox.add_child(_tip_panel)
 
 	return _top_panel
 
@@ -267,6 +386,27 @@ func create_bottom_panel() -> PanelContainer:
 	_pass_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_pass_button.pressed.connect(func() -> void: pass_requested.emit())
 	btn_row.add_child(_pass_button)
+
+	# 4 Noble Tactical Team Signals (Act 2 Selection)
+	_signal_row = HBoxContainer.new()
+	_signal_row.add_theme_constant_override("separation", 8)
+	_signal_row.visible = false
+	bottom_vbox.add_child(_signal_row)
+
+	for sig_id: int in [
+		GameTypes.TeamSignal.GOT_THIS,
+		GameTypes.TeamSignal.PUSH_KING,
+		GameTypes.TeamSignal.HOLD_CENTER,
+		GameTypes.TeamSignal.PLAY_SAFE,
+	]:
+		var sig_btn := Button.new()
+		sig_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sig_btn.custom_minimum_size = Vector2(0, 52)
+		sig_btn.add_theme_font_size_override("font_size", 19)
+		sig_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sig_btn.pressed.connect(func() -> void: team_signal_requested.emit(sig_id))
+		_signal_row.add_child(sig_btn)
+		_signal_buttons[sig_id] = sig_btn
 
 	return _bottom_panel
 
@@ -345,6 +485,157 @@ func _get_status_color(status_key: String) -> Color:
 	if status_key == "BOARD_HINT_OWN_PIECE_ONLY":
 		return Color(1.0, 0.86, 0.42, 1.0)
 	return Color(0.85, 0.92, 0.98, 1.0)
+
+
+func update_stage_hud(stage_info: Dictionary) -> void:
+	_stage_info = stage_info.duplicate(true)
+	_refresh_stage_hud_texts()
+
+
+func show_team_signal_toast(sender_label: String, signal_id: int) -> void:
+	if _signal_toast_panel == null or _signal_toast_label == null:
+		return
+	var sig_text: String = TranslationServer.translate(GameTypes.get_team_signal_key(signal_id))
+	_signal_toast_label.text = "%s: \"%s\"" % [sender_label, sig_text]
+	_signal_toast_panel.visible = true
+
+
+func hide_team_signal_toast() -> void:
+	if _signal_toast_panel != null:
+		_signal_toast_panel.visible = false
+
+
+func show_surrender_vote_bar(initiator_label: String) -> void:
+	if _surrender_vote_bar == null or _surrender_vote_label == null:
+		return
+	_surrender_vote_label.text = TranslationServer.translate("SURRENDER_VOTE_BANNER") % initiator_label
+	if _surrender_agree_btn != null:
+		_surrender_agree_btn.text = TranslationServer.translate("UI_BTN_AGREE")
+	if _surrender_decline_btn != null:
+		_surrender_decline_btn.text = TranslationServer.translate("UI_BTN_DECLINE")
+	_surrender_vote_bar.visible = true
+
+
+func hide_surrender_vote_bar() -> void:
+	if _surrender_vote_bar != null:
+		_surrender_vote_bar.visible = false
+
+
+func show_onboarding_tip(tip_key: String) -> void:
+	if _tip_panel == null or _tip_label == null or tip_key.is_empty():
+		return
+	_tip_label.text = TranslationServer.translate(tip_key)
+	_tip_panel.visible = true
+
+
+func hide_onboarding_tip() -> void:
+	if _tip_panel != null:
+		_tip_panel.visible = false
+
+
+func get_alpha_score_text() -> String:
+	return _alpha_score_label.text if _alpha_score_label != null else ""
+
+
+func get_bravo_score_text() -> String:
+	return _bravo_score_label.text if _bravo_score_label != null else ""
+
+
+func is_surrender_button_enabled() -> bool:
+	return _surrender_button != null and not _surrender_button.disabled
+
+
+func is_captain_transfer_visible() -> bool:
+	return _captain_transfer_button != null and _captain_transfer_button.visible
+
+
+func are_team_signals_visible() -> bool:
+	return _signal_row != null and _signal_row.visible
+
+
+func _make_compact_banner(bg_col: Color, border_col: Color) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg_col
+	sb.border_color = border_col
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	panel.add_theme_stylebox_override("panel", sb)
+	return panel
+
+
+func _refresh_stage_hud_texts() -> void:
+	if _stage_info.is_empty() or _turn_label == null:
+		return
+	var turn_num: int = int(_stage_info.get("turn", _last_turn))
+	var act: int = int(_stage_info.get("act", GameTypes.get_match_act(turn_num)))
+	var act_key: String = "ACT_1_OPENING"
+	if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+		act_key = "ACT_2_TEAM_WAR"
+	elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
+		act_key = "ACT_3_GOLDEN_FINAL"
+	elif act == GameTypes.MatchAct.OVERTIME:
+		act_key = "ACT_OVERTIME"
+
+	if turn_num >= GameTypes.OVERTIME_START_TURN:
+		_turn_label.text = "%s • %s" % [TranslationServer.translate(act_key), TranslationServer.translate("HUD_OVERTIME_TURN") % turn_num]
+	else:
+		_turn_label.text = "%s • %s" % [TranslationServer.translate(act_key), TranslationServer.translate("HUD_TURN_OF_19") % turn_num]
+
+	var scores: Dictionary = _stage_info.get("team_scores", {})
+	var a_score: int = int(scores.get(GameTypes.Team.ALPHA, scores.get(str(GameTypes.Team.ALPHA), 0)))
+	var b_score: int = int(scores.get(GameTypes.Team.BRAVO, scores.get(str(GameTypes.Team.BRAVO), 0)))
+	var center_owner: int = int(_stage_info.get("center_owner", GameTypes.Team.NONE))
+
+	if _alpha_score_label != null:
+		var a_txt: String = TranslationServer.translate("HUD_SCORE_PTS") % a_score
+		if center_owner == GameTypes.Team.ALPHA:
+			a_txt += " " + TranslationServer.translate("HUD_CENTER_BONUS_BADGE")
+		_alpha_score_label.text = a_txt
+	if _bravo_score_label != null:
+		var b_txt: String = TranslationServer.translate("HUD_SCORE_PTS") % b_score
+		if center_owner == GameTypes.Team.BRAVO:
+			b_txt += " " + TranslationServer.translate("HUD_CENTER_BONUS_BADGE")
+		_bravo_score_label.text = b_txt
+
+	var local_pid: String = str(_stage_info.get("local_piece_id", "alpha_0"))
+	var local_team: int = int(_stage_info.get("local_team", _last_human_team))
+	var captains: Dictionary = _stage_info.get("team_captains", {})
+	var my_cap: String = str(captains.get(local_team, captains.get(str(local_team), "")))
+	var active_pid: String = str(_stage_info.get("active_piece_id", ""))
+	var atk_team: int = int(_stage_info.get("attacking_team", GameTypes.Team.NONE))
+
+	if _stage_actor_label != null:
+		if act == GameTypes.MatchAct.ACT_1_OPENING and not active_pid.is_empty():
+			_stage_actor_label.text = TranslationServer.translate("HUD_ACTIVE_PLAYER_LABEL") % active_pid.to_upper()
+		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+			var atk_str: String = _get_team_short(atk_team)
+			var cap_str: String = TranslationServer.translate("HUD_CAPTAIN_LABEL") % (my_cap.to_upper() if not my_cap.is_empty() else "-")
+			_stage_actor_label.text = "%s  •  [K] %s" % [atk_str, cap_str]
+		else:
+			_stage_actor_label.text = TranslationServer.translate(act_key)
+
+	if _captain_transfer_button != null:
+		_captain_transfer_button.text = TranslationServer.translate("UI_BTN_CAPTAIN_TRANSFER")
+		_captain_transfer_button.visible = (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and not my_cap.is_empty() and local_pid != my_cap)
+
+	if _surrender_button != null:
+		_surrender_button.text = TranslationServer.translate("UI_BTN_SURRENDER")
+		var can_surr: bool = (turn_num >= GameTypes.SURRENDER_MIN_TURN and not bool(_stage_info.get("surrender_used", false)))
+		_surrender_button.disabled = not can_surr
+		_surrender_button.tooltip_text = TranslationServer.translate("SURRENDER_TOO_EARLY") if turn_num < GameTypes.SURRENDER_MIN_TURN else ""
+
+	if _signal_row != null:
+		_signal_row.visible = (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _last_phase == TurnResolver.TurnPhase.SELECTION)
+		for sig_id: Variant in _signal_buttons.keys():
+			var btn: Button = _signal_buttons[sig_id] as Button
+			if btn != null:
+				btn.text = TranslationServer.translate(GameTypes.get_team_signal_key(int(sig_id)))
 
 
 func update_hud(
@@ -449,6 +740,7 @@ func _refresh_localized_texts() -> void:
 
 	_pass_button.text = TranslationServer.translate("UI_BTN_PASS")
 	_pass_button.disabled = _last_phase != TurnResolver.TurnPhase.SELECTION
+	_refresh_stage_hud_texts()
 
 
 func _refresh_resolution_banner_texts() -> void:
