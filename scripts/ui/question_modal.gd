@@ -441,10 +441,8 @@ func _render_question() -> void:
 				var alpha_short: String = TranslationServer.translate("TEAM_ALPHA_SHORT")
 				var bravo_short: String = TranslationServer.translate("TEAM_BRAVO_SHORT")
 				var winner_short: String = alpha_short if winner_team == GameTypes.Team.ALPHA else bravo_short
-				var receiver_team: int = GameTypes.get_enemy_team(winner_team)
-				var receiver_short: String = alpha_short if receiver_team == GameTypes.Team.ALPHA else bravo_short
 				_auction_banner_label.text = TranslationServer.translate("QUIZ_AUCTION_SUMMARY_WINNER") % [
-					alpha_short, alpha_bid, bravo_short, bravo_bid, winner_short, winning_bid, receiver_short
+					alpha_bid, bravo_bid, winner_short, winning_bid
 				]
 				if auc_style != null:
 					auc_style.bg_color = Color(0.24, 0.19, 0.08, 0.96)

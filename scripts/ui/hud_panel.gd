@@ -970,6 +970,8 @@ func _normalize_status_key_for_phase(phase: int, status_key: String) -> String:
 		return "PHASE_FINAL_QUESTION"
 	if phase == TurnResolver.TurnPhase.RESOLUTION:
 		return "PHASE_RESOLUTION"
+	if phase == TurnResolver.TurnPhase.MATCH_OVER:
+		return "PHASE_MATCH_OVER"
 	return status_key
 
 
@@ -1091,6 +1093,8 @@ func _format_resolution_item(item: Dictionary) -> String:
 			return TranslationServer.translate("RES_SUMMARY_DUEL_DRAW") % coord_str
 		"castle":
 			return TranslationServer.translate("RES_SUMMARY_CASTLE") % _get_team_short(actor_team)
+		"auction_bid_seized":
+			return TranslationServer.translate("AUCTION_BID_SEIZED_FMT") % [_get_team_short(actor_team), int(item.get("bid_seized", 0))]
 		"fail":
 			return TranslationServer.translate("RES_SUMMARY_FAIL") % [actor_label, coord_str]
 	return ""

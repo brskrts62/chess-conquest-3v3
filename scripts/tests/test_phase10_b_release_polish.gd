@@ -472,6 +472,23 @@ func _test_v104_phase_transition_prompt_and_board_cleanup() -> void:
 		"v1.0.4: Online RESOLUTION clears green valid moves and stale 'BOARD_SELECT_TARGET' prompt"
 	)
 
+	# 4) v1.0.5: MATCH_OVER clears stale 'PHASE_AUCTION' bottom-right status label (local & online)
+	scene._is_online_match = false
+	scene._status_key = "PHASE_AUCTION"
+	scene._on_match_ended(GameTypes.Team.ALPHA, "surrender")
+	var local_mo_status: String = scene._hud.get_status_text()
+	scene._is_online_match = true
+	scene._status_key = "PHASE_AUCTION"
+	scene._on_online_match_ended(GameTypes.Team.BRAVO, "surrender", 5)
+	var online_mo_status: String = scene._hud.get_status_text()
+	_assert_true(
+		local_mo_status == TranslationServer.translate("PHASE_MATCH_OVER")
+		and local_mo_status != TranslationServer.translate("PHASE_AUCTION")
+		and online_mo_status == TranslationServer.translate("PHASE_MATCH_OVER")
+		and online_mo_status != TranslationServer.translate("PHASE_AUCTION"),
+		"v1.0.5: Local & online MATCH_OVER update bottom-right HUD status to PHASE_MATCH_OVER"
+	)
+
 	root.remove_child(scene)
 	scene.free()
 	TranslationServer.set_locale(prev_locale)
@@ -492,6 +509,7 @@ func _test_localization_keys_tr_en_ru() -> void:
 		"TEAM_BRAVO_SHORT",
 		"QUIZ_AUCTION_SUMMARY_WINNER",
 		"QUIZ_AUCTION_SUMMARY_PASS",
+		"AUCTION_BID_SEIZED_FMT",
 	]
 	for loc: String in ["tr", "en", "ru"]:
 		TranslationServer.set_locale(loc)

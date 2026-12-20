@@ -116,22 +116,35 @@ func _test_auction_bidding_and_tie_rules() -> void:
 		"Server rejects negative bids, bids > 10 cap, and bids exceeding team's available score"
 	)
 
-	# Custom tie bid (3 vs 3) goes to attacking team and transfers 3 pts to opponent (Alpha 15->12, Bravo 25->28)
+	# Custom tie bid (3 vs 3) goes to attacking team as pending stake (no immediate transfer)
 	mm.submit_auction_bid(GameTypes.Team.ALPHA, 3)
 	mm.submit_auction_bid(GameTypes.Team.BRAVO, 3)
 	var res: Dictionary = mm.resolve_auction()
 	_assert_true(
 		int(res.get("winner_team", GameTypes.Team.NONE)) == GameTypes.Team.ALPHA
 		and int(res.get("winning_bid", 0)) == 3
-		and int(res.get("transferred_to_team", GameTypes.Team.NONE)) == GameTypes.Team.BRAVO
-		and mm.get_team_score(GameTypes.Team.ALPHA) == 12
-		and mm.get_team_score(GameTypes.Team.BRAVO) == 28
+		and int(res.get("pending_stake", 0)) == 3
+		and int(res.get("transferred_to_team", GameTypes.Team.ALPHA)) == GameTypes.Team.NONE
+		and mm.get_team_score(GameTypes.Team.ALPHA) == 15
+		and mm.get_team_score(GameTypes.Team.BRAVO) == 25
 		and mm.get_phase() == TurnResolver.TurnPhase.QUESTION,
-		"Custom integer tie bid (3 vs 3) goes to attacking team, transfers 3 pts to opponent, and advances to QUESTION"
+		"Custom integer tie bid (3 vs 3) grants priority to attacking team with pending stake 3 and no immediate transfer"
 	)
 
-	# Non-tie winner (Bravo bids 8 vs Alpha bids 4 -> Bravo pays 8 to Alpha, Alpha pays nothing)
-	mm.resolve_current_turn()
+	# Alpha wins question (both answer correctly, Alpha wins via auction priority) -> 0 transfer, Alpha keeps stake
+	var q_id_win: String = str(mm.get_assigned_question("alpha_0").get("id", ""))
+	var ans_win: Variant = MatchManager.MatchStats._extract_correct_answer(mm.get_question_bank().get_question_raw(q_id_win))
+	mm.submit_answer("alpha_0", ans_win, 900)
+	mm.submit_answer("bravo_0", ans_win, 200)
+	var turn_win_sum: Dictionary = mm.resolve_current_turn()
+	_assert_true(
+		int(turn_win_sum.get("bid_seized", -1)) == 0
+		and mm.get_team_score(GameTypes.Team.ALPHA) == 25
+		and mm.get_team_score(GameTypes.Team.BRAVO) == 25,
+		"v1.0.5: Auction winner winning the question keeps its bid (0 transfer, +10 capture reward)"
+	)
+
+	# Non-tie winner (Bravo bids 8 vs Alpha bids 4) -> Bravo loses question -> Alpha seizes 8 pts from Bravo
 	mm.get_board().current_turn = 2
 	var b0_non_tie: BoardState.PieceState = mm.get_board().get_piece("bravo_0")
 	b0_non_tie.coord = Vector2i(5, 7)
@@ -142,16 +155,45 @@ func _test_auction_bidding_and_tie_rules() -> void:
 	mm.submit_auction_bid(GameTypes.Team.ALPHA, 4)
 	mm.submit_auction_bid(GameTypes.Team.BRAVO, 8)
 	var res_nt: Dictionary = mm.resolve_auction()
-	_assert_true(
+	var pending_ok: bool = (
 		int(res_nt.get("winner_team", GameTypes.Team.NONE)) == GameTypes.Team.BRAVO
 		and int(res_nt.get("winning_bid", 0)) == 8
+		and mm.get_team_score(GameTypes.Team.BRAVO) == bravo_before_nt
+		and mm.get_team_score(GameTypes.Team.ALPHA) == alpha_before_nt
+	)
+	# Bravo fails to answer -> loses round -> Alpha seizes 8 pts
+	var turn_lose_sum: Dictionary = mm.resolve_current_turn()
+	_assert_true(
+		pending_ok
+		and int(turn_lose_sum.get("bid_seized", 0)) == 8
+		and int(turn_lose_sum.get("bid_seized_by_team", GameTypes.Team.NONE)) == GameTypes.Team.ALPHA
 		and mm.get_team_score(GameTypes.Team.BRAVO) == bravo_before_nt - 8
 		and mm.get_team_score(GameTypes.Team.ALPHA) == alpha_before_nt + 8,
-		"Non-tie auction winner transfers winning bid to opposing team while loser pays nothing"
+		"v1.0.5: Auction winner losing the question transfers winning_bid (8 pts) to opponent"
+	)
+
+	# Surrender during pending auction stake clears stake without transferring points
+	var mm_surr := MatchManager.new()
+	mm_surr.get_question_bank().configure_history_persistence("", false)
+	mm_surr.start_match([GameTypes.PieceRole.KNIGHT, GameTypes.PieceRole.BISHOP, GameTypes.PieceRole.ROOK], [], "tr")
+	mm_surr.set_human_pieces(["alpha_0", "bravo_0"])
+	mm_surr.team_scores[GameTypes.Team.ALPHA] = 20
+	mm_surr.team_scores[GameTypes.Team.BRAVO] = 20
+	mm_surr.get_board().get_piece("alpha_0").coord = Vector2i(1, 2)
+	mm_surr.submit_move("alpha_0", Vector2i(2, 4))
+	mm_surr.advance_to_question_phase()
+	mm_surr.submit_auction_bid(GameTypes.Team.ALPHA, 7)
+	mm_surr.submit_auction_bid(GameTypes.Team.BRAVO, 2)
+	mm_surr.resolve_auction()
+	mm_surr._execute_surrender(GameTypes.Team.ALPHA)
+	_assert_true(
+		mm_surr.get_team_score(GameTypes.Team.ALPHA) == 20
+		and mm_surr.get_team_score(GameTypes.Team.BRAVO) == 20
+		and mm_surr.get_last_auction_summary().is_empty(),
+		"v1.0.5: Surrender clears pending auction stake without transferring points"
 	)
 
 	# 0 vs 0 passes -> Team.NONE (standard question)
-	mm.resolve_current_turn()
 	mm.get_board().current_turn = 2
 	var b0: BoardState.PieceState = mm.get_board().get_piece("bravo_0")
 	b0.coord = Vector2i(5, 7)
@@ -427,22 +469,21 @@ func _test_question_modal_auction_summary_and_reconnect() -> void:
 		"options": ["A", "B", "C", "D"],
 	}
 
-	# 1) Winner auction summary (Alpha 4 vs Bravo 10 -> Bravo wins, +10 to Alpha)
+	# 1) Winner auction summary (Alpha 4 vs Bravo 10 -> Priority: Bravo, Risk: 10)
 	qm.open_question(sample_q, false, false, {
 		"alpha_bid": 4,
 		"bravo_bid": 10,
 		"winner_team": GameTypes.Team.BRAVO,
 		"winning_bid": 10,
-		"transferred_to_team": GameTypes.Team.ALPHA,
 	})
 	var tr_txt: String = qm.get_auction_banner_text()
 	_assert_true(
 		qm.is_auction_banner_visible()
 		and tr_txt.find("Alfa 4") != -1
 		and tr_txt.find("Bravo 10") != -1
-		and tr_txt.find("Bravo") != -1
-		and tr_txt.find("+10 Alfa") != -1,
-		"v1.0.4: QuestionModal shows TR auction summary strip with both bids, winner, and point transfer"
+		and tr_txt.find("Öncelik: Bravo") != -1
+		and tr_txt.find("Risk: 10 Puan") != -1,
+		"v1.0.5: QuestionModal shows TR risk-based auction summary strip"
 	)
 
 	TranslationServer.set_locale("en")
@@ -457,8 +498,9 @@ func _test_question_modal_auction_summary_and_reconnect() -> void:
 		qm.is_auction_banner_visible()
 		and en_txt.find("Alpha 4") != -1
 		and en_txt.find("Bravo 10") != -1
-		and en_txt.find("+10 to Alpha") != -1,
-		"v1.0.4: QuestionModal shows EN auction summary strip"
+		and en_txt.find("Priority: Bravo") != -1
+		and en_txt.find("Risk: 10 Pts") != -1,
+		"v1.0.5: QuestionModal shows EN risk-based auction summary strip"
 	)
 
 	TranslationServer.set_locale("ru")
@@ -473,8 +515,9 @@ func _test_question_modal_auction_summary_and_reconnect() -> void:
 		qm.is_auction_banner_visible()
 		and ru_txt.find("Альфа 4") != -1
 		and ru_txt.find("Браво 10") != -1
-		and ru_txt.find("+10") != -1,
-		"v1.0.4: QuestionModal shows RU auction summary strip"
+		and ru_txt.find("Приоритет: Браво") != -1
+		and ru_txt.find("Риск: 10 очк.") != -1,
+		"v1.0.5: QuestionModal shows RU risk-based auction summary strip"
 	)
 
 	# 2) 0 vs 0 Pass summary
@@ -585,6 +628,7 @@ func _test_localization_keys_tr_en_ru() -> void:
 		"PROMOTION_DONE_FMT", "TILE_SHIELD_TOOLTIP",
 		"TEAM_ALPHA_SHORT", "TEAM_BRAVO_SHORT",
 		"QUIZ_AUCTION_SUMMARY_WINNER", "QUIZ_AUCTION_SUMMARY_PASS",
+		"AUCTION_BID_SEIZED_FMT",
 	]
 	for loc: String in ["tr", "en", "ru"]:
 		TranslationServer.set_locale(loc)

@@ -887,11 +887,9 @@ func resolve_auction() -> Dictionary:
 		win_team = atk_team
 		win_bid = bid_a
 
-	var transferred_to_team: int = GameTypes.Team.NONE
+	var pending_stake: int = 0
 	if win_team != GameTypes.Team.NONE and win_bid > 0:
-		add_team_score(win_team, -win_bid)
-		transferred_to_team = GameTypes.get_enemy_team(win_team)
-		add_team_score(transferred_to_team, win_bid)
+		pending_stake = win_bid
 		var submitters: Dictionary = _auction_state.get("bid_submitters", {})
 		var win_pid: String = str(submitters.get(win_team, ""))
 		if win_pid.is_empty():
@@ -914,7 +912,8 @@ func resolve_auction() -> Dictionary:
 	var result: Dictionary = {
 		"winner_team": win_team,
 		"winning_bid": win_bid,
-		"transferred_to_team": transferred_to_team,
+		"pending_stake": pending_stake,
+		"transferred_to_team": GameTypes.Team.NONE,
 		"alpha_bid": bid_a,
 		"bravo_bid": bid_b,
 		"target_coord": _auction_state.get("target_coord", [-1, -1]),
@@ -928,6 +927,28 @@ func resolve_auction() -> Dictionary:
 
 func get_last_auction_summary() -> Dictionary:
 	return _last_auction_summary.duplicate(true)
+
+
+func _settle_pending_auction_stake(round_winner_team: int, events: Array[Dictionary]) -> Dictionary:
+	if _auction_advantage_team == GameTypes.Team.NONE or _last_auction_winning_bid <= 0:
+		return {}
+	if round_winner_team == GameTypes.Team.NONE or round_winner_team == _auction_advantage_team:
+		return {}
+	var loser_team: int = _auction_advantage_team
+	var seize_team: int = GameTypes.get_enemy_team(loser_team)
+	var available: int = get_team_score(loser_team)
+	var seized: int = mini(_last_auction_winning_bid, maxi(0, available))
+	if seized > 0:
+		add_team_score(loser_team, -seized)
+		add_team_score(seize_team, seized)
+	var ev: Dictionary = {
+		"type": "auction_bid_seized",
+		"loser_team": loser_team,
+		"winner_team": seize_team,
+		"bid_seized": seized,
+	}
+	events.append(ev)
+	return ev
 
 
 func submit_promotion_choice(piece_id: String, chosen_role: int) -> Dictionary:
@@ -1117,6 +1138,16 @@ func resolve_current_turn() -> Dictionary:
 			winner_team = int(res_ot.get("winner_team", GameTypes.Team.NONE))
 			end_reason = "overtime_victory"
 
+	var bid_seized: int = 0
+	var bid_seized_by_team: int = GameTypes.Team.NONE
+	for ev_v: Variant in events:
+		if typeof(ev_v) == TYPE_DICTIONARY:
+			var ev_d: Dictionary = ev_v as Dictionary
+			if str(ev_d.get("type", "")) == "auction_bid_seized":
+				bid_seized = int(ev_d.get("bid_seized", 0))
+				bid_seized_by_team = int(ev_d.get("winner_team", GameTypes.Team.NONE))
+				break
+
 	# Record per-seat question stats before advancing turn.
 	var summary: Dictionary = {
 		"resolved_turn": resolved_turn,
@@ -1128,6 +1159,8 @@ func resolve_current_turn() -> Dictionary:
 		"events": events,
 		"scores_before": scores_before,
 		"team_scores": team_scores.duplicate(),
+		"bid_seized": bid_seized,
+		"bid_seized_by_team": bid_seized_by_team,
 	}
 	match_stats.record_turn_summary(summary, board, question_bank, assignments_ids, _submitted_answers)
 	match_stats.sync_roles_from_board(board)
@@ -1330,6 +1363,7 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 			"piece_id": active_pid,
 			"target_coord": target_coord,
 		})
+		_settle_pending_auction_stake(def_team, events)
 		return {"events": events, "king_knockout": false}
 
 	var active_eval: Dictionary = question_bank.validate_answer(q_id, active_sub.get("answer", null))
@@ -1339,6 +1373,7 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 			"piece_id": active_pid,
 			"target_coord": target_coord,
 		})
+		_settle_pending_auction_stake(def_team, events)
 		return {"events": events, "king_knockout": false}
 
 	# Check secret defense block from opposing team.
@@ -1367,6 +1402,7 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 			"defender_piece_id": best_def_pid,
 			"target_coord": target_coord,
 		})
+		_settle_pending_auction_stake(def_team, events)
 		return {"events": events, "king_knockout": false}
 
 	var target_tile_before: BoardTile = board.get_tile(target_coord)
@@ -1389,6 +1425,7 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 		"auction_winner_team": _auction_advantage_team,
 		"auction_winning_bid": _last_auction_winning_bid,
 	})
+	_settle_pending_auction_stake(atk_team, events)
 	return {
 		"events": events,
 		"king_knockout": bool(move_outcome.get("king_knockout", false)),
@@ -1450,6 +1487,7 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 			"attack_stats": atk_stats,
 			"defend_stats": def_stats,
 		})
+		_settle_pending_auction_stake(atk_team, events)
 		return {
 			"events": events,
 			"king_knockout": bool(move_outcome.get("king_knockout", false)),
@@ -1474,6 +1512,7 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 		"attack_stats": atk_stats,
 		"defend_stats": def_stats,
 	})
+	_settle_pending_auction_stake(def_team, events)
 	return {"events": events, "king_knockout": false}
 
 

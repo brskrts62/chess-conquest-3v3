@@ -1124,6 +1124,8 @@ func _rpc_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_phas
 func _apply_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_phase: int) -> void:
 	if not _is_host_authoritative:
 		_client_board.apply_dict(board_dict)
+		if summary.has("team_scores") and typeof(summary["team_scores"]) == TYPE_DICTIONARY:
+			_client_stage_snapshot["team_scores"] = (summary["team_scores"] as Dictionary).duplicate(true)
 	var reveal_data: Dictionary = summary.get("reveal_data", {})
 	var res_dur: float = (
 		GameTypes.REVEAL_CARD_DURATION_SECONDS

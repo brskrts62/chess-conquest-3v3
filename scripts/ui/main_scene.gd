@@ -892,6 +892,10 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
 	_hud.show_resolution_summary(feedback["summary_items"])
+	if int(summary.get("bid_seized", 0)) > 0:
+		var seize_team: int = int(summary.get("bid_seized_by_team", GameTypes.Team.NONE))
+		var s_name: String = TranslationServer.translate("TEAM_ALPHA" if seize_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
+		_hud.show_info_toast(TranslationServer.translate("AUCTION_BID_SEIZED_FMT") % [s_name, int(summary.get("bid_seized", 0))])
 	_board_view.refresh_view()
 	_play_resolution_sfx(summary)
 
@@ -919,13 +923,14 @@ func _on_match_ended(winner_team: int, reason: String) -> void:
 		_surrender_confirm_overlay.visible = false
 	_hud.hide_surrender_vote_bar()
 	_hud.hide_leader_vote_bar()
-	_board_view.set_interactive(false)
+	_clear_selection_board_overlays("PHASE_MATCH_OVER")
 	_board_view.refresh_view()
 	_reset_match_over_review_state(false)
 	_update_match_over_texts(winner_team)
 	_refresh_match_over_online_controls()
 	_update_match_over_card_width()
 	_match_over_overlay.visible = true
+	_refresh_hud(TurnResolver.TurnPhase.MATCH_OVER, 0.0, 0.0)
 	_play_sfx("play_victory" if winner_team == _local_team else "play_defeat")
 
 
@@ -1549,7 +1554,7 @@ func _on_auction_resolved(result: Dictionary) -> void:
 	else:
 		_play_sfx("play_auction_win")
 		var t_name: String = TranslationServer.translate("TEAM_ALPHA" if win_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
-		_hud.show_info_toast(TranslationServer.translate("AUCTION_RESULT_WINNER") % [t_name, win_bid, win_bid])
+		_hud.show_info_toast(TranslationServer.translate("AUCTION_RESULT_WINNER") % [t_name, win_bid])
 
 
 func _on_piece_promoted(piece_id: String, new_role: int) -> void:
@@ -2221,6 +2226,12 @@ func _build_resolution_feedback(summary: Dictionary) -> Dictionary:
 				"role": role,
 				"coord_str": _coord_to_algebraic(target),
 			})
+		elif ev_type == "auction_bid_seized" and int(ev.get("bid_seized", 0)) > 0:
+			summary_items.append({
+				"kind": "auction_bid_seized",
+				"team": int(ev.get("winner_team", GameTypes.Team.NONE)),
+				"bid_seized": int(ev.get("bid_seized", 0)),
+			})
 
 	return {
 		"highlights": highlights,
@@ -2364,8 +2375,7 @@ func _enter_online_visual_phase(phase: int) -> void:
 
 	if phase == TurnResolver.TurnPhase.MATCH_OVER:
 		_force_close_all_match_popups()
-		_board_view.set_valid_moves([])
-		_board_view.set_interactive(false)
+		_clear_selection_board_overlays("PHASE_MATCH_OVER")
 		if not _match_over_overlay.visible:
 			var snap: Dictionary = _online_bridge.get_stage_snapshot()
 			var win_t: int = int(snap.get("winner_team", _online_bridge._last_winner_team))
@@ -2549,6 +2559,10 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
 	_hud.show_resolution_summary(feedback["summary_items"])
+	if int(summary.get("bid_seized", 0)) > 0:
+		var seize_team: int = int(summary.get("bid_seized_by_team", GameTypes.Team.NONE))
+		var s_name: String = TranslationServer.translate("TEAM_ALPHA" if seize_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
+		_hud.show_info_toast(TranslationServer.translate("AUCTION_BID_SEIZED_FMT") % [s_name, int(summary.get("bid_seized", 0))])
 	_board_view.refresh_view()
 	_play_resolution_sfx(summary)
 
@@ -2577,8 +2591,7 @@ func _on_online_match_ended(winner_team: int, reason: String, final_turn: int) -
 	_visual_resolution_remaining = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 	_force_close_all_match_popups()
-	_board_view.set_valid_moves([])
-	_board_view.set_interactive(false)
+	_clear_selection_board_overlays("PHASE_MATCH_OVER")
 	_board_view.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
 	_reset_match_over_review_state(false)
 	_update_match_over_texts(winner_team)
