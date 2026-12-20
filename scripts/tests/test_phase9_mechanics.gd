@@ -18,6 +18,7 @@ const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
 const AuctionPanel = preload("res://scripts/ui/auction_panel.gd")
 const PromotionPanel = preload("res://scripts/ui/promotion_panel.gd")
+const QuestionModal = preload("res://scripts/ui/question_modal.gd")
 const MainScene = preload("res://scripts/ui/main_scene.gd")
 
 var _passed_count: int = 0
@@ -35,6 +36,7 @@ func _process(_delta: float) -> bool:
 	_test_power_star_shield_protection_and_decay()
 	_test_pawn_promotion_choices_timeout_and_bot()
 	_test_online_sync_reconnect_and_match_over_dismissal()
+	_test_question_modal_auction_summary_and_reconnect()
 	_test_phase_overlay_cleanup_on_question_and_resolution()
 	_test_localization_keys_tr_en_ru()
 
@@ -411,6 +413,149 @@ func _test_online_sync_reconnect_and_match_over_dismissal() -> void:
 	net.free()
 
 
+func _test_question_modal_auction_summary_and_reconnect() -> void:
+	var prev_locale: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("tr")
+
+	var qm := QuestionModal.new()
+	root.add_child(qm)
+	var sample_q: Dictionary = {
+		"id": "q_auc_test",
+		"type": "multiple_choice",
+		"category": "history",
+		"prompt": "Sample prompt?",
+		"options": ["A", "B", "C", "D"],
+	}
+
+	# 1) Winner auction summary (Alpha 4 vs Bravo 10 -> Bravo wins, +10 to Alpha)
+	qm.open_question(sample_q, false, false, {
+		"alpha_bid": 4,
+		"bravo_bid": 10,
+		"winner_team": GameTypes.Team.BRAVO,
+		"winning_bid": 10,
+		"transferred_to_team": GameTypes.Team.ALPHA,
+	})
+	var tr_txt: String = qm.get_auction_banner_text()
+	_assert_true(
+		qm.is_auction_banner_visible()
+		and tr_txt.find("Alfa 4") != -1
+		and tr_txt.find("Bravo 10") != -1
+		and tr_txt.find("Bravo") != -1
+		and tr_txt.find("+10 Alfa") != -1,
+		"v1.0.4: QuestionModal shows TR auction summary strip with both bids, winner, and point transfer"
+	)
+
+	TranslationServer.set_locale("en")
+	qm.open_question(sample_q, false, false, {
+		"alpha_bid": 4,
+		"bravo_bid": 10,
+		"winner_team": GameTypes.Team.BRAVO,
+		"winning_bid": 10,
+	})
+	var en_txt: String = qm.get_auction_banner_text()
+	_assert_true(
+		qm.is_auction_banner_visible()
+		and en_txt.find("Alpha 4") != -1
+		and en_txt.find("Bravo 10") != -1
+		and en_txt.find("+10 to Alpha") != -1,
+		"v1.0.4: QuestionModal shows EN auction summary strip"
+	)
+
+	TranslationServer.set_locale("ru")
+	qm.open_question(sample_q, false, false, {
+		"alpha_bid": 4,
+		"bravo_bid": 10,
+		"winner_team": GameTypes.Team.BRAVO,
+		"winning_bid": 10,
+	})
+	var ru_txt: String = qm.get_auction_banner_text()
+	_assert_true(
+		qm.is_auction_banner_visible()
+		and ru_txt.find("Альфа 4") != -1
+		and ru_txt.find("Браво 10") != -1
+		and ru_txt.find("+10") != -1,
+		"v1.0.4: QuestionModal shows RU auction summary strip"
+	)
+
+	# 2) 0 vs 0 Pass summary
+	TranslationServer.set_locale("tr")
+	qm.open_question(sample_q, false, false, {
+		"alpha_bid": 0,
+		"bravo_bid": 0,
+		"winner_team": GameTypes.Team.NONE,
+		"winning_bid": 0,
+	})
+	_assert_true(
+		qm.is_auction_banner_visible()
+		and qm.get_auction_banner_text() == TranslationServer.translate("QUIZ_AUCTION_SUMMARY_PASS"),
+		"v1.0.4: QuestionModal shows 0 vs 0 Pass strip when both teams pass"
+	)
+
+	# 3) Normal (non-auction) question and FINAL_QUESTION hide the strip
+	qm.open_question(sample_q, false, false, {})
+	var hidden_on_normal: bool = not qm.is_auction_banner_visible()
+	qm.open_question(sample_q, true, false, {
+		"alpha_bid": 4,
+		"bravo_bid": 10,
+		"winner_team": GameTypes.Team.BRAVO,
+		"winning_bid": 10,
+	})
+	var hidden_on_final: bool = not qm.is_auction_banner_visible()
+	_assert_true(
+		hidden_on_normal and hidden_on_final,
+		"v1.0.4: QuestionModal hides auction strip on normal questions and FINAL_QUESTION"
+	)
+
+	root.remove_child(qm)
+	qm.free()
+
+	# 4) OnlineMatchBridge syncs auction_summary into question payload & reconnect snapshot
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("PH9V", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "AlphaHuman", "tr", "PH9V", "tok_a")
+	net.server_register_player(102, "BravoHuman", "tr", "PH9V", "tok_b")
+	net.server_set_player_role(101, GameTypes.PieceRole.KNIGHT)
+	net.server_set_player_role(102, GameTypes.PieceRole.KNIGHT)
+	var roster: Dictionary = net.build_final_match_roster()
+
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+	bridge.host_start_match(roster, "tr")
+	net.set_in_match(true)
+
+	var mm: MatchManager = bridge.get_host_match_manager()
+	mm.team_scores[GameTypes.Team.ALPHA] = 15
+	mm.team_scores[GameTypes.Team.BRAVO] = 15
+	var a0: BoardState.PieceState = mm.get_board().get_piece("alpha_0")
+	a0.coord = Vector2i(1, 2)
+	bridge.server_handle_move(101, Vector2i(2, 4))
+	mm.advance_to_question_phase()
+	bridge.server_handle_auction_bid(101, 4)
+	bridge.server_handle_auction_bid(102, 10)
+	mm.resolve_auction()
+
+	net.server_handle_peer_disconnected(101)
+	net.server_register_player(209, "AlphaHuman", "tr", "PH9V", "tok_a")
+	var restore_res: Dictionary = bridge.server_handle_reconnect_restore(209, "alpha_0", "AlphaHuman")
+	var client_bridge := OnlineMatchBridge.new()
+	client_bridge.apply_reconnect_snapshot(restore_res.get("payload", {}))
+	var reconnected_q: Dictionary = client_bridge.get_active_question()
+	var reconnected_auc: Dictionary = reconnected_q.get("auction_summary", {})
+	_assert_true(
+		mm.get_phase() == TurnResolver.TurnPhase.QUESTION
+		and int(reconnected_auc.get("alpha_bid", -1)) == 4
+		and int(reconnected_auc.get("bravo_bid", -1)) == 10
+		and int(reconnected_auc.get("winner_team", GameTypes.Team.NONE)) == GameTypes.Team.BRAVO
+		and int(reconnected_auc.get("winning_bid", 0)) == 10,
+		"v1.0.4: OnlineMatchBridge preserves auction_summary in active_question across F5 reconnect"
+	)
+
+	client_bridge.free()
+	bridge.free()
+	net.free()
+	TranslationServer.set_locale(prev_locale)
+
+
 func _test_phase_overlay_cleanup_on_question_and_resolution() -> void:
 	var scene := MainScene.new()
 	root.add_child(scene)
@@ -438,6 +583,8 @@ func _test_localization_keys_tr_en_ru() -> void:
 		"AUCTION_BID_LOCKED_FMT", "AUCTION_RESULT_WINNER", "AUCTION_RESULT_NONE", "AUCTION_RULE_NOTE",
 		"PROMOTION_TITLE", "PROMOTION_SUBTITLE", "PROMOTION_WAITING",
 		"PROMOTION_DONE_FMT", "TILE_SHIELD_TOOLTIP",
+		"TEAM_ALPHA_SHORT", "TEAM_BRAVO_SHORT",
+		"QUIZ_AUCTION_SUMMARY_WINNER", "QUIZ_AUCTION_SUMMARY_PASS",
 	]
 	for loc: String in ["tr", "en", "ru"]:
 		TranslationServer.set_locale(loc)

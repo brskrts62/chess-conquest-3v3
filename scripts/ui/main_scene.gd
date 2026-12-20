@@ -871,7 +871,7 @@ func _clear_selection_board_overlays(next_status_key: String = "") -> void:
 		_board_view.clear_team_vote_pins()
 		_board_view.set_act2_team_selection(GameTypes.Team.NONE)
 		_board_view.set_locked_target(Vector2i(-1, -1))
-		_board_view.set_valid_moves([])
+		_board_view.clear_valid_moves()
 		_board_view.set_interactive(false)
 	if not next_status_key.is_empty():
 		_status_key = next_status_key
@@ -887,7 +887,7 @@ func _clear_selection_board_overlays(next_status_key: String = "") -> void:
 func _on_turn_resolved(summary: Dictionary) -> void:
 	_question_modal.close_modal()
 	_golden_final_panel.close_panel()
-	_clear_selection_board_overlays()
+	_clear_selection_board_overlays("PHASE_RESOLUTION")
 
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
@@ -1027,23 +1027,23 @@ func _enter_visual_phase(phase: int) -> void:
 			_auction_panel.close_panel()
 		if _promotion_panel != null:
 			_promotion_panel.close_panel()
-		_clear_selection_board_overlays()
+		_clear_selection_board_overlays("PHASE_QUESTION")
 		var q_payload: Dictionary = _match_manager.get_assigned_question(HUMAN_PIECE_ID)
 		_human_has_question = not q_payload.is_empty()
 		_human_acted_this_phase = not _human_has_question
 		if _human_has_question:
-			_question_modal.open_question(q_payload, false, _can_alpha_bishop_support())
+			_question_modal.open_question(q_payload, false, _can_alpha_bishop_support(), _match_manager.get_last_auction_summary())
 			_play_sfx("play_question_open")
 		else:
 			_status_key = "BOARD_NO_QUESTION"
 		_bot_ai.on_phase_started(phase, _match_manager)
 
 	elif phase == TurnResolver.TurnPhase.FINAL_QUESTION:
-		_clear_selection_board_overlays()
+		_clear_selection_board_overlays("PHASE_FINAL_QUESTION")
 		_human_has_question = true
 		_human_acted_this_phase = false
 		var final_payload: Dictionary = _match_manager.get_final_question_payload()
-		_question_modal.open_question(final_payload, true, false)
+		_question_modal.open_question(final_payload, true, false, {})
 		_play_sfx("play_question_open")
 		_bot_ai.on_phase_started(phase, _match_manager)
 
@@ -1312,6 +1312,9 @@ func _on_board_team_vote_selected(target_piece_id: String, target_coord: Vector2
 
 
 func _on_board_ally_piece_selected(piece_id: String) -> void:
+	var cur_phase: int = _online_bridge.get_current_phase() if _is_online_match else _match_manager.get_phase()
+	if cur_phase != TurnResolver.TurnPhase.SELECTION:
+		return
 	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
 	if board != null:
 		_board_view.set_valid_moves(MoveRules.get_valid_moves(board, piece_id))
@@ -2470,12 +2473,12 @@ func _enter_online_visual_phase(phase: int) -> void:
 			_auction_panel.close_panel()
 		if _promotion_panel != null:
 			_promotion_panel.close_panel()
-		_clear_selection_board_overlays()
+		_clear_selection_board_overlays("PHASE_FINAL_QUESTION" if phase == TurnResolver.TurnPhase.FINAL_QUESTION else "PHASE_QUESTION")
 	elif phase == TurnResolver.TurnPhase.RESOLUTION:
 		if _golden_final_panel != null:
 			_golden_final_panel.close_panel()
 		_question_modal.close_modal()
-		_clear_selection_board_overlays()
+		_clear_selection_board_overlays("PHASE_RESOLUTION")
 
 	_refresh_online_hud(phase, _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
 
@@ -2485,8 +2488,8 @@ func _on_online_question_received(payload: Dictionary, is_final: bool, can_bisho
 		return
 	if _golden_final_panel != null:
 		_golden_final_panel.close_panel()
+	_board_view.clear_valid_moves()
 	_board_view.set_interactive(false)
-	_board_view.set_valid_moves([])
 	if payload.is_empty():
 		_human_has_question = false
 		_human_acted_this_phase = true
@@ -2495,8 +2498,15 @@ func _on_online_question_received(payload: Dictionary, is_final: bool, can_bisho
 	else:
 		_human_has_question = true
 		_human_acted_this_phase = false
-		_question_modal.open_question(payload, is_final, can_bishop_support)
+		_status_key = "PHASE_FINAL_QUESTION" if is_final else "PHASE_QUESTION"
+		var auc_summary: Dictionary = {}
+		if not is_final:
+			var raw_auc: Variant = payload.get("auction_summary", _online_bridge.get_last_auction_summary())
+			if typeof(raw_auc) == TYPE_DICTIONARY:
+				auc_summary = (raw_auc as Dictionary).duplicate(true)
+		_question_modal.open_question(payload, is_final, can_bishop_support, auc_summary)
 		_play_sfx("play_question_open")
+	_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
 
 
 func _on_online_bishop_support_applied(_bishop_id: String, ally_piece_id: String, eliminated_indices: Array) -> void:
@@ -2533,7 +2543,7 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 	_question_modal.close_modal()
 	if _golden_final_panel != null:
 		_golden_final_panel.close_panel()
-	_clear_selection_board_overlays()
+	_clear_selection_board_overlays("PHASE_RESOLUTION")
 	_board_view.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
 
 	var feedback: Dictionary = _build_resolution_feedback(summary)

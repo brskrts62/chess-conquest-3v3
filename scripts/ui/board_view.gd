@@ -174,8 +174,22 @@ func get_grouped_vote_pins() -> Array[Dictionary]:
 
 func set_valid_moves(moves: Array[Vector2i]) -> void:
 	_valid_moves = moves.duplicate()
-	_show_valid_moves = true
+	_show_valid_moves = not _valid_moves.is_empty()
 	queue_redraw()
+
+
+func clear_valid_moves() -> void:
+	_valid_moves.clear()
+	_show_valid_moves = false
+	queue_redraw()
+
+
+func get_valid_moves() -> Array[Vector2i]:
+	return _valid_moves.duplicate()
+
+
+func has_visible_valid_moves() -> bool:
+	return _interactive and _show_valid_moves and not _valid_moves.is_empty()
 
 
 func set_locked_target(coord: Vector2i) -> void:
@@ -187,6 +201,8 @@ func set_interactive(enabled: bool) -> void:
 	_interactive = enabled
 	if not enabled:
 		_attention_flash_remaining = 0.0
+		_valid_moves.clear()
+		_show_valid_moves = false
 	set_process(_interactive or _attention_flash_remaining > 0.0 or has_active_visual_effects())
 	queue_redraw()
 

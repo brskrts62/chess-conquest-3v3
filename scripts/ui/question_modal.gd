@@ -17,11 +17,14 @@ var _answered: bool = false
 var _time_expired: bool = false
 var _opened_msec: int = 0
 var _can_bishop_support: bool = false
+var _auction_summary: Dictionary = {}
 
 var _card_panel: PanelContainer
 var _title_label: Label
 var _category_badge_panel: PanelContainer
 var _category_badge_label: Label
+var _auction_banner_panel: PanelContainer
+var _auction_banner_label: Label
 var _timer_label: Label
 var _timer_bar: ProgressBar
 var _bishop_row: HBoxContainer
@@ -88,13 +91,16 @@ func _localize_payload_for_locale(payload: Dictionary, target_locale: String) ->
 		refreshed["eliminated_indices"] = (localized["eliminated_indices"] as Array).duplicate()
 	if localized.has("remaining_indices"):
 		refreshed["remaining_indices"] = (localized["remaining_indices"] as Array).duplicate()
+	if localized.has("auction_summary") and typeof(localized["auction_summary"]) == TYPE_DICTIONARY:
+		refreshed["auction_summary"] = (localized["auction_summary"] as Dictionary).duplicate(true)
 	return refreshed
 
 
 func open_question(
 	payload: Dictionary,
 	is_final: bool = false,
-	can_bishop_support: bool = false
+	can_bishop_support: bool = false,
+	auction_summary: Dictionary = {}
 ) -> void:
 	var active_loc: String = _get_active_locale()
 	_current_payload = _localize_payload_for_locale(payload, active_loc) if not active_loc.is_empty() else payload.duplicate(true)
@@ -103,6 +109,9 @@ func open_question(
 	_time_expired = false
 	_opened_msec = Time.get_ticks_msec()
 	_can_bishop_support = can_bishop_support
+	_auction_summary = auction_summary.duplicate(true)
+	if _auction_summary.is_empty() and payload.has("auction_summary") and typeof(payload["auction_summary"]) == TYPE_DICTIONARY:
+		_auction_summary = (payload["auction_summary"] as Dictionary).duplicate(true)
 
 	visible = true
 	_update_card_width()
@@ -135,6 +144,9 @@ func update_timer(time_remaining: float, total_duration: float) -> void:
 func close_modal() -> void:
 	visible = false
 	_current_payload.clear()
+	_auction_summary.clear()
+	if _auction_banner_panel != null:
+		_auction_banner_panel.visible = false
 	_answered = false
 	_time_expired = false
 
@@ -219,6 +231,27 @@ func _build_ui() -> void:
 	_category_badge_label.add_theme_font_size_override("font_size", 20)
 	_category_badge_label.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
 	_category_badge_panel.add_child(_category_badge_label)
+
+	_auction_banner_panel = PanelContainer.new()
+	_auction_banner_panel.visible = false
+	_auction_banner_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var auc_style := StyleBoxFlat.new()
+	auc_style.bg_color = Color(0.24, 0.19, 0.08, 0.96)
+	auc_style.border_color = Color(1.0, 0.80, 0.28, 0.95)
+	auc_style.set_border_width_all(2)
+	auc_style.set_corner_radius_all(10)
+	auc_style.content_margin_left = 14
+	auc_style.content_margin_right = 14
+	auc_style.content_margin_top = 8
+	auc_style.content_margin_bottom = 8
+	_auction_banner_panel.add_theme_stylebox_override("panel", auc_style)
+	vbox.add_child(_auction_banner_panel)
+
+	_auction_banner_label = Label.new()
+	_auction_banner_label.add_theme_font_size_override("font_size", 22)
+	_auction_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_auction_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_auction_banner_panel.add_child(_auction_banner_label)
 
 	_timer_bar = ProgressBar.new()
 	_timer_bar.custom_minimum_size = Vector2(0, 22)
@@ -394,6 +427,35 @@ func _render_question() -> void:
 				style.bg_color = Color(accent.r * 0.28, accent.g * 0.28, accent.b * 0.28, 0.96)
 				style.border_color = accent
 			_category_badge_label.add_theme_color_override("font_color", accent.lightened(0.35))
+
+	if _auction_banner_panel != null and _auction_banner_label != null:
+		var show_auction: bool = (not _is_final and not _auction_summary.is_empty())
+		_auction_banner_panel.visible = show_auction
+		if show_auction:
+			var alpha_bid: int = int(_auction_summary.get("alpha_bid", 0))
+			var bravo_bid: int = int(_auction_summary.get("bravo_bid", 0))
+			var winner_team: int = int(_auction_summary.get("winner_team", GameTypes.Team.NONE))
+			var winning_bid: int = int(_auction_summary.get("winning_bid", 0))
+			var auc_style := _auction_banner_panel.get_theme_stylebox("panel") as StyleBoxFlat
+			if winning_bid > 0 and winner_team != GameTypes.Team.NONE:
+				var alpha_short: String = TranslationServer.translate("TEAM_ALPHA_SHORT")
+				var bravo_short: String = TranslationServer.translate("TEAM_BRAVO_SHORT")
+				var winner_short: String = alpha_short if winner_team == GameTypes.Team.ALPHA else bravo_short
+				var receiver_team: int = GameTypes.get_enemy_team(winner_team)
+				var receiver_short: String = alpha_short if receiver_team == GameTypes.Team.ALPHA else bravo_short
+				_auction_banner_label.text = TranslationServer.translate("QUIZ_AUCTION_SUMMARY_WINNER") % [
+					alpha_short, alpha_bid, bravo_short, bravo_bid, winner_short, winning_bid, receiver_short
+				]
+				if auc_style != null:
+					auc_style.bg_color = Color(0.24, 0.19, 0.08, 0.96)
+					auc_style.border_color = Color(1.0, 0.80, 0.28, 0.95)
+				_auction_banner_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.62, 1.0))
+			else:
+				_auction_banner_label.text = TranslationServer.translate("QUIZ_AUCTION_SUMMARY_PASS")
+				if auc_style != null:
+					auc_style.bg_color = Color(0.16, 0.20, 0.28, 0.96)
+					auc_style.border_color = Color(0.55, 0.65, 0.82, 0.90)
+				_auction_banner_label.add_theme_color_override("font_color", Color(0.86, 0.90, 0.98, 1.0))
 
 	_prompt_label.text = str(_current_payload.get("prompt", ""))
 	_sent_label.text = TranslationServer.translate("QUIZ_ANSWER_SENT")
@@ -571,6 +633,14 @@ func is_numpad_visible() -> bool:
 
 func get_answer_input_text() -> String:
 	return _answer_input.text if _answer_input != null else ""
+
+
+func is_auction_banner_visible() -> bool:
+	return _auction_banner_panel != null and _auction_banner_panel.visible
+
+
+func get_auction_banner_text() -> String:
+	return _auction_banner_label.text if _auction_banner_label != null else ""
 
 
 func submit_current_answer() -> void:

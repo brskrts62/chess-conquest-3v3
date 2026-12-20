@@ -77,6 +77,7 @@ var _auction_state: Dictionary = {}
 var _auction_completed_for_turn: bool = false
 var _auction_advantage_team: int = GameTypes.Team.NONE
 var _last_auction_winning_bid: int = 0
+var _last_auction_summary: Dictionary = {}
 var _pending_promotion: Dictionary = {}
 
 
@@ -130,7 +131,7 @@ func start_match(
 	_auction_completed_for_turn = false
 	_auction_advantage_team = GameTypes.Team.NONE
 	_last_auction_winning_bid = 0
-	_last_auction_winning_bid = 0
+	_last_auction_summary.clear()
 	_pending_promotion.clear()
 	_clear_turn_buffers()
 	_final_question_payload.clear()
@@ -245,6 +246,7 @@ func get_stage_snapshot() -> Dictionary:
 		"risk_multipliers": _team_risk_multipliers.duplicate(),
 		"winner_team": winner_team,
 		"auction_state": get_public_auction_snapshot(),
+		"last_auction_summary": _last_auction_summary.duplicate(true),
 		"pending_promotion": _pending_promotion.duplicate(true),
 		"seats": match_stats.to_dict().get("seats", {}),
 	}
@@ -917,10 +919,15 @@ func resolve_auction() -> Dictionary:
 		"bravo_bid": bid_b,
 		"target_coord": _auction_state.get("target_coord", [-1, -1]),
 	}
+	_last_auction_summary = result.duplicate(true)
 	_auction_state.clear()
 	auction_resolved.emit(result)
 	advance_to_question_phase()
 	return result
+
+
+func get_last_auction_summary() -> Dictionary:
+	return _last_auction_summary.duplicate(true)
 
 
 func submit_promotion_choice(piece_id: String, chosen_role: int) -> Dictionary:
@@ -974,6 +981,7 @@ func advance_to_question_phase() -> Dictionary:
 						_auction_completed_for_turn = true
 						_auction_advantage_team = GameTypes.Team.NONE
 						_last_auction_winning_bid = 0
+						_last_auction_summary.clear()
 					else:
 						_auction_state = {
 							"target_coord": [target_coord.x, target_coord.y],
@@ -1709,6 +1717,8 @@ func _execute_surrender(team: int) -> void:
 	_pending_promotion.clear()
 	_auction_completed_for_turn = false
 	_auction_advantage_team = GameTypes.Team.NONE
+	_last_auction_winning_bid = 0
+	_last_auction_summary.clear()
 	_team_risk_multipliers = {
 		GameTypes.Team.ALPHA: 0,
 		GameTypes.Team.BRAVO: 0,
@@ -1762,6 +1772,7 @@ func _clear_turn_buffers() -> void:
 	_auction_completed_for_turn = false
 	_auction_advantage_team = GameTypes.Team.NONE
 	_last_auction_winning_bid = 0
+	_last_auction_summary.clear()
 
 
 func _pick_bot_promotion_role(p_board: BoardState, piece_id: String) -> int:

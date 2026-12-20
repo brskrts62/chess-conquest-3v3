@@ -58,6 +58,7 @@ var _my_team: int = GameTypes.Team.ALPHA
 var _active_question: Dictionary = {}
 var _final_stats_dict: Dictionary = {}
 var _client_stage_snapshot: Dictionary = {}
+var _last_auction_summary: Dictionary = {}
 var _last_winner_team: int = GameTypes.Team.NONE
 var _last_end_reason: String = ""
 var _last_final_turn: int = 1
@@ -82,6 +83,7 @@ func stop_match() -> void:
 	_roster.clear()
 	_acted_humans.clear()
 	_active_question.clear()
+	_last_auction_summary.clear()
 	_final_stats_dict.clear()
 	_host_resolution_pause = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
@@ -139,6 +141,12 @@ func get_active_question() -> Dictionary:
 	return _active_question.duplicate(true)
 
 
+func get_last_auction_summary() -> Dictionary:
+	if _is_host_authoritative and _match_manager != null:
+		return _match_manager.get_last_auction_summary()
+	return _last_auction_summary.duplicate(true)
+
+
 func get_final_stats_dict() -> Dictionary:
 	return _final_stats_dict.duplicate(true)
 
@@ -188,6 +196,7 @@ func host_start_match(
 	_is_active = true
 	_acted_humans.clear()
 	_active_question.clear()
+	_last_auction_summary.clear()
 	_final_stats_dict.clear()
 	_host_resolution_pause = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
@@ -750,6 +759,9 @@ func server_handle_reconnect_restore(new_peer_id: int, piece_id: String, player_
 	var active_q: Dictionary = {}
 	if phase == TurnResolver.TurnPhase.QUESTION:
 		active_q = _match_manager.get_assigned_question(piece_id)
+		var auc_sum: Dictionary = _match_manager.get_last_auction_summary()
+		if not active_q.is_empty() and not auc_sum.is_empty():
+			active_q["auction_summary"] = auc_sum
 	if phase == TurnResolver.TurnPhase.MATCH_OVER and _final_stats_dict.is_empty():
 		_final_stats_dict = _match_manager.get_match_stats().to_dict()
 
@@ -763,6 +775,7 @@ func server_handle_reconnect_restore(new_peer_id: int, piece_id: String, player_
 		"remaining": remaining,
 		"duration": dur,
 		"active_question": active_q,
+		"last_auction_summary": _match_manager.get_last_auction_summary(),
 		"winner_team": _match_manager.get_winner_team(),
 		"end_reason": _last_end_reason,
 		"final_turn": _match_manager.get_board().current_turn,
@@ -862,6 +875,7 @@ func _on_host_phase_changed(new_phase: int, duration: float) -> void:
 
 	if new_phase == TurnResolver.TurnPhase.SELECTION:
 		_active_question.clear()
+		_last_auction_summary.clear()
 		if _bot_ai != null:
 			_bot_ai.on_phase_started(new_phase, _match_manager)
 		_broadcast_state_sync()
@@ -1003,6 +1017,10 @@ func _send_questions_to_humans(is_final: bool) -> void:
 				localized_payload["eliminated_indices"] = (base_payload["eliminated_indices"] as Array).duplicate()
 			if base_payload.has("remaining_indices"):
 				localized_payload["remaining_indices"] = (base_payload["remaining_indices"] as Array).duplicate()
+			if not is_final:
+				var auc_sum: Dictionary = _match_manager.get_last_auction_summary()
+				if not auc_sum.is_empty():
+					localized_payload["auction_summary"] = auc_sum
 
 		if localized_payload.is_empty():
 			_acted_humans[piece_id] = true
@@ -1037,6 +1055,7 @@ func _apply_match_started(roster: Dictionary, board_dict: Dictionary, selection_
 	_phase_duration = selection_duration
 	_phase_time_remaining = selection_duration
 	_active_question.clear()
+	_last_auction_summary.clear()
 	_client_board.apply_dict(board_dict)
 
 	var local_peer: int = _get_local_peer_id()
@@ -1057,7 +1076,13 @@ func _apply_state_sync(phase: int, remaining: float, dur: float, turn_num: int, 
 		_client_board.apply_dict(board_dict)
 	if not stage_snap.is_empty():
 		_client_stage_snapshot = stage_snap.duplicate(true)
+		if stage_snap.has("last_auction_summary") and typeof(stage_snap["last_auction_summary"]) == TYPE_DICTIONARY:
+			_last_auction_summary = (stage_snap["last_auction_summary"] as Dictionary).duplicate(true)
+		elif phase in [TurnResolver.TurnPhase.SELECTION, TurnResolver.TurnPhase.RESOLUTION, TurnResolver.TurnPhase.MATCH_OVER]:
+			_last_auction_summary.clear()
 		stage_snapshot_updated.emit(_client_stage_snapshot)
+	elif phase in [TurnResolver.TurnPhase.SELECTION, TurnResolver.TurnPhase.RESOLUTION, TurnResolver.TurnPhase.MATCH_OVER]:
+		_last_auction_summary.clear()
 	_current_phase = phase
 	_phase_time_remaining = remaining
 	_phase_duration = dur
@@ -1071,6 +1096,11 @@ func _rpc_receive_question(payload: Dictionary, is_final: bool) -> void:
 
 func _apply_question_received(payload: Dictionary, is_final: bool) -> void:
 	_active_question = payload.duplicate(true)
+	if not is_final and not _active_question.is_empty():
+		if _active_question.has("auction_summary") and typeof(_active_question["auction_summary"]) == TYPE_DICTIONARY:
+			_last_auction_summary = (_active_question["auction_summary"] as Dictionary).duplicate(true)
+		elif not _last_auction_summary.is_empty():
+			_active_question["auction_summary"] = _last_auction_summary.duplicate(true)
 	var can_bishop: bool = (not is_final) and can_local_bishop_support()
 	question_received.emit(_active_question, is_final, can_bishop)
 
@@ -1104,6 +1134,7 @@ func _apply_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_ph
 	_phase_duration = res_dur
 	_phase_time_remaining = res_dur
 	_active_question.clear()
+	_last_auction_summary.clear()
 	turn_resolution_received.emit(summary, next_phase)
 
 
@@ -1252,6 +1283,7 @@ func _rpc_submit_promotion_choice(chosen_role: int) -> void:
 
 
 func _on_host_auction_resolved(result: Dictionary) -> void:
+	_last_auction_summary = result.duplicate(true)
 	if _can_send_rpc():
 		_rpc_auction_resolved.rpc(result)
 	else:
@@ -1274,6 +1306,7 @@ func _on_host_piece_promoted(piece_id: String, new_role: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _rpc_auction_resolved(result: Dictionary) -> void:
+	_last_auction_summary = result.duplicate(true)
 	auction_resolved.emit(result)
 
 
@@ -1453,6 +1486,10 @@ func apply_reconnect_snapshot(payload: Dictionary) -> void:
 	_phase_time_remaining = float(payload.get("remaining", 0.0))
 	_phase_duration = float(payload.get("duration", float(GameTypes.SELECTION_PHASE_SECONDS)))
 	_active_question = (payload.get("active_question", {}) as Dictionary).duplicate(true)
+	var raw_auc: Variant = payload.get("last_auction_summary", stage_snap.get("last_auction_summary", {}))
+	_last_auction_summary = (raw_auc as Dictionary).duplicate(true) if typeof(raw_auc) == TYPE_DICTIONARY else {}
+	if _current_phase == TurnResolver.TurnPhase.QUESTION and not _active_question.is_empty() and not _last_auction_summary.is_empty() and not _active_question.has("auction_summary"):
+		_active_question["auction_summary"] = _last_auction_summary.duplicate(true)
 
 	if _current_phase == TurnResolver.TurnPhase.MATCH_OVER:
 		_phase_time_remaining = 0.0

@@ -283,3 +283,7 @@ LEADER_VOTE_ACTIVE_FMT,Lider Oylaması: %s • %d/%d,Leader Vote: %s • %d/%d,�
 LEADER_VOTE_APPROVED_FMT,Onaylandı (%d/%d)! Yeni Lider: %s,Approved (%d/%d)! New Leader: %s,Одобрено (%d/%d)! Новый лидер: %s
 LEADER_VOTE_REJECTED,Lider değişim oylaması reddedildi.,Leader change vote was declined.,Голосование за смену лидера отклонено.
 SIGNAL_BTN_SENT,Gönderildi!,Sent!,Отправлено!
+TEAM_ALPHA_SHORT,Alfa,Alpha,Альфа
+TEAM_BRAVO_SHORT,Bravo,Bravo,Браво
+QUIZ_AUCTION_SUMMARY_WINNER,"Açık Artırma: %s %d vs %s %d • Kazanan: %s (+%d %s'ya geçti)","Auction: %s %d vs %s %d • Winner: %s (+%d to %s)","Аукцион: %s %d vs %s %d • Победитель: %s (+%d для %s)"
+QUIZ_AUCTION_SUMMARY_PASS,Açık Artırma: 0 vs 0 (Pas) • Normal Soru,Auction: 0 vs 0 (Pass) • Standard Question,Аукцион: 0 vs 0 (Пас) • Обычный вопрос

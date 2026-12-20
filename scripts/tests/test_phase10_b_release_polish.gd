@@ -8,6 +8,7 @@ extends SceneTree
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const BoardState = preload("res://scripts/core/board_state.gd")
+const MoveRules = preload("res://scripts/core/move_rules.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
 const MatchManager = preload("res://scripts/core/match_manager.gd")
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
@@ -34,6 +35,7 @@ func _process(_delta: float) -> bool:
 	_test_sfx_and_board_visual_juice()
 	_test_mobile_portrait_overlays_and_version_label()
 	_test_v101_staged_leader_vote_and_title_badges()
+	_test_v104_phase_transition_prompt_and_board_cleanup()
 	_test_localization_keys_tr_en_ru()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed_count, _failed_count])
@@ -411,6 +413,70 @@ func _test_v101_staged_leader_vote_and_title_badges() -> void:
 	TranslationServer.set_locale(prev_locale)
 
 
+func _test_v104_phase_transition_prompt_and_board_cleanup() -> void:
+	var prev_locale: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("tr")
+
+	# 1) Local MatchScene: AUCTION -> QUESTION & FINAL_QUESTION clear stale "Açık Artırma" prompt
+	var scene := MainScene.new()
+	root.add_child(scene)
+	scene._start_new_match(GameTypes.PieceRole.KNIGHT)
+	var valid_moves: Array[Vector2i] = MoveRules.get_valid_moves(scene._match_manager.get_board(), "alpha_0")
+	if not valid_moves.is_empty():
+		scene._match_manager.submit_move("alpha_0", valid_moves[0])
+		scene._match_manager.advance_to_question_phase()
+	scene._enter_visual_phase(TurnResolver.TurnPhase.AUCTION)
+	var status_auction: String = scene._hud.get_status_text()
+
+	scene._enter_visual_phase(TurnResolver.TurnPhase.QUESTION)
+	var status_question: String = scene._hud.get_status_text()
+	scene._enter_visual_phase(TurnResolver.TurnPhase.FINAL_QUESTION)
+	var status_final: String = scene._hud.get_status_text()
+
+	_assert_true(
+		status_auction == TranslationServer.translate("PHASE_AUCTION")
+		and status_question == TranslationServer.translate("PHASE_QUESTION")
+		and status_question != TranslationServer.translate("PHASE_AUCTION")
+		and status_final == TranslationServer.translate("PHASE_FINAL_QUESTION")
+		and status_final != TranslationServer.translate("PHASE_AUCTION"),
+		"v1.0.4: AUCTION -> QUESTION / FINAL_QUESTION updates bottom-right HUD status immediately"
+	)
+
+	# 2) Local MatchScene: RESOLUTION clears green valid moves and "Yeşil karelerden hedef seçin"
+	scene._enter_visual_phase(TurnResolver.TurnPhase.SELECTION)
+	scene._status_key = "BOARD_SELECT_TARGET"
+	scene._board_view.set_valid_moves([Vector2i(2, 3), Vector2i(3, 2)])
+	scene._board_view.set_interactive(true)
+	scene._on_turn_resolved({"events": [], "reveal_data": {}})
+	_assert_true(
+		scene._board_view.get_valid_moves().is_empty()
+		and not scene._board_view.has_visible_valid_moves()
+		and scene._hud.get_status_text() == TranslationServer.translate("PHASE_RESOLUTION")
+		and scene._hud.get_status_text() != TranslationServer.translate("BOARD_SELECT_TARGET"),
+		"v1.0.4: Local RESOLUTION clears green valid moves and stale 'BOARD_SELECT_TARGET' prompt"
+	)
+
+	# 3) Online MatchScene: RESOLUTION clears green valid moves and stale prompt
+	scene._is_online_match = true
+	scene._local_team = GameTypes.Team.ALPHA
+	scene._local_piece_id = "alpha_0"
+	scene._status_key = "BOARD_SELECT_TARGET"
+	scene._board_view.set_valid_moves([Vector2i(2, 3)])
+	scene._board_view.set_interactive(true)
+	scene._on_online_turn_resolution({"events": [], "reveal_data": {}}, TurnResolver.TurnPhase.SELECTION)
+	_assert_true(
+		scene._board_view.get_valid_moves().is_empty()
+		and not scene._board_view.has_visible_valid_moves()
+		and scene._hud.get_status_text() == TranslationServer.translate("PHASE_RESOLUTION")
+		and scene._hud.get_status_text() != TranslationServer.translate("BOARD_SELECT_TARGET"),
+		"v1.0.4: Online RESOLUTION clears green valid moves and stale 'BOARD_SELECT_TARGET' prompt"
+	)
+
+	root.remove_child(scene)
+	scene.free()
+	TranslationServer.set_locale(prev_locale)
+
+
 func _test_localization_keys_tr_en_ru() -> void:
 	var prev_locale: String = TranslationServer.get_locale()
 	var keys: Array[String] = [
@@ -422,6 +488,10 @@ func _test_localization_keys_tr_en_ru() -> void:
 		"LEADER_VOTE_APPROVED_FMT",
 		"LEADER_VOTE_REJECTED",
 		"SIGNAL_BTN_SENT",
+		"TEAM_ALPHA_SHORT",
+		"TEAM_BRAVO_SHORT",
+		"QUIZ_AUCTION_SUMMARY_WINNER",
+		"QUIZ_AUCTION_SUMMARY_PASS",
 	]
 	for loc: String in ["tr", "en", "ru"]:
 		TranslationServer.set_locale(loc)

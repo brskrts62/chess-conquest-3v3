@@ -954,8 +954,23 @@ func update_hud(
 	_last_bishop_cd = bishop_cooldown
 	if not status_key.is_empty():
 		_last_status_key = status_key
+	_last_status_key = _normalize_status_key_for_phase(phase, _last_status_key)
 
 	_refresh_localized_texts()
+
+
+func _normalize_status_key_for_phase(phase: int, status_key: String) -> String:
+	if phase == TurnResolver.TurnPhase.QUESTION:
+		if status_key in ["BOARD_NO_QUESTION", "BOARD_BISHOP_APPLIED"]:
+			return status_key
+		return "PHASE_QUESTION"
+	if phase == TurnResolver.TurnPhase.FINAL_QUESTION:
+		if status_key in ["BOARD_NO_QUESTION", "BOARD_BISHOP_APPLIED"]:
+			return status_key
+		return "PHASE_FINAL_QUESTION"
+	if phase == TurnResolver.TurnPhase.RESOLUTION:
+		return "PHASE_RESOLUTION"
+	return status_key
 
 
 func _make_progress_bar(min_h: int, max_val: float, fill_color: Color) -> ProgressBar:
