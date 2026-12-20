@@ -14,6 +14,7 @@ var fortification_hp: int = 0
 var king_hp: int = 0
 var power_star_type: int = GameTypes.PowerStarType.NONE
 var power_star_active: bool = false
+var shield_turns: int = 0
 var is_supplied: bool = false
 var category: String = ""
 
@@ -34,6 +35,10 @@ func is_power_star() -> bool:
 
 func is_fortified() -> bool:
 	return fortification_hp > 0
+
+
+func is_shielded() -> bool:
+	return shield_turns > 0
 
 
 func get_total_hp() -> int:
@@ -88,6 +93,7 @@ func to_dict() -> Dictionary:
 		"king_hp": king_hp,
 		"power_star_type": power_star_type,
 		"power_star_active": power_star_active,
+		"shield_turns": shield_turns,
 		"is_supplied": is_supplied,
 		"category": category,
 	}
@@ -106,6 +112,7 @@ static func from_dict(data: Dictionary) -> BoardTile:
 	tile.king_hp = int(data.get("king_hp", 0))
 	tile.power_star_type = int(data.get("power_star_type", GameTypes.PowerStarType.NONE))
 	tile.power_star_active = bool(data.get("power_star_active", false))
+	tile.shield_turns = maxi(0, int(data.get("shield_turns", 0)))
 	tile.is_supplied = bool(data.get("is_supplied", false))
 	tile.category = str(data.get("category", ""))
 	return tile

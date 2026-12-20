@@ -64,6 +64,8 @@ static func _get_knight_moves(board: BoardState, piece: BoardState.PieceState) -
 		var target_tile: BoardTile = board.get_tile(target)
 		if target_tile != null and target_tile.is_king_base() and target_tile.owner_team == piece.team:
 			continue
+		if target_tile != null and target_tile.owner_team == GameTypes.get_enemy_team(piece.team) and target_tile.is_shielded():
+			continue
 		moves.append(target)
 	return moves
 
@@ -91,12 +93,17 @@ static func _get_ray_moves(
 			if occupying_piece != null:
 				if occupying_piece.team == piece.team:
 					break
+				if target_tile.owner_team == enemy_team and target_tile.is_shielded():
+					break
 				# Enemy piece blocks further ray movement, but its tile can be attacked.
 				moves.append(target)
 				break
 
 			if target_tile.is_king_base() and target_tile.owner_team == piece.team:
 				# Friendly King base cannot be stepped on and blocks ray.
+				break
+
+			if target_tile.owner_team == enemy_team and target_tile.is_shielded():
 				break
 
 			moves.append(target)
@@ -134,7 +141,7 @@ static func _get_pawn_moves(board: BoardState, piece: BoardState.PieceState) -> 
 			continue
 		var has_enemy_piece: bool = diag_piece != null and diag_piece.team == enemy_team
 		var is_enemy_tile: bool = diag_tile.owner_team == enemy_team
-		if has_enemy_piece or is_enemy_tile:
+		if (has_enemy_piece or is_enemy_tile) and not (is_enemy_tile and diag_tile.is_shielded()):
 			moves.append(diag_coord)
 
 	return moves
@@ -173,7 +180,8 @@ static func calculate_attack_damage(
 static func execute_move(
 	board: BoardState,
 	piece_id: String,
-	target_coord: Vector2i
+	target_coord: Vector2i,
+	auto_promote: bool = true
 ) -> Dictionary:
 	var piece: BoardState.PieceState = board.get_piece(piece_id)
 	if piece == null or not is_valid_move(board, piece_id, target_coord):
@@ -184,6 +192,11 @@ static func execute_move(
 
 	var target_tile: BoardTile = board.get_tile(target_coord)
 	var enemy_team: int = GameTypes.get_enemy_team(piece.team)
+	if target_tile != null and target_tile.owner_team == enemy_team and target_tile.is_shielded():
+		return {
+			"success": false,
+			"reason": "tile_shielded",
+		}
 	var captured_tile: bool = false
 	var damage_dealt: int = 0
 	var final_question_triggered: bool = false
@@ -220,7 +233,12 @@ static func execute_move(
 			captured_tile = true
 		piece.coord = target_coord
 
-	var promoted: bool = check_and_apply_promotion(piece)
+	var promoted: bool = false
+	var needs_promotion: bool = false
+	if auto_promote:
+		promoted = check_and_apply_promotion(piece)
+	else:
+		needs_promotion = can_promote(piece)
 	board.recalculate_supply_lines()
 
 	return {
@@ -231,6 +249,7 @@ static func execute_move(
 		"remaining_hp": target_tile.get_total_hp(),
 		"final_question_triggered": final_question_triggered,
 		"promoted": promoted,
+		"needs_promotion": needs_promotion,
 	}
 
 
@@ -241,9 +260,15 @@ static func can_promote(piece: BoardState.PieceState) -> bool:
 
 
 static func check_and_apply_promotion(piece: BoardState.PieceState) -> bool:
+	return apply_promotion_choice(piece, GameTypes.PieceRole.QUEEN)
+
+
+static func apply_promotion_choice(piece: BoardState.PieceState, chosen_role: int) -> bool:
 	if not can_promote(piece):
 		return false
-	piece.role = GameTypes.PieceRole.QUEEN
+	if not (chosen_role in GameTypes.PROMOTION_ROLES):
+		return false
+	piece.role = chosen_role
 	piece.has_promoted = true
 	return true
 

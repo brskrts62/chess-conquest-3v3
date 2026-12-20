@@ -378,6 +378,13 @@ func _draw() -> void:
 			if tile.fortification_hp > 0:
 				_draw_fortification_badge(rect, tile.fortification_hp, font, badge_font_size)
 
+			# 1-Turn Power Star Shield border + [S1] badge.
+			if tile.is_shielded():
+				draw_rect(rect.grow(-2.5), Color(0.28, 0.90, 1.0, 0.96), false, 3.2)
+				var sh_txt: String = "S%d" % tile.shield_turns
+				var sh_pos := Vector2(rect.position.x + 4.0, rect.end.y - 6.0)
+				draw_string(font, sh_pos, sh_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(12, int(_tile_size * 0.22)), Color(0.42, 0.95, 1.0, 1.0))
+
 			# Supply-cut (isolated) warning.
 			if tile.owner_team != GameTypes.Team.NONE and not tile.is_supplied:
 				_draw_supply_cut_warning(rect, font, badge_font_size)

@@ -976,6 +976,10 @@ func _get_phase_text(phase: int) -> String:
 			return TranslationServer.translate("PHASE_RESOLUTION")
 		TurnResolver.TurnPhase.FINAL_QUESTION:
 			return TranslationServer.translate("PHASE_FINAL_QUESTION")
+		TurnResolver.TurnPhase.AUCTION:
+			return TranslationServer.translate("PHASE_AUCTION")
+		TurnResolver.TurnPhase.PROMOTION:
+			return TranslationServer.translate("PHASE_PROMOTION")
 		TurnResolver.TurnPhase.MATCH_OVER:
 			return TranslationServer.translate("PHASE_MATCH_OVER")
 	return TranslationServer.translate("PHASE_IDLE")

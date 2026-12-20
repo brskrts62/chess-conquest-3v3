@@ -213,6 +213,9 @@ func _test_full_19_turn_flow_and_zero_floor() -> void:
 			mm.submit_team_move_vote(team_pieces[0].piece_id, actor.piece_id, moves[0])
 			mm.submit_team_move_vote(team_pieces[1].piece_id, actor.piece_id, moves[0])
 		var assigned2: Dictionary = mm.advance_to_question_phase()
+		if mm.get_phase() == TurnResolver.TurnPhase.AUCTION:
+			mm.resolve_auction()
+			assigned2 = mm._assigned_questions.duplicate(true)
 		if not assigned2.is_empty():
 			var q_id2: String = str(assigned2[actor.piece_id]["id"])
 			var raw_q2: Dictionary = mm.get_question_bank().get_question_raw(q_id2)

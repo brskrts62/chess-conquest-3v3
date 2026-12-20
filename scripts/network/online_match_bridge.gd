@@ -19,6 +19,8 @@ signal captain_transfer_vote_updated(team: int, voter_piece_id: String, vote_cou
 signal surrender_vote_updated(team: int, state: Dictionary)
 signal stage_snapshot_updated(snapshot: Dictionary)
 signal player_reconnected(piece_id: String, player_name: String)
+signal auction_resolved(result: Dictionary)
+signal piece_promoted(piece_id: String, new_role: int)
 signal returned_to_lobby
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
@@ -212,6 +214,8 @@ func host_start_match(
 	_match_manager.captain_changed.connect(_on_host_captain_changed)
 	_match_manager.surrender_vote_updated.connect(_on_host_surrender_vote_updated)
 	_match_manager.team_signal_emitted.connect(_on_host_team_signal_emitted)
+	_match_manager.auction_resolved.connect(_on_host_auction_resolved)
+	_match_manager.piece_promoted.connect(_on_host_piece_promoted)
 
 	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, host_locale, questions_path)
 	if err != OK:
@@ -268,7 +272,11 @@ func process_host_tick(delta: float) -> void:
 	if _host_resolution_pause > 0.0 or current_phase == TurnResolver.TurnPhase.MATCH_OVER:
 		return
 
-	if _all_active_humans_acted() and _bot_ai.all_bots_ready(current_phase):
+	if current_phase == TurnResolver.TurnPhase.AUCTION:
+		if _match_manager.has_all_auction_bids() and _bot_ai.all_bots_ready(current_phase):
+			_match_manager.resolve_auction()
+			return
+	elif _all_active_humans_acted() and _bot_ai.all_bots_ready(current_phase):
 		if current_phase == TurnResolver.TurnPhase.SELECTION:
 			_match_manager.advance_to_question_phase()
 			return
@@ -382,6 +390,24 @@ func request_risk_multiplier(multiplier: int) -> void:
 		return
 	if _can_send_rpc():
 		_rpc_submit_risk_multiplier.rpc_id(1, multiplier)
+
+
+func request_auction_bid(bid_amount: int) -> void:
+	if _is_host_authoritative:
+		var res: Dictionary = server_handle_auction_bid(1, bid_amount)
+		action_acknowledged.emit("auction_bid", bool(res.get("accepted", false)), str(res.get("reason", "")), Vector2i(-1, -1))
+		return
+	if _can_send_rpc():
+		_rpc_submit_auction_bid.rpc_id(1, bid_amount)
+
+
+func request_promotion_choice(chosen_role: int) -> void:
+	if _is_host_authoritative:
+		var res: Dictionary = server_handle_promotion_choice(1, chosen_role)
+		action_acknowledged.emit("promotion", bool(res.get("accepted", false)), str(res.get("reason", "")), Vector2i(-1, -1))
+		return
+	if _can_send_rpc():
+		_rpc_submit_promotion_choice.rpc_id(1, chosen_role)
 
 
 func can_local_castle() -> bool:
@@ -526,6 +552,28 @@ func server_handle_risk_multiplier(sender_peer_id: int, multiplier: int) -> Dict
 	if bool(res.get("accepted", false)):
 		_acted_humans[piece_id] = true
 	return res
+
+
+func server_handle_auction_bid(sender_peer_id: int, bid_amount: int) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"accepted": false, "reason": "not_host"}
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"accepted": false, "reason": "unknown_peer"}
+	var res: Dictionary = _match_manager.submit_auction_bid(piece_id, bid_amount)
+	if bool(res.get("accepted", false)):
+		_acted_humans[piece_id] = true
+		_broadcast_state_sync()
+	return res
+
+
+func server_handle_promotion_choice(sender_peer_id: int, chosen_role: int) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"accepted": false, "reason": "not_host"}
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"accepted": false, "reason": "unknown_peer"}
+	return _match_manager.submit_promotion_choice(piece_id, chosen_role)
 
 
 func server_handle_surrender(sender_peer_id: int) -> Dictionary:
@@ -786,6 +834,12 @@ func _on_host_phase_changed(new_phase: int, duration: float) -> void:
 		_active_question.clear()
 		if _bot_ai != null:
 			_bot_ai.on_phase_started(new_phase, _match_manager)
+		_broadcast_state_sync()
+	elif new_phase == TurnResolver.TurnPhase.AUCTION:
+		if _bot_ai != null:
+			_bot_ai.on_phase_started(new_phase, _match_manager)
+		_broadcast_state_sync()
+	elif new_phase == TurnResolver.TurnPhase.PROMOTION:
 		_broadcast_state_sync()
 	elif new_phase == TurnResolver.TurnPhase.QUESTION:
 		if _bot_ai != null:
@@ -1140,6 +1194,61 @@ func _rpc_submit_risk_multiplier(multiplier: int) -> void:
 	var sender_id: int = _get_rpc_sender_id()
 	var res: Dictionary = server_handle_risk_multiplier(sender_id, multiplier)
 	_send_ack(sender_id, "risk", bool(res.get("accepted", false)), str(res.get("reason", "")), -1, -1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_submit_auction_bid(bid_amount: int) -> void:
+	if not _is_host_authoritative:
+		return
+	var sender_id: int = _get_rpc_sender_id()
+	var res: Dictionary = server_handle_auction_bid(sender_id, bid_amount)
+	_send_ack(sender_id, "auction_bid", bool(res.get("accepted", false)), str(res.get("reason", "")), -1, -1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_submit_promotion_choice(chosen_role: int) -> void:
+	if not _is_host_authoritative:
+		return
+	var sender_id: int = _get_rpc_sender_id()
+	var res: Dictionary = server_handle_promotion_choice(sender_id, chosen_role)
+	_send_ack(sender_id, "promotion", bool(res.get("accepted", false)), str(res.get("reason", "")), -1, -1)
+
+
+func _on_host_auction_resolved(result: Dictionary) -> void:
+	if _can_send_rpc():
+		_rpc_auction_resolved.rpc(result)
+	else:
+		auction_resolved.emit(result)
+
+
+func _on_host_piece_promoted(piece_id: String, new_role: int) -> void:
+	var seats: Dictionary = _roster.get("seats", {})
+	if seats.has(piece_id):
+		var seat: Dictionary = seats[piece_id] as Dictionary
+		seat["role"] = new_role
+		seats[piece_id] = seat
+		_roster["seats"] = seats
+	if _can_send_rpc():
+		_rpc_piece_promoted.rpc(piece_id, new_role)
+	else:
+		piece_promoted.emit(piece_id, new_role)
+	_broadcast_state_sync()
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_auction_resolved(result: Dictionary) -> void:
+	auction_resolved.emit(result)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_piece_promoted(piece_id: String, new_role: int) -> void:
+	var seats: Dictionary = _roster.get("seats", {})
+	if seats.has(piece_id):
+		var seat: Dictionary = seats[piece_id] as Dictionary
+		seat["role"] = new_role
+		seats[piece_id] = seat
+		_roster["seats"] = seats
+	piece_promoted.emit(piece_id, new_role)
 
 
 func _on_host_captain_changed(team: int, new_captain_id: String, reason: String) -> void:

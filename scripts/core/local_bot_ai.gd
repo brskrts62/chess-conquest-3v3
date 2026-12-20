@@ -118,6 +118,8 @@ func on_phase_started(phase: int, match_manager: MatchManager) -> void:
 
 	if phase == TurnResolver.TurnPhase.SELECTION:
 		_schedule_selection_actions(board, match_manager)
+	elif phase == TurnResolver.TurnPhase.AUCTION:
+		_schedule_auction_bids(match_manager)
 	elif phase == TurnResolver.TurnPhase.QUESTION:
 		_schedule_question_actions(board, match_manager, false)
 	elif phase == TurnResolver.TurnPhase.FINAL_QUESTION:
@@ -152,6 +154,16 @@ func tick(delta: float, match_manager: MatchManager) -> Array[Dictionary]:
 				"type": "bot_selection",
 				"piece_id": piece_id,
 				"result": res,
+			})
+		elif kind == "auction_bid":
+			var bid_team: int = int(entry.get("team", GameTypes.Team.BRAVO))
+			var bid_val: int = _pick_smart_auction_bid(match_manager, bid_team)
+			var res: Dictionary = match_manager.submit_auction_bid(bid_team, bid_val)
+			emitted_events.append({
+				"type": "bot_auction_bid",
+				"team": bid_team,
+				"bid": bid_val,
+				"accepted": bool(res.get("accepted", false)),
 			})
 		elif kind == "risk":
 			var team_id: int = int(entry.get("team", GameTypes.Team.BRAVO))
@@ -277,6 +289,38 @@ func _schedule_selection_actions(board: BoardState, match_manager: MatchManager)
 					"delay": _rng.randf_range(0.5, 1.5),
 					"done": false,
 				})
+
+
+func _schedule_auction_bids(match_manager: MatchManager) -> void:
+	for team_id: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+		var prefix: String = "alpha_" if team_id == GameTypes.Team.ALPHA else "bravo_"
+		var has_human: bool = false
+		for h_id: String in human_piece_ids:
+			if h_id.begins_with(prefix):
+				has_human = true
+				break
+		if not has_human:
+			_scheduled_actions.append({
+				"kind": "auction_bid",
+				"team": team_id,
+				"piece_id": "",
+				"delay": _rng.randf_range(0.7, 1.5),
+				"done": false,
+			})
+
+
+func _pick_smart_auction_bid(match_manager: MatchManager, team_id: int) -> int:
+	var score: int = match_manager.get_team_score(team_id)
+	var affordable: Array[int] = [0]
+	for opt: int in GameTypes.AUCTION_BID_OPTIONS:
+		if opt > 0 and opt <= score:
+			affordable.append(opt)
+	if affordable.size() <= 1:
+		return 0
+	var roll: float = _rng.randf()
+	if roll < 0.30:
+		return 0
+	return affordable[mini(affordable.size() - 1, _rng.randi_range(1, affordable.size() - 1))]
 
 
 func _pick_smart_risk_multiplier(match_manager: MatchManager, team_id: int) -> int:

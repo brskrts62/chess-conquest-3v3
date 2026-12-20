@@ -299,6 +299,12 @@ func recalculate_supply_lines() -> void:
 		star_tile.power_star_active = (star_tile.owner_team != GameTypes.Team.NONE and star_tile.is_supplied)
 
 
+func tick_tile_shields(exclude_coords: Array[Vector2i] = []) -> void:
+	for tile: BoardTile in _tiles.values():
+		if tile.shield_turns > 0 and not (tile.coord in exclude_coords):
+			tile.shield_turns = maxi(0, tile.shield_turns - 1)
+
+
 func _compute_team_supply(team: int) -> void:
 	var king_coord: Vector2i = get_king_coord(team)
 	var king_tile: BoardTile = get_tile(king_coord)

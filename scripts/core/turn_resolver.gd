@@ -16,6 +16,8 @@ enum TurnPhase {
 	RESOLUTION = 3,
 	FINAL_QUESTION = 4,
 	MATCH_OVER = 5,
+	AUCTION = 6,
+	PROMOTION = 7,
 }
 
 var current_phase: int = TurnPhase.IDLE
@@ -36,6 +38,10 @@ func get_phase_duration(phase: int, act: int = GameTypes.MatchAct.ACT_1_OPENING)
 			return float(GameTypes.RESOLUTION_PHASE_SECONDS)
 		TurnPhase.FINAL_QUESTION:
 			return float(GameTypes.QUESTION_PHASE_SECONDS)
+		TurnPhase.AUCTION:
+			return float(GameTypes.AUCTION_PHASE_SECONDS)
+		TurnPhase.PROMOTION:
+			return float(GameTypes.PROMOTION_PHASE_SECONDS)
 	return 0.0
 
 
@@ -411,7 +417,8 @@ func compare_team_answers(
 func execute_single_stage_move(
 	board: BoardState,
 	piece_id: String,
-	target_coord: Vector2i
+	target_coord: Vector2i,
+	auto_promote: bool = true
 ) -> Dictionary:
 	var target_tile: BoardTile = board.get_tile(target_coord)
 	var piece: BoardState.PieceState = board.get_piece(piece_id)
@@ -419,7 +426,7 @@ func execute_single_stage_move(
 		return {"success": false, "reason": "invalid_target"}
 
 	var was_enemy_king: bool = target_tile.is_king_base() and target_tile.owner_team == GameTypes.get_enemy_team(piece.team)
-	var move_res: Dictionary = MoveRules.execute_move(board, piece_id, target_coord)
+	var move_res: Dictionary = MoveRules.execute_move(board, piece_id, target_coord, auto_promote)
 	if not bool(move_res.get("success", false)):
 		return move_res
 

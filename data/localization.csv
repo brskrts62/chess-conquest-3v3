@@ -239,4 +239,19 @@ STAGE_WAIT_OPPONENT_TEAM,Rakip takımın hamlesi bekleniyor...,Waiting for oppon
 MATCH_OVER_WAITING_HOST,Oda sahibinin Tekrar Oyna / Lobiye Dön seçimi bekleniyor...,Waiting for room host to choose Rematch / Return to Lobby...,Ожидание выбора владельца комнаты: Реванш / В лобби...
 MATCH_OVER_OPPONENT_SURRENDERED,Rakip teslim oldu!,Opponent surrendered!,Соперник сдался!
 MATCH_OVER_YOU_SURRENDERED,Takımınız teslim oldu.,Your team surrendered.,Ваша команда сдалась.
-MATCH_OVER_TEAM_SURRENDERED,%s teslim oldu.,%s surrendered.,%s сдалась.,Сервер просыпается (первое подключение может занять ~30-50с)... (%ds • Попытка %d)
+MATCH_OVER_TEAM_SURRENDERED,%s teslim oldu.,%s surrendered.,%s сдалась.
+PHASE_AUCTION,Açık Artırma,Auction,Аукцион
+PHASE_PROMOTION,Piyon Terfisi,Pawn Promotion,Превращение пешки
+AUCTION_TITLE,3 Yıldızlı Kare Açık Artırması,3-Star Tile Auction,Аукцион за 3-звёздочную клетку
+AUCTION_SUBTITLE_FMT,Hedef: %s • Fethedilince 1 turluk kalkan (rakip hedef alamaz) kazanır.,Target: %s • Grants a 1-turn shield (untargetable by enemies) on capture.,Цель: %s • Даёт щит на 1 ход (враг не может атаковать) при захвате.
+AUCTION_YOUR_POINTS_FMT,Takım Puanınız: %d Puan,Your Team Score: %d Pts,Очки вашей команды: %d очк.
+AUCTION_BID_PASS,0 (Pas),0 (Pass),0 (Пас)
+AUCTION_BID_PTS,%d Puan,%d Pts,%d Очк.
+AUCTION_BID_LOCKED_FMT,Gizli teklif kilitlendi: %d Puan. Rakip bekleniyor...,Secret bid locked: %d Pts. Waiting for opponent...,Скрытая ставка принята: %d очк. Ожидание соперника...
+AUCTION_RESULT_WINNER,%s açık artırmayı %d Puan ile kazandı! (Soru önceliği),%s won the auction with %d Pts! (Question priority),%s выиграла аукцион за %d очк.! (Приоритет в вопросе)
+AUCTION_RESULT_NONE,İki taraf da Pas geçti — normal soru oynanıyor.,Both sides passed — standard question phase.,Обе стороны пасовали — обычный вопрос.
+PROMOTION_TITLE,Piyon Terfisi!,Pawn Promotion!,Превращение пешки!
+PROMOTION_SUBTITLE,Piyonun rakip arka sıraya ulaştı! Yeni rolünü seç:,Your Pawn reached the enemy back row! Choose its new role:,Ваша пешка достигла последней линии врага! Выберите новую роль:
+PROMOTION_WAITING,Piyon terfisi seçimi bekleniyor...,Waiting for Pawn promotion choice...,Ожидание выбора превращения пешки...
+PROMOTION_DONE_FMT,%s terfi etti: %s!,%s promoted to %s!,%s превратилась в %s!
+TILE_SHIELD_TOOLTIP,1 Turluk Kalkan: Rakip bu kareyi hedef alamaz.,1-Turn Shield: Enemies cannot target this tile.,Щит на 1 ход: враги не могут атаковать эту клетку.,Сервер просыпается (первое подключение может занять ~30-50с)... (%ds • Попытка %d)

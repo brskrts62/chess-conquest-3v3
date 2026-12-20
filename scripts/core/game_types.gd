@@ -69,6 +69,16 @@ const OVERTIME_WIN_POINTS: int = 10
 const TEAM_SIGNAL_MAX_PER_TURN: int = 2
 const ACT_2_SELECTION_SECONDS: int = 18
 const ACT_3_SELECTION_SECONDS: int = 15
+const AUCTION_PHASE_SECONDS: int = 9
+const AUCTION_BID_OPTIONS: Array[int] = [0, 10, 20, 30]
+const POWER_STAR_SHIELD_TURNS: int = 1
+const PROMOTION_PHASE_SECONDS: int = 10
+const PROMOTION_ROLES: Array[int] = [
+	PieceRole.QUEEN,
+	PieceRole.ROOK,
+	PieceRole.BISHOP,
+	PieceRole.KNIGHT,
+]
 const REVEAL_CARD_DURATION_SECONDS: float = 5.0
 const SURRENDER_VOTE_SECONDS: float = 10.0
 

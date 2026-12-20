@@ -17,6 +17,8 @@ const HudPanel = preload("res://scripts/ui/hud_panel.gd")
 const QuestionModal = preload("res://scripts/ui/question_modal.gd")
 const TurnRevealCard = preload("res://scripts/ui/turn_reveal_card.gd")
 const GoldenFinalPanel = preload("res://scripts/ui/golden_final_panel.gd")
+const AuctionPanel = preload("res://scripts/ui/auction_panel.gd")
+const PromotionPanel = preload("res://scripts/ui/promotion_panel.gd")
 const OnboardingTracker = preload("res://scripts/core/onboarding_tracker.gd")
 const MainMenuView = preload("res://scripts/ui/main_menu_view.gd")
 const RoleSelectView = preload("res://scripts/ui/role_select_view.gd")
@@ -59,6 +61,8 @@ var _board_view: BoardView
 var _question_modal: QuestionModal
 var _turn_reveal_card: TurnRevealCard
 var _golden_final_panel: GoldenFinalPanel
+var _auction_panel: AuctionPanel
+var _promotion_panel: PromotionPanel
 var _onboarding: OnboardingTracker = OnboardingTracker.new()
 var _match_over_overlay: Control
 var _match_over_card: PanelContainer
@@ -193,6 +197,9 @@ func _process(delta: float) -> void:
 		if current_phase == TurnResolver.TurnPhase.SELECTION:
 			_match_manager.advance_to_question_phase()
 			return
+		elif current_phase == TurnResolver.TurnPhase.AUCTION and _match_manager.has_all_auction_bids():
+			_match_manager.resolve_auction()
+			return
 		elif current_phase == TurnResolver.TurnPhase.QUESTION:
 			_match_manager.resolve_current_turn()
 			return
@@ -207,6 +214,10 @@ func _process(delta: float) -> void:
 		_question_modal.update_timer(remaining, total_dur)
 	if _golden_final_panel.visible:
 		_golden_final_panel.update_timer(remaining, total_dur)
+	if _auction_panel != null and _auction_panel.visible:
+		_auction_panel.update_timer(remaining, total_dur)
+	if _promotion_panel != null and _promotion_panel.visible:
+		_promotion_panel.update_timer(remaining, total_dur)
 
 
 func _apply_full_rect(ctrl: Control) -> void:
@@ -269,6 +280,14 @@ func _build_scene_tree() -> void:
 	_golden_final_panel = GoldenFinalPanel.new()
 	add_child(_golden_final_panel)
 	_apply_full_rect(_golden_final_panel)
+
+	_auction_panel = AuctionPanel.new()
+	add_child(_auction_panel)
+	_apply_full_rect(_auction_panel)
+
+	_promotion_panel = PromotionPanel.new()
+	add_child(_promotion_panel)
+	_apply_full_rect(_promotion_panel)
 
 	# 5. Surrender Confirm Modal & Match Over Overlay
 	_build_surrender_confirm_overlay()
@@ -545,6 +564,8 @@ func _connect_signals() -> void:
 	_match_manager.team_signal_emitted.connect(_on_local_team_signal_emitted)
 	_match_manager.surrender_vote_updated.connect(_on_local_surrender_vote_updated)
 	_match_manager.captain_changed.connect(_on_captain_updated)
+	_match_manager.auction_resolved.connect(_on_auction_resolved)
+	_match_manager.piece_promoted.connect(_on_piece_promoted)
 
 	_board_view.move_selected.connect(_on_board_move_selected)
 	_board_view.team_vote_selected.connect(_on_board_team_vote_selected)
@@ -565,6 +586,8 @@ func _connect_signals() -> void:
 
 	_turn_reveal_card.continue_requested.connect(_on_reveal_continue_requested)
 	_golden_final_panel.risk_selected.connect(_on_golden_risk_selected)
+	_auction_panel.bid_selected.connect(_on_auction_bid_selected)
+	_promotion_panel.promotion_selected.connect(_on_promotion_selected)
 
 	_main_menu_view.local_match_requested.connect(_on_main_menu_local_match)
 	_main_menu_view.online_match_requested.connect(_on_main_menu_online_match)
@@ -584,6 +607,8 @@ func _connect_signals() -> void:
 	_online_bridge.team_signal_received.connect(_on_local_team_signal_emitted)
 	_online_bridge.captain_updated.connect(_on_captain_updated)
 	_online_bridge.captain_transfer_vote_updated.connect(_on_online_captain_transfer_vote_updated)
+	_online_bridge.auction_resolved.connect(_on_auction_resolved)
+	_online_bridge.piece_promoted.connect(_on_piece_promoted)
 	_online_bridge.surrender_vote_updated.connect(_on_local_surrender_vote_updated)
 	_online_bridge.returned_to_lobby.connect(_on_online_returned_to_lobby)
 	_network_manager.lobby_state_changed.connect(_on_network_lobby_state_changed)
@@ -609,6 +634,10 @@ func _show_screen(target_screen: int) -> void:
 			_turn_reveal_card.close_reveal()
 		if _golden_final_panel != null:
 			_golden_final_panel.close_panel()
+		if _auction_panel != null:
+			_auction_panel.close_panel()
+		if _promotion_panel != null:
+			_promotion_panel.close_panel()
 		if _surrender_confirm_overlay != null:
 			_surrender_confirm_overlay.visible = false
 		_match_over_overlay.visible = false
@@ -877,9 +906,41 @@ func _enter_visual_phase(phase: int) -> void:
 			_board_view.set_interactive(false)
 		_bot_ai.on_phase_started(phase, _match_manager)
 
+	elif phase == TurnResolver.TurnPhase.AUCTION:
+		if _golden_final_panel != null:
+			_golden_final_panel.close_panel()
+		if _promotion_panel != null:
+			_promotion_panel.close_panel()
+		_board_view.set_interactive(false)
+		_board_view.set_valid_moves([])
+		_human_acted_this_phase = false
+		_status_key = "PHASE_AUCTION"
+		var auc_snap: Dictionary = _match_manager.get_public_auction_snapshot()
+		var raw_c: Array = auc_snap.get("target_coord", [-1, -1])
+		var coord_txt: String = _coord_to_algebraic(Vector2i(int(raw_c[0]), int(raw_c[1]))) if raw_c.size() >= 2 else "?"
+		if _auction_panel != null:
+			_auction_panel.open_panel(coord_txt, _match_manager.get_team_score(_local_team), false)
+		_bot_ai.on_phase_started(phase, _match_manager)
+
+	elif phase == TurnResolver.TurnPhase.PROMOTION:
+		if _auction_panel != null:
+			_auction_panel.close_panel()
+		_board_view.set_interactive(false)
+		_board_view.set_valid_moves([])
+		_human_acted_this_phase = false
+		_status_key = "PHASE_PROMOTION"
+		var prom_info: Dictionary = _match_manager.get_stage_snapshot().get("pending_promotion", {})
+		var is_my_promo: bool = str(prom_info.get("piece_id", "")) == HUMAN_PIECE_ID
+		if _promotion_panel != null:
+			_promotion_panel.open_panel(is_my_promo)
+
 	elif phase == TurnResolver.TurnPhase.QUESTION:
 		if _golden_final_panel != null:
 			_golden_final_panel.close_panel()
+		if _auction_panel != null:
+			_auction_panel.close_panel()
+		if _promotion_panel != null:
+			_promotion_panel.close_panel()
 		if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
 			_status_key = "BOARD_SELECT_TARGET"
 		_board_view.set_interactive(false)
@@ -1300,6 +1361,47 @@ func _on_golden_risk_selected(multiplier: int) -> void:
 	var res: Dictionary = _match_manager.submit_risk_multiplier(_local_team, multiplier)
 	if bool(res.get("accepted", false)):
 		_human_acted_this_phase = true
+
+
+func _on_auction_bid_selected(amount: int) -> void:
+	if _is_online_match:
+		_online_bridge.request_auction_bid(amount)
+		_human_acted_this_phase = true
+		return
+	var res: Dictionary = _match_manager.submit_auction_bid(HUMAN_PIECE_ID, amount)
+	if bool(res.get("accepted", false)):
+		_human_acted_this_phase = true
+
+
+func _on_promotion_selected(chosen_role: int) -> void:
+	if _is_online_match:
+		_online_bridge.request_promotion_choice(chosen_role)
+		_human_acted_this_phase = true
+		return
+	var res: Dictionary = _match_manager.submit_promotion_choice(HUMAN_PIECE_ID, chosen_role)
+	if bool(res.get("accepted", false)):
+		_human_acted_this_phase = true
+
+
+func _on_auction_resolved(result: Dictionary) -> void:
+	if _auction_panel != null:
+		_auction_panel.close_panel()
+	var win_team: int = int(result.get("winner_team", GameTypes.Team.NONE))
+	var win_bid: int = int(result.get("winning_bid", 0))
+	if win_team == GameTypes.Team.NONE:
+		_hud.show_info_toast(TranslationServer.translate("AUCTION_RESULT_NONE"))
+	else:
+		var t_name: String = TranslationServer.translate("TEAM_ALPHA" if win_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
+		_hud.show_info_toast(TranslationServer.translate("AUCTION_RESULT_WINNER") % [t_name, win_bid])
+
+
+func _on_piece_promoted(piece_id: String, new_role: int) -> void:
+	if _promotion_panel != null:
+		_promotion_panel.close_panel()
+	if _board_view != null:
+		_board_view.refresh_view()
+	var role_name: String = _get_role_localized_name(new_role)
+	_hud.show_info_toast(TranslationServer.translate("PROMOTION_DONE_FMT") % [_format_display_name_for_seat(piece_id), role_name])
 
 
 func _on_online_team_votes_updated(team: int, votes: Dictionary, locked_action: Dictionary) -> void:
@@ -1919,6 +2021,10 @@ func _process_online_match(delta: float) -> void:
 		_question_modal.update_timer(remaining, total_dur)
 	if _golden_final_panel.visible:
 		_golden_final_panel.update_timer(remaining, total_dur)
+	if _auction_panel != null and _auction_panel.visible:
+		_auction_panel.update_timer(remaining, total_dur)
+	if _promotion_panel != null and _promotion_panel.visible:
+		_promotion_panel.update_timer(remaining, total_dur)
 
 
 func _force_close_all_match_popups() -> void:
@@ -1928,6 +2034,10 @@ func _force_close_all_match_popups() -> void:
 		_turn_reveal_card.close_reveal()
 	if _golden_final_panel != null:
 		_golden_final_panel.close_panel()
+	if _auction_panel != null:
+		_auction_panel.close_panel()
+	if _promotion_panel != null:
+		_promotion_panel.close_panel()
 	if _surrender_confirm_overlay != null:
 		_surrender_confirm_overlay.visible = false
 	if _hud != null:
@@ -2068,9 +2178,42 @@ func _enter_online_visual_phase(phase: int) -> void:
 			_status_key = "STAGE_WAIT_OPPONENT_TEAM" if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else "STAGE_WAIT_TURN"
 			_board_view.set_valid_moves([])
 			_board_view.set_interactive(false)
+	elif phase == TurnResolver.TurnPhase.AUCTION:
+		if _golden_final_panel != null:
+			_golden_final_panel.close_panel()
+		if _promotion_panel != null:
+			_promotion_panel.close_panel()
+		_board_view.set_interactive(false)
+		_board_view.set_valid_moves([])
+		_status_key = "PHASE_AUCTION"
+		var auc_snap: Dictionary = _online_bridge.get_stage_snapshot().get("auction_state", {})
+		var raw_c: Array = auc_snap.get("target_coord", [-1, -1])
+		var coord_txt: String = _coord_to_algebraic(Vector2i(int(raw_c[0]), int(raw_c[1]))) if raw_c.size() >= 2 else "?"
+		var scores: Dictionary = _online_bridge.get_stage_snapshot().get("team_scores", {})
+		var my_pts: int = int(scores.get(_local_team, scores.get(str(_local_team), 0)))
+		var sub_map: Dictionary = auc_snap.get("submitted", {})
+		var already_sub: bool = bool(sub_map.get(_local_team, sub_map.get(str(_local_team), false)))
+		_human_acted_this_phase = already_sub
+		if _auction_panel != null:
+			_auction_panel.open_panel(coord_txt, my_pts, already_sub)
+	elif phase == TurnResolver.TurnPhase.PROMOTION:
+		if _auction_panel != null:
+			_auction_panel.close_panel()
+		_board_view.set_interactive(false)
+		_board_view.set_valid_moves([])
+		_status_key = "PHASE_PROMOTION"
+		var prom_info: Dictionary = _online_bridge.get_stage_snapshot().get("pending_promotion", {})
+		var is_my_promo: bool = str(prom_info.get("piece_id", "")) == _local_piece_id
+		_human_acted_this_phase = not is_my_promo
+		if _promotion_panel != null:
+			_promotion_panel.open_panel(is_my_promo)
 	elif phase == TurnResolver.TurnPhase.QUESTION or phase == TurnResolver.TurnPhase.FINAL_QUESTION:
 		if _golden_final_panel != null:
 			_golden_final_panel.close_panel()
+		if _auction_panel != null:
+			_auction_panel.close_panel()
+		if _promotion_panel != null:
+			_promotion_panel.close_panel()
 		if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
 			_status_key = "BOARD_SELECT_TARGET"
 		_board_view.set_interactive(false)
