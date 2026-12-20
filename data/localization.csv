@@ -288,3 +288,4 @@ TEAM_BRAVO_SHORT,Bravo,Bravo,Браво
 QUIZ_AUCTION_SUMMARY_WINNER,"Açık Artırma: Alfa %d vs Bravo %d • Öncelik: %s (Risk: %d Puan)","Auction: Alpha %d vs Bravo %d • Priority: %s (Risk: %d Pts)","Аукцион: Альфа %d vs Браво %d • Приоритет: %s (Риск: %d очк.)"
 QUIZ_AUCTION_SUMMARY_PASS,Açık Artırma: 0 vs 0 (Pas) • Normal Soru,Auction: 0 vs 0 (Pass) • Standard Question,Аукцион: 0 vs 0 (Пас) • Обычный вопрос
 AUCTION_BID_SEIZED_FMT,"%s, rakibin +%d Puan açık artırma teklifini kazandı!",%s seized the opponent's +%d Pts auction bid!,%s забрала +%d очк. ставки соперника с аукциона!
+REVEAL_SPEED_TIEBREAKER_FMT,Hız Eşitlik Bozucu: Alfa %.1f sn vs Bravo %.1f sn,Speed Tie-Breaker: Alpha %.1f s vs Bravo %.1f s,Тай-брейк по скорости: Альфа %.1f с vs Браво %.1f с

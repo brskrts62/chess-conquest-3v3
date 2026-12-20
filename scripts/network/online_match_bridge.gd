@@ -59,6 +59,7 @@ var _active_question: Dictionary = {}
 var _final_stats_dict: Dictionary = {}
 var _client_stage_snapshot: Dictionary = {}
 var _last_auction_summary: Dictionary = {}
+var _player_streaks: Dictionary = {}
 var _last_winner_team: int = GameTypes.Team.NONE
 var _last_end_reason: String = ""
 var _last_final_turn: int = 1
@@ -84,6 +85,7 @@ func stop_match() -> void:
 	_acted_humans.clear()
 	_active_question.clear()
 	_last_auction_summary.clear()
+	_player_streaks.clear()
 	_final_stats_dict.clear()
 	_host_resolution_pause = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
@@ -147,6 +149,12 @@ func get_last_auction_summary() -> Dictionary:
 	return _last_auction_summary.duplicate(true)
 
 
+func get_player_streaks() -> Dictionary:
+	if _is_host_authoritative and _match_manager != null:
+		return _match_manager.get_player_streaks()
+	return _player_streaks.duplicate()
+
+
 func get_final_stats_dict() -> Dictionary:
 	return _final_stats_dict.duplicate(true)
 
@@ -197,6 +205,7 @@ func host_start_match(
 	_acted_humans.clear()
 	_active_question.clear()
 	_last_auction_summary.clear()
+	_player_streaks.clear()
 	_final_stats_dict.clear()
 	_host_resolution_pause = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
@@ -776,6 +785,7 @@ func server_handle_reconnect_restore(new_peer_id: int, piece_id: String, player_
 		"duration": dur,
 		"active_question": active_q,
 		"last_auction_summary": _match_manager.get_last_auction_summary(),
+		"player_streaks": _match_manager.get_player_streaks(),
 		"winner_team": _match_manager.get_winner_team(),
 		"end_reason": _last_end_reason,
 		"final_turn": _match_manager.get_board().current_turn,
@@ -1056,6 +1066,7 @@ func _apply_match_started(roster: Dictionary, board_dict: Dictionary, selection_
 	_phase_time_remaining = selection_duration
 	_active_question.clear()
 	_last_auction_summary.clear()
+	_player_streaks.clear()
 	_client_board.apply_dict(board_dict)
 
 	var local_peer: int = _get_local_peer_id()
@@ -1076,6 +1087,8 @@ func _apply_state_sync(phase: int, remaining: float, dur: float, turn_num: int, 
 		_client_board.apply_dict(board_dict)
 	if not stage_snap.is_empty():
 		_client_stage_snapshot = stage_snap.duplicate(true)
+		if stage_snap.has("player_streaks") and typeof(stage_snap["player_streaks"]) == TYPE_DICTIONARY:
+			_player_streaks = (stage_snap["player_streaks"] as Dictionary).duplicate()
 		if stage_snap.has("last_auction_summary") and typeof(stage_snap["last_auction_summary"]) == TYPE_DICTIONARY:
 			_last_auction_summary = (stage_snap["last_auction_summary"] as Dictionary).duplicate(true)
 		elif phase in [TurnResolver.TurnPhase.SELECTION, TurnResolver.TurnPhase.RESOLUTION, TurnResolver.TurnPhase.MATCH_OVER]:
@@ -1126,6 +1139,9 @@ func _apply_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_ph
 		_client_board.apply_dict(board_dict)
 		if summary.has("team_scores") and typeof(summary["team_scores"]) == TYPE_DICTIONARY:
 			_client_stage_snapshot["team_scores"] = (summary["team_scores"] as Dictionary).duplicate(true)
+		if summary.has("player_streaks") and typeof(summary["player_streaks"]) == TYPE_DICTIONARY:
+			_player_streaks = (summary["player_streaks"] as Dictionary).duplicate()
+			_client_stage_snapshot["player_streaks"] = _player_streaks.duplicate()
 	var reveal_data: Dictionary = summary.get("reveal_data", {})
 	var res_dur: float = (
 		GameTypes.REVEAL_CARD_DURATION_SECONDS
@@ -1490,6 +1506,8 @@ func apply_reconnect_snapshot(payload: Dictionary) -> void:
 	_active_question = (payload.get("active_question", {}) as Dictionary).duplicate(true)
 	var raw_auc: Variant = payload.get("last_auction_summary", stage_snap.get("last_auction_summary", {}))
 	_last_auction_summary = (raw_auc as Dictionary).duplicate(true) if typeof(raw_auc) == TYPE_DICTIONARY else {}
+	var raw_streaks: Variant = payload.get("player_streaks", stage_snap.get("player_streaks", {}))
+	_player_streaks = (raw_streaks as Dictionary).duplicate() if typeof(raw_streaks) == TYPE_DICTIONARY else {}
 	if _current_phase == TurnResolver.TurnPhase.QUESTION and not _active_question.is_empty() and not _last_auction_summary.is_empty() and not _active_question.has("auction_summary"):
 		_active_question["auction_summary"] = _last_auction_summary.duplicate(true)
 

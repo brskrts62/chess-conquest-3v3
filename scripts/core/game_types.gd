@@ -64,16 +64,25 @@ const OVERTIME_START_TURN: int = 20
 const SURRENDER_MIN_TURN: int = 12
 const CENTER_CONTROL_MIN_TILES: int = 3
 const CENTER_CONTROL_BONUS_POINTS: int = 5
-const GOLDEN_FINAL_BASE_POINTS: int = 20
+const GOLDEN_FINAL_BASE_POINTS: int = 25
+const GOLDEN_FINAL_KING_DAMAGE: int = 2
 const OVERTIME_WIN_POINTS: int = 10
 const TEAM_SIGNAL_MAX_PER_TURN: int = 2
 const ACT_2_SELECTION_SECONDS: int = 18
 const ACT_3_SELECTION_SECONDS: int = 15
-const AUCTION_PHASE_SECONDS: int = 9
+const AUCTION_PHASE_SECONDS: int = 10
 const AUCTION_MAX_BID: int = 10
 const AUCTION_BID_OPTIONS: Array[int] = [0, 10, 20, 30]
 const POWER_STAR_SHIELD_TURNS: int = 1
 const PROMOTION_PHASE_SECONDS: int = 10
+const TILE_CAPTURE_POINTS_1_STAR: int = 5
+const TILE_CAPTURE_POINTS_2_STAR: int = 10
+const TILE_CAPTURE_POINTS_3_STAR: int = 15
+const ENEMY_TILE_STEAL_BONUS: int = 5
+const DEFENSE_POINTS_STANDARD: int = 5
+const DEFENSE_POINTS_3_STAR: int = 8
+const KING_DAMAGE_BONUS_POINTS: int = 15
+const HOT_STREAK_THRESHOLD: int = 3
 const PROMOTION_ROLES: Array[int] = [
 	PieceRole.QUEEN,
 	PieceRole.ROOK,
@@ -108,7 +117,8 @@ const WHITE_TILE_CATEGORIES: PackedStringArray = [
 ]
 const BLACK_TILE_CATEGORY: String = "chess"
 
-const KING_INITIAL_HP: int = 5
+const KING_INITIAL_HP: int = 4
+const KING_MAX_HP: int = KING_INITIAL_HP
 const KING_FINAL_QUESTION_HP: int = 1
 const DEFAULT_TILE_HP: int = 1
 
@@ -116,8 +126,11 @@ const ROOK_FORTIFICATION_BONUS: int = 1
 const CASTLING_TEMP_FORTIFICATION_BONUS: int = 1
 const BISHOP_ELIMINATION_COOLDOWN: int = 2
 
-const SELECTION_PHASE_SECONDS: int = 15
-const QUESTION_PHASE_SECONDS: int = 30
+const QUESTION_SECONDS_MULTIPLE_CHOICE: int = 15
+const QUESTION_SECONDS_NUMERIC: int = 20
+const QUESTION_SECONDS_CHESS: int = 30
+const SELECTION_PHASE_SECONDS: int = 12
+const QUESTION_PHASE_SECONDS: int = QUESTION_SECONDS_MULTIPLE_CHOICE
 const RESOLUTION_PHASE_SECONDS: int = 3
 const SUDDEN_DEATH_TURN: int = 40
 
@@ -237,3 +250,26 @@ static func get_team_signal_key(signal_id: int) -> String:
 		TeamSignal.PLAY_SAFE:
 			return "SIGNAL_PLAY_SAFE"
 	return "SIGNAL_PLAY_SAFE"
+
+
+static func get_tile_capture_points(tile_type: int, base_color_type: int) -> int:
+	if tile_type == TileType.POWER_STAR:
+		return TILE_CAPTURE_POINTS_3_STAR
+	if base_color_type == TileType.BLACK:
+		return TILE_CAPTURE_POINTS_2_STAR
+	return TILE_CAPTURE_POINTS_1_STAR
+
+
+static func get_defense_points(is_power_star: bool) -> int:
+	return DEFENSE_POINTS_3_STAR if is_power_star else DEFENSE_POINTS_STANDARD
+
+
+static func get_question_duration_seconds(question_type: String) -> float:
+	match question_type:
+		"multiple_choice":
+			return float(QUESTION_SECONDS_MULTIPLE_CHOICE)
+		"numeric_estimation":
+			return float(QUESTION_SECONDS_NUMERIC)
+		"mate_in_1", "chess":
+			return float(QUESTION_SECONDS_CHESS)
+	return float(QUESTION_SECONDS_MULTIPLE_CHOICE)

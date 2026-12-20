@@ -1095,6 +1095,11 @@ func _format_resolution_item(item: Dictionary) -> String:
 			return TranslationServer.translate("RES_SUMMARY_CASTLE") % _get_team_short(actor_team)
 		"auction_bid_seized":
 			return TranslationServer.translate("AUCTION_BID_SEIZED_FMT") % [_get_team_short(actor_team), int(item.get("bid_seized", 0))]
+		"speed_tiebreaker":
+			return TranslationServer.translate("REVEAL_SPEED_TIEBREAKER_FMT") % [
+				float(item.get("alpha_avg_sec", 0.0)),
+				float(item.get("bravo_avg_sec", 0.0)),
+			]
 		"fail":
 			return TranslationServer.translate("RES_SUMMARY_FAIL") % [actor_label, coord_str]
 	return ""

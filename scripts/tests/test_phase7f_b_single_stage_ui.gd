@@ -193,25 +193,25 @@ func _test_phase7fc_timers_readable_names_and_clean_titles() -> void:
 	mm.start_match([], [], "tr")
 
 	_assert_true(
-		is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.SELECTION), 15.0)
-		and is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.QUESTION), 30.0)
+		is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.SELECTION), 12.0)
+		and is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.QUESTION), 15.0)
 		and is_equal_approx(mm.turn_resolver.get_phase_duration(TurnResolver.TurnPhase.SELECTION, GameTypes.MatchAct.ACT_2_TEAM_WAR), 18.0)
 		and is_equal_approx(mm.turn_resolver.get_phase_duration(TurnResolver.TurnPhase.SELECTION, GameTypes.MatchAct.ACT_3_GOLDEN_FINAL), 15.0),
-		"TurnResolver and MatchManager share SSOT durations (15s/18s/15s selection, 30s question)"
+		"TurnResolver and MatchManager share SSOT durations (12s/18s/15s selection, 15s default question)"
 	)
 
 	mm.get_board().current_turn = 7
 	_assert_true(
 		is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.SELECTION), 18.0)
-		and is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.QUESTION), 30.0),
-		"Act 2 Selection is 18s and Question is 30s"
+		and is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.QUESTION), 15.0),
+		"Act 2 Selection is 18s and default Question is 15s"
 	)
 
 	mm.get_board().current_turn = 19
 	_assert_true(
 		is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.SELECTION), 15.0)
-		and is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.QUESTION), 30.0),
-		"Act 3 Golden Final Selection is 15s and Question is 30s"
+		and is_equal_approx(mm.get_phase_duration(TurnResolver.TurnPhase.QUESTION), 15.0),
+		"Act 3 Golden Final Selection is 15s and default Question is 15s"
 	)
 
 	var prev_locale: String = TranslationServer.get_locale()

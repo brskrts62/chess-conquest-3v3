@@ -256,7 +256,7 @@ func _test_full_19_turn_flow_and_zero_floor() -> void:
 	mm.submit_answer("bravo_2", gf_bad, 1500)
 
 	mm.resolve_current_turn()
-	_assert_true(mm.get_team_score(GameTypes.Team.ALPHA) == 90, "Alpha x2 Golden Final win awards +40 (50 -> 90)")
+	_assert_true(mm.get_team_score(GameTypes.Team.ALPHA) == 100, "Alpha x2 Golden Final win awards +50 (50 -> 100)")
 	_assert_true(mm.get_team_score(GameTypes.Team.BRAVO) == 0, "Bravo x3 Golden Final loss clamps at 0 floor (never negative)")
 	_assert_true(
 		mm.get_phase() == TurnResolver.TurnPhase.MATCH_OVER and mm.get_winner_team() == GameTypes.Team.ALPHA,

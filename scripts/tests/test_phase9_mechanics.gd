@@ -139,9 +139,9 @@ func _test_auction_bidding_and_tie_rules() -> void:
 	var turn_win_sum: Dictionary = mm.resolve_current_turn()
 	_assert_true(
 		int(turn_win_sum.get("bid_seized", -1)) == 0
-		and mm.get_team_score(GameTypes.Team.ALPHA) == 25
+		and mm.get_team_score(GameTypes.Team.ALPHA) == 30
 		and mm.get_team_score(GameTypes.Team.BRAVO) == 25,
-		"v1.0.5: Auction winner winning the question keeps its bid (0 transfer, +10 capture reward)"
+		"v1.0.5: Auction winner winning the question keeps its bid (0 transfer, +15 3-star capture reward)"
 	)
 
 	# Non-tie winner (Bravo bids 8 vs Alpha bids 4) -> Bravo loses question -> Alpha seizes 8 pts from Bravo

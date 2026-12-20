@@ -41,6 +41,7 @@ var _active_stage_piece_id: String = ""
 var _selectable_team: int = GameTypes.Team.NONE
 var _selected_piece_id: String = "alpha_0"
 var _team_vote_pins: Array[Dictionary] = []
+var _player_streaks: Dictionary = {}
 
 var _board_origin: Vector2 = Vector2.ZERO
 var _tile_size: float = 96.0
@@ -99,6 +100,19 @@ func set_board_state(board: BoardState, human_piece_id: String = "alpha_0") -> v
 func set_active_stage_piece(piece_id: String) -> void:
 	_active_stage_piece_id = piece_id
 	queue_redraw()
+
+
+func set_player_streaks(streaks: Dictionary) -> void:
+	_player_streaks = streaks.duplicate()
+	queue_redraw()
+
+
+func get_player_streak(piece_id: String) -> int:
+	return int(_player_streaks.get(piece_id, 0))
+
+
+func has_hot_streak(piece_id: String) -> bool:
+	return get_player_streak(piece_id) >= GameTypes.HOT_STREAK_THRESHOLD
 
 
 func set_act2_team_selection(team: int, selected_piece_id: String = "") -> void:
@@ -537,6 +551,13 @@ func _draw_piece(piece: BoardState.PieceState, font: Font) -> void:
 		(not _active_stage_piece_id.is_empty() and piece.piece_id == _active_stage_piece_id)
 		or (_selectable_team != GameTypes.Team.NONE and piece.piece_id == _selected_piece_id)
 	)
+	var streak: int = get_player_streak(piece.piece_id)
+	var has_streak: bool = streak >= GameTypes.HOT_STREAK_THRESHOLD
+
+	if has_streak:
+		var aura_r: float = radius + maxf(9.0, _tile_size * 0.11)
+		draw_circle(center, aura_r, Color(1.0, 0.72, 0.16, 0.20))
+		draw_arc(center, aura_r, 0.0, TAU, 36, Color(1.0, 0.80, 0.22, 0.96), 3.0, true)
 
 	if is_stage_focus and not is_human:
 		draw_arc(center, radius + maxf(5.0, _tile_size * 0.07), 0.0, TAU, 36, Color(0.32, 0.92, 0.96, 0.90), 2.8, true)
@@ -570,6 +591,9 @@ func _draw_piece(piece: BoardState.PieceState, font: Font) -> void:
 
 	if is_human:
 		_draw_local_you_badge(rect, font)
+
+	if has_streak:
+		_draw_streak_badge(rect, streak, font)
 
 
 func _get_role_code(role: int) -> String:
@@ -665,6 +689,28 @@ static func get_vote_pin_badge_rect(tile_rect: Rect2) -> Rect2:
 	var pill_w: float = clampf(tile_rect.size.x * 0.44, 24.0, tile_rect.size.x * 0.48)
 	var pill_h: float = clampf(tile_rect.size.y * 0.24, 15.0, tile_rect.size.y * 0.28)
 	return Rect2(tile_rect.position.x + 3.0, tile_rect.position.y + 3.0, pill_w, pill_h)
+
+
+static func get_streak_badge_rect(tile_rect: Rect2) -> Rect2:
+	var pill_w: float = clampf(tile_rect.size.x * 0.34, 20.0, tile_rect.size.x * 0.40)
+	var pill_h: float = clampf(tile_rect.size.y * 0.22, 14.0, tile_rect.size.y * 0.26)
+	return Rect2(tile_rect.position.x + 3.0, tile_rect.position.y + 3.0, pill_w, pill_h)
+
+
+func _draw_streak_badge(tile_rect: Rect2, streak: int, font: Font) -> void:
+	var pill: Rect2 = get_streak_badge_rect(tile_rect)
+	draw_rect(pill, Color(0.24, 0.14, 0.04, 0.94), true)
+	draw_rect(pill, Color(1.0, 0.80, 0.22, 0.98), false, 1.6)
+	var f_size: int = maxi(10, int(pill.size.y * 0.68))
+	draw_string(
+		font,
+		Vector2(pill.position.x, pill.get_center().y + float(f_size) * 0.35),
+		"x%d" % streak,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		pill.size.x,
+		f_size,
+		Color(1.0, 0.92, 0.48, 1.0)
+	)
 
 
 func _draw_tile_category_icon(tile_rect: Rect2, category: String, base_color: int) -> void:

@@ -80,6 +80,15 @@ func open_reveal(
 	if center_team != GameTypes.Team.NONE and center_pts > 0:
 		outcome_parts.append("%s: +%d" % [_team_label(center_team), center_pts])
 
+	var speed_tb: Dictionary = reveal_data.get("speed_tiebreaker", {})
+	if bool(speed_tb.get("used", false)):
+		outcome_parts.append(
+			TranslationServer.translate("REVEAL_SPEED_TIEBREAKER_FMT") % [
+				float(speed_tb.get("alpha_avg_sec", 0.0)),
+				float(speed_tb.get("bravo_avg_sec", 0.0)),
+			]
+		)
+
 	_outcome_label.text = "  •  ".join(outcome_parts)
 	_outcome_label.visible = not outcome_parts.is_empty()
 

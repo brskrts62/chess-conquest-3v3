@@ -353,15 +353,31 @@ func _schedule_question_actions(board: BoardState, match_manager: MatchManager, 
 				})
 
 	for bot_id: String in bot_ids:
-		if not is_final and match_manager.get_assigned_question(bot_id).is_empty():
+		var q_payload: Dictionary = (
+			match_manager.get_final_question_payload()
+			if is_final
+			else match_manager.get_assigned_question(bot_id)
+		)
+		if q_payload.is_empty():
 			continue
+		var q_type: String = str(q_payload.get("type", "multiple_choice"))
+		var answer_delay: float = _pick_question_delay(q_type)
 		_scheduled_actions.append({
 			"kind": "answer",
 			"piece_id": bot_id,
 			"is_final": is_final,
-			"delay": _rng.randf_range(1.5, 8.0),
+			"delay": answer_delay,
 			"done": false,
 		})
+
+
+func _pick_question_delay(q_type: String) -> float:
+	match q_type:
+		"numeric_estimation":
+			return _rng.randf_range(3.0, 12.5)
+		"mate_in_1", "chess":
+			return _rng.randf_range(4.0, 16.0)
+	return _rng.randf_range(2.0, 9.5)
 
 
 func _get_bot_piece_ids(board: BoardState) -> Array[String]:

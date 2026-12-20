@@ -854,6 +854,7 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	_show_screen(ScreenState.IN_MATCH)
 	_question_modal.set_question_bank(_match_manager.get_question_bank())
 	_board_view.set_board_state(_match_manager.get_board(), HUMAN_PIECE_ID)
+	_board_view.set_player_streaks(_match_manager.get_player_streaks())
 	_enter_visual_phase(TurnResolver.TurnPhase.SELECTION)
 
 
@@ -891,6 +892,7 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
+	_board_view.set_player_streaks(_match_manager.get_player_streaks())
 	_hud.show_resolution_summary(feedback["summary_items"])
 	if int(summary.get("bid_seized", 0)) > 0:
 		var seize_team: int = int(summary.get("bid_seized_by_team", GameTypes.Team.NONE))
@@ -939,6 +941,7 @@ func _enter_visual_phase(phase: int) -> void:
 		_hud.hide_leader_vote_bar()
 	var board: BoardState = _match_manager.get_board()
 	_board_view.set_board_state(board, HUMAN_PIECE_ID)
+	_board_view.set_player_streaks(_match_manager.get_player_streaks())
 
 	if phase == TurnResolver.TurnPhase.SELECTION:
 		_record_turn_start_snapshot(board)
@@ -2233,6 +2236,15 @@ func _build_resolution_feedback(summary: Dictionary) -> Dictionary:
 				"bid_seized": int(ev.get("bid_seized", 0)),
 			})
 
+	var speed_tb: Dictionary = summary.get("speed_tiebreaker", {})
+	if bool(speed_tb.get("used", false)):
+		summary_items.append({
+			"kind": "speed_tiebreaker",
+			"team": int(speed_tb.get("winner_team", GameTypes.Team.NONE)),
+			"alpha_avg_sec": float(speed_tb.get("alpha_avg_sec", 0.0)),
+			"bravo_avg_sec": float(speed_tb.get("bravo_avg_sec", 0.0)),
+		})
+
 	return {
 		"highlights": highlights,
 		"summary_items": summary_items,
@@ -2360,6 +2372,8 @@ func _on_online_state_synced(phase: int, remaining: float, dur: float, turn_num:
 		_post_resolution_phase = phase
 		return
 	var sync_act: int = GameTypes.get_match_act(turn_num)
+	if _board_view != null:
+		_board_view.set_player_streaks(_online_bridge.get_player_streaks())
 	if phase != _online_last_visual_phase or (phase == TurnResolver.TurnPhase.SELECTION and (turn_num != _online_last_visual_turn or sync_act != _online_last_visual_act)):
 		_enter_online_visual_phase(phase)
 	_refresh_online_hud(phase, remaining, dur)
@@ -2372,6 +2386,7 @@ func _enter_online_visual_phase(phase: int) -> void:
 	var board: BoardState = _online_bridge.get_display_board()
 	_online_last_visual_turn = board.current_turn if board != null else -1
 	_board_view.set_board_state(board, _local_piece_id)
+	_board_view.set_player_streaks(_online_bridge.get_player_streaks())
 
 	if phase == TurnResolver.TurnPhase.MATCH_OVER:
 		_force_close_all_match_popups()
@@ -2555,9 +2570,11 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 		_golden_final_panel.close_panel()
 	_clear_selection_board_overlays("PHASE_RESOLUTION")
 	_board_view.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
+	_board_view.set_player_streaks(_online_bridge.get_player_streaks())
 
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
+	_board_view.set_player_streaks(_match_manager.get_player_streaks())
 	_hud.show_resolution_summary(feedback["summary_items"])
 	if int(summary.get("bid_seized", 0)) > 0:
 		var seize_team: int = int(summary.get("bid_seized_by_team", GameTypes.Team.NONE))

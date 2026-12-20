@@ -24,7 +24,7 @@ var current_phase: int = TurnPhase.IDLE
 var phase_time_remaining: float = 0.0
 
 
-func get_phase_duration(phase: int, act: int = GameTypes.MatchAct.ACT_1_OPENING) -> float:
+func get_phase_duration(phase: int, act: int = GameTypes.MatchAct.ACT_1_OPENING, question_type: String = "") -> float:
 	match phase:
 		TurnPhase.SELECTION:
 			if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
@@ -33,10 +33,14 @@ func get_phase_duration(phase: int, act: int = GameTypes.MatchAct.ACT_1_OPENING)
 				return float(GameTypes.ACT_3_SELECTION_SECONDS)
 			return float(GameTypes.SELECTION_PHASE_SECONDS)
 		TurnPhase.QUESTION:
+			if not question_type.is_empty():
+				return GameTypes.get_question_duration_seconds(question_type)
 			return float(GameTypes.QUESTION_PHASE_SECONDS)
 		TurnPhase.RESOLUTION:
 			return float(GameTypes.RESOLUTION_PHASE_SECONDS)
 		TurnPhase.FINAL_QUESTION:
+			if not question_type.is_empty():
+				return GameTypes.get_question_duration_seconds(question_type)
 			return float(GameTypes.QUESTION_PHASE_SECONDS)
 		TurnPhase.AUCTION:
 			return float(GameTypes.AUCTION_PHASE_SECONDS)
@@ -330,34 +334,38 @@ func score_team_answers(
 ) -> Dictionary:
 	var correct_count: int = 0
 	var total_time_ms: int = 0
+	var correct_time_ms_sum: int = 0
 	var total_error: float = 0.0
 	var answered_count: int = 0
 	var best_piece_id: String = ""
 	var best_submission: Dictionary = {}
 	var per_seat: Dictionary = {}
+	var raw_q_meta: Dictionary = question_bank.get_question_raw(question_id)
+	var max_q_ms: int = int(roundf(GameTypes.get_question_duration_seconds(str(raw_q_meta.get("type", "multiple_choice"))) * 1000.0))
 
 	for piece: BoardState.PieceState in board.get_team_pieces(team):
 		var sub: Dictionary = answers.get(piece.piece_id, {})
 		if sub.is_empty():
-			total_time_ms += GameTypes.QUESTION_PHASE_SECONDS * 1000
+			total_time_ms += max_q_ms
 			total_error += 1000.0
 			per_seat[piece.piece_id] = {
 				"answered": false,
 				"is_correct": false,
 				"error_distance": INF,
-				"response_time_ms": GameTypes.QUESTION_PHASE_SECONDS * 1000,
+				"response_time_ms": max_q_ms,
 			}
 			continue
 
 		answered_count += 1
 		var eval_res: Dictionary = question_bank.validate_answer(question_id, sub.get("answer", null))
 		var is_ok: bool = bool(eval_res.get("is_correct", false))
-		if is_ok:
-			correct_count += 1
 		var err_dist: float = float(eval_res.get("error_distance", 1.0))
 		total_error += 1000.0 if is_inf(err_dist) else err_dist
-		var resp_ms: int = int(sub.get("response_time_ms", GameTypes.QUESTION_PHASE_SECONDS * 1000))
+		var resp_ms: int = int(sub.get("response_time_ms", max_q_ms))
 		total_time_ms += resp_ms
+		if is_ok:
+			correct_count += 1
+			correct_time_ms_sum += resp_ms
 
 		per_seat[piece.piece_id] = {
 			"answered": true,
@@ -376,11 +384,14 @@ func score_team_answers(
 				best_submission = sub
 
 	var team_size: int = maxi(1, board.get_team_pieces(team).size())
+	var correct_avg_time_ms: int = int(roundf(float(correct_time_ms_sum) / float(correct_count))) if correct_count > 0 else max_q_ms
 	return {
 		"team": team,
 		"correct_count": correct_count,
 		"answered_count": answered_count,
 		"avg_time_ms": int(total_time_ms / team_size),
+		"correct_avg_time_ms": correct_avg_time_ms,
+		"correct_avg_time_sec": float(correct_avg_time_ms) / 1000.0,
 		"avg_error": total_error / float(team_size),
 		"best_piece_id": best_piece_id,
 		"best_submission": best_submission,
@@ -405,6 +416,12 @@ func compare_team_answers(
 	var def_err: float = float(defend_stats.get("avg_error", 0.0))
 	if (q_type == "numeric_estimation" or not is_equal_approx(atk_err, def_err)) and not is_equal_approx(atk_err, def_err):
 		return 1 if atk_err < def_err else -1
+
+	if atk_correct > 0:
+		var atk_corr_time: int = int(attack_stats.get("correct_avg_time_ms", attack_stats.get("avg_time_ms", 0)))
+		var def_corr_time: int = int(defend_stats.get("correct_avg_time_ms", defend_stats.get("avg_time_ms", 0)))
+		if atk_corr_time != def_corr_time:
+			return 1 if atk_corr_time < def_corr_time else -1
 
 	var atk_time: int = int(attack_stats.get("avg_time_ms", 0))
 	var def_time: int = int(defend_stats.get("avg_time_ms", 0))

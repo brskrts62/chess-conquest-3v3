@@ -42,8 +42,8 @@ func _test_board_dimensions_and_kings() -> void:
 
 	var alpha_king: BoardTile = board.get_king_tile(GameTypes.Team.ALPHA)
 	var bravo_king: BoardTile = board.get_king_tile(GameTypes.Team.BRAVO)
-	_assert_true(alpha_king != null and alpha_king.king_hp == 5, "Alpha King starts with 5 HP")
-	_assert_true(bravo_king != null and bravo_king.king_hp == 5, "Bravo King starts with 5 HP")
+	_assert_true(alpha_king != null and alpha_king.king_hp == GameTypes.KING_INITIAL_HP, "Alpha King starts with 4 HP")
+	_assert_true(bravo_king != null and bravo_king.king_hp == GameTypes.KING_INITIAL_HP, "Bravo King starts with 4 HP")
 	_assert_true(board.get_team_pieces(GameTypes.Team.ALPHA).size() == 3, "Alpha starts with 3 pieces")
 	_assert_true(board.get_team_pieces(GameTypes.Team.BRAVO).size() == 3, "Bravo starts with 3 pieces")
 
@@ -163,5 +163,5 @@ func _test_bishop_diagonal_and_king_final_hp() -> void:
 	_assert_true(not (Vector2i(3, 1) in bishop_moves), "Bishop cannot move 2 tiles orthogonally horizontally")
 
 	var bravo_king: BoardTile = board.get_king_tile(GameTypes.Team.BRAVO)
-	bravo_king.apply_damage(4)
+	bravo_king.apply_damage(GameTypes.KING_INITIAL_HP - 1)
 	_assert_true(bravo_king.king_hp == 1 and bravo_king.is_final_question_triggered(), "King at 1 HP triggers 3v3 final question state")
