@@ -1,0 +1,269 @@
+extends SceneTree
+## Headless unit tests for Phase 8-A:
+## - Dynamic PORT resolution (8080 cloud default, env override, CLI override) & render.yaml
+## - DedicatedServer idle room GC
+## - Production wss:// config, ?server=wss://... query param, HTTPS ws:// warning, & connection states
+## - SessionStore token generation, JSON persistence, & in-memory fallback
+## - Mid-match disconnect -> 45s reservation + bot fallback -> reconnect with session_token & stage_snapshot restore
+## - Online Rematch & Return to Lobby clean reset (zero ghost peers / locked rooms)
+## - TR/EN/RU localization keys
+## Run: godot --headless --path . --script res://scripts/tests/test_phase8_online_stability.gd
+
+const GameTypes = preload("res://scripts/core/game_types.gd")
+const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
+const MatchManager = preload("res://scripts/core/match_manager.gd")
+const LocalBotAI = preload("res://scripts/core/local_bot_ai.gd")
+const SessionStore = preload("res://scripts/network/session_store.gd")
+const NetworkManager = preload("res://scripts/network/network_manager.gd")
+const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
+const DedicatedServer = preload("res://scripts/network/dedicated_server.gd")
+
+var _passed_count: int = 0
+var _failed_count: int = 0
+var _did_run: bool = false
+
+
+func _process(_delta: float) -> bool:
+	if _did_run:
+		return true
+	_did_run = true
+	print("=== Chess Conquest 3v3 Phase 8-A Online Stability & Cloud Tests ===")
+	_test_cloud_port_and_render_yaml()
+	_test_idle_room_gc()
+	_test_wss_query_mixed_content_and_states()
+	_test_session_store_persistence_and_fallback()
+	_test_disconnect_45s_bot_fallback_and_reconnect_snapshot()
+	_test_online_rematch_and_return_to_lobby()
+	_test_localization_keys_tr_en_ru()
+
+	print("=== Summary: %d passed, %d failed ===" % [_passed_count, _failed_count])
+	quit(0 if _failed_count == 0 else 1)
+	return true
+
+
+func _assert_true(condition: bool, label: String) -> void:
+	if condition:
+		_passed_count += 1
+		print("[PASS] %s" % label)
+	else:
+		_failed_count += 1
+		printerr("[FAIL] %s" % label)
+
+
+func _test_cloud_port_and_render_yaml() -> void:
+	_assert_true(
+		DedicatedServer.resolve_cloud_port(PackedStringArray(["--server"]), "") == 8080,
+		"resolve_cloud_port defaults to 8080 when neither CLI nor env PORT is set"
+	)
+	_assert_true(
+		DedicatedServer.resolve_cloud_port(PackedStringArray(["--server"]), "9090") == 9090,
+		"resolve_cloud_port uses PORT environment variable (9090)"
+	)
+	_assert_true(
+		DedicatedServer.resolve_cloud_port(PackedStringArray(["--server", "--port=7788"]), "9090") == 7788,
+		"resolve_cloud_port prefers explicit CLI --port over env PORT"
+	)
+
+	var render_yaml: String = FileAccess.get_file_as_string("res://render.yaml")
+	_assert_true(
+		not render_yaml.is_empty() and render_yaml.find("Dockerfile") != -1 and render_yaml.find("8080") != -1,
+		"render.yaml exists and configures Docker cloud service with PORT 8080"
+	)
+
+
+func _test_idle_room_gc() -> void:
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("IDLE", NetworkManager.TransportMode.WEBSOCKET, true)
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+
+	var server := DedicatedServer.new()
+	server.attach_network(net, bridge)
+	server.set_idle_timeout(2.0)
+
+	var cleaned: Array = []
+	server.idle_room_cleaned.connect(func(code: String) -> void: cleaned.append(code))
+
+	_assert_true(not server.tick_idle_room_gc(1.0), "Idle room GC does not trigger before timeout")
+	_assert_true(server.tick_idle_room_gc(1.5) and cleaned.size() == 1 and str(cleaned[0]) == "IDLE", "Idle room GC cleans up empty room after timeout")
+
+	server.free()
+	bridge.free()
+	net.free()
+
+
+func _test_wss_query_mixed_content_and_states() -> void:
+	_assert_true(
+		NetworkManager.DEFAULT_PRODUCTION_WSS_URL.begins_with("wss://"),
+		"DEFAULT_PRODUCTION_WSS_URL uses wss://"
+	)
+	_assert_true(
+		NetworkManager.extract_server_url_from_query("?room=ABCD&server=wss%3A%2F%2Fplay.example.com%2Fws") == "wss://play.example.com/ws",
+		"extract_server_url_from_query parses and URI-decodes ?server=wss://..."
+	)
+	_assert_true(
+		NetworkManager.is_insecure_ws_on_https("ws://play.example.com:8080", "https:")
+		and not NetworkManager.is_insecure_ws_on_https("wss://play.example.com", "https:")
+		and not NetworkManager.is_insecure_ws_on_https("ws://127.0.0.1:8765", "http:"),
+		"is_insecure_ws_on_https flags ws:// on HTTPS pages and allows wss://"
+	)
+	_assert_true(
+		NetworkManager.get_connection_state_key(NetworkManager.ConnectionState.ONLINE) == "NET_STATUS_ONLINE"
+		and NetworkManager.get_connection_state_key(NetworkManager.ConnectionState.RECONNECTING) == "NET_STATUS_RECONNECTING",
+		"ConnectionState maps cleanly to localization keys"
+	)
+
+
+func _test_session_store_persistence_and_fallback() -> void:
+	var tmp_path: String = "/tmp/test_session_8a.json"
+	if FileAccess.file_exists(tmp_path):
+		DirAccess.remove_absolute(tmp_path)
+
+	var store := SessionStore.new()
+	store.configure_persistence(tmp_path, true)
+	var tok: String = store.get_or_create_token()
+	_assert_true(tok.length() >= 16, "SessionStore generates non-empty session_token")
+	_assert_true(store.save_session(tok, "MAIN", "wss://example.com", "Alice"), "SessionStore saves session JSON to writable path")
+
+	var store2 := SessionStore.new()
+	store2.configure_persistence(tmp_path, true)
+	var loaded: Dictionary = store2.load_session()
+	_assert_true(
+		str(loaded.get("session_token", "")) == tok and str(loaded.get("room_code", "")) == "MAIN",
+		"SessionStore round-trips session_token and room_code across instances"
+	)
+	if FileAccess.file_exists(tmp_path):
+		DirAccess.remove_absolute(tmp_path)
+
+	# Unwritable user:// fallback
+	var mem_store := SessionStore.new()
+	mem_store.configure_persistence("user://session_state.json", true)
+	var mem_tok: String = mem_store.get_or_create_token()
+	_assert_true(not mem_tok.is_empty() and mem_store.load_session().get("session_token", "") == mem_tok, "SessionStore falls back safely to memory on unwritable user://")
+
+
+func _test_disconnect_45s_bot_fallback_and_reconnect_snapshot() -> void:
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("ABCD", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "HostP1", "tr", "ABCD", "tok_host_101")
+	net.server_register_player(102, "GuestP2", "en", "ABCD", "tok_guest_102")
+	var roster: Dictionary = net.build_final_match_roster()
+
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+	bridge.host_start_match(roster, "tr")
+	net.set_in_match(true)
+
+	var mm: MatchManager = bridge.get_host_match_manager()
+	mm.get_board().current_turn = 2 # bravo_0 (peer 102) is active in Act 1
+	mm.team_scores[GameTypes.Team.ALPHA] = 25
+	mm.team_scores[GameTypes.Team.BRAVO] = 15
+
+	# Peer 102 disconnects mid-match -> seat reserved for 45s + bot fallback acts
+	var disc: Dictionary = net.server_handle_peer_disconnected(102)
+	_assert_true(
+		bool(disc.get("ok", false))
+		and net.has_reserved_session("tok_guest_102")
+		and net.get_reserved_seat_count() == 1,
+		"Mid-match disconnect reserves seat for session_token (45s grace)"
+	)
+
+	var bot_ai: LocalBotAI = bridge.get_host_bot_ai()
+	bot_ai.on_phase_started(TurnResolver.TurnPhase.SELECTION, mm)
+	bridge.process_host_tick(0.5)
+	bridge.process_host_tick(1.1)
+	_assert_true(
+		mm._pending_actions.has("bravo_0"),
+		"Temporary bot fallback automatically submits move for disconnected player"
+	)
+
+	# Peer reconnects with new peer_id 205 and same room_code + session_token
+	var reconnected_events: Array = []
+	bridge.player_reconnected.connect(func(pid: String, pname: String) -> void: reconnected_events.append({"pid": pid, "name": pname}))
+
+	var reg_reconn: Dictionary = net.server_register_player(205, "GuestP2", "en", "ABCD", "tok_guest_102")
+	_assert_true(
+		bool(reg_reconn.get("ok", false))
+		and bool(reg_reconn.get("reconnected", false))
+		and str(reg_reconn.get("piece_id", "")) == "bravo_0"
+		and not net.has_reserved_session("tok_guest_102")
+		and ("bravo_0" in bot_ai.human_piece_ids),
+		"Reconnecting with same room_code + session_token restores seat and hands control back from bot to human"
+	)
+
+	# Verify client snapshot restoration
+	var restore_res: Dictionary = bridge.server_handle_reconnect_restore(205, "bravo_0", "GuestP2")
+	var client_bridge := OnlineMatchBridge.new()
+	client_bridge.apply_reconnect_snapshot(restore_res.get("payload", {}))
+	var client_snap: Dictionary = client_bridge.get_stage_snapshot()
+	_assert_true(
+		client_bridge.get_my_piece_id() == "bravo_0"
+		and int((client_snap.get("team_scores", {}) as Dictionary).get(GameTypes.Team.ALPHA, 0)) == 25,
+		"Client applying reconnect snapshot restores piece_id and live stage_snapshot"
+	)
+
+	# Verify reservation expires after 45s
+	net.server_register_player(301, "Temp", "en", "ABCD", "tok_expire")
+	net.server_handle_peer_disconnected(301)
+	var expired: Array[String] = net.tick_reconnect_reservations(NetworkManager.RECONNECT_GRACE_SECONDS + 1.0)
+	_assert_true("tok_expire" in expired and not net.has_reserved_session("tok_expire"), "Seat reservation expires cleanly after 45s")
+
+	client_bridge.free()
+	bridge.free()
+	net.free()
+
+
+func _test_online_rematch_and_return_to_lobby() -> void:
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("RMAT", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "Owner", "tr", "RMAT", "tok_101")
+	net.server_register_player(102, "Guest", "en", "RMAT", "tok_102")
+
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+	bridge.host_start_match(net.build_final_match_roster(), "tr")
+	net.set_in_match(true)
+
+	# Rematch by room owner (101) resets match cleanly without ghost peers
+	var rematch_res: Dictionary = bridge.server_handle_rematch(101)
+	_assert_true(
+		bool(rematch_res.get("ok", false))
+		and bridge.is_match_active()
+		and bridge.get_host_match_manager().get_board().current_turn == 1
+		and net.get_reserved_seat_count() == 0,
+		"Online rematch starts a fresh Turn 1 match cleanly with zero stale reservations"
+	)
+
+	# Return to lobby by room owner (101) clears match & unlocks room
+	var lobby_returned: Array = []
+	bridge.returned_to_lobby.connect(func() -> void: lobby_returned.append(true))
+	var ret_res: Dictionary = bridge.server_handle_return_to_lobby(101)
+	_assert_true(
+		bool(ret_res.get("ok", false))
+		and not bridge.is_match_active()
+		and not net.is_in_match()
+		and lobby_returned.size() == 1
+		and net.get_human_player_count() == 2,
+		"Return to lobby resets match state and preserves connected lobby players cleanly"
+	)
+
+	bridge.free()
+	net.free()
+
+
+func _test_localization_keys_tr_en_ru() -> void:
+	var prev_locale: String = TranslationServer.get_locale()
+	var keys: Array[String] = [
+		"NET_STATUS_OFFLINE", "NET_STATUS_CONNECTING", "NET_STATUS_ONLINE", "NET_STATUS_RECONNECTING",
+		"ERR_INSECURE_WS_ON_HTTPS", "NET_RECONNECT_RESTORED", "UI_BTN_REMATCH", "UI_BTN_RETURN_LOBBY",
+	]
+	for loc: String in ["tr", "en", "ru"]:
+		TranslationServer.set_locale(loc)
+		var all_ok: bool = true
+		for k: String in keys:
+			var translated: String = TranslationServer.translate(k)
+			if translated.is_empty() or translated == k:
+				all_ok = false
+				printerr("[FAIL] Missing translation for '%s' in '%s'" % [k, loc])
+		_assert_true(all_ok, "All Phase 8-A localization keys translate cleanly in '%s'" % loc)
+	TranslationServer.set_locale(prev_locale)

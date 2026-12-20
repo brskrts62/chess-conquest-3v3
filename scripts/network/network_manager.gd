@@ -11,18 +11,32 @@ signal connection_lost(reason_key: String)
 signal registration_rejected(reason_key: String)
 signal match_start_requested_by_client(peer_id: int)
 signal player_disconnected_mid_match(peer_id: int, piece_id: String, player_name: String)
+signal player_reconnected_mid_match(new_peer_id: int, piece_id: String, player_name: String)
+signal connection_state_changed(new_state: int, state_key: String)
+signal heartbeat_updated(rtt_ms: int)
 
 enum TransportMode {
 	ENET = 0,
 	WEBSOCKET = 1,
 }
 
+enum ConnectionState {
+	OFFLINE = 0,
+	CONNECTING = 1,
+	ONLINE = 2,
+	RECONNECTING = 3,
+}
+
 const GameTypes = preload("res://scripts/core/game_types.gd")
+const SessionStore = preload("res://scripts/network/session_store.gd")
 
 const DEFAULT_PORT: int = 7777
 const DEFAULT_HOST: String = "127.0.0.1"
 const DEFAULT_WS_PORT: int = 8765
 const DEFAULT_WS_URL: String = "ws://127.0.0.1:8765"
+const DEFAULT_PRODUCTION_WSS_URL: String = "wss://chess-conquest-3v3.onrender.com"
+const RECONNECT_GRACE_SECONDS: float = 45.0
+const HEARTBEAT_INTERVAL_SECONDS: float = 5.0
 const MAX_PLAYERS: int = 6
 const ROOM_CODE_LENGTH: int = 4
 const ROOM_CODE_ALPHABET: String = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -53,11 +67,18 @@ var _room_code_required: bool = false
 var _ws_url: String = DEFAULT_WS_URL
 var _is_dedicated_server: bool = false
 var _room_owner_peer_id: int = 1
+var _connection_state: int = ConnectionState.OFFLINE
+var _last_rtt_ms: int = 0
+var _heartbeat_accum: float = 0.0
+var _local_session_token: String = ""
+var _session_store: SessionStore = SessionStore.new()
 
-# peer_id (int) -> { peer_id, name, team, role, piece_id, locale }
+# peer_id (int) -> { peer_id, name, team, role, piece_id, locale, session_token }
 var _players: Dictionary = {}
 # piece_id (String) -> { piece_id, team, slot_index, peer_id, name, role, is_bot, locale }
 var _seats: Dictionary = {}
+# session_token (String) -> { piece_id, team, role, name, locale, remaining_sec }
+var _reserved_seats: Dictionary = {}
 
 
 func _ready() -> void:
@@ -189,6 +210,82 @@ static func extract_port_from_ws_url(raw_url: String, fallback_port: int = DEFAU
 	if p >= 1 and p <= 65535:
 		return p
 	return fallback_port
+
+
+static func extract_server_url_from_query(query_string: String) -> String:
+	var trimmed: String = query_string.strip_edges()
+	if trimmed.begins_with("?"):
+		trimmed = trimmed.substr(1)
+	if trimmed.is_empty():
+		return ""
+	for pair: String in trimmed.split("&"):
+		var eq_idx: int = pair.find("=")
+		if eq_idx == -1:
+			continue
+		var key: String = pair.substr(0, eq_idx).strip_edges().to_lower()
+		if key == "server":
+			var raw_val: String = pair.substr(eq_idx + 1).uri_decode().strip_edges()
+			if is_valid_ws_url(raw_val):
+				return normalize_ws_url(raw_val)
+	return ""
+
+
+static func is_insecure_ws_on_https(ws_url: String, page_protocol: String) -> bool:
+	var proto: String = page_protocol.strip_edges().to_lower()
+	if not proto.begins_with("https"):
+		return false
+	var normalized: String = normalize_ws_url(ws_url)
+	return normalized.begins_with("ws://")
+
+
+static func get_connection_state_key(state: int) -> String:
+	match state:
+		ConnectionState.CONNECTING:
+			return "NET_STATUS_CONNECTING"
+		ConnectionState.ONLINE:
+			return "NET_STATUS_ONLINE"
+		ConnectionState.RECONNECTING:
+			return "NET_STATUS_RECONNECTING"
+	return "NET_STATUS_OFFLINE"
+
+
+func get_connection_state() -> int:
+	return _connection_state
+
+
+func set_connection_state(state: int) -> void:
+	if _connection_state == state:
+		return
+	_connection_state = state
+	connection_state_changed.emit(state, get_connection_state_key(state))
+
+
+func get_last_rtt_ms() -> int:
+	return _last_rtt_ms
+
+
+func get_session_store() -> SessionStore:
+	return _session_store
+
+
+func get_local_session_token() -> String:
+	if _local_session_token.is_empty():
+		_local_session_token = _session_store.get_or_create_token()
+	return _local_session_token
+
+
+func _process(delta: float) -> void:
+	if _is_host or _connection_state != ConnectionState.ONLINE:
+		return
+	_heartbeat_accum += maxf(0.0, delta)
+	if _heartbeat_accum >= HEARTBEAT_INTERVAL_SECONDS:
+		_heartbeat_accum = 0.0
+		send_heartbeat_ping()
+
+
+func send_heartbeat_ping() -> void:
+	if _can_send_rpc() and not _is_host:
+		_rpc_heartbeat_ping.rpc_id(1, Time.get_ticks_msec())
 
 
 func host_game(
@@ -460,13 +557,58 @@ func get_human_player_count() -> int:
 	return _players.size()
 
 
+func get_reserved_seat_count() -> int:
+	return _reserved_seats.size()
+
+
+func has_reserved_session(session_token: String) -> bool:
+	return not session_token.is_empty() and _reserved_seats.has(session_token)
+
+
+func clear_reservations() -> void:
+	_reserved_seats.clear()
+
+
+func tick_reconnect_reservations(delta: float) -> Array[String]:
+	var expired: Array[String] = []
+	if _reserved_seats.is_empty():
+		return expired
+	for token: Variant in _reserved_seats.keys():
+		var entry: Dictionary = _reserved_seats[token] as Dictionary
+		var rem: float = float(entry.get("remaining_sec", 0.0)) - maxf(0.0, delta)
+		if rem <= 0.0:
+			expired.append(str(token))
+		else:
+			entry["remaining_sec"] = rem
+			_reserved_seats[token] = entry
+	for tok: String in expired:
+		_reserved_seats.erase(tok)
+	return expired
+
+
+func reset_room_for_rematch() -> void:
+	_in_match = false
+	_reserved_seats.clear()
+	for seat_id: String in SEAT_IDS:
+		var seat: Dictionary = _seats.get(seat_id, {})
+		if seat.is_empty():
+			continue
+		var peer_id: int = int(seat.get("peer_id", 0))
+		if peer_id <= 0 or not _players.has(peer_id):
+			var team: int = int(seat.get("team", GameTypes.Team.ALPHA))
+			var slot_idx: int = int(seat.get("slot_index", 0))
+			_seats[seat_id] = _make_empty_seat(seat_id, team, slot_idx)
+	_broadcast_lobby_state()
+
+
 # --- Server-Authoritative Lobby Mutations (also directly testable headless) ---
 
 func server_register_player(
 	peer_id: int,
 	player_name: String,
 	locale: String = "en",
-	room_code: String = ""
+	room_code: String = "",
+	session_token: String = ""
 ) -> Dictionary:
 	if _seats.is_empty():
 		init_empty_seats()
@@ -477,6 +619,47 @@ func server_register_player(
 
 	if _players.has(peer_id):
 		return {"ok": true, "seat": _players[peer_id]}
+
+	# Reconnect mid-match using reserved session_token.
+	if _in_match and not session_token.is_empty() and _reserved_seats.has(session_token):
+		var resv: Dictionary = _reserved_seats[session_token] as Dictionary
+		var r_seat_id: String = str(resv.get("piece_id", ""))
+		var r_team: int = int(resv.get("team", GameTypes.Team.ALPHA))
+		var r_role: int = int(resv.get("role", GameTypes.PieceRole.KNIGHT))
+		var r_name: String = _sanitize_name(player_name, str(resv.get("name", "Player %d" % peer_id)))
+		var r_locale: String = locale if not locale.is_empty() else str(resv.get("locale", "en"))
+		_reserved_seats.erase(session_token)
+
+		var restored_player := {
+			"peer_id": peer_id,
+			"name": r_name,
+			"team": r_team,
+			"role": r_role,
+			"piece_id": r_seat_id,
+			"locale": r_locale,
+			"session_token": session_token,
+		}
+		_players[peer_id] = restored_player
+		if _seats.has(r_seat_id):
+			var seat: Dictionary = _seats[r_seat_id] as Dictionary
+			seat["peer_id"] = peer_id
+			seat["name"] = r_name
+			seat["role"] = r_role
+			seat["is_bot"] = false
+			seat["locale"] = r_locale
+			_seats[r_seat_id] = seat
+		if _is_dedicated_server and _room_owner_peer_id == 0:
+			_room_owner_peer_id = peer_id
+		player_reconnected_mid_match.emit(peer_id, r_seat_id, r_name)
+		_broadcast_lobby_state()
+		return {
+			"ok": true,
+			"reconnected": true,
+			"piece_id": r_seat_id,
+			"team": r_team,
+			"role": r_role,
+			"seat": restored_player,
+		}
 
 	if _players.size() >= MAX_PLAYERS:
 		return {"ok": false, "reason": "ERR_ROOM_FULL"}
@@ -503,6 +686,7 @@ func server_register_player(
 		"role": assigned_role,
 		"piece_id": seat_id,
 		"locale": clean_locale,
+		"session_token": session_token,
 	}
 	_players[peer_id] = player_entry
 
@@ -588,7 +772,19 @@ func server_handle_peer_disconnected(peer_id: int) -> Dictionary:
 	var player_name: String = str(player_entry.get("name", ""))
 	var preserved_role: int = int(player_entry.get("role", GameTypes.PieceRole.KNIGHT))
 	var team: int = int(player_entry.get("team", GameTypes.Team.ALPHA))
+	var session_token: String = str(player_entry.get("session_token", ""))
+	var player_locale: String = str(player_entry.get("locale", "en"))
 	_players.erase(peer_id)
+
+	if _in_match and not session_token.is_empty():
+		_reserved_seats[session_token] = {
+			"piece_id": seat_id,
+			"team": team,
+			"role": preserved_role,
+			"name": player_name,
+			"locale": player_locale,
+			"remaining_sec": RECONNECT_GRACE_SECONDS,
+		}
 
 	if _seats.has(seat_id):
 		var slot_idx: int = int((_seats[seat_id] as Dictionary).get("slot_index", 0))
@@ -745,13 +941,13 @@ func request_start_match() -> void:
 # --- RPCs ---
 
 @rpc("any_peer", "reliable")
-func _rpc_register_player(player_name: String, locale: String, room_code: String = "") -> void:
+func _rpc_register_player(player_name: String, locale: String, room_code: String = "", session_token: String = "") -> void:
 	if not _is_host:
 		return
 	var sender_id: int = multiplayer.get_remote_sender_id()
 	if sender_id <= 0:
 		sender_id = 1
-	var res: Dictionary = server_register_player(sender_id, player_name, locale, room_code)
+	var res: Dictionary = server_register_player(sender_id, player_name, locale, room_code, session_token)
 	if bool(res.get("ok", false)):
 		if sender_id > 1 and _can_send_rpc():
 			_rpc_registration_accepted.rpc_id(sender_id, get_lobby_snapshot())
@@ -810,6 +1006,21 @@ func _rpc_sync_lobby_state(snapshot: Dictionary) -> void:
 	apply_lobby_snapshot(snapshot)
 
 
+@rpc("any_peer", "unreliable")
+func _rpc_heartbeat_ping(sent_msec: int) -> void:
+	if not _is_host or not _can_send_rpc():
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id > 1:
+		_rpc_heartbeat_pong.rpc_id(sender_id, sent_msec)
+
+
+@rpc("authority", "unreliable")
+func _rpc_heartbeat_pong(sent_msec: int) -> void:
+	_last_rtt_ms = maxi(0, Time.get_ticks_msec() - sent_msec)
+	heartbeat_updated.emit(_last_rtt_ms)
+
+
 # --- Internal Helpers & Multiplayer Signals ---
 
 func _broadcast_lobby_state() -> void:
@@ -850,19 +1061,24 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 
 func _on_connected_to_server() -> void:
+	set_connection_state(ConnectionState.ONLINE)
 	if _can_send_rpc():
-		_rpc_register_player.rpc_id(1, _local_player_name, _local_locale, _room_code)
+		var tok: String = get_local_session_token()
+		_session_store.save_session(tok, _room_code, _ws_url, _local_player_name)
+		_rpc_register_player.rpc_id(1, _local_player_name, _local_locale, _room_code, tok)
 	else:
 		connection_succeeded.emit(false)
 
 
 func _on_connection_failed() -> void:
 	leave_game()
+	set_connection_state(ConnectionState.OFFLINE)
 	connection_failed.emit("ERR_JOIN_FAILED")
 
 
 func _on_server_disconnected() -> void:
 	leave_game()
+	set_connection_state(ConnectionState.OFFLINE)
 	connection_lost.emit("ERR_CONNECTION_LOST")
 
 

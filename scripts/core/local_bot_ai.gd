@@ -90,6 +90,19 @@ func set_piece_controlled_by_bot(piece_id: String, match_manager: MatchManager =
 		})
 
 
+func set_piece_controlled_by_human(piece_id: String) -> void:
+	if piece_id.is_empty():
+		return
+	if not (piece_id in human_piece_ids):
+		human_piece_ids.append(piece_id)
+	if human_piece_id.is_empty():
+		human_piece_id = piece_id
+	for i: int in range(_scheduled_actions.size() - 1, -1, -1):
+		var entry: Dictionary = _scheduled_actions[i]
+		if str(entry.get("piece_id", "")) == piece_id and not bool(entry.get("done", false)):
+			_scheduled_actions.remove_at(i)
+
+
 func on_phase_started(phase: int, match_manager: MatchManager) -> void:
 	_active_phase = phase
 	_phase_elapsed = 0.0

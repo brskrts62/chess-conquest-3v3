@@ -99,6 +99,13 @@ func bind_network_manager(net_mgr: NetworkManager) -> void:
 		_network_manager.connection_failed.connect(_on_connection_failed)
 	if not _network_manager.connection_lost.is_connected(_on_connection_lost):
 		_network_manager.connection_lost.connect(_on_connection_lost)
+	if not _network_manager.connection_state_changed.is_connected(_on_connection_state_changed):
+		_network_manager.connection_state_changed.connect(_on_connection_state_changed)
+
+
+func _on_connection_state_changed(new_state: int, state_key: String) -> void:
+	if not _is_connected_view and (new_state == NetworkManager.ConnectionState.CONNECTING or new_state == NetworkManager.ConnectionState.RECONNECTING):
+		_set_status(state_key, [])
 
 
 func reset_to_idle() -> void:
@@ -162,6 +169,12 @@ func _detect_browser_ws_url(override_protocol: String = "", override_host: Strin
 	var proto: String = override_protocol
 	var host: String = override_host
 	if proto.is_empty() and host.is_empty() and is_web_platform():
+		var raw_search: Variant = JavaScriptBridge.eval("window.location.search", true)
+		var search_str: String = "" if raw_search == null else str(raw_search)
+		if search_str != "null":
+			var query_server: String = NetworkManager.extract_server_url_from_query(search_str)
+			if not query_server.is_empty():
+				return query_server
 		var raw_proto: Variant = JavaScriptBridge.eval("window.location.protocol", true)
 		var raw_host: Variant = JavaScriptBridge.eval("window.location.hostname", true)
 		proto = "" if raw_proto == null else str(raw_proto)
@@ -626,6 +639,13 @@ func _on_join_pressed() -> void:
 		var raw_url: String = _ws_url_input.text.strip_edges()
 		if raw_url.is_empty():
 			raw_url = _detect_browser_ws_url()
+		var page_proto: String = ""
+		if is_web_platform():
+			var raw_p: Variant = JavaScriptBridge.eval("window.location.protocol", true)
+			page_proto = "" if raw_p == null or str(raw_p) == "null" else str(raw_p)
+		if NetworkManager.is_insecure_ws_on_https(raw_url, page_proto):
+			_set_status("ERR_INSECURE_WS_ON_HTTPS", [])
+			return
 		var code: String = NetworkManager.normalize_room_code(_room_code_input.text)
 		var norm_url: String = NetworkManager.normalize_ws_url(raw_url)
 		_save_lobby_inputs(p_name, norm_url, code)

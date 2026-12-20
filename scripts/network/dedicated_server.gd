@@ -3,10 +3,14 @@ extends Node
 ## Standalone headless WebSocket server runner for Chess Conquest 3v3.
 ## Launch: godot --headless --path . -- --server --port=8765 --room=TEST
 
+signal idle_room_cleaned(room_code: String)
+
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
 
+const DEFAULT_CLOUD_PORT: int = 8080
+const DEFAULT_IDLE_ROOM_TIMEOUT_SECONDS: float = 300.0
 const POST_MATCH_RESET_SECONDS: float = 5.0
 
 var _network_manager: NetworkManager = null
@@ -14,6 +18,8 @@ var _online_bridge: OnlineMatchBridge = null
 var _locale: String = "en"
 var _auto_start_players: int = 0
 var _post_match_reset_timer: float = -1.0
+var _idle_timeout_seconds: float = DEFAULT_IDLE_ROOM_TIMEOUT_SECONDS
+var _idle_seconds: float = 0.0
 
 
 static func has_server_flag() -> bool:
@@ -81,6 +87,24 @@ static func parse_cli_args(args: PackedStringArray) -> Dictionary:
 	return config
 
 
+static func resolve_cloud_port(args: PackedStringArray, env_port: String = "") -> int:
+	var has_cli_port: bool = false
+	for arg: String in args:
+		var trimmed: String = str(arg).strip_edges()
+		if trimmed == "--port" or trimmed.begins_with("--port="):
+			has_cli_port = true
+			break
+	if has_cli_port:
+		var parsed: Dictionary = parse_cli_args(args)
+		return int(parsed.get("port", DEFAULT_CLOUD_PORT))
+	var clean_env: String = env_port.strip_edges()
+	if clean_env.is_valid_int():
+		var p: int = clean_env.to_int()
+		if p >= 1 and p <= 65535:
+			return p
+	return DEFAULT_CLOUD_PORT
+
+
 func attach_network(net_mgr: NetworkManager, bridge: OnlineMatchBridge) -> void:
 	_network_manager = net_mgr
 	_online_bridge = bridge
@@ -91,6 +115,9 @@ func start_from_cli() -> Error:
 	combined.append_array(OS.get_cmdline_args())
 	combined.append_array(OS.get_cmdline_user_args())
 	var config: Dictionary = parse_cli_args(combined)
+	var env_port: String = OS.get_environment("PORT")
+	if not env_port.strip_edges().is_empty():
+		config["port"] = resolve_cloud_port(combined, env_port)
 	return start_server(config)
 
 
@@ -133,9 +160,36 @@ func start_server(config: Dictionary) -> Error:
 	return OK
 
 
+func set_idle_timeout(seconds: float) -> void:
+	_idle_timeout_seconds = maxf(1.0, seconds)
+
+
+func tick_idle_room_gc(delta: float) -> bool:
+	if _network_manager == null:
+		return false
+	var active_humans: int = _network_manager.get_human_player_count()
+	var reserved: int = _network_manager.get_reserved_seat_count()
+	if active_humans > 0 or reserved > 0:
+		_idle_seconds = 0.0
+		return false
+	_idle_seconds += maxf(0.0, delta)
+	if _idle_seconds < _idle_timeout_seconds:
+		return false
+	_idle_seconds = 0.0
+	_post_match_reset_timer = -1.0
+	if _online_bridge != null and _online_bridge.is_match_active():
+		_online_bridge.stop_match()
+	_network_manager.reset_room_for_rematch()
+	idle_room_cleaned.emit(_network_manager.get_room_code())
+	return true
+
+
 func _process(delta: float) -> void:
+	if _network_manager != null:
+		_network_manager.tick_reconnect_reservations(delta)
 	if _online_bridge != null and _online_bridge.is_match_active():
 		_online_bridge.process_host_tick(delta)
+	tick_idle_room_gc(delta)
 
 	if _post_match_reset_timer > 0.0:
 		_post_match_reset_timer -= maxf(0.0, delta)

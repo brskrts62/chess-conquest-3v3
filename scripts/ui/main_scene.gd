@@ -74,6 +74,7 @@ var _wrong_only_toggle: CheckButton
 var _answers_scroll: ScrollContainer
 var _answers_list: VBoxContainer
 var _play_again_button: Button
+var _return_lobby_button: Button
 var _main_menu_button: Button
 
 var _match_over_winner_team: int = GameTypes.Team.NONE
@@ -405,8 +406,15 @@ func _build_match_over_overlay() -> void:
 	_play_again_button = Button.new()
 	_play_again_button.custom_minimum_size = Vector2(0, 80)
 	_play_again_button.add_theme_font_size_override("font_size", 30)
-	_play_again_button.pressed.connect(func() -> void: _start_new_match(_selected_human_role))
+	_play_again_button.pressed.connect(_on_play_again_pressed)
 	vbox.add_child(_play_again_button)
+
+	_return_lobby_button = Button.new()
+	_return_lobby_button.custom_minimum_size = Vector2(0, 76)
+	_return_lobby_button.add_theme_font_size_override("font_size", 28)
+	_return_lobby_button.visible = false
+	_return_lobby_button.pressed.connect(_on_return_lobby_pressed)
+	vbox.add_child(_return_lobby_button)
 
 	_main_menu_button = Button.new()
 	_main_menu_button.custom_minimum_size = Vector2(0, 76)
@@ -468,6 +476,7 @@ func _connect_signals() -> void:
 	_online_bridge.team_votes_updated.connect(_on_online_team_votes_updated)
 	_online_bridge.team_signal_received.connect(_on_local_team_signal_emitted)
 	_online_bridge.surrender_vote_updated.connect(_on_local_surrender_vote_updated)
+	_online_bridge.returned_to_lobby.connect(_on_online_returned_to_lobby)
 	_network_manager.connection_lost.connect(_on_network_connection_lost)
 
 	_question_modal.answer_submitted.connect(_on_modal_answer_submitted)
@@ -584,6 +593,8 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	_local_team = GameTypes.Team.ALPHA
 	_hud.set_online_mode(false)
 	_play_again_button.visible = true
+	if _return_lobby_button != null:
+		_return_lobby_button.visible = false
 	_selected_human_role = human_role
 	_match_over_overlay.visible = false
 	_reset_match_over_review_state(true)
@@ -1158,7 +1169,9 @@ func _update_match_over_texts(winner_team: int) -> void:
 	_render_match_over_stats(stats_dict)
 	_render_match_over_answers(stats_dict)
 	_update_match_over_tabs(stats_dict)
-	_play_again_button.text = TranslationServer.translate("UI_BTN_PLAY_AGAIN")
+	_play_again_button.text = TranslationServer.translate("UI_BTN_REMATCH" if _is_online_match else "UI_BTN_PLAY_AGAIN")
+	if _return_lobby_button != null:
+		_return_lobby_button.text = TranslationServer.translate("UI_BTN_RETURN_LOBBY")
 	if _main_menu_button != null:
 		_main_menu_button.text = TranslationServer.translate("UI_BTN_MAIN_MENU")
 
@@ -1849,9 +1862,37 @@ func _on_online_match_ended(winner_team: int, _reason: String, final_turn: int) 
 	_reset_match_over_review_state(false)
 	_update_match_over_texts(winner_team)
 	_update_match_over_card_width()
-	_play_again_button.visible = false
+	var can_rematch: bool = _network_manager != null and _network_manager.can_local_start_match()
+	_play_again_button.visible = can_rematch
+	if _return_lobby_button != null:
+		_return_lobby_button.visible = can_rematch
 	_match_over_overlay.visible = true
 	_play_sfx("play_victory" if winner_team == _local_team else "play_defeat")
+
+
+func _on_play_again_pressed() -> void:
+	if _is_online_match:
+		_online_bridge.request_rematch()
+		return
+	_start_new_match(_selected_human_role)
+
+
+func _on_return_lobby_pressed() -> void:
+	if _is_online_match:
+		_online_bridge.request_return_to_lobby()
+
+
+func _on_online_returned_to_lobby() -> void:
+	_visual_resolution_remaining = 0.0
+	_question_modal.close_modal()
+	if _turn_reveal_card != null:
+		_turn_reveal_card.close_reveal()
+	if _golden_final_panel != null:
+		_golden_final_panel.close_panel()
+	_match_over_overlay.visible = false
+	_hud.set_online_mode(false)
+	_online_lobby_view.refresh_texts()
+	_show_screen(ScreenState.ONLINE_LOBBY)
 
 
 func _on_network_connection_lost(_reason_key: String) -> void:

@@ -221,3 +221,11 @@ UI_BTN_LOCK_MOVE,Hamleyi Kilitle,Lock Move,Подтвердить ход
 BOARD_ACT2_TEAM_VOTE,Takım oylaması: Kendi taşınla oy ver veya müttefik taşına öneri pini bırak.,Team vote: Vote with your piece or tap an ally to pin a suggestion.,Командный выбор: голосуйте своей фигурой или нажмите союзника для метки.
 BOARD_ACT2_ALLY_PIN,Müttefik öneri modu: Hedef kareye tıklayarak öneri pini bırak.,Ally suggestion mode: Tap a square to pin a suggestion.,Режим подсказки союзнику: нажмите клетку для метки.
 BOARD_ACT2_VOTE_READY,Oyun bırakıldı. Sinyal verebilir veya 'Hamleyi Kilitle' ile geçebilirsin.,Vote placed. Send a signal or press 'Lock Move' when ready.,Голос подан. Подайте сигнал или нажмите «Подтвердить ход».
+NET_STATUS_OFFLINE,Çevrimdışı,Offline,Не в сети
+NET_STATUS_CONNECTING,Bağlanıyor...,Connecting...,Подключение...
+NET_STATUS_ONLINE,Çevrimiçi,Online,В сети
+NET_STATUS_RECONNECTING,Yeniden Bağlanıyor...,Reconnecting...,Переподключение...
+ERR_INSECURE_WS_ON_HTTPS,HTTPS sayfasında güvensiz ws:// yerine wss:// sunucu adresi kullanılmalıdır.,Secure wss:// server URL is required on an HTTPS page.,На странице HTTPS требуется защищённый адрес wss:// вместо ws://.
+NET_RECONNECT_RESTORED,Bağlantı yenilendi; koltuğuna geri döndün.,Reconnected and restored your match seat.,Переподключение выполнено; вы вернулись на своё место.
+UI_BTN_REMATCH,Tekrar Oyna,Rematch,Реванш
+UI_BTN_RETURN_LOBBY,Lobiye Dön,Return to Lobby,В лобби

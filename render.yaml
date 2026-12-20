@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: chess-conquest-3v3-server
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: ROOM_CODE
+        value: "MAIN"
+      - key: LOCALE
+        value: "tr"
