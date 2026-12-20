@@ -212,13 +212,24 @@ func _schedule_selection_actions(board: BoardState, match_manager: MatchManager)
 			})
 	elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 		var atk_team: int = match_manager.get_active_attacking_team()
+		var atk_prefix: String = "alpha_" if atk_team == GameTypes.Team.ALPHA else "bravo_"
+		var has_human_on_team: bool = false
+		for h_id: String in human_piece_ids:
+			if h_id.begins_with(atk_prefix):
+				has_human_on_team = true
+				break
+
+		var bot_idx: int = 0
 		var signal_scheduled: bool = false
 		for piece: BoardState.PieceState in board.get_team_pieces(atk_team):
 			if not (piece.piece_id in human_piece_ids):
+				var sel_delay: float = _rng.randf_range(0.8, 2.2)
+				if has_human_on_team:
+					sel_delay = _rng.randf_range(2.2, 4.0) if bot_idx == 0 else _rng.randf_range(5.0, 7.5)
 				_scheduled_actions.append({
 					"kind": "selection",
 					"piece_id": piece.piece_id,
-					"delay": _rng.randf_range(0.4, 1.8),
+					"delay": sel_delay,
 					"done": false,
 				})
 				if not signal_scheduled and _rng.randf() < 0.55:
@@ -233,9 +244,10 @@ func _schedule_selection_actions(board: BoardState, match_manager: MatchManager)
 						"kind": "signal",
 						"piece_id": piece.piece_id,
 						"signal_id": sig_choices[_rng.randi_range(0, sig_choices.size() - 1)],
-						"delay": _rng.randf_range(0.6, 1.6),
+						"delay": _rng.randf_range(1.2, 2.8) if has_human_on_team else _rng.randf_range(0.5, 1.4),
 						"done": false,
 					})
+				bot_idx += 1
 	elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 		for team_id: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 			var prefix: String = "alpha_" if team_id == GameTypes.Team.ALPHA else "bravo_"

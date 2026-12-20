@@ -21,6 +21,8 @@ const COLOR_ALPHA_OVERLAY := Color(0.16, 0.48, 0.92, 0.44)
 const COLOR_BRAVO_OVERLAY := Color(0.88, 0.24, 0.24, 0.44)
 const COLOR_VALID_MOVE := Color(0.18, 0.86, 0.38, 0.52)
 const COLOR_VALID_BORDER := Color(0.10, 0.95, 0.35, 0.98)
+const COLOR_SUGGESTION_TILE := Color(0.28, 0.72, 0.96, 0.30)
+const COLOR_SUGGESTION_BORDER := Color(0.45, 0.85, 1.0, 0.88)
 const COLOR_LOCKED_TARGET := Color(0.15, 0.90, 0.95, 0.98)
 const COLOR_SUPPLY_WARN := Color(1.0, 0.62, 0.12, 0.98)
 const COLOR_STAR_ACTIVE := Color(1.0, 0.84, 0.15, 1.0)
@@ -95,6 +97,10 @@ func set_act2_team_selection(team: int, selected_piece_id: String = "") -> void:
 
 func get_selected_piece_id() -> String:
 	return _selected_piece_id
+
+
+func is_suggesting_for_ally() -> bool:
+	return _selectable_team != GameTypes.Team.NONE and _selected_piece_id != _human_piece_id
 
 
 func set_team_vote_pins(votes: Dictionary, locked_action: Dictionary = {}) -> void:
@@ -376,12 +382,15 @@ func _draw() -> void:
 			if tile.owner_team != GameTypes.Team.NONE and not tile.is_supplied:
 				_draw_supply_cut_warning(rect, font, badge_font_size)
 
-	# 2) Highlight valid moves for the human piece.
+	# 2) Highlight valid moves (or ally suggestion targets in Act 2).
 	if _interactive and _show_valid_moves:
+		var is_ally_pin: bool = is_suggesting_for_ally()
+		var fill_col: Color = COLOR_SUGGESTION_TILE if is_ally_pin else COLOR_VALID_MOVE
+		var border_col: Color = COLOR_SUGGESTION_BORDER if is_ally_pin else COLOR_VALID_BORDER
 		for move_coord: Vector2i in _valid_moves:
 			var m_rect: Rect2 = _coord_to_rect(move_coord)
-			draw_rect(m_rect, COLOR_VALID_MOVE, true)
-			draw_rect(m_rect.grow(-3.0), COLOR_VALID_BORDER, false, 3.5)
+			draw_rect(m_rect, fill_col, true)
+			draw_rect(m_rect.grow(-3.0), border_col, false, 3.5)
 
 	# 3) Highlight locked target square.
 	if GameTypes.is_valid_coord(_locked_target):

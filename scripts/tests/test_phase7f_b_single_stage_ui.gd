@@ -87,9 +87,18 @@ func _test_board_view_icons_pins_and_act2_selection() -> void:
 	var alpha_1_coord: Vector2i = board.get_piece("alpha_1").coord
 	view._handle_tile_click(alpha_1_coord)
 	_assert_true(
-		ally_picked.size() == 1 and str(ally_picked[0]) == "alpha_1" and view.get_selected_piece_id() == "alpha_1",
-		"Act 2 tapping friendly piece switches selected ally to alpha_1"
+		ally_picked.size() == 1 and str(ally_picked[0]) == "alpha_1"
+		and view.get_selected_piece_id() == "alpha_1"
+		and view.is_suggesting_for_ally(),
+		"Act 2 tapping friendly piece switches selected ally to alpha_1 and enables ally suggestion pin mode"
 	)
+
+	view._handle_tile_click(board.get_piece("alpha_0").coord)
+	_assert_true(
+		not view.is_suggesting_for_ally(),
+		"Act 2 tapping own piece (alpha_0) switches back from ally suggestion pin mode"
+	)
+	view._handle_tile_click(alpha_1_coord)
 
 	var moves_a1: Array[Vector2i] = MoveRules.get_valid_moves(board, "alpha_1")
 	view.set_valid_moves(moves_a1)
@@ -277,6 +286,59 @@ func _test_phase7fc_timers_readable_names_and_clean_titles() -> void:
 		rev_title.find("#19") == -1 and rev_title.find("19/19") != -1,
 		"TurnRevealCard title has no duplicate '#19' (got '%s')" % rev_title
 	)
+
+	# Act 3 Turn 19 SELECTION displays PHASE_RISK_SELECTION ("Risk Seçimi")
+	hud.update_hud(19, TurnResolver.TurnPhase.SELECTION, 15.0, 15.0, 5, 5, GameTypes.PieceRole.KNIGHT, false, false, false, 0, "ACT_3_GOLDEN_FINAL", GameTypes.Team.ALPHA)
+	hud.update_stage_hud({
+		"turn": 19,
+		"act": GameTypes.MatchAct.ACT_3_GOLDEN_FINAL,
+		"team_scores": {GameTypes.Team.ALPHA: 40, GameTypes.Team.BRAVO: 40},
+		"team_captains": {},
+		"center_owner": GameTypes.Team.NONE,
+		"local_piece_id": "alpha_0",
+		"local_team": GameTypes.Team.ALPHA,
+		"seats": seats_sample,
+	})
+	_assert_true(
+		hud.get_phase_label_text() == TranslationServer.translate("PHASE_RISK_SELECTION"),
+		"Turn 19 SELECTION displays Risk Selection phase label instead of Square Selection"
+	)
+
+	# Act 2 Lock Move button: disabled before vote, enabled after human vote
+	hud.update_hud(7, TurnResolver.TurnPhase.SELECTION, 18.0, 18.0, 5, 5, GameTypes.PieceRole.KNIGHT, false, false, false, 0, "BOARD_ACT2_TEAM_VOTE", GameTypes.Team.ALPHA)
+	hud.update_stage_hud({
+		"turn": 7,
+		"act": GameTypes.MatchAct.ACT_2_TEAM_WAR,
+		"attacking_team": GameTypes.Team.ALPHA,
+		"team_scores": {GameTypes.Team.ALPHA: 20, GameTypes.Team.BRAVO: 15},
+		"team_captains": {GameTypes.Team.ALPHA: "alpha_0", GameTypes.Team.BRAVO: "bravo_0"},
+		"center_owner": GameTypes.Team.NONE,
+		"local_piece_id": "alpha_0",
+		"local_team": GameTypes.Team.ALPHA,
+		"human_has_voted": false,
+		"human_lock_confirmed": false,
+		"seats": seats_sample,
+	})
+	var lock_disabled_before: bool = hud.is_lock_move_button_visible() and not hud.is_lock_move_button_enabled()
+	hud.update_stage_hud({
+		"turn": 7,
+		"act": GameTypes.MatchAct.ACT_2_TEAM_WAR,
+		"attacking_team": GameTypes.Team.ALPHA,
+		"team_scores": {GameTypes.Team.ALPHA: 20, GameTypes.Team.BRAVO: 15},
+		"team_captains": {GameTypes.Team.ALPHA: "alpha_0", GameTypes.Team.BRAVO: "bravo_0"},
+		"center_owner": GameTypes.Team.NONE,
+		"local_piece_id": "alpha_0",
+		"local_team": GameTypes.Team.ALPHA,
+		"human_has_voted": true,
+		"human_lock_confirmed": false,
+		"seats": seats_sample,
+	})
+	var lock_enabled_after: bool = hud.is_lock_move_button_enabled()
+	_assert_true(
+		lock_disabled_before and lock_enabled_after,
+		"Act 2 Lock Move button is disabled before voting and enabled once human places a vote"
+	)
+
 	root.remove_child(card)
 	card.free()
 	root.remove_child(top)
@@ -306,8 +368,18 @@ func _test_team_signals_spam_guard_and_bot_behavior() -> void:
 		"MatchManager enforces per-turn team signal spam guard (max 2 per turn)"
 	)
 
-	# LocalBotAI smart risk selection on Turn 19
 	var bot := LocalBotAI.new()
+	# LocalBotAI staggers allied bots (>= 2.0s) in Act 2 when a human is on the team
+	mm.get_board().current_turn = 7
+	bot.configure("alpha_0", 0.72)
+	bot.on_phase_started(TurnResolver.TurnPhase.SELECTION, mm)
+	bot.tick(1.0, mm)
+	_assert_true(
+		mm.get_team_move_votes().is_empty(),
+		"Act 2 allied bots do not immediately lock 2/3 majority at 1.0s while human is deciding"
+	)
+
+	# LocalBotAI smart risk selection on Turn 19
 	mm.get_board().current_turn = 19
 	mm.team_scores[GameTypes.Team.ALPHA] = 80
 	mm.team_scores[GameTypes.Team.BRAVO] = 40
@@ -466,6 +538,7 @@ func _test_localization_keys_tr_en_ru() -> void:
 		"GOLDEN_FINAL_TITLE", "GOLDEN_FINAL_CATEGORY_FMT", "GOLDEN_FINAL_GAP_FMT",
 		"GOLDEN_FINAL_LOCKED_FMT", "GOLDEN_FINAL_STAKE_FMT",
 		"SURRENDER_VOTE_BANNER", "TIP_ACT1_OPENING", "TIP_ACT2_TEAM_WAR", "TIP_ACT3_GOLDEN_FINAL",
+		"PHASE_RISK_SELECTION", "UI_BTN_LOCK_MOVE", "BOARD_ACT2_TEAM_VOTE", "BOARD_ACT2_ALLY_PIN", "BOARD_ACT2_VOTE_READY",
 	]
 	for loc: String in ["tr", "en", "ru"]:
 		TranslationServer.set_locale(loc)

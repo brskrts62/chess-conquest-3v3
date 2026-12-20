@@ -15,6 +15,7 @@ signal surrender_requested
 signal surrender_vote_submitted(agree: bool)
 signal captain_transfer_requested
 signal onboarding_tip_dismissed
+signal lock_move_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
@@ -67,6 +68,7 @@ var _status_label: Label
 var _castle_button: Button
 var _bishop_button: Button
 var _pass_button: Button
+var _lock_move_button: Button
 
 var _resolution_banner: PanelContainer
 var _resolution_title_label: Label
@@ -389,6 +391,15 @@ func create_bottom_panel() -> PanelContainer:
 	_pass_button.pressed.connect(func() -> void: pass_requested.emit())
 	btn_row.add_child(_pass_button)
 
+	_lock_move_button = Button.new()
+	_lock_move_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lock_move_button.custom_minimum_size = Vector2(0, 76)
+	_lock_move_button.add_theme_font_size_override("font_size", 24)
+	_lock_move_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lock_move_button.visible = false
+	_lock_move_button.pressed.connect(func() -> void: lock_move_requested.emit())
+	btn_row.add_child(_lock_move_button)
+
 	# 4 Noble Tactical Team Signals (Act 2 Selection)
 	_signal_row = HBoxContainer.new()
 	_signal_row.add_theme_constant_override("separation", 8)
@@ -568,6 +579,18 @@ func get_signal_toast_text() -> String:
 	return _signal_toast_label.text if _signal_toast_label != null else ""
 
 
+func get_phase_label_text() -> String:
+	return _phase_label.text if _phase_label != null else ""
+
+
+func is_lock_move_button_visible() -> bool:
+	return _lock_move_button != null and _lock_move_button.visible
+
+
+func is_lock_move_button_enabled() -> bool:
+	return _lock_move_button != null and _lock_move_button.visible and not _lock_move_button.disabled
+
+
 func format_seat_label(piece_id: String, stage_info: Dictionary = _stage_info) -> String:
 	if piece_id.is_empty():
 		return "-"
@@ -670,6 +693,17 @@ func _refresh_stage_hud_texts() -> void:
 			var btn: Button = _signal_buttons[sig_id] as Button
 			if btn != null:
 				btn.text = TranslationServer.translate(GameTypes.get_team_signal_key(int(sig_id)))
+
+	if _lock_move_button != null:
+		var show_lock: bool = (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _last_phase == TurnResolver.TurnPhase.SELECTION and atk_team == local_team)
+		_lock_move_button.visible = show_lock
+		_lock_move_button.text = TranslationServer.translate("UI_BTN_LOCK_MOVE")
+		var voted: bool = bool(_stage_info.get("human_has_voted", false))
+		var confirmed: bool = bool(_stage_info.get("human_lock_confirmed", false))
+		_lock_move_button.disabled = not (show_lock and voted and not confirmed)
+
+	if _phase_label != null:
+		_phase_label.text = _get_phase_text(_last_phase)
 
 
 func update_hud(
@@ -830,6 +864,9 @@ func _get_phase_text(phase: int) -> String:
 		TurnResolver.TurnPhase.IDLE:
 			return TranslationServer.translate("PHASE_IDLE")
 		TurnResolver.TurnPhase.SELECTION:
+			var act: int = int(_stage_info.get("act", GameTypes.get_match_act(_last_turn)))
+			if act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
+				return TranslationServer.translate("PHASE_RISK_SELECTION")
 			return TranslationServer.translate("PHASE_SELECTION")
 		TurnResolver.TurnPhase.QUESTION:
 			return TranslationServer.translate("PHASE_QUESTION")

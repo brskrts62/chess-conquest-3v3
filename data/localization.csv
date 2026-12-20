@@ -216,3 +216,8 @@ SURRENDER_VOTE_BANNER,%s teslim oylaması başlattı:,%s started a surrender vot
 TIP_ACT1_OPENING,Açılış (Tur 1-6): Sıra sende hamle seç; ortak soruda rakibi hızlı cevapla durdur.,Opening (Turns 1-6): Move on your turn; block rivals with fast answers.,Дебют (Ходы 1-6): Ходите в свой ход; блокируйте соперника быстрым ответом.
 TIP_ACT2_TEAM_WAR,Takım Savaşı (Tur 7-18): 2/3 oy çoğunluğu kaptanı geçer; tüm takım aynı soruyu çözer.,Team War (Turns 7-18): 2/3 team votes lock the move; all 6 answer together.,Командная битва (Ходы 7-18): 2/3 голосов фиксируют ход; отвечают все 6 игроков.
 TIP_ACT3_GOLDEN_FINAL,Altın Final (Tur 19): Gizli risk çarpanını (x1/x2/x3) seç; puan 0'ın altına düşmez.,Golden Final (Turn 19): Pick secret risk (x1/x2/x3); score never drops below 0.,Золотой финал (Ход 19): Выберите скрытый риск (x1/x2/x3); счёт не уходит ниже 0.
+PHASE_RISK_SELECTION,Risk Seçimi,Risk Selection,Выбор риска
+UI_BTN_LOCK_MOVE,Hamleyi Kilitle,Lock Move,Подтвердить ход
+BOARD_ACT2_TEAM_VOTE,Takım oylaması: Kendi taşınla oy ver veya müttefik taşına öneri pini bırak.,Team vote: Vote with your piece or tap an ally to pin a suggestion.,Командный выбор: голосуйте своей фигурой или нажмите союзника для метки.
+BOARD_ACT2_ALLY_PIN,Müttefik öneri modu: Hedef kareye tıklayarak öneri pini bırak.,Ally suggestion mode: Tap a square to pin a suggestion.,Режим подсказки союзнику: нажмите клетку для метки.
+BOARD_ACT2_VOTE_READY,Oyun bırakıldı. Sinyal verebilir veya 'Hamleyi Kilitle' ile geçebilirsin.,Vote placed. Send a signal or press 'Lock Move' when ready.,Голос подан. Подайте сигнал или нажмите «Подтвердить ход».

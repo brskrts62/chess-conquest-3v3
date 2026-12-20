@@ -82,6 +82,7 @@ var _review_wrong_only: bool = false
 var _cached_match_over_stats: Dictionary = {}
 
 var _human_acted_this_phase: bool = false
+var _human_voted_act2: bool = false
 var _human_has_question: bool = false
 var _status_key: String = "BOARD_SELECT_TARGET"
 
@@ -441,6 +442,7 @@ func _connect_signals() -> void:
 	_hud.surrender_requested.connect(_on_surrender_requested)
 	_hud.surrender_vote_submitted.connect(_on_surrender_vote_submitted)
 	_hud.captain_transfer_requested.connect(_on_captain_transfer_requested)
+	_hud.lock_move_requested.connect(_on_lock_move_requested)
 	_hud.language_cycle_requested.connect(_on_language_cycle_requested)
 	_hud.menu_requested.connect(_on_menu_requested)
 	_hud.restart_requested.connect(_on_restart_requested)
@@ -727,7 +729,8 @@ func _enter_visual_phase(phase: int) -> void:
 
 		if can_human_select:
 			_human_acted_this_phase = false
-			_status_key = "BOARD_SELECT_TARGET"
+			_human_voted_act2 = false
+			_status_key = "BOARD_ACT2_TEAM_VOTE" if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else "BOARD_SELECT_TARGET"
 			_board_view.set_valid_moves(MoveRules.get_valid_moves(board, HUMAN_PIECE_ID))
 			_board_view.set_interactive(true)
 		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
@@ -983,6 +986,8 @@ func _refresh_hud(phase: int, time_remaining: float, phase_duration: float) -> v
 	var stage_snap: Dictionary = _match_manager.get_stage_snapshot()
 	stage_snap["local_piece_id"] = HUMAN_PIECE_ID
 	stage_snap["local_team"] = _local_team
+	stage_snap["human_has_voted"] = _human_voted_act2
+	stage_snap["human_lock_confirmed"] = _human_acted_this_phase
 	_hud.update_stage_hud(stage_snap)
 
 
@@ -992,8 +997,8 @@ func _on_board_team_vote_selected(target_piece_id: String, target_coord: Vector2
 		return
 	var res: Dictionary = _match_manager.submit_team_move_vote(HUMAN_PIECE_ID, target_piece_id, target_coord)
 	if bool(res.get("accepted", false)):
-		_human_acted_this_phase = true
-		_status_key = "BOARD_MOVE_LOCKED"
+		_human_voted_act2 = true
+		_status_key = "BOARD_ACT2_VOTE_READY"
 		_board_view.set_locked_target(target_coord)
 		_board_view.set_team_vote_pins(_match_manager.get_team_move_votes(), _match_manager.get_locked_stage_action())
 		_play_sfx("play_tile_select")
@@ -1004,6 +1009,27 @@ func _on_board_ally_piece_selected(piece_id: String) -> void:
 	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
 	if board != null:
 		_board_view.set_valid_moves(MoveRules.get_valid_moves(board, piece_id))
+		if not _human_acted_this_phase:
+			_status_key = "BOARD_ACT2_ALLY_PIN" if piece_id != _local_piece_id else "BOARD_ACT2_TEAM_VOTE"
+			if _is_online_match:
+				_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
+			else:
+				_refresh_hud(_match_manager.get_phase(), _match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(_match_manager.get_phase()))
+
+
+func _on_lock_move_requested() -> void:
+	if _is_online_match:
+		_human_acted_this_phase = true
+		_status_key = "BOARD_MOVE_LOCKED"
+		_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
+		return
+	if not _human_voted_act2 or _match_manager.get_phase() != TurnResolver.TurnPhase.SELECTION:
+		return
+	_human_acted_this_phase = true
+	_status_key = "BOARD_MOVE_LOCKED"
+	_board_view.set_valid_moves([])
+	_play_sfx("play_tile_select")
+	_refresh_hud(_match_manager.get_phase(), _match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(_match_manager.get_phase()))
 
 
 func _on_team_signal_requested(signal_id: int) -> void:
