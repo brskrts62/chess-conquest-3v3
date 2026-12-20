@@ -14,6 +14,7 @@ signal team_signal_requested(signal_id: int)
 signal surrender_requested
 signal surrender_vote_submitted(agree: bool)
 signal captain_transfer_requested
+signal captain_transfer_vote_submitted(agree: bool)
 signal onboarding_tip_dismissed
 signal lock_move_requested
 
@@ -56,6 +57,11 @@ var _surrender_vote_bar: PanelContainer
 var _surrender_vote_label: Label
 var _surrender_agree_btn: Button
 var _surrender_decline_btn: Button
+var _leader_vote_bar: PanelContainer
+var _leader_vote_label: Label
+var _leader_vote_yes_btn: Button
+var _leader_vote_no_btn: Button
+var _leader_vote_auto_hide_remaining: float = 0.0
 var _tip_panel: PanelContainer
 var _tip_label: Label
 var _tip_close_btn: Button
@@ -304,6 +310,30 @@ func create_top_panel() -> PanelContainer:
 	sv_row.add_child(_surrender_decline_btn)
 	top_vbox.add_child(_surrender_vote_bar)
 
+	_leader_vote_bar = _make_compact_banner(Color(0.14, 0.19, 0.28, 0.96), Color(0.95, 0.78, 0.30, 0.95))
+	var lv_row := HBoxContainer.new()
+	lv_row.add_theme_constant_override("separation", 8)
+	_leader_vote_bar.add_child(lv_row)
+	_leader_vote_label = Label.new()
+	_leader_vote_label.add_theme_font_size_override("font_size", 19)
+	_leader_vote_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65, 1.0))
+	_leader_vote_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_leader_vote_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lv_row.add_child(_leader_vote_label)
+	_leader_vote_yes_btn = Button.new()
+	_leader_vote_yes_btn.custom_minimum_size = Vector2(96, 40)
+	_leader_vote_yes_btn.add_theme_font_size_override("font_size", 18)
+	_leader_vote_yes_btn.visible = false
+	_leader_vote_yes_btn.pressed.connect(func() -> void: captain_transfer_vote_submitted.emit(true))
+	lv_row.add_child(_leader_vote_yes_btn)
+	_leader_vote_no_btn = Button.new()
+	_leader_vote_no_btn.custom_minimum_size = Vector2(96, 40)
+	_leader_vote_no_btn.add_theme_font_size_override("font_size", 18)
+	_leader_vote_no_btn.visible = false
+	_leader_vote_no_btn.pressed.connect(func() -> void: captain_transfer_vote_submitted.emit(false))
+	lv_row.add_child(_leader_vote_no_btn)
+	top_vbox.add_child(_leader_vote_bar)
+
 	_tip_panel = _make_compact_banner(Color(0.16, 0.19, 0.12, 0.96), Color(0.84, 0.78, 0.34, 0.90))
 	var tip_row := HBoxContainer.new()
 	tip_row.add_theme_constant_override("separation", 8)
@@ -540,9 +570,14 @@ func trigger_signal_feedback(signal_id: int, cooldown_sec: float = 1.2) -> void:
 
 
 func tick_signal_feedback(delta: float) -> void:
+	var dt: float = maxf(0.0, delta)
+	if _leader_vote_auto_hide_remaining > 0.0:
+		_leader_vote_auto_hide_remaining = maxf(0.0, _leader_vote_auto_hide_remaining - dt)
+		if _leader_vote_auto_hide_remaining <= 0.0:
+			hide_leader_vote_bar()
 	if _signal_cooldown_remaining <= 0.0:
 		return
-	_signal_cooldown_remaining = maxf(0.0, _signal_cooldown_remaining - maxf(0.0, delta))
+	_signal_cooldown_remaining = maxf(0.0, _signal_cooldown_remaining - dt)
 	if _signal_cooldown_remaining <= 0.0:
 		_active_signal_id = 0
 		_refresh_signal_buttons_state()
@@ -585,6 +620,40 @@ func show_surrender_vote_bar(initiator_label: String, can_vote: bool = true) -> 
 func hide_surrender_vote_bar() -> void:
 	if _surrender_vote_bar != null:
 		_surrender_vote_bar.visible = false
+
+
+func show_leader_vote_bar(message: String, can_vote: bool = false, auto_hide_sec: float = 0.0) -> void:
+	if _leader_vote_bar == null or _leader_vote_label == null:
+		return
+	_leader_vote_label.text = message
+	_leader_vote_auto_hide_remaining = maxf(0.0, auto_hide_sec)
+	if _leader_vote_yes_btn != null:
+		_leader_vote_yes_btn.text = TranslationServer.translate("UI_BTN_AGREE")
+		_leader_vote_yes_btn.visible = can_vote
+		_leader_vote_yes_btn.disabled = not can_vote
+	if _leader_vote_no_btn != null:
+		_leader_vote_no_btn.text = TranslationServer.translate("UI_BTN_DECLINE")
+		_leader_vote_no_btn.visible = can_vote
+		_leader_vote_no_btn.disabled = not can_vote
+	_leader_vote_bar.visible = true
+
+
+func hide_leader_vote_bar() -> void:
+	_leader_vote_auto_hide_remaining = 0.0
+	if _leader_vote_bar != null:
+		_leader_vote_bar.visible = false
+
+
+func is_leader_vote_bar_visible() -> bool:
+	return _leader_vote_bar != null and _leader_vote_bar.visible
+
+
+func get_leader_vote_bar_text() -> String:
+	return _leader_vote_label.text if _leader_vote_label != null else ""
+
+
+func are_leader_vote_buttons_visible() -> bool:
+	return _leader_vote_yes_btn != null and _leader_vote_yes_btn.visible and _leader_vote_no_btn != null and _leader_vote_no_btn.visible
 
 
 func show_onboarding_tip(tip_key: String) -> void:

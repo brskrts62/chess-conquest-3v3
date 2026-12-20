@@ -8,6 +8,8 @@ extends SceneTree
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const BoardState = preload("res://scripts/core/board_state.gd")
+const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
+const MatchManager = preload("res://scripts/core/match_manager.gd")
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const OnlineLobbyView = preload("res://scripts/ui/online_lobby_view.gd")
 const SfxManagerScript = preload("res://scripts/audio/sfx_manager.gd")
@@ -31,6 +33,7 @@ func _process(_delta: float) -> bool:
 	_test_startup_invite_auto_routing_and_copy_feedback()
 	_test_sfx_and_board_visual_juice()
 	_test_mobile_portrait_overlays_and_version_label()
+	_test_v101_staged_leader_vote_and_title_badges()
 	_test_localization_keys_tr_en_ru()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed_count, _failed_count])
@@ -298,6 +301,84 @@ func _test_mobile_portrait_overlays_and_version_label() -> void:
 		host.free()
 
 
+func _test_v101_staged_leader_vote_and_title_badges() -> void:
+	var prev_locale: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("tr")
+
+	var scene := MainScene.new()
+	root.add_child(scene)
+	scene._start_new_match(GameTypes.PieceRole.QUEEN)
+	var mm: MatchManager = scene._match_manager
+	mm.get_board().current_turn = 7
+	mm.team_captains[GameTypes.Team.ALPHA] = "alpha_1"
+	mm.team_captains[GameTypes.Team.BRAVO] = "bravo_0"
+
+	scene._on_captain_transfer_requested()
+	_assert_true(
+		scene._hud.is_leader_vote_bar_visible()
+		and scene._hud.get_leader_vote_bar_text().find("1/3") != -1
+		and not scene._hud.are_leader_vote_buttons_visible()
+		and mm.get_team_captain(GameTypes.Team.ALPHA) == "alpha_1",
+		"v1.0.1: Change Leader starts visible 1/3 vote banner without instant transfer"
+	)
+
+	mm.tick(1.2)
+	_assert_true(
+		scene._hud.is_leader_vote_bar_visible()
+		and scene._hud.get_leader_vote_bar_text().find("2/3") != -1
+		and mm.get_team_captain(GameTypes.Team.ALPHA) == "alpha_0",
+		"v1.0.1: Bot teammate votes after ~1.0s delay, advancing banner to 2/3 Approved with new leader"
+	)
+
+	scene._hud.tick_signal_feedback(2.5)
+	_assert_true(
+		not scene._hud.is_leader_vote_bar_visible(),
+		"v1.0.1: Approved leader vote banner auto-hides cleanly after 2.4s"
+	)
+
+	# Multi-human teammate vote with Yes/No buttons and phase-change cancellation
+	mm.set_human_pieces(["alpha_0", "alpha_2"])
+	mm.team_captains[GameTypes.Team.ALPHA] = "alpha_1"
+	mm.request_captain_transfer("alpha_2")
+	_assert_true(
+		scene._hud.is_leader_vote_bar_visible()
+		and scene._hud.are_leader_vote_buttons_visible(),
+		"v1.0.1: Non-initiator human teammate sees Yes/No leader vote buttons"
+	)
+
+	scene._on_captain_transfer_vote_submitted(false)
+	_assert_true(
+		scene._hud.is_leader_vote_bar_visible()
+		and scene._hud.get_leader_vote_bar_text() == TranslationServer.translate("LEADER_VOTE_REJECTED"),
+		"v1.0.1: Declining leader vote shows localized rejection banner"
+	)
+
+	mm.request_captain_transfer("alpha_2")
+	mm._enter_phase(TurnResolver.TurnPhase.QUESTION)
+	_assert_true(
+		not scene._hud.is_leader_vote_bar_visible(),
+		"v1.0.1: Active leader vote banner closes cleanly on phase transition"
+	)
+
+	# Match-over title badge text visibility check
+	scene._add_stats_row("Player", "4", "3/4 (75%)", "2", "45", Color.WHITE, false, TranslationServer.translate("TITLE_SHARPSHOOTER"))
+	var last_row: HBoxContainer = scene._stats_container.get_child(scene._stats_container.get_child_count() - 1) as HBoxContainer
+	var name_box: VBoxContainer = last_row.get_child(0) as VBoxContainer
+	var title_pill: PanelContainer = name_box.get_child(1) as PanelContainer
+	var title_lbl: Label = title_pill.get_child(0) as Label
+	_assert_true(
+		not title_lbl.clip_text
+		and title_lbl.text == "Keskin Nişancı"
+		and title_lbl.get_combined_minimum_size().x > 40.0
+		and title_pill.get_combined_minimum_size().x > 40.0,
+		"v1.0.1: Match-over title badge renders full 'Keskin Nişancı' text without clipping to empty box"
+	)
+
+	root.remove_child(scene)
+	scene.free()
+	TranslationServer.set_locale(prev_locale)
+
+
 func _test_localization_keys_tr_en_ru() -> void:
 	var prev_locale: String = TranslationServer.get_locale()
 	var keys: Array[String] = [
@@ -305,6 +386,9 @@ func _test_localization_keys_tr_en_ru() -> void:
 		"LOBBY_BTN_COPIED",
 		"LOBBY_STATUS_INVITE_COPIED",
 		"LOBBY_STATUS_INVITE_PREFILLED",
+		"LEADER_VOTE_ACTIVE_FMT",
+		"LEADER_VOTE_APPROVED_FMT",
+		"LEADER_VOTE_REJECTED",
 	]
 	for loc: String in ["tr", "en", "ru"]:
 		TranslationServer.set_locale(loc)

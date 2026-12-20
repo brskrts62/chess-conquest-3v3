@@ -278,3 +278,6 @@ LOBBY_BTN_COPY_INVITE,Davet Linki Kopyala,Copy Invite Link,Скопироват�
 LOBBY_BTN_COPIED,Kopyalandı!,Copied!,Скопировано!
 LOBBY_STATUS_INVITE_COPIED,Davet linki panoya kopyalandı.,Invite link copied to clipboard.,Ссылка-приглашение скопирована в буфер обмена.
 LOBBY_STATUS_INVITE_PREFILLED,Davet linki yüklendi (Oda: %s). Adını yazıp Odaya Katıl'a bas.,Invite link loaded (Room: %s). Enter your name and press Join Room.,Ссылка-приглашение загружена (Комната: %s). Введите имя и нажмите «Войти в комнату».
+LEADER_VOTE_ACTIVE_FMT,Lider Oylaması: %s • %d/%d,Leader Vote: %s • %d/%d,Голосование за лидера: %s • %d/%d
+LEADER_VOTE_APPROVED_FMT,Onaylandı (%d/%d)! Yeni Lider: %s,Approved (%d/%d)! New Leader: %s,Одобрено (%d/%d)! Новый лидер: %s
+LEADER_VOTE_REJECTED,Lider değişim oylaması reddedildi.,Leader change vote was declined.,Голосование за смену лидера отклонено.

@@ -8,6 +8,7 @@ signal phase_changed(new_phase: int, duration_seconds: float)
 signal turn_resolved(turn_summary: Dictionary)
 signal match_ended(winner_team: int, reason: String)
 signal captain_changed(team: int, new_captain_id: String, reason: String)
+signal captain_transfer_vote_updated(team: int, state: Dictionary)
 signal surrender_vote_updated(team: int, state: Dictionary)
 signal team_signal_emitted(team: int, piece_id: String, signal_id: int)
 signal auction_resolved(result: Dictionary)
@@ -21,6 +22,10 @@ const MoveRules = preload("res://scripts/core/move_rules.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
 const MatchStats = preload("res://scripts/core/match_stats.gd")
+
+const LEADER_VOTE_TIMEOUT_SECONDS: float = 6.0
+const LEADER_VOTE_BOT_DELAY_FIRST: float = 1.0
+const LEADER_VOTE_BOT_DELAY_STEP: float = 0.4
 
 var board: BoardState = BoardState.new()
 var question_bank: QuestionBank = QuestionBank.new()
@@ -66,6 +71,7 @@ var _team_risk_multipliers: Dictionary = {
 var _human_piece_ids: Array[String] = []
 var _surrender_initiators: Dictionary = {}
 var _active_surrender_votes: Dictionary = {}
+var _active_captain_votes: Dictionary = {}
 var _turn_signal_counts: Dictionary = {}
 var _auction_state: Dictionary = {}
 var _auction_completed_for_turn: bool = false
@@ -117,6 +123,7 @@ func start_match(
 	}
 	_surrender_initiators.clear()
 	_active_surrender_votes.clear()
+	_active_captain_votes.clear()
 	_turn_signal_counts.clear()
 	_golden_final_question.clear()
 	_auction_state.clear()
@@ -457,23 +464,219 @@ func request_captain_transfer(voter_piece_id: String) -> Dictionary:
 	if voter_piece_id == current_cap:
 		return {"ok": false, "reason": "captain_cannot_request"}
 
-	var reqs: Dictionary = _captain_transfer_requests.get(team, {})
-	reqs[voter_piece_id] = true
+	if _active_captain_votes.has(team):
+		return vote_captain_transfer(voter_piece_id, true)
+
+	var votes: Dictionary = {voter_piece_id: true}
+	var declines: Dictionary = {}
+	var pending_bots: Array[Dictionary] = []
 
 	var cap_is_human: bool = _is_human_piece(current_cap)
 	var voter_is_human: bool = _is_human_piece(voter_piece_id)
 	if not cap_is_human and voter_is_human:
+		var bot_idx: int = 0
 		for teammate: BoardState.PieceState in board.get_team_pieces(team):
-			if teammate.piece_id != current_cap and not _is_human_piece(teammate.piece_id):
-				reqs[teammate.piece_id] = true
+			if teammate.piece_id != current_cap and teammate.piece_id != voter_piece_id and not _is_human_piece(teammate.piece_id):
+				pending_bots.append({
+					"piece_id": teammate.piece_id,
+					"remaining": LEADER_VOTE_BOT_DELAY_FIRST + float(bot_idx) * LEADER_VOTE_BOT_DELAY_STEP,
+					"agree": true,
+				})
+				bot_idx += 1
 
-	_captain_transfer_requests[team] = reqs
+	var vote_state: Dictionary = {
+		"team": team,
+		"initiator": voter_piece_id,
+		"current_captain": current_cap,
+		"votes": votes,
+		"declines": declines,
+		"time_remaining": LEADER_VOTE_TIMEOUT_SECONDS,
+		"status": "active",
+		"new_captain_id": "",
+		"pending_bot_votes": pending_bots,
+	}
+	_active_captain_votes[team] = vote_state
+	_captain_transfer_requests[team] = votes.duplicate()
+	captain_transfer_vote_updated.emit(team, _make_public_captain_vote_state(vote_state))
+	return {
+		"ok": true,
+		"transferred": false,
+		"vote_started": true,
+		"team": team,
+		"vote_count": votes.size(),
+	}
 
-	if reqs.size() >= 2:
-		var preferred: String = voter_piece_id if (not cap_is_human and voter_is_human) else ""
-		var new_cap: String = _transfer_captain(team, current_cap, "silent_transfer_vote", preferred)
-		return {"ok": true, "transferred": true, "team": team, "new_captain_id": new_cap, "vote_count": reqs.size()}
-	return {"ok": true, "transferred": false, "team": team, "vote_count": reqs.size()}
+
+func vote_captain_transfer(voter_piece_id: String, agree: bool) -> Dictionary:
+	var piece: BoardState.PieceState = board.get_piece(voter_piece_id)
+	if piece == null:
+		return {"ok": false, "reason": "unknown_piece"}
+	var team: int = piece.team
+	if not _active_captain_votes.has(team):
+		return {"ok": false, "reason": "no_active_vote"}
+
+	var vote_state: Dictionary = _active_captain_votes[team] as Dictionary
+	var current_cap: String = str(vote_state.get("current_captain", get_team_captain(team)))
+	if voter_piece_id == current_cap:
+		return {"ok": false, "reason": "captain_cannot_vote"}
+
+	var votes: Dictionary = vote_state.get("votes", {})
+	var declines: Dictionary = vote_state.get("declines", {})
+	if votes.has(voter_piece_id) or declines.has(voter_piece_id):
+		return {"ok": false, "reason": "already_voted"}
+
+	if agree:
+		votes[voter_piece_id] = true
+	else:
+		declines[voter_piece_id] = true
+	vote_state["votes"] = votes
+	vote_state["declines"] = declines
+	_captain_transfer_requests[team] = votes.duplicate()
+
+	var initiator: String = str(vote_state.get("initiator", ""))
+	if votes.size() >= 2:
+		var preferred: String = initiator if (not _is_human_piece(current_cap) and _is_human_piece(initiator)) else ""
+		var new_cap: String = _transfer_captain(team, current_cap, "transfer_vote", preferred)
+		_active_captain_votes.erase(team)
+		captain_transfer_vote_updated.emit(team, {
+			"team": team,
+			"initiator": initiator,
+			"current_captain": current_cap,
+			"votes": votes.duplicate(true),
+			"declines": declines.duplicate(true),
+			"vote_count": votes.size(),
+			"total_members": GameTypes.TEAM_SIZE,
+			"status": "approved",
+			"new_captain_id": new_cap,
+			"time_remaining": 0.0,
+		})
+		return {
+			"ok": true,
+			"transferred": true,
+			"team": team,
+			"new_captain_id": new_cap,
+			"vote_count": votes.size(),
+		}
+
+	if GameTypes.TEAM_SIZE - 1 - declines.size() < 2:
+		_active_captain_votes.erase(team)
+		_captain_transfer_requests[team] = {}
+		captain_transfer_vote_updated.emit(team, {
+			"team": team,
+			"initiator": initiator,
+			"current_captain": current_cap,
+			"votes": votes.duplicate(true),
+			"declines": declines.duplicate(true),
+			"vote_count": votes.size(),
+			"total_members": GameTypes.TEAM_SIZE,
+			"status": "rejected",
+			"rejected_by": voter_piece_id,
+			"new_captain_id": "",
+			"time_remaining": 0.0,
+		})
+		return {
+			"ok": true,
+			"transferred": false,
+			"rejected": true,
+			"team": team,
+			"vote_count": votes.size(),
+		}
+
+	_active_captain_votes[team] = vote_state
+	captain_transfer_vote_updated.emit(team, _make_public_captain_vote_state(vote_state))
+	return {
+		"ok": true,
+		"transferred": false,
+		"team": team,
+		"vote_count": votes.size(),
+	}
+
+
+func get_active_captain_vote(team: int) -> Dictionary:
+	if not _active_captain_votes.has(team):
+		return {}
+	return _make_public_captain_vote_state(_active_captain_votes[team] as Dictionary)
+
+
+func _make_public_captain_vote_state(vote_state: Dictionary) -> Dictionary:
+	var votes: Dictionary = vote_state.get("votes", {})
+	var declines: Dictionary = vote_state.get("declines", {})
+	return {
+		"team": int(vote_state.get("team", GameTypes.Team.NONE)),
+		"initiator": str(vote_state.get("initiator", "")),
+		"current_captain": str(vote_state.get("current_captain", "")),
+		"votes": votes.duplicate(true),
+		"declines": declines.duplicate(true),
+		"vote_count": votes.size(),
+		"total_members": GameTypes.TEAM_SIZE,
+		"status": str(vote_state.get("status", "active")),
+		"new_captain_id": str(vote_state.get("new_captain_id", "")),
+		"time_remaining": float(vote_state.get("time_remaining", 0.0)),
+	}
+
+
+func _cancel_active_captain_votes() -> void:
+	if _active_captain_votes.is_empty():
+		return
+	var teams: Array = _active_captain_votes.keys()
+	_active_captain_votes.clear()
+	for t_var: Variant in teams:
+		var team: int = int(t_var)
+		_captain_transfer_requests[team] = {}
+		captain_transfer_vote_updated.emit(team, {
+			"team": team,
+			"status": "cancelled",
+			"cancelled": true,
+			"vote_count": 0,
+			"total_members": GameTypes.TEAM_SIZE,
+		})
+
+
+func tick_captain_votes(delta: float) -> void:
+	if _active_captain_votes.is_empty():
+		return
+	var dt: float = maxf(0.0, delta)
+	for t_var: Variant in _active_captain_votes.keys():
+		var team: int = int(t_var)
+		if not _active_captain_votes.has(team):
+			continue
+		var vote_state: Dictionary = _active_captain_votes[team] as Dictionary
+		vote_state["time_remaining"] = maxf(0.0, float(vote_state.get("time_remaining", 0.0)) - dt)
+
+		var pending: Array = vote_state.get("pending_bot_votes", [])
+		var remaining_pending: Array[Dictionary] = []
+		var due_bots: Array[Dictionary] = []
+		for item_v: Variant in pending:
+			var item: Dictionary = item_v as Dictionary
+			var rem: float = float(item.get("remaining", 0.0)) - dt
+			if rem <= 0.0:
+				due_bots.append(item)
+			else:
+				item["remaining"] = rem
+				remaining_pending.append(item)
+		vote_state["pending_bot_votes"] = remaining_pending
+		_active_captain_votes[team] = vote_state
+
+		for bot_item: Dictionary in due_bots:
+			if not _active_captain_votes.has(team):
+				break
+			vote_captain_transfer(str(bot_item.get("piece_id", "")), bool(bot_item.get("agree", true)))
+
+		if _active_captain_votes.has(team):
+			var refreshed: Dictionary = _active_captain_votes[team] as Dictionary
+			if float(refreshed.get("time_remaining", 0.0)) <= 0.0:
+				var votes: Dictionary = refreshed.get("votes", {})
+				var initiator: String = str(refreshed.get("initiator", ""))
+				_active_captain_votes.erase(team)
+				_captain_transfer_requests[team] = {}
+				captain_transfer_vote_updated.emit(team, {
+					"team": team,
+					"initiator": initiator,
+					"status": "expired",
+					"cancelled": true,
+					"vote_count": votes.size(),
+					"total_members": GameTypes.TEAM_SIZE,
+				})
 
 
 func send_team_signal(piece_id: String, signal_id: int) -> Dictionary:
@@ -1058,6 +1261,7 @@ func resolve_final_question() -> Dictionary:
 
 
 func tick(delta: float) -> void:
+	tick_captain_votes(delta)
 	if not turn_resolver.tick(delta):
 		return
 
@@ -1532,6 +1736,8 @@ func get_phase_duration(phase: int) -> float:
 
 
 func _enter_phase(new_phase: int) -> void:
+	if new_phase != TurnResolver.TurnPhase.SELECTION:
+		_cancel_active_captain_votes()
 	var duration: float = get_phase_duration(new_phase)
 	turn_resolver.start_phase(new_phase)
 	turn_resolver.phase_time_remaining = duration
@@ -1539,6 +1745,7 @@ func _enter_phase(new_phase: int) -> void:
 
 
 func _clear_turn_buffers() -> void:
+	_cancel_active_captain_votes()
 	_pending_actions.clear()
 	_team_move_votes.clear()
 	_locked_stage_action.clear()

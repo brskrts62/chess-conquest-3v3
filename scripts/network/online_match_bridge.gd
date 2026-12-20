@@ -16,6 +16,7 @@ signal team_votes_updated(team: int, votes: Dictionary, locked_action: Dictionar
 signal team_signal_received(team: int, piece_id: String, signal_id: int)
 signal captain_updated(team: int, new_captain_id: String, reason: String)
 signal captain_transfer_vote_updated(team: int, voter_piece_id: String, vote_count: int)
+signal captain_vote_state_updated(team: int, state: Dictionary)
 signal surrender_vote_updated(team: int, state: Dictionary)
 signal stage_snapshot_updated(snapshot: Dictionary)
 signal player_reconnected(piece_id: String, player_name: String)
@@ -213,6 +214,7 @@ func host_start_match(
 	_match_manager.turn_resolved.connect(_on_host_turn_resolved)
 	_match_manager.match_ended.connect(_on_host_match_ended)
 	_match_manager.captain_changed.connect(_on_host_captain_changed)
+	_match_manager.captain_transfer_vote_updated.connect(_on_host_captain_vote_updated)
 	_match_manager.surrender_vote_updated.connect(_on_host_surrender_vote_updated)
 	_match_manager.team_signal_emitted.connect(_on_host_team_signal_emitted)
 	_match_manager.auction_resolved.connect(_on_host_auction_resolved)
@@ -366,6 +368,14 @@ func request_captain_transfer() -> void:
 		return
 	if _can_send_rpc():
 		_rpc_request_captain_transfer.rpc_id(1)
+
+
+func request_captain_transfer_vote(agree: bool) -> void:
+	if _is_host_authoritative:
+		server_handle_captain_transfer_vote(1, agree)
+		return
+	if _can_send_rpc():
+		_rpc_request_captain_transfer_vote.rpc_id(1, agree)
 
 
 func request_surrender() -> void:
@@ -645,6 +655,18 @@ func server_handle_captain_transfer(sender_peer_id: int) -> Dictionary:
 				_rpc_captain_transfer_vote_updated.rpc(team, piece_id, vote_count)
 			else:
 				captain_transfer_vote_updated.emit(team, piece_id, vote_count)
+	return res
+
+
+func server_handle_captain_transfer_vote(sender_peer_id: int, agree: bool) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"ok": false, "reason": "not_host"}
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"ok": false, "reason": "unknown_peer"}
+	var res: Dictionary = _match_manager.vote_captain_transfer(piece_id, agree)
+	if bool(res.get("ok", false)) and bool(res.get("transferred", false)):
+		_broadcast_state_sync()
 	return res
 
 
@@ -1182,6 +1204,13 @@ func _rpc_request_captain_transfer() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
+func _rpc_request_captain_transfer_vote(agree: bool) -> void:
+	if not _is_host_authoritative:
+		return
+	server_handle_captain_transfer_vote(_get_rpc_sender_id(), agree)
+
+
+@rpc("any_peer", "call_local", "reliable")
 func _rpc_request_surrender() -> void:
 	if not _is_host_authoritative:
 		return
@@ -1273,6 +1302,15 @@ func _on_host_surrender_vote_updated(team: int, state: Dictionary) -> void:
 		surrender_vote_updated.emit(team, state)
 
 
+func _on_host_captain_vote_updated(team: int, state: Dictionary) -> void:
+	if _can_send_rpc():
+		_rpc_captain_vote_state_updated.rpc(team, state)
+	else:
+		captain_vote_state_updated.emit(team, state)
+	if str(state.get("status", "")) == "approved":
+		_broadcast_state_sync()
+
+
 func get_same_team_peers(team: int) -> Array[int]:
 	var peers: Array[int] = []
 	var prefix: String = "alpha_" if team == GameTypes.Team.ALPHA else ("bravo_" if team == GameTypes.Team.BRAVO else "")
@@ -1361,6 +1399,14 @@ func _rpc_peer_seat_restored(piece_id: String, player_name: String, seats_dict: 
 func _rpc_surrender_vote_updated(team: int, state: Dictionary) -> void:
 	if team == _my_team:
 		surrender_vote_updated.emit(team, state)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_captain_vote_state_updated(team: int, state: Dictionary) -> void:
+	if not _is_active:
+		return
+	if team == _my_team:
+		captain_vote_state_updated.emit(team, state)
 
 
 @rpc("authority", "reliable")

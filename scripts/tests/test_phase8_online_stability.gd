@@ -590,11 +590,17 @@ func _test_phase8c_change_leader_rpc_and_bot_support() -> void:
 	var tr_res: Dictionary = bridge.server_handle_captain_transfer(101)
 	_assert_true(
 		bool(tr_res.get("ok", false))
-		and bool(tr_res.get("transferred", false))
-		and mm.get_team_captain(GameTypes.Team.ALPHA) == "alpha_0"
+		and not bool(tr_res.get("transferred", false))
+		and int(tr_res.get("vote_count", 0)) == 1
+		and mm.get_team_captain(GameTypes.Team.ALPHA) == "alpha_1",
+		"Human Change Leader request starts staged vote at 1/3 before bot teammate responds"
+	)
+	bridge.process_host_tick(1.2)
+	_assert_true(
+		mm.get_team_captain(GameTypes.Team.ALPHA) == "alpha_0"
 		and not cap_events.is_empty()
 		and str(cap_events[-1]["cap"]) == "alpha_0",
-		"Bot teammate supports human Change Leader request when a bot is leader, transferring leadership to human via bridge"
+		"Bot teammate supports human Change Leader request after delay, transferring leadership to human via bridge"
 	)
 
 	bridge.free()

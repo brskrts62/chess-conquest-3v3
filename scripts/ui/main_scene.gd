@@ -632,6 +632,7 @@ func _connect_signals() -> void:
 	_match_manager.team_signal_emitted.connect(_on_local_team_signal_emitted)
 	_match_manager.surrender_vote_updated.connect(_on_local_surrender_vote_updated)
 	_match_manager.captain_changed.connect(_on_captain_updated)
+	_match_manager.captain_transfer_vote_updated.connect(_on_captain_transfer_vote_state_updated)
 	_match_manager.auction_resolved.connect(_on_auction_resolved)
 	_match_manager.piece_promoted.connect(_on_piece_promoted)
 
@@ -646,6 +647,7 @@ func _connect_signals() -> void:
 	_hud.surrender_requested.connect(_on_surrender_requested)
 	_hud.surrender_vote_submitted.connect(_on_surrender_vote_submitted)
 	_hud.captain_transfer_requested.connect(_on_captain_transfer_requested)
+	_hud.captain_transfer_vote_submitted.connect(_on_captain_transfer_vote_submitted)
 	_hud.lock_move_requested.connect(_on_lock_move_requested)
 	_hud.language_cycle_requested.connect(_on_language_cycle_requested)
 	_hud.menu_requested.connect(_on_menu_requested)
@@ -675,6 +677,7 @@ func _connect_signals() -> void:
 	_online_bridge.team_signal_received.connect(_on_local_team_signal_emitted)
 	_online_bridge.captain_updated.connect(_on_captain_updated)
 	_online_bridge.captain_transfer_vote_updated.connect(_on_online_captain_transfer_vote_updated)
+	_online_bridge.captain_vote_state_updated.connect(_on_captain_transfer_vote_state_updated)
 	_online_bridge.auction_resolved.connect(_on_auction_resolved)
 	_online_bridge.piece_promoted.connect(_on_piece_promoted)
 	_online_bridge.surrender_vote_updated.connect(_on_local_surrender_vote_updated)
@@ -712,6 +715,7 @@ func _show_screen(target_screen: int) -> void:
 		_hud.hide_resolution_summary()
 		_hud.hide_team_signal_toast()
 		_hud.hide_surrender_vote_bar()
+		_hud.hide_leader_vote_bar()
 		_hud.hide_onboarding_tip()
 		if _board_view != null:
 			_board_view.clear_resolution_highlights()
@@ -820,6 +824,7 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	_hud.hide_resolution_summary()
 	_hud.hide_team_signal_toast()
 	_hud.hide_surrender_vote_bar()
+	_hud.hide_leader_vote_bar()
 	_hud.hide_onboarding_tip()
 	_board_view.clear_resolution_highlights()
 	_board_view.clear_team_vote_pins()
@@ -913,6 +918,7 @@ func _on_match_ended(winner_team: int, reason: String) -> void:
 	if _surrender_confirm_overlay != null:
 		_surrender_confirm_overlay.visible = false
 	_hud.hide_surrender_vote_bar()
+	_hud.hide_leader_vote_bar()
 	_board_view.set_interactive(false)
 	_board_view.refresh_view()
 	_reset_match_over_review_state(false)
@@ -1411,6 +1417,51 @@ func _on_captain_transfer_requested() -> void:
 	_match_manager.request_captain_transfer(HUMAN_PIECE_ID)
 
 
+func _on_captain_transfer_vote_submitted(agree: bool) -> void:
+	if _is_online_match:
+		_online_bridge.request_captain_transfer_vote(agree)
+		return
+	_match_manager.vote_captain_transfer(HUMAN_PIECE_ID, agree)
+
+
+func _on_captain_transfer_vote_state_updated(team: int, state: Dictionary) -> void:
+	if team != _local_team or _hud == null:
+		return
+	var status: String = str(state.get("status", ""))
+	if status == "cancelled" or status == "expired" or bool(state.get("cancelled", false)):
+		_hud.hide_leader_vote_bar()
+		return
+	var vote_count: int = int(state.get("vote_count", 0))
+	var total_members: int = int(state.get("total_members", GameTypes.TEAM_SIZE))
+	if status == "approved":
+		var new_cap: String = str(state.get("new_captain_id", ""))
+		var new_cap_name: String = _format_display_name_for_seat(new_cap)
+		_hud.show_leader_vote_bar(
+			TranslationServer.translate("LEADER_VOTE_APPROVED_FMT") % [vote_count, total_members, new_cap_name],
+			false,
+			2.4
+		)
+		return
+	if status == "rejected":
+		_hud.show_leader_vote_bar(
+			TranslationServer.translate("LEADER_VOTE_REJECTED"),
+			false,
+			2.0
+		)
+		return
+	var initiator: String = str(state.get("initiator", ""))
+	var current_cap: String = str(state.get("current_captain", ""))
+	var votes: Dictionary = state.get("votes", {})
+	var declines: Dictionary = state.get("declines", {})
+	var already_voted: bool = bool(votes.get(_local_piece_id, false)) or bool(declines.get(_local_piece_id, false))
+	var can_vote: bool = (not already_voted) and (_local_piece_id != current_cap)
+	_hud.show_leader_vote_bar(
+		TranslationServer.translate("LEADER_VOTE_ACTIVE_FMT") % [_format_display_name_for_seat(initiator), vote_count, total_members],
+		can_vote,
+		0.0
+	)
+
+
 func _on_captain_updated(team: int, new_captain_id: String, _reason: String) -> void:
 	if team == _local_team:
 		_hud.show_info_toast(TranslationServer.translate("CAPTAIN_ASSIGNED") % _format_display_name_for_seat(new_captain_id))
@@ -1442,10 +1493,8 @@ func _on_captain_updated(team: int, new_captain_id: String, _reason: String) -> 
 			_refresh_hud(cur_phase_l, _match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(cur_phase_l))
 
 
-func _on_online_captain_transfer_vote_updated(team: int, voter_piece_id: String, vote_count: int) -> void:
-	if team != _local_team:
-		return
-	_hud.show_info_toast(TranslationServer.translate("LEADER_CHANGE_VOTE_NOTICE") % [_format_display_name_for_seat(voter_piece_id), vote_count])
+func _on_online_captain_transfer_vote_updated(_team: int, _voter_piece_id: String, _vote_count: int) -> void:
+	return
 
 
 func _on_reveal_continue_requested() -> void:
@@ -1940,6 +1989,7 @@ func _add_stats_row(
 
 		var title_pill := PanelContainer.new()
 		title_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		title_pill.custom_minimum_size = Vector2(0, 24)
 		var pill_style := StyleBoxFlat.new()
 		pill_style.bg_color = Color(0.28, 0.21, 0.07, 0.94)
 		pill_style.border_color = Color(0.95, 0.78, 0.30, 0.90)
@@ -1954,10 +2004,12 @@ func _add_stats_row(
 
 		var title_lbl := Label.new()
 		title_lbl.text = title_text
+		title_lbl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		title_lbl.add_theme_font_size_override("font_size", 14)
-		title_lbl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.38, 1.0))
-		title_lbl.clip_text = true
+		title_lbl.add_theme_font_size_override("font_size", 15)
+		title_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45, 1.0))
+		title_lbl.clip_text = false
+		title_lbl.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		title_pill.add_child(title_lbl)
 
 		var tail_specs: Array = [
@@ -2243,6 +2295,7 @@ func _force_close_all_match_popups() -> void:
 		_surrender_confirm_overlay.visible = false
 	if _hud != null:
 		_hud.hide_surrender_vote_bar()
+		_hud.hide_leader_vote_bar()
 		_hud.hide_resolution_summary()
 
 
@@ -2572,6 +2625,7 @@ func _on_online_returned_to_lobby() -> void:
 		_surrender_confirm_overlay.visible = false
 	_match_over_overlay.visible = false
 	_hud.set_online_mode(false)
+	_hud.hide_leader_vote_bar()
 	_online_lobby_view.show_connected_room()
 	_show_screen(ScreenState.ONLINE_LOBBY)
 
