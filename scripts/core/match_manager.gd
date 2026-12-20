@@ -70,6 +70,7 @@ var _turn_signal_counts: Dictionary = {}
 var _auction_state: Dictionary = {}
 var _auction_completed_for_turn: bool = false
 var _auction_advantage_team: int = GameTypes.Team.NONE
+var _last_auction_winning_bid: int = 0
 var _pending_promotion: Dictionary = {}
 
 
@@ -121,6 +122,8 @@ func start_match(
 	_auction_state.clear()
 	_auction_completed_for_turn = false
 	_auction_advantage_team = GameTypes.Team.NONE
+	_last_auction_winning_bid = 0
+	_last_auction_winning_bid = 0
 	_pending_promotion.clear()
 	_clear_turn_buffers()
 	_final_question_payload.clear()
@@ -649,6 +652,10 @@ func submit_auction_bid(team_or_piece: Variant, bid_amount: int) -> Dictionary:
 
 	bids[team] = bid_amount
 	_auction_state["bids"] = bids
+	if typeof(team_or_piece) == TYPE_STRING:
+		var submitters: Dictionary = _auction_state.get("bid_submitters", {})
+		submitters[team] = str(team_or_piece)
+		_auction_state["bid_submitters"] = submitters
 	return {"accepted": true, "team": team, "bid": bid_amount}
 
 
@@ -675,8 +682,24 @@ func resolve_auction() -> Dictionary:
 
 	if win_team != GameTypes.Team.NONE and win_bid > 0:
 		add_team_score(win_team, -win_bid)
+		var submitters: Dictionary = _auction_state.get("bid_submitters", {})
+		var win_pid: String = str(submitters.get(win_team, ""))
+		if win_pid.is_empty():
+			var act_pid: String = get_active_piece_id()
+			var act_piece: BoardState.PieceState = board.get_piece(act_pid)
+			if act_piece != null and act_piece.team == win_team:
+				win_pid = act_pid
+		if win_pid.is_empty():
+			win_pid = get_team_captain(win_team)
+		if win_pid.is_empty():
+			var team_pieces: Array[BoardState.PieceState] = board.get_team_pieces(win_team)
+			if not team_pieces.is_empty():
+				win_pid = team_pieces[0].piece_id
+		if not win_pid.is_empty():
+			match_stats.record_auction_win(win_pid)
 
 	_auction_advantage_team = win_team
+	_last_auction_winning_bid = win_bid
 	_auction_completed_for_turn = true
 	var result: Dictionary = {
 		"winner_team": win_team,
@@ -702,8 +725,10 @@ func submit_promotion_choice(piece_id: String, chosen_role: int) -> Dictionary:
 	if not MoveRules.apply_promotion_choice(piece, chosen_role):
 		return {"accepted": false, "reason": "invalid_promotion_role"}
 
+	var promo_turn: int = int(_pending_promotion.get("turn", maxi(1, board.current_turn - 1)))
 	board.recalculate_supply_lines()
 	match_stats.sync_roles_from_board(board)
+	match_stats.record_promotion(piece_id, chosen_role, promo_turn)
 	_pending_promotion.clear()
 	piece_promoted.emit(piece_id, chosen_role)
 
@@ -879,6 +904,7 @@ func resolve_current_turn() -> Dictionary:
 		"trigger_final_question": false,
 		"final_attack_info": {},
 		"events": events,
+		"scores_before": scores_before,
 		"team_scores": team_scores.duplicate(),
 	}
 	match_stats.record_turn_summary(summary, board, question_bank, assignments_ids, _submitted_answers)
@@ -976,6 +1002,7 @@ func resolve_current_turn() -> Dictionary:
 							if MoveRules.apply_promotion_choice(p_obj, bot_role):
 								board.recalculate_supply_lines()
 								match_stats.sync_roles_from_board(board)
+								match_stats.record_promotion(cand_pid, bot_role, resolved_turn)
 								piece_promoted.emit(cand_pid, bot_role)
 
 	if not match_should_end and not keep_same_turn_for_ot:
@@ -991,12 +1018,14 @@ func resolve_current_turn() -> Dictionary:
 		_pending_promotion = {
 			"piece_id": promo_piece_id,
 			"team": promo_piece.team if promo_piece != null else GameTypes.Team.ALPHA,
+			"turn": resolved_turn,
 		}
 	summary["next_phase"] = next_p
 	turn_resolved.emit(summary)
 
 	if match_should_end:
 		_clear_turn_buffers()
+		match_stats.finalize_match(winner_team, end_reason, board.current_turn)
 		_enter_phase(TurnResolver.TurnPhase.MATCH_OVER)
 		match_ended.emit(winner_team, end_reason)
 		return summary
@@ -1117,6 +1146,9 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 		})
 		return {"events": events, "king_knockout": false}
 
+	var target_tile_before: BoardTile = board.get_tile(target_coord)
+	var was_enemy_king: bool = target_tile_before != null and target_tile_before.is_king_base() and target_tile_before.owner_team == def_team
+	var was_power_star: bool = target_tile_before != null and target_tile_before.is_power_star()
 	var move_outcome: Dictionary = turn_resolver.execute_single_stage_move(board, active_pid, target_coord, false)
 	var target_tile_after: BoardTile = board.get_tile(target_coord)
 	if target_tile_after != null and target_tile_after.is_power_star() and bool(move_outcome.get("captured_tile", false)):
@@ -1129,6 +1161,10 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 		"piece_id": active_pid,
 		"target_coord": target_coord,
 		"move_result": move_outcome,
+		"was_enemy_king": was_enemy_king,
+		"was_power_star": was_power_star,
+		"auction_winner_team": _auction_advantage_team,
+		"auction_winning_bid": _last_auction_winning_bid,
 	})
 	return {
 		"events": events,
@@ -1169,6 +1205,8 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 	if cmp > 0:
 		var target_tile: BoardTile = board.get_tile(target_coord)
 		var was_king: bool = target_tile != null and target_tile.is_king_base()
+		var was_enemy_king: bool = was_king and target_tile.owner_team == def_team
+		var was_power_star: bool = target_tile != null and target_tile.is_power_star()
 		var move_outcome: Dictionary = turn_resolver.execute_single_stage_move(board, actor_pid, target_coord, false)
 		if target_tile != null and target_tile.is_power_star() and bool(move_outcome.get("captured_tile", false)):
 			target_tile.shield_turns = GameTypes.POWER_STAR_SHIELD_TURNS
@@ -1182,6 +1220,10 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 			"piece_id": actor_pid,
 			"target_coord": target_coord,
 			"move_result": move_outcome,
+			"was_enemy_king": was_enemy_king,
+			"was_power_star": was_power_star,
+			"auction_winner_team": _auction_advantage_team,
+			"auction_winning_bid": _last_auction_winning_bid,
 			"attack_stats": atk_stats,
 			"defend_stats": def_stats,
 		})
@@ -1192,12 +1234,20 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 		}
 
 	add_team_score(def_team, 10)
+	var correct_defenders: Array[String] = []
+	for def_piece: BoardState.PieceState in board.get_team_pieces(def_team):
+		var d_sub: Dictionary = _submitted_answers.get(def_piece.piece_id, {})
+		if not d_sub.is_empty():
+			var d_eval: Dictionary = question_bank.validate_answer(q_id, d_sub.get("answer", null))
+			if bool(d_eval.get("is_correct", false)):
+				correct_defenders.append(def_piece.piece_id)
 	events.append({
 		"type": "team_attack_blocked",
 		"piece_id": actor_pid,
 		"attacking_team": atk_team,
 		"defending_team": def_team,
 		"target_coord": target_coord,
+		"correct_defender_ids": correct_defenders,
 		"attack_stats": atk_stats,
 		"defend_stats": def_stats,
 	})
@@ -1449,6 +1499,7 @@ func _execute_surrender(team: int) -> void:
 		GameTypes.Team.BRAVO: 0,
 	}
 	_clear_turn_buffers()
+	match_stats.finalize_match(winner_team, "surrender", board.current_turn)
 	_enter_phase(TurnResolver.TurnPhase.MATCH_OVER)
 	match_ended.emit(winner_team, "surrender")
 
@@ -1492,6 +1543,7 @@ func _clear_turn_buffers() -> void:
 	_auction_state.clear()
 	_auction_completed_for_turn = false
 	_auction_advantage_team = GameTypes.Team.NONE
+	_last_auction_winning_bid = 0
 
 
 func _pick_bot_promotion_role(p_board: BoardState, piece_id: String) -> int:

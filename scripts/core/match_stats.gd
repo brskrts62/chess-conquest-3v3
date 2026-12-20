@@ -13,6 +13,9 @@ const SEAT_IDS: Array[String] = [
 ]
 
 var _seats: Dictionary = {}
+var _turning_point_events: Array[Dictionary] = []
+var _turning_point: Dictionary = {}
+var _player_titles: Dictionary = {}
 
 
 func _init() -> void:
@@ -21,6 +24,9 @@ func _init() -> void:
 
 func reset(board: BoardState = null, roster_seats: Dictionary = {}) -> void:
 	_seats.clear()
+	_turning_point_events.clear()
+	_turning_point.clear()
+	_player_titles.clear()
 	for seat_id: String in SEAT_IDS:
 		var team: int = GameTypes.Team.BRAVO if seat_id.begins_with("bravo") else GameTypes.Team.ALPHA
 		_seats[seat_id] = {
@@ -34,7 +40,11 @@ func reset(board: BoardState = null, roster_seats: Dictionary = {}) -> void:
 			"questions_answered": 0,
 			"questions_correct": 0,
 			"king_fort_damage": 0,
+			"king_damage": 0,
 			"duels_won": 0,
+			"defenses_won": 0,
+			"promotions_count": 0,
+			"auctions_won": 0,
 			"mvp_score": 0,
 			"accuracy_pct": 0,
 			"answer_history": [],
@@ -161,6 +171,94 @@ func record_duel_win(piece_id: String) -> void:
 	_seats[piece_id] = entry
 
 
+func record_king_damage(piece_id: String, damage: int) -> void:
+	if damage <= 0 or not _seats.has(piece_id):
+		return
+	var entry: Dictionary = _seats[piece_id]
+	entry["king_damage"] = int(entry.get("king_damage", 0)) + damage
+	_seats[piece_id] = entry
+
+
+func record_defense_win(piece_id: String) -> void:
+	if not _seats.has(piece_id):
+		return
+	var entry: Dictionary = _seats[piece_id]
+	entry["defenses_won"] = int(entry.get("defenses_won", 0)) + 1
+	_seats[piece_id] = entry
+
+
+func record_promotion(piece_id: String, promoted_role: int, turn: int = 1) -> void:
+	if not _seats.has(piece_id):
+		return
+	var entry: Dictionary = _seats[piece_id]
+	entry["promotions_count"] = int(entry.get("promotions_count", 0)) + 1
+	_seats[piece_id] = entry
+	record_turning_point_event({
+		"event_key": "TP_EVENT_PROMOTION",
+		"impact_score": 78,
+		"turn": maxi(1, turn),
+		"team": int(entry.get("team", GameTypes.Team.ALPHA)),
+		"piece_id": piece_id,
+		"actor_name": str(entry.get("display_name", "")),
+		"piece_role": GameTypes.PieceRole.PAWN,
+		"promoted_role": promoted_role,
+	})
+
+
+func record_auction_win(piece_id: String) -> void:
+	if not _seats.has(piece_id):
+		return
+	var entry: Dictionary = _seats[piece_id]
+	entry["auctions_won"] = int(entry.get("auctions_won", 0)) + 1
+	_seats[piece_id] = entry
+
+
+func record_turning_point_event(event: Dictionary) -> void:
+	var event_key: String = str(event.get("event_key", ""))
+	if event_key.is_empty():
+		return
+	var pid: String = str(event.get("piece_id", ""))
+	var seat_entry: Dictionary = _seats.get(pid, {}) as Dictionary
+	var team_val: int = int(event.get("team", seat_entry.get("team", GameTypes.Team.NONE)))
+	var role_val: int = int(event.get("piece_role", seat_entry.get("role", -1) if not seat_entry.is_empty() else -1))
+	var actor_name: String = str(event.get("actor_name", seat_entry.get("display_name", "")))
+	_turning_point_events.append({
+		"event_key": event_key,
+		"impact_score": int(event.get("impact_score", 0)),
+		"turn": maxi(1, int(event.get("turn", 1))),
+		"team": team_val,
+		"piece_id": pid,
+		"actor_name": actor_name,
+		"piece_role": role_val,
+		"promoted_role": int(event.get("promoted_role", -1)),
+		"coord_label": str(event.get("coord_label", "")),
+		"value": int(event.get("value", 0)),
+		"multiplier": int(event.get("multiplier", 1)),
+		"bid_amount": int(event.get("bid_amount", 0)),
+	})
+
+
+static func coord_to_algebraic(coord: Vector2i) -> String:
+	if not GameTypes.is_valid_coord(coord):
+		return "?"
+	return "%s%d" % [char(97 + coord.x), coord.y + 1]
+
+
+static func get_role_name_key(role_id: int) -> String:
+	match role_id:
+		GameTypes.PieceRole.KNIGHT:
+			return "PIECE_KNIGHT_NAME"
+		GameTypes.PieceRole.ROOK:
+			return "PIECE_ROOK_NAME"
+		GameTypes.PieceRole.BISHOP:
+			return "PIECE_BISHOP_NAME"
+		GameTypes.PieceRole.QUEEN:
+			return "PIECE_QUEEN_NAME"
+		GameTypes.PieceRole.PAWN:
+			return "PIECE_PAWN_NAME"
+	return "PIECE_KNIGHT_NAME"
+
+
 func record_turn_summary(
 	summary: Dictionary,
 	board: BoardState,
@@ -192,7 +290,8 @@ func record_turn_summary(
 				record_question_result(pid, ok)
 				record_answer_entry(pid, turn_num, q_id, q_type, player_ans, correct_ans, ok, false)
 
-	# 2) Record captures, King/fortification damage, and duel wins from turn events.
+	# 2) Record captures, King/fortification damage, duel wins, defenses, and turning point events.
+	var act: int = int(summary.get("act", GameTypes.MatchAct.ACT_1_OPENING))
 	var events: Array = summary.get("events", [])
 	for ev_var: Variant in events:
 		if typeof(ev_var) != TYPE_DICTIONARY:
@@ -202,11 +301,59 @@ func record_turn_summary(
 		if ev_type == "move_succeeded":
 			var pid: String = str(ev.get("piece_id", ""))
 			var move_res: Dictionary = ev.get("move_result", {})
-			if bool(move_res.get("captured_tile", false)):
+			var captured: bool = bool(move_res.get("captured_tile", false))
+			if captured:
 				record_tile_capture(pid)
 			var dmg: int = int(move_res.get("damage_dealt", 0))
 			if dmg > 0:
 				record_damage(pid, dmg)
+			var seat_entry: Dictionary = _seats.get(pid, {}) as Dictionary
+			var actor_team: int = int(seat_entry.get("team", GameTypes.Team.NONE))
+			if bool(ev.get("was_enemy_king", false)) and dmg > 0:
+				record_king_damage(pid, dmg)
+				if bool(move_res.get("king_knockout", false)):
+					record_turning_point_event({
+						"event_key": "TP_EVENT_KING_KO",
+						"impact_score": 120 + dmg * 10,
+						"turn": turn_num,
+						"team": actor_team,
+						"piece_id": pid,
+						"value": dmg,
+					})
+				else:
+					record_turning_point_event({
+						"event_key": "TP_EVENT_KING_DAMAGE",
+						"impact_score": 75 + dmg * 15,
+						"turn": turn_num,
+						"team": actor_team,
+						"piece_id": pid,
+						"value": dmg,
+					})
+			if bool(ev.get("was_power_star", false)) and captured:
+				var coord_val: Variant = ev.get("target_coord", Vector2i(-1, -1))
+				var coord_lbl: String = coord_to_algebraic(coord_val) if typeof(coord_val) == TYPE_VECTOR2I else "?"
+				var auc_win_team: int = int(ev.get("auction_winner_team", GameTypes.Team.NONE))
+				var auc_bid: int = int(ev.get("auction_winning_bid", 0))
+				if auc_win_team == actor_team and auc_bid > 0:
+					record_turning_point_event({
+						"event_key": "TP_EVENT_POWER_STAR_AUCTION",
+						"impact_score": 80 + mini(20, auc_bid),
+						"turn": turn_num,
+						"team": actor_team,
+						"piece_id": pid,
+						"coord_label": coord_lbl,
+						"bid_amount": auc_bid,
+						"value": auc_bid,
+					})
+				else:
+					record_turning_point_event({
+						"event_key": "TP_EVENT_POWER_STAR",
+						"impact_score": 68,
+						"turn": turn_num,
+						"team": actor_team,
+						"piece_id": pid,
+						"coord_label": coord_lbl,
+					})
 		elif ev_type == "duel_resolved":
 			var winner_pid: String = str(ev.get("winner_piece_id", ""))
 			record_duel_win(winner_pid)
@@ -216,6 +363,94 @@ func record_turn_summary(
 			var dmg: int = int(move_res.get("damage_dealt", 0))
 			if dmg > 0:
 				record_damage(winner_pid, dmg)
+		elif ev_type == "move_blocked_by_defense":
+			var def_pid: String = str(ev.get("defender_piece_id", ""))
+			if not def_pid.is_empty():
+				record_defense_win(def_pid)
+				var def_entry: Dictionary = _seats.get(def_pid, {}) as Dictionary
+				record_turning_point_event({
+					"event_key": "TP_EVENT_DEFENSE_BLOCK",
+					"impact_score": 52,
+					"turn": turn_num,
+					"team": int(def_entry.get("team", GameTypes.Team.NONE)),
+					"piece_id": def_pid,
+				})
+		elif ev_type == "team_attack_blocked":
+			var def_team: int = int(ev.get("defending_team", GameTypes.Team.NONE))
+			var correct_def_ids: Array = ev.get("correct_defender_ids", [])
+			for raw_def_id: Variant in correct_def_ids:
+				record_defense_win(str(raw_def_id))
+			if def_team != GameTypes.Team.NONE:
+				record_turning_point_event({
+					"event_key": "TP_EVENT_DEFENSE_BLOCK",
+					"impact_score": 60,
+					"turn": turn_num,
+					"team": def_team,
+					"piece_id": "",
+					"piece_role": -1,
+				})
+		elif ev_type == "golden_final_resolved":
+			var score_changes: Dictionary = ev.get("score_changes", {}) as Dictionary
+			for team_val: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+				var chg: Dictionary = score_changes.get(team_val, score_changes.get(str(team_val), {})) as Dictionary
+				if chg.is_empty():
+					continue
+				var mult: int = int(chg.get("multiplier", 1))
+				var delta_val: int = int(chg.get("delta", 0))
+				if mult >= 2:
+					if delta_val > 0:
+						record_turning_point_event({
+							"event_key": "TP_EVENT_GOLDEN_GAIN",
+							"impact_score": 95 + mult * 10,
+							"turn": turn_num,
+							"team": team_val,
+							"piece_id": "",
+							"piece_role": -1,
+							"multiplier": mult,
+							"value": delta_val,
+						})
+					elif delta_val < 0:
+						record_turning_point_event({
+							"event_key": "TP_EVENT_GOLDEN_LOSS",
+							"impact_score": 90 + mult * 10,
+							"turn": turn_num,
+							"team": team_val,
+							"piece_id": "",
+							"piece_role": -1,
+							"multiplier": mult,
+							"value": absi(delta_val),
+						})
+		elif ev_type == "overtime_resolved":
+			if bool(ev.get("decided", false)):
+				var ot_winner: int = int(ev.get("winner_team", GameTypes.Team.NONE))
+				record_turning_point_event({
+					"event_key": "TP_EVENT_OVERTIME_WIN",
+					"impact_score": 115,
+					"turn": turn_num,
+					"team": ot_winner,
+					"piece_id": "",
+					"piece_role": -1,
+					"value": GameTypes.OVERTIME_WIN_POINTS,
+				})
+
+	# 3) Record notable single-turn score swings (outside Act 3 Golden Final).
+	if act != GameTypes.MatchAct.ACT_3_GOLDEN_FINAL and summary.has("scores_before") and summary.has("team_scores"):
+		var before_map: Dictionary = summary.get("scores_before", {}) as Dictionary
+		var after_map: Dictionary = summary.get("team_scores", {}) as Dictionary
+		for team_val: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+			var b_score: int = int(before_map.get(team_val, before_map.get(str(team_val), 0)))
+			var a_score: int = int(after_map.get(team_val, after_map.get(str(team_val), 0)))
+			var swing: int = a_score - b_score
+			if swing >= 15:
+				record_turning_point_event({
+					"event_key": "TP_EVENT_SCORE_SWING",
+					"impact_score": 45 + swing,
+					"turn": turn_num,
+					"team": team_val,
+					"piece_id": "",
+					"piece_role": -1,
+					"value": swing,
+				})
 
 
 func record_final_question_answers(
@@ -309,19 +544,209 @@ func get_seat_stats(piece_id: String) -> Dictionary:
 	return (_seats[piece_id] as Dictionary).duplicate(true)
 
 
+func compute_turning_point(
+	winner_team: int = GameTypes.Team.NONE,
+	end_reason: String = "",
+	final_turn: int = 1
+) -> Dictionary:
+	var best: Dictionary = {}
+	var best_impact: int = -1
+	var best_turn: int = -1
+	for ev: Dictionary in _turning_point_events:
+		var imp: int = int(ev.get("impact_score", 0))
+		var t: int = int(ev.get("turn", 1))
+		if best.is_empty() or imp > best_impact or (imp == best_impact and t >= best_turn):
+			best = ev.duplicate(true)
+			best_impact = imp
+			best_turn = t
+	if not best.is_empty():
+		return best
+
+	var safe_turn: int = maxi(1, final_turn)
+	if end_reason == "surrender":
+		var surr_team: int = GameTypes.get_enemy_team(winner_team)
+		if surr_team == GameTypes.Team.NONE:
+			surr_team = GameTypes.Team.ALPHA
+		return {
+			"event_key": "TP_EVENT_SURRENDER",
+			"impact_score": 10,
+			"turn": safe_turn,
+			"team": surr_team,
+			"piece_id": "",
+			"actor_name": "",
+			"piece_role": -1,
+			"promoted_role": -1,
+			"coord_label": "",
+			"value": 0,
+			"multiplier": 1,
+			"bid_amount": 0,
+		}
+
+	var fallback_team: int = winner_team if winner_team != GameTypes.Team.NONE else GameTypes.Team.ALPHA
+	return {
+		"event_key": "TP_EVENT_FALLBACK",
+		"impact_score": 5,
+		"turn": safe_turn,
+		"team": fallback_team,
+		"piece_id": "",
+		"actor_name": "",
+		"piece_role": -1,
+		"promoted_role": -1,
+		"coord_label": "",
+		"value": 0,
+		"multiplier": 1,
+		"bid_amount": 0,
+	}
+
+
+func compute_player_titles() -> Dictionary:
+	var titles: Dictionary = {}
+	var assigned: Dictionary = {}
+
+	# 1) Kingslayer: most King HP damage (min 1)
+	var ks_pid: String = _pick_best_title_candidate(assigned,
+		func(e: Dictionary) -> bool: return int(e.get("king_damage", 0)) >= 1,
+		func(a: Dictionary, b: Dictionary) -> bool:
+			var ka: int = int(a.get("king_damage", 0))
+			var kb: int = int(b.get("king_damage", 0))
+			if ka != kb:
+				return ka > kb
+			var fa: int = int(a.get("king_fort_damage", 0))
+			var fb: int = int(b.get("king_fort_damage", 0))
+			if fa != fb:
+				return fa > fb
+			return int(a.get("mvp_score", 0)) > int(b.get("mvp_score", 0))
+	)
+	if not ks_pid.is_empty():
+		titles[ks_pid] = "TITLE_KINGSLAYER"
+		assigned[ks_pid] = true
+
+	# 2) Ascendant: Pawn promotion or auction win (min 1)
+	var asc_pid: String = _pick_best_title_candidate(assigned,
+		func(e: Dictionary) -> bool:
+			return int(e.get("promotions_count", 0)) + int(e.get("auctions_won", 0)) >= 1,
+		func(a: Dictionary, b: Dictionary) -> bool:
+			var pa: int = int(a.get("promotions_count", 0))
+			var pb: int = int(b.get("promotions_count", 0))
+			if pa != pb:
+				return pa > pb
+			var ta: int = pa + int(a.get("auctions_won", 0))
+			var tb: int = pb + int(b.get("auctions_won", 0))
+			if ta != tb:
+				return ta > tb
+			return int(a.get("mvp_score", 0)) > int(b.get("mvp_score", 0))
+	)
+	if not asc_pid.is_empty():
+		titles[asc_pid] = "TITLE_ASCENDANT"
+		assigned[asc_pid] = true
+
+	# 3) Iron Wall: most successful defense blocks (min 1)
+	var iw_pid: String = _pick_best_title_candidate(assigned,
+		func(e: Dictionary) -> bool: return int(e.get("defenses_won", 0)) >= 1,
+		func(a: Dictionary, b: Dictionary) -> bool:
+			var da: int = int(a.get("defenses_won", 0))
+			var db: int = int(b.get("defenses_won", 0))
+			if da != db:
+				return da > db
+			var ca: int = int(a.get("questions_correct", 0))
+			var cb: int = int(b.get("questions_correct", 0))
+			if ca != cb:
+				return ca > cb
+			return int(a.get("mvp_score", 0)) > int(b.get("mvp_score", 0))
+	)
+	if not iw_pid.is_empty():
+		titles[iw_pid] = "TITLE_IRON_WALL"
+		assigned[iw_pid] = true
+
+	# 4) Conqueror: most tiles captured (min 2)
+	var con_pid: String = _pick_best_title_candidate(assigned,
+		func(e: Dictionary) -> bool: return int(e.get("tiles_captured", 0)) >= 2,
+		func(a: Dictionary, b: Dictionary) -> bool:
+			var ta: int = int(a.get("tiles_captured", 0))
+			var tb: int = int(b.get("tiles_captured", 0))
+			if ta != tb:
+				return ta > tb
+			return int(a.get("mvp_score", 0)) > int(b.get("mvp_score", 0))
+	)
+	if not con_pid.is_empty():
+		titles[con_pid] = "TITLE_CONQUEROR"
+		assigned[con_pid] = true
+
+	# 5) Sharpshooter: highest accuracy (min 3 answers and >= 70%)
+	var ss_pid: String = _pick_best_title_candidate(assigned,
+		func(e: Dictionary) -> bool:
+			return int(e.get("questions_answered", 0)) >= 3 and int(e.get("accuracy_pct", 0)) >= 70,
+		func(a: Dictionary, b: Dictionary) -> bool:
+			var aa: int = int(a.get("accuracy_pct", 0))
+			var ab: int = int(b.get("accuracy_pct", 0))
+			if aa != ab:
+				return aa > ab
+			var ca: int = int(a.get("questions_correct", 0))
+			var cb: int = int(b.get("questions_correct", 0))
+			if ca != cb:
+				return ca > cb
+			return int(a.get("mvp_score", 0)) > int(b.get("mvp_score", 0))
+	)
+	if not ss_pid.is_empty():
+		titles[ss_pid] = "TITLE_SHARPSHOOTER"
+		assigned[ss_pid] = true
+
+	return titles
+
+
+func _pick_best_title_candidate(assigned: Dictionary, filter_fn: Callable, better_fn: Callable) -> String:
+	var best_pid: String = ""
+	var best_entry: Dictionary = {}
+	for seat_id: String in SEAT_IDS:
+		if assigned.has(seat_id):
+			continue
+		var entry: Dictionary = _seats.get(seat_id, {}) as Dictionary
+		if entry.is_empty():
+			continue
+		if not bool(filter_fn.call(entry)):
+			continue
+		if best_pid.is_empty() or bool(better_fn.call(entry, best_entry)):
+			best_pid = seat_id
+			best_entry = entry
+	return best_pid
+
+
+func finalize_match(winner_team: int = GameTypes.Team.NONE, end_reason: String = "", final_turn: int = 1) -> void:
+	_turning_point = compute_turning_point(winner_team, end_reason, final_turn)
+	_player_titles = compute_player_titles()
+
+
+func get_turning_point() -> Dictionary:
+	return _turning_point.duplicate(true)
+
+
+func get_player_titles() -> Dictionary:
+	return _player_titles.duplicate(true)
+
+
 func to_dict() -> Dictionary:
 	var seats_copy: Dictionary = {}
 	for seat_id: String in SEAT_IDS:
 		if _seats.has(seat_id):
 			seats_copy[seat_id] = (_seats[seat_id] as Dictionary).duplicate(true)
+	var tp: Dictionary = _turning_point.duplicate(true) if not _turning_point.is_empty() else compute_turning_point()
+	var titles: Dictionary = _player_titles.duplicate(true) if not _player_titles.is_empty() else compute_player_titles()
 	return {
 		"mvp_piece_id": get_mvp_piece_id(),
 		"seats": seats_copy,
+		"turning_point": tp,
+		"player_titles": titles,
 	}
 
 
 func from_dict(data: Dictionary) -> void:
 	reset()
+	var raw_tp: Variant = data.get("turning_point", {})
+	if typeof(raw_tp) == TYPE_DICTIONARY:
+		_turning_point = (raw_tp as Dictionary).duplicate(true)
+	var raw_titles: Variant = data.get("player_titles", {})
+	if typeof(raw_titles) == TYPE_DICTIONARY:
+		_player_titles = (raw_titles as Dictionary).duplicate(true)
 	var raw_seats: Variant = data.get("seats", {})
 	if typeof(raw_seats) != TYPE_DICTIONARY:
 		return
@@ -340,7 +765,11 @@ func from_dict(data: Dictionary) -> void:
 		entry["questions_answered"] = int(src.get("questions_answered", 0))
 		entry["questions_correct"] = int(src.get("questions_correct", 0))
 		entry["king_fort_damage"] = int(src.get("king_fort_damage", 0))
+		entry["king_damage"] = int(src.get("king_damage", 0))
 		entry["duels_won"] = int(src.get("duels_won", 0))
+		entry["defenses_won"] = int(src.get("defenses_won", 0))
+		entry["promotions_count"] = int(src.get("promotions_count", 0))
+		entry["auctions_won"] = int(src.get("auctions_won", 0))
 		var hist_out: Array = []
 		var raw_hist: Variant = src.get("answer_history", [])
 		if typeof(raw_hist) == TYPE_ARRAY:
@@ -392,3 +821,66 @@ static func format_seat_display_name(
 	if is_bot:
 		return "%s (%s)" % [TranslationServer.translate("STATS_BOT_LABEL"), role_name]
 	return "%s (%s)" % [TranslationServer.translate("LOBBY_PLAYER_DEFAULT"), role_name]
+
+
+static func format_turning_point(
+	tp: Dictionary,
+	seats: Dictionary = {},
+	local_piece_id: String = "",
+	is_local_match: bool = false
+) -> Dictionary:
+	if tp.is_empty():
+		return {}
+	var event_key: String = str(tp.get("event_key", ""))
+	if event_key.is_empty():
+		return {}
+
+	var turn_num: int = maxi(1, int(tp.get("turn", 1)))
+	var header: String = TranslationServer.translate("TP_HEADER_FMT") % turn_num
+
+	var team_val: int = int(tp.get("team", GameTypes.Team.ALPHA))
+	var team_str: String = TranslationServer.translate("TEAM_ALPHA" if team_val == GameTypes.Team.ALPHA else "TEAM_BRAVO")
+
+	var pid: String = str(tp.get("piece_id", ""))
+	var actor_str: String = team_str
+	if not pid.is_empty():
+		var seat_entry: Dictionary = (seats.get(pid, {}) as Dictionary).duplicate(true)
+		var explicit_name: String = str(tp.get("actor_name", "")).strip_edges()
+		if not explicit_name.is_empty() and str(seat_entry.get("display_name", "")).strip_edges().is_empty():
+			seat_entry["display_name"] = explicit_name
+		var role_id: int = int(tp.get("piece_role", seat_entry.get("role", GameTypes.PieceRole.KNIGHT)))
+		var role_name: String = TranslationServer.translate(get_role_name_key(role_id))
+		actor_str = format_seat_display_name(pid, seat_entry, role_name, local_piece_id, is_local_match)
+
+	var value: int = int(tp.get("value", 0))
+	var mult: int = int(tp.get("multiplier", 1))
+	var bid: int = int(tp.get("bid_amount", value))
+	var coord_lbl: String = str(tp.get("coord_label", "?"))
+	var promo_role: int = int(tp.get("promoted_role", GameTypes.PieceRole.QUEEN))
+	var promo_role_str: String = TranslationServer.translate(get_role_name_key(promo_role))
+
+	var desc: String = ""
+	match event_key:
+		"TP_EVENT_KING_KO", "TP_EVENT_KING_DAMAGE":
+			desc = TranslationServer.translate(event_key) % [actor_str, value]
+		"TP_EVENT_GOLDEN_GAIN", "TP_EVENT_GOLDEN_LOSS":
+			desc = TranslationServer.translate(event_key) % [team_str, mult, value]
+		"TP_EVENT_OVERTIME_WIN", "TP_EVENT_SCORE_SWING":
+			desc = TranslationServer.translate(event_key) % [team_str, value]
+		"TP_EVENT_POWER_STAR_AUCTION":
+			desc = TranslationServer.translate(event_key) % [actor_str, coord_lbl, bid]
+		"TP_EVENT_POWER_STAR":
+			desc = TranslationServer.translate(event_key) % [actor_str, coord_lbl]
+		"TP_EVENT_PROMOTION":
+			desc = TranslationServer.translate(event_key) % [actor_str, promo_role_str]
+		"TP_EVENT_DEFENSE_BLOCK":
+			desc = TranslationServer.translate(event_key) % [actor_str]
+		"TP_EVENT_SURRENDER", "TP_EVENT_FALLBACK":
+			desc = TranslationServer.translate(event_key) % [team_str]
+		_:
+			desc = TranslationServer.translate("TP_EVENT_FALLBACK") % [team_str]
+
+	return {
+		"header": header,
+		"description": desc,
+	}

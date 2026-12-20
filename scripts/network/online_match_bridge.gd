@@ -727,6 +727,8 @@ func server_handle_reconnect_restore(new_peer_id: int, piece_id: String, player_
 	var active_q: Dictionary = {}
 	if phase == TurnResolver.TurnPhase.QUESTION:
 		active_q = _match_manager.get_assigned_question(piece_id)
+	if phase == TurnResolver.TurnPhase.MATCH_OVER and _final_stats_dict.is_empty():
+		_final_stats_dict = _match_manager.get_match_stats().to_dict()
 
 	var reconnect_payload: Dictionary = {
 		"roster": _roster.duplicate(true),

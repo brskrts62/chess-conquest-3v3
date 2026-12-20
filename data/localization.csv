@@ -254,4 +254,22 @@ PROMOTION_TITLE,Piyon Terfisi!,Pawn Promotion!,Превращение пешки
 PROMOTION_SUBTITLE,Piyonun rakip arka sıraya ulaştı! Yeni rolünü seç:,Your Pawn reached the enemy back row! Choose its new role:,Ваша пешка достигла последней линии врага! Выберите новую роль:
 PROMOTION_WAITING,Piyon terfisi seçimi bekleniyor...,Waiting for Pawn promotion choice...,Ожидание выбора превращения пешки...
 PROMOTION_DONE_FMT,%s terfi etti: %s!,%s promoted to %s!,%s превратилась в %s!
-TILE_SHIELD_TOOLTIP,1 Turluk Kalkan: Rakip bu kareyi hedef alamaz.,1-Turn Shield: Enemies cannot target this tile.,Щит на 1 ход: враги не могут атаковать эту клетку.,Сервер просыпается (первое подключение может занять ~30-50с)... (%ds • Попытка %d)
+TILE_SHIELD_TOOLTIP,1 Turluk Kalkan: Rakip bu kareyi hedef alamaz.,1-Turn Shield: Enemies cannot target this tile.,Щит на 1 ход: враги не могут атаковать эту клетку.
+TP_HEADER_FMT,Kırılma Anı • Tur %d,Turning Point • Turn %d,Переломный момент • Ход %d
+TP_EVENT_KING_KO,"%s, rakip Şah'ı %d hasarla düşürerek maçı bitirdi!",%s dealt %d damage to fell the enemy King!,%s нанёс %d урона и сокрушил вражеского короля!
+TP_EVENT_GOLDEN_GAIN,"%s, Altın Final'de x%d riskiyle +%d puan kazandı!",%s risked x%d in the Golden Final for +%d pts!,%s рискнула x%d в Золотом финале и получила +%d очк.!
+TP_EVENT_GOLDEN_LOSS,"%s, Altın Final'de x%d riskiyle %d puan kaybetti!",%s risked x%d in the Golden Final and lost %d pts!,%s рискнула x%d в Золотом финале и потеряла %d очк.!
+TP_EVENT_OVERTIME_WIN,"%s, Uzatma turunu kazanarak +%d puanla zafere ulaştı!",%s won the Overtime round for +%d pts and victory!,%s выиграла овертайм (+%d очк.) и одержала победу!
+TP_EVENT_KING_DAMAGE,"%s, rakip Şah'a %d HP hasar verdi!",%s dealt %d HP damage to the enemy King!,%s нанёс %d урона вражескому королю!
+TP_EVENT_POWER_STAR_AUCTION,"%s, %s 3 yıldızlı karesini %d puanlık açık artırmayla fethetti!",%s conquered 3-star square %s after a %d-pt auction!,%s захватил 3-звёздочную клетку %s на аукционе за %d очк.!
+TP_EVENT_POWER_STAR,"%s, %s 3 yıldızlı karesini fethetti!",%s conquered 3-star square %s!,%s захватил 3-звёздочную клетку %s!
+TP_EVENT_PROMOTION,%s piyonunu %s taşına terfi ettirdi!,%s promoted a Pawn to %s!,%s превратил пешку в фигуру %s!
+TP_EVENT_DEFENSE_BLOCK,%s kritik bir saldırıyı savunmada durdurdu!,%s stopped a critical attack with a defense block!,%s остановил критическую атаку в защите!
+TP_EVENT_SCORE_SWING,"%s, tek turda +%d puanlık büyük bir çıkış yakaladı!",%s surged ahead with +%d pts in a single turn!,%s совершила рывок на +%d очк. за один ход!
+TP_EVENT_SURRENDER,%s teslim oldu ve maç sona erdi.,"%s surrendered, ending the match.","%s сдалась, и матч завершился."
+TP_EVENT_FALLBACK,%s maçı dengeli oyunuyla kontrol altında tuttu.,%s controlled the match with steady play.,%s контролировала матч уверенной игрой.
+TITLE_SHARPSHOOTER,Keskin Nişancı,Sharpshooter,Снайпер
+TITLE_CONQUEROR,Fetih Ustası,Conqueror,Завоеватель
+TITLE_KINGSLAYER,Şah Avcısı,Kingslayer,Охотник на короля
+TITLE_IRON_WALL,Demir Duvar,Iron Wall,Железная стена
+TITLE_ASCENDANT,Yükselen Güç,Ascendant,Восхождение

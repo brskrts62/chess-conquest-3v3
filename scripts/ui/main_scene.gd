@@ -71,6 +71,9 @@ var _match_over_reason_label: Label
 var _summary_label: Label
 var _mvp_panel: PanelContainer
 var _mvp_label: Label
+var _turning_point_panel: PanelContainer
+var _turning_point_header_label: Label
+var _turning_point_desc_label: Label
 var _match_over_tab_row: HBoxContainer
 var _tab_stats_button: Button
 var _tab_answers_button: Button
@@ -458,6 +461,35 @@ func _build_match_over_overlay() -> void:
 	_mvp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_mvp_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_mvp_panel.add_child(_mvp_label)
+
+	_turning_point_panel = PanelContainer.new()
+	var tp_style := StyleBoxFlat.new()
+	tp_style.bg_color = Color(0.11, 0.19, 0.24, 0.96)
+	tp_style.border_color = Color(0.32, 0.82, 0.92, 1.0)
+	tp_style.set_border_width_all(2)
+	tp_style.set_corner_radius_all(12)
+	tp_style.set_content_margin_all(12)
+	_turning_point_panel.add_theme_stylebox_override("panel", tp_style)
+	_turning_point_panel.visible = false
+	vbox.add_child(_turning_point_panel)
+
+	var tp_vbox := VBoxContainer.new()
+	tp_vbox.add_theme_constant_override("separation", 4)
+	_turning_point_panel.add_child(tp_vbox)
+
+	_turning_point_header_label = Label.new()
+	_turning_point_header_label.add_theme_font_size_override("font_size", 20)
+	_turning_point_header_label.add_theme_color_override("font_color", Color(0.45, 0.90, 1.0, 1.0))
+	_turning_point_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_turning_point_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tp_vbox.add_child(_turning_point_header_label)
+
+	_turning_point_desc_label = Label.new()
+	_turning_point_desc_label.add_theme_font_size_override("font_size", 22)
+	_turning_point_desc_label.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
+	_turning_point_desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_turning_point_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tp_vbox.add_child(_turning_point_desc_label)
 
 	_match_over_tab_row = HBoxContainer.new()
 	_match_over_tab_row.add_theme_constant_override("separation", 12)
@@ -1477,6 +1509,18 @@ func get_match_over_reason_text() -> String:
 	return _match_over_reason_label.text if (_match_over_reason_label != null and _match_over_reason_label.visible) else ""
 
 
+func get_turning_point_text() -> String:
+	if _turning_point_panel == null or not _turning_point_panel.visible:
+		return ""
+	var hdr: String = _turning_point_header_label.text if _turning_point_header_label != null else ""
+	var desc: String = _turning_point_desc_label.text if _turning_point_desc_label != null else ""
+	if hdr.is_empty():
+		return desc
+	if desc.is_empty():
+		return hdr
+	return "%s\n%s" % [hdr, desc]
+
+
 func _render_match_over_stats(stats_dict: Dictionary) -> void:
 	if _mvp_panel == null or _stats_panel == null or _stats_container == null:
 		return
@@ -1487,8 +1531,22 @@ func _render_match_over_stats(stats_dict: Dictionary) -> void:
 	var seats: Dictionary = stats_dict.get("seats", {})
 	if seats.is_empty():
 		_mvp_panel.visible = false
+		if _turning_point_panel != null:
+			_turning_point_panel.visible = false
 		_stats_panel.visible = false
 		return
+
+	if _turning_point_panel != null:
+		var tp_dict: Dictionary = stats_dict.get("turning_point", {}) as Dictionary
+		var tp_fmt: Dictionary = MatchStats.format_turning_point(tp_dict, seats, _local_piece_id, not _is_online_match)
+		if tp_fmt.is_empty():
+			_turning_point_panel.visible = false
+		else:
+			if _turning_point_header_label != null:
+				_turning_point_header_label.text = str(tp_fmt.get("header", ""))
+			if _turning_point_desc_label != null:
+				_turning_point_desc_label.text = str(tp_fmt.get("description", ""))
+			_turning_point_panel.visible = true
 
 	var mvp_id: String = str(stats_dict.get("mvp_piece_id", ""))
 	if mvp_id.is_empty() or not seats.has(mvp_id):
@@ -1527,6 +1585,8 @@ func _render_match_over_stats(stats_dict: Dictionary) -> void:
 		true
 	)
 
+	var player_titles: Dictionary = stats_dict.get("player_titles", {}) as Dictionary
+
 	for seat_id: String in MatchStats.SEAT_IDS:
 		if not seats.has(seat_id):
 			continue
@@ -1542,6 +1602,9 @@ func _render_match_over_stats(stats_dict: Dictionary) -> void:
 		if seat_id == _local_piece_id and not str(entry.get("display_name", "")).strip_edges().is_empty():
 			label_name += " [%s]" % TranslationServer.translate("LOBBY_BADGE_YOU")
 
+		var title_key: String = str(player_titles.get(seat_id, ""))
+		var title_text: String = TranslationServer.translate(title_key) if not title_key.is_empty() else ""
+
 		var tiles_str: String = str(int(entry.get("tiles_captured", 0)))
 		var q_ok: int = int(entry.get("questions_correct", 0))
 		var q_all: int = int(entry.get("questions_answered", 0))
@@ -1550,7 +1613,7 @@ func _render_match_over_stats(stats_dict: Dictionary) -> void:
 		var dmg_str: String = str(int(entry.get("king_fort_damage", 0)))
 		var mvp_str: String = str(int(entry.get("mvp_score", 0)))
 
-		_add_stats_row(label_name, tiles_str, acc_str, dmg_str, mvp_str, row_col, false)
+		_add_stats_row(label_name, tiles_str, acc_str, dmg_str, mvp_str, row_col, false, title_text)
 
 	_stats_panel.visible = true
 
@@ -1562,6 +1625,8 @@ func _reset_match_over_review_state(clear_cache: bool = false) -> void:
 		_wrong_only_toggle.set_pressed_no_signal(false)
 	if clear_cache:
 		_cached_match_over_stats.clear()
+		if _turning_point_panel != null:
+			_turning_point_panel.visible = false
 		if _answers_panel != null:
 			_answers_panel.visible = false
 
@@ -1771,13 +1836,56 @@ func _add_stats_row(
 	col_dmg: String,
 	col_mvp: String,
 	color: Color,
-	is_header: bool
+	is_header: bool,
+	title_text: String = ""
 ) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	_stats_container.add_child(row)
 
 	var f_size: int = 18 if is_header else 19
+	if not is_header and not title_text.is_empty():
+		var name_box := VBoxContainer.new()
+		name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_box.size_flags_stretch_ratio = 2.4
+		name_box.add_theme_constant_override("separation", 2)
+		row.add_child(name_box)
+
+		var name_lbl := Label.new()
+		name_lbl.text = col_player
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		name_lbl.add_theme_font_size_override("font_size", f_size)
+		name_lbl.add_theme_color_override("font_color", color)
+		name_lbl.clip_text = true
+		name_box.add_child(name_lbl)
+
+		var title_lbl := Label.new()
+		title_lbl.text = "★ %s" % title_text
+		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		title_lbl.add_theme_font_size_override("font_size", 15)
+		title_lbl.add_theme_color_override("font_color", Color(0.95, 0.80, 0.36, 1.0))
+		title_lbl.clip_text = true
+		name_box.add_child(title_lbl)
+
+		var tail_specs: Array = [
+			{"text": col_tiles, "ratio": 0.7, "align": HORIZONTAL_ALIGNMENT_CENTER},
+			{"text": col_acc, "ratio": 1.3, "align": HORIZONTAL_ALIGNMENT_CENTER},
+			{"text": col_dmg, "ratio": 0.7, "align": HORIZONTAL_ALIGNMENT_CENTER},
+			{"text": col_mvp, "ratio": 0.8, "align": HORIZONTAL_ALIGNMENT_RIGHT},
+		]
+		for spec_var: Variant in tail_specs:
+			var spec: Dictionary = spec_var as Dictionary
+			var lbl := Label.new()
+			lbl.text = str(spec["text"])
+			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			lbl.size_flags_stretch_ratio = float(spec["ratio"])
+			lbl.horizontal_alignment = int(spec["align"])
+			lbl.add_theme_font_size_override("font_size", f_size)
+			lbl.add_theme_color_override("font_color", color)
+			lbl.clip_text = true
+			row.add_child(lbl)
+		return
+
 	var specs: Array = [
 		{"text": col_player, "ratio": 2.4, "align": HORIZONTAL_ALIGNMENT_LEFT},
 		{"text": col_tiles, "ratio": 0.7, "align": HORIZONTAL_ALIGNMENT_CENTER},
