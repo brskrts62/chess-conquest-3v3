@@ -22,6 +22,7 @@ var _local_match_button: Button
 var _online_button: Button
 var _howto_button: Button
 var _footer_label: Label
+var _version_label: Label
 
 var _howto_overlay: Control
 var _howto_card: PanelContainer
@@ -224,6 +225,26 @@ func _build_ui() -> void:
 	_footer_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_footer_label)
 
+	_version_label = Label.new()
+	_version_label.text = "v1.0"
+	_version_label.add_theme_font_size_override("font_size", 18)
+	_version_label.add_theme_color_override("font_color", Color(0.55, 0.62, 0.72, 0.55))
+	_version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_version_label.anchor_left = 1.0
+	_version_label.anchor_top = 1.0
+	_version_label.anchor_right = 1.0
+	_version_label.anchor_bottom = 1.0
+	_version_label.offset_left = -96.0
+	_version_label.offset_top = -40.0
+	_version_label.offset_right = -16.0
+	_version_label.offset_bottom = -12.0
+	add_child(_version_label)
+
+
+func get_version_text() -> String:
+	return _version_label.text if _version_label != null else ""
+
 
 func _build_howto_overlay() -> void:
 	_howto_overlay = Control.new()
@@ -402,8 +423,7 @@ func _apply_secondary_button_style(btn: Button) -> void:
 
 
 func _update_card_widths() -> void:
-	var target_w: float = floorf(size.x * 0.90) if size.x > 0.0 else 920.0
-	target_w = maxf(320.0, target_w)
+	var target_w: float = minf(920.0, maxf(280.0, floorf(size.x * 0.90))) if size.x > 0.0 else 920.0
 	if _menu_card != null:
 		_menu_card.custom_minimum_size = Vector2(target_w, 0.0)
 	if _howto_card != null:

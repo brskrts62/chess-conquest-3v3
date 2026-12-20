@@ -88,6 +88,7 @@ var _return_lobby_button: Button
 var _match_over_waiting_label: Label
 var _main_menu_button: Button
 var _surrender_confirm_overlay: Control
+var _surrender_confirm_panel: PanelContainer
 var _surrender_confirm_label: Label
 var _surrender_confirm_yes_btn: Button
 var _surrender_confirm_no_btn: Button
@@ -140,6 +141,24 @@ func _ready() -> void:
 	_hud.bind_sfx_manager(self)
 	resized.connect(_update_match_over_card_width)
 	_show_screen(ScreenState.MAIN_MENU)
+	if OnlineLobbyView.is_web_platform():
+		var raw_search: Variant = JavaScriptBridge.eval("window.location.search", true)
+		var search_str: String = "" if raw_search == null or str(raw_search) == "null" else str(raw_search)
+		var raw_proto: Variant = JavaScriptBridge.eval("window.location.protocol", true)
+		var proto_str: String = "" if raw_proto == null or str(raw_proto) == "null" else str(raw_proto)
+		apply_startup_invite_query(search_str, proto_str)
+
+
+func apply_startup_invite_query(query_string: String, page_protocol: String = "") -> bool:
+	if _online_lobby_view == null:
+		return false
+	var parsed: Dictionary = NetworkManager.parse_invite_query(query_string, page_protocol)
+	if not bool(parsed.get("has_invite", false)):
+		return false
+	_online_lobby_view.reset_to_idle()
+	_online_lobby_view.apply_invite_query(query_string, page_protocol)
+	_show_screen(ScreenState.ONLINE_LOBBY)
+	return true
 
 
 func _process(delta: float) -> void:
@@ -339,20 +358,20 @@ func _build_surrender_confirm_overlay() -> void:
 	_surrender_confirm_overlay.add_child(center)
 	_apply_full_rect(center)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(680, 0)
+	_surrender_confirm_panel = PanelContainer.new()
+	_surrender_confirm_panel.custom_minimum_size = Vector2(680, 0)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.13, 0.14, 0.20, 0.98)
 	sb.border_color = Color(0.94, 0.42, 0.42, 1.0)
 	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(16)
 	sb.set_content_margin_all(28)
-	panel.add_theme_stylebox_override("panel", sb)
-	center.add_child(panel)
+	_surrender_confirm_panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(_surrender_confirm_panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 22)
-	panel.add_child(vbox)
+	_surrender_confirm_panel.add_child(vbox)
 
 	_surrender_confirm_label = Label.new()
 	_surrender_confirm_label.add_theme_font_size_override("font_size", 28)
@@ -405,9 +424,16 @@ func _build_match_over_overlay() -> void:
 	_match_over_overlay.add_child(backdrop)
 	_apply_full_rect(backdrop)
 
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_match_over_overlay.add_child(scroll)
+	_apply_full_rect(scroll)
+
 	var center := CenterContainer.new()
-	_match_over_overlay.add_child(center)
-	_apply_full_rect(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 
 	_match_over_card = PanelContainer.new()
 	_match_over_card.custom_minimum_size = Vector2(972, 0)
@@ -500,6 +526,7 @@ func _build_match_over_overlay() -> void:
 	_tab_stats_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_stats_button.custom_minimum_size = Vector2(0, 56)
 	_tab_stats_button.add_theme_font_size_override("font_size", 22)
+	_tab_stats_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tab_stats_button.pressed.connect(func() -> void: _select_match_over_tab(0))
 	_match_over_tab_row.add_child(_tab_stats_button)
 
@@ -507,6 +534,7 @@ func _build_match_over_overlay() -> void:
 	_tab_answers_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_answers_button.custom_minimum_size = Vector2(0, 56)
 	_tab_answers_button.add_theme_font_size_override("font_size", 22)
+	_tab_answers_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tab_answers_button.pressed.connect(func() -> void: _select_match_over_tab(1))
 	_match_over_tab_row.add_child(_tab_answers_button)
 
@@ -555,12 +583,14 @@ func _build_match_over_overlay() -> void:
 	_play_again_button = Button.new()
 	_play_again_button.custom_minimum_size = Vector2(0, 80)
 	_play_again_button.add_theme_font_size_override("font_size", 30)
+	_play_again_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_play_again_button.pressed.connect(_on_play_again_pressed)
 	vbox.add_child(_play_again_button)
 
 	_return_lobby_button = Button.new()
 	_return_lobby_button.custom_minimum_size = Vector2(0, 76)
 	_return_lobby_button.add_theme_font_size_override("font_size", 28)
+	_return_lobby_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_return_lobby_button.visible = false
 	_return_lobby_button.pressed.connect(_on_return_lobby_pressed)
 	vbox.add_child(_return_lobby_button)
@@ -576,6 +606,7 @@ func _build_match_over_overlay() -> void:
 	_main_menu_button = Button.new()
 	_main_menu_button.custom_minimum_size = Vector2(0, 76)
 	_main_menu_button.add_theme_font_size_override("font_size", 28)
+	_main_menu_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_main_menu_button.pressed.connect(_on_menu_requested)
 	vbox.add_child(_main_menu_button)
 
@@ -583,10 +614,15 @@ func _build_match_over_overlay() -> void:
 
 
 func _update_match_over_card_width() -> void:
-	if _match_over_card == null:
-		return
-	var target_w: float = floorf(size.x * 0.90) if size.x > 0.0 else 972.0
-	_match_over_card.custom_minimum_size = Vector2(maxf(320.0, target_w), 0.0)
+	if _match_over_card != null:
+		var target_w: float = minf(972.0, maxf(280.0, floorf(size.x * 0.92))) if size.x > 0.0 else 972.0
+		_match_over_card.custom_minimum_size = Vector2(target_w, 0.0)
+	if _answers_scroll != null and size.y > 0.0:
+		var max_scroll_h: float = clampf(floorf(size.y * 0.28), 160.0, 420.0)
+		_answers_scroll.custom_minimum_size = Vector2(0.0, max_scroll_h)
+	if _surrender_confirm_panel != null:
+		var surr_w: float = minf(680.0, maxf(280.0, floorf(size.x * 0.90))) if size.x > 0.0 else 680.0
+		_surrender_confirm_panel.custom_minimum_size = Vector2(surr_w, 0.0)
 
 
 func _connect_signals() -> void:
@@ -963,6 +999,7 @@ func _enter_visual_phase(phase: int) -> void:
 		var coord_txt: String = _coord_to_algebraic(Vector2i(int(raw_c[0]), int(raw_c[1]))) if raw_c.size() >= 2 else "?"
 		if _auction_panel != null:
 			_auction_panel.open_panel(coord_txt, _match_manager.get_team_score(_local_team), false)
+		_play_sfx("play_auction_start")
 		_bot_ai.on_phase_started(phase, _match_manager)
 
 	elif phase == TurnResolver.TurnPhase.PROMOTION:
@@ -1139,7 +1176,11 @@ func _play_sfx(method_name: String) -> void:
 func _play_resolution_sfx(summary: Dictionary) -> void:
 	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
 	var events: Array = summary.get("events", [])
+	var has_king_damage: bool = false
 	var has_heavy_damage: bool = false
+	var has_shield_gain: bool = false
+	var has_defense_block: bool = false
+	var has_tile_capture: bool = false
 	var local_succeeded: bool = false
 	var local_failed: bool = false
 
@@ -1150,28 +1191,54 @@ func _play_resolution_sfx(summary: Dictionary) -> void:
 			var target: Vector2i = ev.get("target_coord", Vector2i(-1, -1))
 			var move_res: Dictionary = ev.get("move_result", {})
 			var dmg: int = int(move_res.get("damage_dealt", 0))
+			var captured: bool = bool(move_res.get("captured_tile", false))
 			var tile: BoardTile = board.get_tile(target) if board != null else null
-			if tile != null and tile.is_king_base() and dmg > 0:
-				has_heavy_damage = true
+			var is_king_hit: bool = (tile != null and tile.is_king_base() and dmg > 0) or (bool(ev.get("was_enemy_king", false)) and dmg > 0)
+			if is_king_hit:
+				has_king_damage = true
+				if _board_view != null:
+					_board_view.trigger_king_hit_effect(target)
 			elif dmg >= 2:
 				has_heavy_damage = true
+			if captured:
+				has_tile_capture = true
 			if pid == _local_piece_id:
 				local_succeeded = true
+		elif ev_type == "power_star_shielded":
+			has_shield_gain = true
+			var sc: Vector2i = ev.get("coord", Vector2i(-1, -1))
+			if _board_view != null:
+				_board_view.trigger_shield_pulse(sc)
 		elif ev_type == "duel_resolved":
+			has_tile_capture = true
 			if str(ev.get("winner_piece_id", "")) == _local_piece_id:
 				local_succeeded = true
 			elif str(ev.get("loser_piece_id", "")) == _local_piece_id:
 				local_failed = true
-		elif ev_type == "move_failed_wrong_answer" or ev_type == "move_failed_no_answer" or ev_type == "move_blocked_by_defense" or ev_type == "team_attack_blocked":
+		elif ev_type == "move_blocked_by_defense" or ev_type == "team_attack_blocked":
+			has_defense_block = true
+			if str(ev.get("piece_id", "")) == _local_piece_id:
+				local_failed = true
+		elif ev_type == "move_failed_wrong_answer" or ev_type == "move_failed_no_answer":
 			if str(ev.get("piece_id", "")) == _local_piece_id:
 				local_failed = true
 
-	if has_heavy_damage:
+	if has_king_damage:
+		_play_sfx("play_king_damage")
+	elif has_shield_gain:
+		_play_sfx("play_shield_gain")
+	elif has_heavy_damage:
 		_play_sfx("play_damage")
+	elif has_defense_block:
+		_play_sfx("play_defense_block")
+	elif local_succeeded and has_tile_capture:
+		_play_sfx("play_tile_capture")
 	elif local_succeeded:
 		_play_sfx("play_answer_correct")
 	elif local_failed:
 		_play_sfx("play_answer_wrong")
+	elif has_tile_capture:
+		_play_sfx("play_tile_capture")
 
 
 func _on_locale_changed(new_locale: String) -> void:
@@ -1426,6 +1493,7 @@ func _on_auction_resolved(result: Dictionary) -> void:
 	if win_team == GameTypes.Team.NONE:
 		_hud.show_info_toast(TranslationServer.translate("AUCTION_RESULT_NONE"))
 	else:
+		_play_sfx("play_auction_win")
 		var t_name: String = TranslationServer.translate("TEAM_ALPHA" if win_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
 		_hud.show_info_toast(TranslationServer.translate("AUCTION_RESULT_WINNER") % [t_name, win_bid])
 
@@ -1433,6 +1501,12 @@ func _on_auction_resolved(result: Dictionary) -> void:
 func _on_piece_promoted(piece_id: String, new_role: int) -> void:
 	if _promotion_panel != null:
 		_promotion_panel.close_panel()
+	_play_sfx("play_promotion")
+	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
+	if board != null and _board_view != null:
+		var piece: BoardState.PieceState = board.get_piece(piece_id)
+		if piece != null:
+			_board_view.trigger_promotion_glow(piece.coord)
 	if _board_view != null:
 		_board_view.refresh_view()
 	var role_name: String = _get_role_localized_name(new_role)
@@ -2322,6 +2396,7 @@ func _enter_online_visual_phase(phase: int) -> void:
 		_human_acted_this_phase = already_sub
 		if _auction_panel != null:
 			_auction_panel.open_panel(coord_txt, my_pts, already_sub)
+		_play_sfx("play_auction_start")
 	elif phase == TurnResolver.TurnPhase.PROMOTION:
 		if _auction_panel != null:
 			_auction_panel.close_panel()

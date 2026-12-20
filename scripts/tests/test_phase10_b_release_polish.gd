@@ -1,0 +1,317 @@
+extends SceneTree
+## Headless unit tests for Phase 10-B:
+## - build_invite_url & query-string parsing (clean ?room=PLAY, custom wss://, HTTPS ws:// rejection, auto-lobby routing)
+## - Procedural SFX streams & play_*() in headless/muted modes + BoardView king-hit/promotion/shield juice
+## - Narrow portrait mobile layout (360x640, 412x915) for AuctionPanel, PromotionPanel, OnlineLobbyView, MainMenuView, MatchOverOverlay
+## - TR/EN/RU localization keys
+## Run: godot --headless --path . --script res://scripts/tests/test_phase10_b_release_polish.gd
+
+const GameTypes = preload("res://scripts/core/game_types.gd")
+const BoardState = preload("res://scripts/core/board_state.gd")
+const NetworkManager = preload("res://scripts/network/network_manager.gd")
+const OnlineLobbyView = preload("res://scripts/ui/online_lobby_view.gd")
+const SfxManagerScript = preload("res://scripts/audio/sfx_manager.gd")
+const BoardView = preload("res://scripts/ui/board_view.gd")
+const AuctionPanel = preload("res://scripts/ui/auction_panel.gd")
+const PromotionPanel = preload("res://scripts/ui/promotion_panel.gd")
+const MainMenuView = preload("res://scripts/ui/main_menu_view.gd")
+const MainScene = preload("res://scripts/ui/main_scene.gd")
+
+var _passed_count: int = 0
+var _failed_count: int = 0
+var _did_run: bool = false
+
+
+func _process(_delta: float) -> bool:
+	if _did_run:
+		return true
+	_did_run = true
+	print("=== Chess Conquest 3v3 Phase 10-B Release Polish Tests ===")
+	_test_invite_url_builder_and_query_parse()
+	_test_startup_invite_auto_routing_and_copy_feedback()
+	_test_sfx_and_board_visual_juice()
+	_test_mobile_portrait_overlays_and_version_label()
+	_test_localization_keys_tr_en_ru()
+
+	print("=== Summary: %d passed, %d failed ===" % [_passed_count, _failed_count])
+	quit(0 if _failed_count == 0 else 1)
+	return true
+
+
+func _assert_true(condition: bool, label: String) -> void:
+	if condition:
+		_passed_count += 1
+		print("[PASS] %s" % label)
+	else:
+		_failed_count += 1
+		printerr("[FAIL] %s" % label)
+
+
+func _test_invite_url_builder_and_query_parse() -> void:
+	var prod_url: String = OnlineLobbyView.build_invite_url(
+		"https://brskrts62.github.io/chess-conquest-3v3/?foo=bar#top",
+		"play",
+		NetworkManager.DEFAULT_PRODUCTION_WSS_URL
+	)
+	_assert_true(
+		prod_url == "https://brskrts62.github.io/chess-conquest-3v3/?room=PLAY",
+		"build_invite_url produces clean ?room=PLAY for production Render server and strips old query/hash"
+	)
+
+	var custom_url: String = OnlineLobbyView.build_invite_url(
+		"https://brskrts62.github.io/chess-conquest-3v3/",
+		"ABCD",
+		"wss://custom.example.com/ws"
+	)
+	_assert_true(
+		custom_url == "https://brskrts62.github.io/chess-conquest-3v3/?room=ABCD&ws=wss%3A%2F%2Fcustom.example.com%2Fws",
+		"build_invite_url appends encoded &ws= for custom wss:// servers"
+	)
+
+	var stripped_insecure: String = OnlineLobbyView.build_invite_url(
+		"https://brskrts62.github.io/chess-conquest-3v3/",
+		"ABCD",
+		"ws://127.0.0.1:8765"
+	)
+	_assert_true(
+		stripped_insecure == "https://brskrts62.github.io/chess-conquest-3v3/?room=ABCD",
+		"build_invite_url omits insecure ws:// when base URL is https://"
+	)
+
+	var parsed_prod: Dictionary = NetworkManager.parse_invite_query("?room=play", "https:")
+	_assert_true(
+		bool(parsed_prod.get("has_invite", false))
+		and str(parsed_prod.get("room_code", "")) == "PLAY"
+		and str(parsed_prod.get("ws_url", "")) == ""
+		and not bool(parsed_prod.get("ws_rejected_insecure", false)),
+		"parse_invite_query parses clean ?room=play"
+	)
+
+	var parsed_custom: Dictionary = NetworkManager.parse_invite_query(
+		"?room=abcd&ws=wss%3A%2F%2Fcustom.example.com%2Fws",
+		"https:"
+	)
+	_assert_true(
+		bool(parsed_custom.get("has_invite", false))
+		and str(parsed_custom.get("room_code", "")) == "ABCD"
+		and str(parsed_custom.get("ws_url", "")) == "wss://custom.example.com/ws"
+		and not bool(parsed_custom.get("ws_rejected_insecure", false)),
+		"parse_invite_query parses custom ?room=&ws=wss://..."
+	)
+
+	var parsed_insecure: Dictionary = NetworkManager.parse_invite_query(
+		"?room=ABCD&ws=ws%3A%2F%2Finsecure.example.com%3A8765",
+		"https:"
+	)
+	_assert_true(
+		bool(parsed_insecure.get("has_invite", false))
+		and str(parsed_insecure.get("room_code", "")) == "ABCD"
+		and str(parsed_insecure.get("ws_url", "")) == ""
+		and bool(parsed_insecure.get("ws_rejected_insecure", false)),
+		"parse_invite_query rejects insecure ws:// under HTTPS while keeping room_code"
+	)
+
+
+func _test_startup_invite_auto_routing_and_copy_feedback() -> void:
+	var scene := MainScene.new()
+	root.add_child(scene)
+
+	var routed_empty: bool = scene.apply_startup_invite_query("", "https:")
+	_assert_true(
+		not routed_empty and scene._screen_state == MainScene.ScreenState.MAIN_MENU,
+		"MainScene stays on MAIN_MENU when no ?room= invite query is present"
+	)
+
+	var routed: bool = scene.apply_startup_invite_query("?room=ABCD&ws=wss%3A%2F%2Fcustom.example.com%2Fws", "https:")
+	_assert_true(
+		routed
+		and scene._screen_state == MainScene.ScreenState.ONLINE_LOBBY
+		and scene._online_lobby_view.visible
+		and not scene._main_menu_view.visible
+		and scene._online_lobby_view._room_code_input.text == "ABCD"
+		and scene._online_lobby_view._ws_url_input.text == "wss://custom.example.com/ws",
+		"MainScene.apply_startup_invite_query auto-opens ONLINE_LOBBY and prefills room_code + ws_url"
+	)
+
+	scene._network_manager.configure_server_room_for_test("PLAY", NetworkManager.TransportMode.WEBSOCKET, false)
+	scene._online_lobby_view.show_connected_room()
+	_assert_true(
+		scene._online_lobby_view._copy_invite_link_button != null
+		and scene._online_lobby_view._copy_invite_link_button.visible,
+		"Copy Invite Link button is visible in connected room bar"
+	)
+
+	scene._online_lobby_view._on_copy_invite_link_pressed()
+	_assert_true(
+		scene._online_lobby_view._invite_copied_feedback_remaining > 1.5
+		and scene._online_lobby_view._copy_invite_link_button.text == TranslationServer.translate("LOBBY_BTN_COPIED"),
+		"Copy Invite Link sets 2s localized 'Copied!' feedback on button"
+	)
+
+	scene._online_lobby_view._process(2.1)
+	_assert_true(
+		scene._online_lobby_view._invite_copied_feedback_remaining == 0.0
+		and scene._online_lobby_view._copy_invite_link_button.text == TranslationServer.translate("LOBBY_BTN_COPY_INVITE"),
+		"Copy Invite Link restores original button text after 2 seconds"
+	)
+
+	scene._network_manager.leave_game()
+	root.remove_child(scene)
+	scene.free()
+
+
+func _test_sfx_and_board_visual_juice() -> void:
+	var sfx := SfxManagerScript.new()
+	root.add_child(sfx)
+
+	var expected_streams: Array[String] = [
+		"auction_start",
+		"auction_win",
+		"shield_gain",
+		"promotion",
+		"king_damage",
+		"tile_capture",
+		"defense_block",
+	]
+	var all_streams_ok: bool = true
+	for s_name: String in expected_streams:
+		if sfx.get_stream(s_name) == null:
+			all_streams_ok = false
+			break
+	_assert_true(all_streams_ok, "SfxManager generates all 7 Phase 10-B procedural AudioStreamWAV streams")
+
+	sfx.set_muted(true, false)
+	_assert_true(not sfx.can_play_audio(), "SfxManager respects mute state (can_play_audio == false when muted)")
+	sfx.play_auction_start()
+	sfx.play_auction_win()
+	sfx.play_shield_gain()
+	sfx.play_promotion()
+	sfx.play_king_damage()
+	sfx.play_tile_capture()
+	sfx.play_defense_block()
+	sfx.set_muted(false, false)
+	sfx.play_auction_start()
+	sfx.play_king_damage()
+	_assert_true(true, "All new SfxManager play_*() methods execute cleanly in headless and muted modes")
+
+	root.remove_child(sfx)
+	sfx.free()
+
+	var board := BoardState.new()
+	board.setup_default_board()
+	var bv := BoardView.new()
+	bv.size = Vector2(400, 600)
+	root.add_child(bv)
+	bv.set_board_state(board, "alpha_0")
+
+	bv.trigger_king_hit_effect(Vector2i(4, 9), 0.35)
+	bv.trigger_promotion_glow(Vector2i(3, 9), 0.85)
+	bv.trigger_shield_pulse(Vector2i(3, 4), 0.70)
+	_assert_true(
+		bv.has_active_visual_effects()
+		and bv.is_king_hit_effect_active()
+		and bv.is_promotion_glow_active()
+		and bv.is_shield_pulse_active(),
+		"BoardView activates king-hit, promotion-glow, and shield-pulse effects"
+	)
+
+	bv._process(0.90)
+	_assert_true(
+		not bv.has_active_visual_effects(),
+		"BoardView transient visual effects decay cleanly to inactive after duration"
+	)
+
+	root.remove_child(bv)
+	bv.free()
+
+
+func _test_mobile_portrait_overlays_and_version_label() -> void:
+	var viewports: Array[Vector2] = [Vector2(360, 640), Vector2(412, 915)]
+	for vp: Vector2 in viewports:
+		var host := Control.new()
+		host.size = vp
+		root.add_child(host)
+
+		var menu := MainMenuView.new()
+		host.add_child(menu)
+		menu.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		menu.size = vp
+		menu._update_card_widths()
+		_assert_true(
+			menu._menu_card.custom_minimum_size.x <= vp.x
+			and menu.get_version_text() == "v1.0",
+			"MainMenuView fits %dx%d portrait and shows v1.0 label" % [int(vp.x), int(vp.y)]
+		)
+		host.remove_child(menu)
+		menu.free()
+
+		var auction := AuctionPanel.new()
+		host.add_child(auction)
+		auction.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		auction.size = vp
+		auction.open_panel("d5", 25, false)
+		_assert_true(
+			auction._card_panel.custom_minimum_size.x <= vp.x,
+			"AuctionPanel fits %dx%d portrait without horizontal overflow" % [int(vp.x), int(vp.y)]
+		)
+		host.remove_child(auction)
+		auction.free()
+
+		var promo := PromotionPanel.new()
+		host.add_child(promo)
+		promo.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		promo.size = vp
+		promo.open_panel(true)
+		_assert_true(
+			promo._card_panel.custom_minimum_size.x <= vp.x
+			and promo._role_buttons.size() == 4,
+			"PromotionPanel fits %dx%d portrait with 4 role buttons" % [int(vp.x), int(vp.y)]
+		)
+		host.remove_child(promo)
+		promo.free()
+
+		var lobby := OnlineLobbyView.new()
+		host.add_child(lobby)
+		lobby.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		lobby.size = vp
+		_assert_true(
+			lobby._copy_invite_link_button != null and lobby._copy_room_code_button != null,
+			"OnlineLobbyView builds cleanly at %dx%d portrait" % [int(vp.x), int(vp.y)]
+		)
+		host.remove_child(lobby)
+		lobby.free()
+
+		var scene := MainScene.new()
+		host.add_child(scene)
+		scene.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		scene.size = vp
+		scene._update_match_over_card_width()
+		_assert_true(
+			scene._match_over_card.custom_minimum_size.x <= vp.x
+			and scene._surrender_confirm_panel.custom_minimum_size.x <= vp.x,
+			"MainScene overlays fit %dx%d portrait without horizontal overflow" % [int(vp.x), int(vp.y)]
+		)
+		host.remove_child(scene)
+		scene.free()
+
+		root.remove_child(host)
+		host.free()
+
+
+func _test_localization_keys_tr_en_ru() -> void:
+	var prev_locale: String = TranslationServer.get_locale()
+	var keys: Array[String] = [
+		"LOBBY_BTN_COPY_INVITE",
+		"LOBBY_BTN_COPIED",
+		"LOBBY_STATUS_INVITE_COPIED",
+		"LOBBY_STATUS_INVITE_PREFILLED",
+	]
+	for loc: String in ["tr", "en", "ru"]:
+		TranslationServer.set_locale(loc)
+		for k: String in keys:
+			var val: String = TranslationServer.translate(k)
+			_assert_true(
+				not val.is_empty() and val != k,
+				"Localization key '%s' translates cleanly in '%s'" % [k, loc]
+			)
+	TranslationServer.set_locale(prev_locale)

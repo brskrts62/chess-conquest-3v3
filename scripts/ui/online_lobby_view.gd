@@ -11,6 +11,8 @@ const GameTypes = preload("res://scripts/core/game_types.gd")
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const LOBBY_SETTINGS_PATH: String = "user://settings.cfg"
 const LOBBY_SETTINGS_SECTION: String = "online_lobby"
+const DEFAULT_WEB_INVITE_BASE_URL: String = "https://brskrts62.github.io/chess-conquest-3v3/"
+const INVITE_COPIED_FEEDBACK_SECONDS: float = 2.0
 
 const ROLE_DEFS: Array[Dictionary] = [
 	{"role": GameTypes.PieceRole.KNIGHT, "code": "N", "name_key": "PIECE_KNIGHT_NAME"},
@@ -57,9 +59,11 @@ var _join_button: Button
 
 # Room Section
 var _room_vbox: VBoxContainer
-var _room_code_bar: HBoxContainer
+var _room_code_bar: VBoxContainer
 var _room_code_display_label: Label
 var _copy_room_code_button: Button
+var _copy_invite_link_button: Button
+var _invite_copied_feedback_remaining: float = 0.0
 var _room_info_label: Label
 var _leave_button: Button
 var _alpha_header_label: Label
@@ -86,6 +90,15 @@ func _ready() -> void:
 
 	refresh_texts()
 	_update_view_mode()
+
+
+func _process(delta: float) -> void:
+	if _invite_copied_feedback_remaining > 0.0:
+		_invite_copied_feedback_remaining = maxf(0.0, _invite_copied_feedback_remaining - maxf(0.0, delta))
+		if _invite_copied_feedback_remaining <= 0.0:
+			_invite_copied_feedback_remaining = 0.0
+			if _copy_invite_link_button != null:
+				_copy_invite_link_button.text = tr("LOBBY_BTN_COPY_INVITE")
 
 
 func bind_network_manager(net_mgr: NetworkManager) -> void:
@@ -125,6 +138,7 @@ func _on_cold_start_waiting(elapsed_sec: int, attempt: int) -> void:
 func reset_to_idle() -> void:
 	_is_connected_view = false
 	_is_connecting = false
+	_invite_copied_feedback_remaining = 0.0
 	if _join_button != null:
 		_join_button.disabled = false
 	_status_key = "LOBBY_STATUS_IDLE_WEB" if _is_web_mode() else "LOBBY_STATUS_IDLE"
@@ -163,13 +177,55 @@ static func resolve_default_ws_url(
 	page_protocol: String = ""
 ) -> String:
 	var query_server: String = NetworkManager.extract_server_url_from_query(query_string)
-	if not query_server.is_empty():
+	if not query_server.is_empty() and not NetworkManager.is_insecure_ws_on_https(query_server, page_protocol):
 		return query_server
 	if not saved_url.strip_edges().is_empty():
 		var clean: String = NetworkManager.sanitize_saved_ws_url(saved_url, page_protocol)
 		if not clean.is_empty() and NetworkManager.is_valid_ws_url(clean):
 			return clean
 	return NetworkManager.DEFAULT_PRODUCTION_WSS_URL
+
+
+static func build_invite_url(base_url: String, room_code: String, ws_url: String = "") -> String:
+	var clean_base: String = base_url.strip_edges()
+	var q_idx: int = clean_base.find("?")
+	if q_idx != -1:
+		clean_base = clean_base.substr(0, q_idx)
+	var h_idx: int = clean_base.find("#")
+	if h_idx != -1:
+		clean_base = clean_base.substr(0, h_idx)
+
+	var code: String = NetworkManager.normalize_room_code(room_code)
+	if code.is_empty():
+		return clean_base
+
+	var query: String = "room=%s" % code.uri_encode()
+	var trimmed_ws: String = ws_url.strip_edges()
+	if not trimmed_ws.is_empty() and NetworkManager.is_valid_ws_url(trimmed_ws):
+		var norm_ws: String = NetworkManager.normalize_ws_url(trimmed_ws)
+		if norm_ws != NetworkManager.DEFAULT_PRODUCTION_WSS_URL:
+			var is_https_base: bool = clean_base.to_lower().begins_with("https://")
+			if not (is_https_base and norm_ws.begins_with("ws://")):
+				query += "&ws=%s" % norm_ws.uri_encode()
+
+	return ("?%s" % query) if clean_base.is_empty() else ("%s?%s" % [clean_base, query])
+
+
+func apply_invite_query(query_string: String, page_protocol: String = "") -> Dictionary:
+	var parsed: Dictionary = NetworkManager.parse_invite_query(query_string, page_protocol)
+	if bool(parsed.get("has_invite", false)):
+		_selected_transport_mode = NetworkManager.TransportMode.WEBSOCKET
+		if _room_code_input != null:
+			_room_code_input.text = str(parsed.get("room_code", ""))
+		if _ws_url_input != null:
+			var ws_val: String = str(parsed.get("ws_url", ""))
+			_ws_url_input.text = ws_val if not ws_val.is_empty() else NetworkManager.DEFAULT_PRODUCTION_WSS_URL
+		if bool(parsed.get("ws_rejected_insecure", false)):
+			_set_status("ERR_INSECURE_WS_ON_HTTPS", [])
+		else:
+			_set_status("LOBBY_STATUS_INVITE_PREFILLED", [str(parsed.get("room_code", ""))])
+		_update_view_mode()
+	return parsed
 
 
 static func sanitize_saved_room_code(raw_code: String, target_ws_url: String) -> String:
@@ -263,6 +319,8 @@ func refresh_texts() -> void:
 	_room_code_input.placeholder_text = tr("LOBBY_ROOM_CODE_PLACEHOLDER")
 	_room_code_edit_button.text = tr("LOBBY_BTN_EDIT")
 	_copy_room_code_button.text = tr("LOBBY_BTN_COPY_CODE")
+	if _copy_invite_link_button != null:
+		_copy_invite_link_button.text = tr("LOBBY_BTN_COPIED" if _invite_copied_feedback_remaining > 0.0 else "LOBBY_BTN_COPY_INVITE")
 	_host_button.text = tr("LOBBY_BTN_HOST")
 	_join_button.text = tr("LOBBY_BTN_JOIN")
 
@@ -311,7 +369,7 @@ func _build_ui() -> void:
 	root_vbox.add_child(header_row)
 
 	_back_button = Button.new()
-	_back_button.custom_minimum_size = Vector2(140, 70)
+	_back_button.custom_minimum_size = Vector2(110, 56)
 	_back_button.add_theme_font_size_override("font_size", 26)
 	_back_button.pressed.connect(_on_back_pressed)
 	header_row.add_child(_back_button)
@@ -473,6 +531,7 @@ func _build_ui() -> void:
 	_host_button = Button.new()
 	_host_button.custom_minimum_size = Vector2(0, 84)
 	_host_button.add_theme_font_size_override("font_size", 30)
+	_host_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_apply_button_style(_host_button, Color(0.16, 0.54, 0.34, 1.0), Color(0.32, 0.88, 0.56, 1.0))
 	_host_button.pressed.connect(_on_host_pressed)
 	c_vbox.add_child(_host_button)
@@ -480,6 +539,7 @@ func _build_ui() -> void:
 	_join_button = Button.new()
 	_join_button.custom_minimum_size = Vector2(0, 84)
 	_join_button.add_theme_font_size_override("font_size", 30)
+	_join_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_apply_button_style(_join_button, Color(0.18, 0.42, 0.78, 1.0), Color(0.42, 0.72, 1.0, 1.0))
 	_join_button.pressed.connect(_on_join_pressed)
 	c_vbox.add_child(_join_button)
@@ -503,13 +563,13 @@ func _build_ui() -> void:
 	room_top.add_child(_room_info_label)
 
 	_leave_button = Button.new()
-	_leave_button.custom_minimum_size = Vector2(180, 60)
+	_leave_button.custom_minimum_size = Vector2(130, 56)
 	_leave_button.add_theme_font_size_override("font_size", 22)
 	_leave_button.pressed.connect(_on_leave_pressed)
 	room_top.add_child(_leave_button)
 
-	_room_code_bar = HBoxContainer.new()
-	_room_code_bar.add_theme_constant_override("separation", 12)
+	_room_code_bar = VBoxContainer.new()
+	_room_code_bar.add_theme_constant_override("separation", 8)
 	_room_code_bar.visible = false
 	_room_vbox.add_child(_room_code_bar)
 
@@ -517,14 +577,30 @@ func _build_ui() -> void:
 	_room_code_display_label.add_theme_font_size_override("font_size", 28)
 	_room_code_display_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25, 1.0))
 	_room_code_display_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_code_display_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_room_code_bar.add_child(_room_code_display_label)
 
+	var room_copy_row := HBoxContainer.new()
+	room_copy_row.add_theme_constant_override("separation", 10)
+	_room_code_bar.add_child(room_copy_row)
+
 	_copy_room_code_button = Button.new()
-	_copy_room_code_button.custom_minimum_size = Vector2(170, 56)
-	_copy_room_code_button.add_theme_font_size_override("font_size", 22)
+	_copy_room_code_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_copy_room_code_button.custom_minimum_size = Vector2(0, 56)
+	_copy_room_code_button.add_theme_font_size_override("font_size", 20)
+	_copy_room_code_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_apply_button_style(_copy_room_code_button, Color(0.20, 0.34, 0.58, 1.0), Color(0.45, 0.72, 1.0, 1.0))
 	_copy_room_code_button.pressed.connect(_on_copy_room_code_pressed)
-	_room_code_bar.add_child(_copy_room_code_button)
+	room_copy_row.add_child(_copy_room_code_button)
+
+	_copy_invite_link_button = Button.new()
+	_copy_invite_link_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_copy_invite_link_button.custom_minimum_size = Vector2(0, 56)
+	_copy_invite_link_button.add_theme_font_size_override("font_size", 20)
+	_copy_invite_link_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_apply_button_style(_copy_invite_link_button, Color(0.16, 0.48, 0.36, 1.0), Color(0.36, 0.88, 0.64, 1.0))
+	_copy_invite_link_button.pressed.connect(_on_copy_invite_link_pressed)
+	room_copy_row.add_child(_copy_invite_link_button)
 
 	# Alpha & Bravo Team Panels
 	var teams_scroll := ScrollContainer.new()
@@ -543,6 +619,7 @@ func _build_ui() -> void:
 	_switch_team_button = Button.new()
 	_switch_team_button.custom_minimum_size = Vector2(0, 70)
 	_switch_team_button.add_theme_font_size_override("font_size", 26)
+	_switch_team_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_switch_team_button.pressed.connect(_on_switch_team_pressed)
 	_room_vbox.add_child(_switch_team_button)
 
@@ -551,15 +628,15 @@ func _build_ui() -> void:
 	_room_vbox.add_child(_role_pick_label)
 
 	var role_row := HBoxContainer.new()
-	role_row.add_theme_constant_override("separation", 10)
+	role_row.add_theme_constant_override("separation", 6)
 	_room_vbox.add_child(role_row)
 
 	for def: Dictionary in ROLE_DEFS:
 		var role_id: int = int(def["role"])
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 92)
-		btn.add_theme_font_size_override("font_size", 20)
+		btn.custom_minimum_size = Vector2(0, 82)
+		btn.add_theme_font_size_override("font_size", 18)
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.pressed.connect(func() -> void: _on_role_selected(role_id))
 		role_row.add_child(btn)
@@ -643,6 +720,31 @@ func _on_copy_room_code_pressed() -> void:
 		return
 	DisplayServer.clipboard_set(code)
 	_set_status("LOBBY_STATUS_CODE_COPIED", [code])
+
+
+func _on_copy_invite_link_pressed() -> void:
+	if _network_manager == null:
+		return
+	var code: String = _network_manager.get_room_code()
+	if code.is_empty():
+		return
+	var base_url: String = DEFAULT_WEB_INVITE_BASE_URL
+	if is_web_platform():
+		var raw_base: Variant = JavaScriptBridge.eval("window.location.origin + window.location.pathname", true)
+		var base_str: String = "" if raw_base == null else str(raw_base).strip_edges()
+		if not base_str.is_empty() and base_str != "null":
+			base_url = base_str
+	var invite_url: String = build_invite_url(base_url, code, _network_manager.get_ws_url())
+	if is_web_platform():
+		JavaScriptBridge.eval(
+			"(function(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t);}}catch(e){}})(%s)" % JSON.stringify(invite_url),
+			true
+		)
+	DisplayServer.clipboard_set(invite_url)
+	_invite_copied_feedback_remaining = INVITE_COPIED_FEEDBACK_SECONDS
+	if _copy_invite_link_button != null:
+		_copy_invite_link_button.text = tr("LOBBY_BTN_COPIED")
+	_set_status("LOBBY_STATUS_INVITE_COPIED", [])
 
 
 func _on_host_pressed() -> void:

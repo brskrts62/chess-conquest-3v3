@@ -46,6 +46,15 @@ var _board_origin: Vector2 = Vector2.ZERO
 var _tile_size: float = 96.0
 var _pulse_time: float = 0.0
 var _attention_flash_remaining: float = 0.0
+var _king_hit_coord: Vector2i = Vector2i(-1, -1)
+var _king_hit_remaining: float = 0.0
+var _king_hit_duration: float = 0.35
+var _promotion_glow_coord: Vector2i = Vector2i(-1, -1)
+var _promotion_glow_remaining: float = 0.0
+var _promotion_glow_duration: float = 0.85
+var _shield_pulse_coord: Vector2i = Vector2i(-1, -1)
+var _shield_pulse_remaining: float = 0.0
+var _shield_pulse_duration: float = 0.70
 
 
 func _ready() -> void:
@@ -58,7 +67,7 @@ func _ready() -> void:
 	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
 		if not locale_mgr.is_connected("locale_changed", Callable(self, "_on_locale_changed")):
 			locale_mgr.connect("locale_changed", Callable(self, "_on_locale_changed"))
-	set_process(_interactive or _attention_flash_remaining > 0.0)
+	set_process(_interactive or _attention_flash_remaining > 0.0 or has_active_visual_effects())
 
 
 func _process(delta: float) -> void:
@@ -66,7 +75,13 @@ func _process(delta: float) -> void:
 		_pulse_time += delta
 	if _attention_flash_remaining > 0.0:
 		_attention_flash_remaining = maxf(0.0, _attention_flash_remaining - delta)
-	if _interactive or _attention_flash_remaining > 0.0:
+	if _king_hit_remaining > 0.0:
+		_king_hit_remaining = maxf(0.0, _king_hit_remaining - delta)
+	if _promotion_glow_remaining > 0.0:
+		_promotion_glow_remaining = maxf(0.0, _promotion_glow_remaining - delta)
+	if _shield_pulse_remaining > 0.0:
+		_shield_pulse_remaining = maxf(0.0, _shield_pulse_remaining - delta)
+	if _interactive or _attention_flash_remaining > 0.0 or has_active_visual_effects():
 		queue_redraw()
 	else:
 		set_process(false)
@@ -172,7 +187,7 @@ func set_interactive(enabled: bool) -> void:
 	_interactive = enabled
 	if not enabled:
 		_attention_flash_remaining = 0.0
-	set_process(_interactive or _attention_flash_remaining > 0.0)
+	set_process(_interactive or _attention_flash_remaining > 0.0 or has_active_visual_effects())
 	queue_redraw()
 
 
@@ -184,6 +199,52 @@ func trigger_local_piece_attention(duration: float = ATTENTION_FLASH_DURATION) -
 
 func is_attention_flash_active() -> bool:
 	return _attention_flash_remaining > 0.0
+
+
+func trigger_king_hit_effect(king_coord: Vector2i, duration: float = 0.35) -> void:
+	if not GameTypes.is_valid_coord(king_coord):
+		return
+	_king_hit_coord = king_coord
+	_king_hit_duration = maxf(0.05, duration)
+	_king_hit_remaining = _king_hit_duration
+	set_process(true)
+	queue_redraw()
+
+
+func trigger_promotion_glow(coord: Vector2i, duration: float = 0.85) -> void:
+	if not GameTypes.is_valid_coord(coord):
+		return
+	_promotion_glow_coord = coord
+	_promotion_glow_duration = maxf(0.05, duration)
+	_promotion_glow_remaining = _promotion_glow_duration
+	set_process(true)
+	queue_redraw()
+
+
+func trigger_shield_pulse(coord: Vector2i, duration: float = 0.70) -> void:
+	if not GameTypes.is_valid_coord(coord):
+		return
+	_shield_pulse_coord = coord
+	_shield_pulse_duration = maxf(0.05, duration)
+	_shield_pulse_remaining = _shield_pulse_duration
+	set_process(true)
+	queue_redraw()
+
+
+func has_active_visual_effects() -> bool:
+	return _king_hit_remaining > 0.0 or _promotion_glow_remaining > 0.0 or _shield_pulse_remaining > 0.0
+
+
+func is_king_hit_effect_active() -> bool:
+	return _king_hit_remaining > 0.0
+
+
+func is_promotion_glow_active() -> bool:
+	return _promotion_glow_remaining > 0.0
+
+
+func is_shield_pulse_active() -> bool:
+	return _shield_pulse_remaining > 0.0
 
 
 func _on_locale_changed(_new_locale: String) -> void:
@@ -306,6 +367,12 @@ func _pixel_to_coord(pixel: Vector2) -> Vector2i:
 
 func _draw() -> void:
 	_compute_board_metrics()
+	if _king_hit_remaining > 0.0:
+		var ratio: float = clampf(_king_hit_remaining / maxf(0.01, _king_hit_duration), 0.0, 1.0)
+		var elapsed: float = _king_hit_duration - _king_hit_remaining
+		var shake_x: float = sin(elapsed * TAU * 4.0) * 6.0 * ratio
+		var shake_y: float = cos(elapsed * TAU * 3.0) * 3.0 * ratio
+		_board_origin += Vector2(shake_x, shake_y)
 	var total_w: float = _tile_size * float(GameTypes.BOARD_WIDTH)
 	var total_h: float = _tile_size * float(GameTypes.BOARD_HEIGHT)
 	var board_rect := Rect2(_board_origin, Vector2(total_w, total_h))
@@ -415,6 +482,34 @@ func _draw() -> void:
 
 	# 5) Draw resolution target badges on top of pieces.
 	_draw_resolution_badges(font, badge_font_size)
+
+	# 6) Transient combat/promotion/shield visual juice overlays.
+	_draw_transient_effects()
+
+
+func _draw_transient_effects() -> void:
+	if _king_hit_remaining > 0.0 and GameTypes.is_valid_coord(_king_hit_coord):
+		var ratio: float = clampf(_king_hit_remaining / maxf(0.01, _king_hit_duration), 0.0, 1.0)
+		var k_rect: Rect2 = _coord_to_rect(_king_hit_coord)
+		draw_rect(k_rect, Color(1.0, 0.20, 0.18, 0.42 * ratio), true)
+		draw_rect(k_rect.grow(-2.0), Color(1.0, 0.35, 0.25, 0.95 * ratio), false, maxf(3.0, _tile_size * 0.06))
+
+	if _promotion_glow_remaining > 0.0 and GameTypes.is_valid_coord(_promotion_glow_coord):
+		var ratio: float = clampf(_promotion_glow_remaining / maxf(0.01, _promotion_glow_duration), 0.0, 1.0)
+		var progress: float = 1.0 - ratio
+		var p_rect: Rect2 = _coord_to_rect(_promotion_glow_coord)
+		draw_rect(p_rect, Color(1.0, 0.86, 0.24, 0.34 * ratio), true)
+		draw_rect(p_rect.grow(-2.0), Color(1.0, 0.90, 0.32, 0.96 * ratio), false, maxf(3.0, _tile_size * 0.05))
+		var halo_r: float = _tile_size * (0.38 + 0.24 * progress)
+		draw_arc(p_rect.get_center(), halo_r, 0.0, TAU, 36, Color(1.0, 0.92, 0.42, 0.90 * ratio), 3.0, true)
+
+	if _shield_pulse_remaining > 0.0 and GameTypes.is_valid_coord(_shield_pulse_coord):
+		var ratio: float = clampf(_shield_pulse_remaining / maxf(0.01, _shield_pulse_duration), 0.0, 1.0)
+		var progress: float = 1.0 - ratio
+		var s_rect: Rect2 = _coord_to_rect(_shield_pulse_coord)
+		draw_rect(s_rect, Color(0.28, 0.90, 1.0, 0.24 * ratio), true)
+		var ring_r: float = _tile_size * (0.32 + 0.26 * progress)
+		draw_arc(s_rect.get_center(), ring_r, 0.0, TAU, 36, Color(0.35, 0.95, 1.0, 0.92 * ratio), 3.2, true)
 
 
 func _draw_piece(piece: BoardState.PieceState, font: Font) -> void:

@@ -97,6 +97,7 @@ func _build_ui() -> void:
 	_title_label.add_theme_font_size_override("font_size", 34)
 	_title_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.32, 1.0))
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_title_label)
 
 	_subtitle_label = Label.new()
@@ -113,9 +114,11 @@ func _build_ui() -> void:
 	_timer_bar.show_percentage = false
 	vbox.add_child(_timer_bar)
 
-	var btn_row := HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 12)
-	vbox.add_child(btn_row)
+	var btn_grid := GridContainer.new()
+	btn_grid.columns = 2
+	btn_grid.add_theme_constant_override("h_separation", 12)
+	btn_grid.add_theme_constant_override("v_separation", 12)
+	vbox.add_child(btn_grid)
 
 	for r: int in GameTypes.PROMOTION_ROLES:
 		var captured_role: int = r
@@ -123,17 +126,19 @@ func _build_ui() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 82)
 		btn.add_theme_font_size_override("font_size", 24)
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.pressed.connect(func() -> void:
 			close_panel()
 			promotion_selected.emit(captured_role)
 		)
-		btn_row.add_child(btn)
+		btn_grid.add_child(btn)
 		_role_buttons[captured_role] = btn
 
 	_waiting_label = Label.new()
 	_waiting_label.add_theme_font_size_override("font_size", 24)
 	_waiting_label.add_theme_color_override("font_color", Color(0.84, 0.90, 1.0, 1.0))
 	_waiting_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_waiting_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_waiting_label.visible = false
 	vbox.add_child(_waiting_label)
 
@@ -152,5 +157,5 @@ func _apply_full_rect(ctrl: Control) -> void:
 func _update_card_width() -> void:
 	if _card_panel == null:
 		return
-	var target_w: float = floorf(size.x * 0.90) if size.x > 0.0 else 860.0
-	_card_panel.custom_minimum_size = Vector2(maxf(320.0, target_w), 0.0)
+	var target_w: float = minf(860.0, maxf(280.0, floorf(size.x * 0.92))) if size.x > 0.0 else 860.0
+	_card_panel.custom_minimum_size = Vector2(target_w, 0.0)

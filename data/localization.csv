@@ -274,3 +274,7 @@ TITLE_CONQUEROR,Fetih Ustası,Conqueror,Завоеватель
 TITLE_KINGSLAYER,Şah Avcısı,Kingslayer,Охотник на короля
 TITLE_IRON_WALL,Demir Duvar,Iron Wall,Железная стена
 TITLE_ASCENDANT,Yükselen Güç,Ascendant,Восхождение
+LOBBY_BTN_COPY_INVITE,Davet Linki Kopyala,Copy Invite Link,Скопировать ссылку
+LOBBY_BTN_COPIED,Kopyalandı!,Copied!,Скопировано!
+LOBBY_STATUS_INVITE_COPIED,Davet linki panoya kopyalandı.,Invite link copied to clipboard.,Ссылка-приглашение скопирована в буфер обмена.
+LOBBY_STATUS_INVITE_PREFILLED,Davet linki yüklendi (Oda: %s). Adını yazıp Odaya Katıl'a bas.,Invite link loaded (Room: %s). Enter your name and press Join Room.,Ссылка-приглашение загружена (Комната: %s). Введите имя и нажмите «Войти в комнату».

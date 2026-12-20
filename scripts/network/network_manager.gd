@@ -240,11 +240,45 @@ static func extract_server_url_from_query(query_string: String) -> String:
 		if eq_idx == -1:
 			continue
 		var key: String = pair.substr(0, eq_idx).strip_edges().to_lower()
-		if key == "server":
+		if key == "server" or key == "ws":
 			var raw_val: String = pair.substr(eq_idx + 1).uri_decode().strip_edges()
 			if is_valid_ws_url(raw_val):
 				return normalize_ws_url(raw_val)
 	return ""
+
+
+static func extract_room_code_from_query(query_string: String) -> String:
+	var trimmed: String = query_string.strip_edges()
+	if trimmed.begins_with("?"):
+		trimmed = trimmed.substr(1)
+	if trimmed.is_empty():
+		return ""
+	for pair: String in trimmed.split("&"):
+		var eq_idx: int = pair.find("=")
+		if eq_idx == -1:
+			continue
+		var key: String = pair.substr(0, eq_idx).strip_edges().to_lower()
+		if key == "room":
+			var raw_val: String = pair.substr(eq_idx + 1).uri_decode()
+			var code: String = normalize_room_code(raw_val)
+			if is_valid_room_code(code):
+				return code
+	return ""
+
+
+static func parse_invite_query(query_string: String, page_protocol: String = "") -> Dictionary:
+	var room_code: String = extract_room_code_from_query(query_string)
+	var ws_url: String = extract_server_url_from_query(query_string)
+	var ws_rejected_insecure: bool = false
+	if not ws_url.is_empty() and is_insecure_ws_on_https(ws_url, page_protocol):
+		ws_rejected_insecure = true
+		ws_url = ""
+	return {
+		"has_invite": not room_code.is_empty(),
+		"room_code": room_code,
+		"ws_url": ws_url,
+		"ws_rejected_insecure": ws_rejected_insecure,
+	}
 
 
 static func is_insecure_ws_on_https(ws_url: String, page_protocol: String) -> bool:

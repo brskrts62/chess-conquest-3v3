@@ -211,6 +211,7 @@ func _build_ui() -> void:
 	_points_label.add_theme_font_size_override("font_size", 24)
 	_points_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.36, 1.0))
 	_points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_points_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_points_label)
 
 	_timer_bar = ProgressBar.new()
@@ -224,6 +225,7 @@ func _build_ui() -> void:
 	_selected_bid_label.add_theme_font_size_override("font_size", 38)
 	_selected_bid_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.62, 1.0))
 	_selected_bid_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_selected_bid_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_selected_bid_label)
 
 	_bid_slider = HSlider.new()
@@ -257,6 +259,7 @@ func _build_ui() -> void:
 	_pass_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_pass_button.custom_minimum_size = Vector2(0, 72)
 	_pass_button.add_theme_font_size_override("font_size", 24)
+	_pass_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_pass_button.pressed.connect(func() -> void:
 		set_locked_bid(0)
 		bid_selected.emit(0)
@@ -268,6 +271,7 @@ func _build_ui() -> void:
 	_submit_button.size_flags_stretch_ratio = 1.4
 	_submit_button.custom_minimum_size = Vector2(0, 72)
 	_submit_button.add_theme_font_size_override("font_size", 24)
+	_submit_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_submit_button.pressed.connect(submit_current_bid)
 	action_row.add_child(_submit_button)
 
@@ -294,5 +298,5 @@ func _apply_full_rect(ctrl: Control) -> void:
 func _update_card_width() -> void:
 	if _card_panel == null:
 		return
-	var target_w: float = floorf(size.x * 0.90) if size.x > 0.0 else 900.0
-	_card_panel.custom_minimum_size = Vector2(maxf(320.0, target_w), 0.0)
+	var target_w: float = minf(900.0, maxf(280.0, floorf(size.x * 0.92))) if size.x > 0.0 else 900.0
+	_card_panel.custom_minimum_size = Vector2(target_w, 0.0)

@@ -112,6 +112,34 @@ func play_defeat() -> void:
 	_play("defeat")
 
 
+func play_auction_start() -> void:
+	_play("auction_start")
+
+
+func play_auction_win() -> void:
+	_play("auction_win")
+
+
+func play_shield_gain() -> void:
+	_play("shield_gain")
+
+
+func play_promotion() -> void:
+	_play("promotion")
+
+
+func play_king_damage() -> void:
+	_play("king_damage")
+
+
+func play_tile_capture() -> void:
+	_play("tile_capture")
+
+
+func play_defense_block() -> void:
+	_play("defense_block")
+
+
 func _play(sfx_name: String) -> void:
 	if not can_play_audio():
 		return
@@ -156,6 +184,35 @@ func _build_all_streams() -> void:
 		{"freq_start": 392.00, "freq_end": 392.00, "duration": 0.13, "gain": 0.22, "wave": "triangle"},
 		{"freq_start": 311.13, "freq_end": 311.13, "duration": 0.14, "gain": 0.22, "wave": "triangle"},
 		{"freq_start": 261.63, "freq_end": 233.08, "duration": 0.19, "gain": 0.24, "wave": "triangle"},
+	])
+	_streams["auction_start"] = _build_tone_wav([
+		{"freq_start": 587.33, "freq_end": 587.33, "duration": 0.08, "gain": 0.22, "wave": "sine"},
+		{"freq_start": 880.00, "freq_end": 880.00, "duration": 0.09, "gain": 0.24, "wave": "sine"},
+	])
+	_streams["auction_win"] = _build_tone_wav([
+		{"freq_start": 659.25, "freq_end": 659.25, "duration": 0.075, "gain": 0.23, "wave": "sine"},
+		{"freq_start": 830.61, "freq_end": 830.61, "duration": 0.075, "gain": 0.24, "wave": "sine"},
+		{"freq_start": 987.77, "freq_end": 987.77, "duration": 0.09, "gain": 0.26, "wave": "sine"},
+	])
+	_streams["shield_gain"] = _build_tone_wav([
+		{"freq_start": 587.33, "freq_end": 587.33, "duration": 0.06, "gain": 0.20, "wave": "sine"},
+		{"freq_start": 880.00, "freq_end": 880.00, "duration": 0.06, "gain": 0.22, "wave": "sine"},
+		{"freq_start": 1174.66, "freq_end": 1174.66, "duration": 0.07, "gain": 0.24, "wave": "sine"},
+	])
+	_streams["promotion"] = _build_tone_wav([
+		{"freq_start": 523.25, "freq_end": 523.25, "duration": 0.06, "gain": 0.22, "wave": "sine"},
+		{"freq_start": 659.25, "freq_end": 659.25, "duration": 0.06, "gain": 0.23, "wave": "sine"},
+		{"freq_start": 783.99, "freq_end": 783.99, "duration": 0.06, "gain": 0.24, "wave": "sine"},
+		{"freq_start": 1046.50, "freq_end": 1046.50, "duration": 0.09, "gain": 0.26, "wave": "sine"},
+	])
+	_streams["king_damage"] = _build_impact_wav(150.0, 44.0, 0.24, 0.36)
+	_streams["tile_capture"] = _build_tone_wav([
+		{"freq_start": 440.00, "freq_end": 440.00, "duration": 0.06, "gain": 0.20, "wave": "sine"},
+		{"freq_start": 659.25, "freq_end": 659.25, "duration": 0.07, "gain": 0.22, "wave": "sine"},
+	])
+	_streams["defense_block"] = _build_tone_wav([
+		{"freq_start": 320.00, "freq_end": 220.00, "duration": 0.09, "gain": 0.24, "wave": "triangle"},
+		{"freq_start": 440.00, "freq_end": 440.00, "duration": 0.06, "gain": 0.18, "wave": "sine"},
 	])
 
 
