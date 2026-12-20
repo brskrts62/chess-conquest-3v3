@@ -222,6 +222,7 @@ func get_stage_snapshot() -> Dictionary:
 		"locked_action": _locked_stage_action.duplicate(true),
 		"golden_final_category": get_golden_final_category(),
 		"risk_multipliers": _team_risk_multipliers.duplicate(),
+		"winner_team": winner_team,
 		"seats": match_stats.to_dict().get("seats", {}),
 	}
 
@@ -818,6 +819,7 @@ func resolve_current_turn() -> Dictionary:
 		board.current_turn += 1
 		summary["next_turn"] = board.current_turn
 
+	summary["next_phase"] = TurnResolver.TurnPhase.MATCH_OVER if match_should_end else TurnResolver.TurnPhase.SELECTION
 	turn_resolved.emit(summary)
 
 	if match_should_end:
@@ -1238,6 +1240,12 @@ func _execute_surrender(team: int) -> void:
 	if king_tile != null:
 		king_tile.king_hp = 0
 	winner_team = GameTypes.get_enemy_team(team)
+	_active_surrender_votes.clear()
+	_golden_final_question.clear()
+	_team_risk_multipliers = {
+		GameTypes.Team.ALPHA: 0,
+		GameTypes.Team.BRAVO: 0,
+	}
 	_clear_turn_buffers()
 	_enter_phase(TurnResolver.TurnPhase.MATCH_OVER)
 	match_ended.emit(winner_team, "surrender")

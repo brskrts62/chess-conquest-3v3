@@ -580,6 +580,10 @@ func is_pass_button_enabled() -> bool:
 	return _pass_button != null and not _pass_button.disabled
 
 
+func is_surrender_button_visible() -> bool:
+	return _surrender_button != null and _surrender_button.visible
+
+
 func are_team_signals_visible() -> bool:
 	return _signal_row != null and _signal_row.visible
 
@@ -696,11 +700,12 @@ func _refresh_stage_hud_texts() -> void:
 
 	if _captain_transfer_button != null:
 		_captain_transfer_button.text = TranslationServer.translate("UI_BTN_CAPTAIN_TRANSFER")
-		var is_my_team_turn: bool = (
-			(act == GameTypes.MatchAct.ACT_2_TEAM_WAR and atk_team == local_team)
-			or (act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL)
+		var is_act2_my_turn: bool = (
+			_last_phase != TurnResolver.TurnPhase.MATCH_OVER
+			and act == GameTypes.MatchAct.ACT_2_TEAM_WAR
+			and atk_team == local_team
 		)
-		_captain_transfer_button.visible = (is_my_team_turn and not my_cap.is_empty() and local_pid != my_cap)
+		_captain_transfer_button.visible = (is_act2_my_turn and not my_cap.is_empty() and local_pid != my_cap)
 		_captain_transfer_button.disabled = not _captain_transfer_button.visible
 
 	var can_local_act_selection: bool = false
@@ -716,9 +721,15 @@ func _refresh_stage_hud_texts() -> void:
 
 	if _surrender_button != null:
 		_surrender_button.text = TranslationServer.translate("UI_BTN_SURRENDER")
-		var can_surr: bool = (turn_num >= GameTypes.SURRENDER_MIN_TURN and not bool(_stage_info.get("surrender_used", false)))
-		_surrender_button.disabled = not can_surr
-		_surrender_button.tooltip_text = TranslationServer.translate("SURRENDER_TOO_EARLY") if turn_num < GameTypes.SURRENDER_MIN_TURN else ""
+		if _last_phase == TurnResolver.TurnPhase.MATCH_OVER:
+			_surrender_button.visible = false
+			_surrender_button.disabled = true
+			_surrender_button.tooltip_text = ""
+		else:
+			_surrender_button.visible = true
+			var can_surr: bool = (turn_num >= GameTypes.SURRENDER_MIN_TURN and not bool(_stage_info.get("surrender_used", false)))
+			_surrender_button.disabled = not can_surr
+			_surrender_button.tooltip_text = TranslationServer.translate("SURRENDER_TOO_EARLY") if turn_num < GameTypes.SURRENDER_MIN_TURN else ""
 
 	if _signal_row != null:
 		_signal_row.visible = (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _last_phase == TurnResolver.TurnPhase.SELECTION)

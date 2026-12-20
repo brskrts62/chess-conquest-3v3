@@ -55,6 +55,9 @@ var _my_team: int = GameTypes.Team.ALPHA
 var _active_question: Dictionary = {}
 var _final_stats_dict: Dictionary = {}
 var _client_stage_snapshot: Dictionary = {}
+var _last_winner_team: int = GameTypes.Team.NONE
+var _last_end_reason: String = ""
+var _last_final_turn: int = 1
 var _is_active: bool = false
 
 
@@ -79,6 +82,9 @@ func stop_match() -> void:
 	_host_resolution_pause = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 	_current_phase = TurnResolver.TurnPhase.IDLE
+	_last_winner_team = GameTypes.Team.NONE
+	_last_end_reason = ""
+	_last_final_turn = 1
 	if _network_manager != null:
 		_network_manager.set_in_match(false)
 
@@ -182,6 +188,9 @@ func host_start_match(
 	_host_resolution_pause = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 	_sync_broadcast_accum = 0.0
+	_last_winner_team = GameTypes.Team.NONE
+	_last_end_reason = ""
+	_last_final_turn = 1
 
 	var alpha_roles: Array[int] = []
 	for r: Variant in roster.get("alpha_roles", []):
@@ -525,6 +534,16 @@ func server_handle_surrender(sender_peer_id: int) -> Dictionary:
 	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
 	if piece_id.is_empty():
 		return {"ok": false, "reason": "unknown_peer"}
+	if _match_manager.get_phase() == TurnResolver.TurnPhase.MATCH_OVER:
+		var board_dict: Dictionary = _match_manager.get_board().to_dict()
+		if _can_send_rpc():
+			if sender_peer_id == 1:
+				_apply_match_ended(_last_winner_team, _last_end_reason, _last_final_turn, board_dict, _final_stats_dict)
+			else:
+				_rpc_match_ended.rpc_id(sender_peer_id, _last_winner_team, _last_end_reason, _last_final_turn, board_dict, _final_stats_dict)
+		else:
+			_apply_match_ended(_last_winner_team, _last_end_reason, _last_final_turn, board_dict, _final_stats_dict)
+		return {"ok": true, "already_over": true}
 	return _match_manager.request_surrender(piece_id)
 
 
@@ -655,7 +674,7 @@ func server_handle_reconnect_restore(new_peer_id: int, piece_id: String, player_
 	var board_dict: Dictionary = _match_manager.get_board().to_dict()
 	var stage_snap: Dictionary = _match_manager.get_stage_snapshot()
 	var phase: int = _current_phase
-	var remaining: float = _phase_time_remaining
+	var remaining: float = 0.0 if phase == TurnResolver.TurnPhase.MATCH_OVER else _phase_time_remaining
 	var dur: float = _phase_duration
 	var active_q: Dictionary = {}
 	if phase == TurnResolver.TurnPhase.QUESTION:
@@ -671,6 +690,10 @@ func server_handle_reconnect_restore(new_peer_id: int, piece_id: String, player_
 		"remaining": remaining,
 		"duration": dur,
 		"active_question": active_q,
+		"winner_team": _match_manager.get_winner_team(),
+		"end_reason": _last_end_reason,
+		"final_turn": _match_manager.get_board().current_turn,
+		"final_stats_dict": _final_stats_dict.duplicate(true),
 	}
 
 	if _can_send_rpc():
@@ -787,7 +810,10 @@ func _on_host_turn_resolved(summary: Dictionary) -> void:
 		else float(GameTypes.RESOLUTION_PHASE_SECONDS)
 	)
 	_host_resolution_pause = res_dur
-	_post_resolution_phase = _match_manager.get_phase()
+	var next_p: int = int(summary.get("next_phase", _match_manager.get_phase()))
+	if next_p == TurnResolver.TurnPhase.RESOLUTION or next_p == TurnResolver.TurnPhase.IDLE:
+		next_p = TurnResolver.TurnPhase.SELECTION
+	_post_resolution_phase = next_p
 	_current_phase = TurnResolver.TurnPhase.RESOLUTION
 	_phase_duration = res_dur
 	_phase_time_remaining = _host_resolution_pause
@@ -802,7 +828,13 @@ func _on_host_turn_resolved(summary: Dictionary) -> void:
 func _finish_host_resolution_pause() -> void:
 	if _match_manager == null:
 		return
+	if _match_manager.get_phase() == TurnResolver.TurnPhase.MATCH_OVER:
+		var reason: String = _last_end_reason if not _last_end_reason.is_empty() else "score_victory"
+		_on_host_match_ended(_match_manager.get_winner_team(), reason)
+		return
 	var next_phase: int = _post_resolution_phase
+	if next_phase == TurnResolver.TurnPhase.IDLE or next_phase == TurnResolver.TurnPhase.RESOLUTION:
+		next_phase = _match_manager.get_phase()
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 	_acted_humans.clear()
 	_current_phase = next_phase
@@ -822,15 +854,23 @@ func _on_host_match_ended(winner_team: int, reason: String) -> void:
 		return
 
 	_host_resolution_pause = 0.0
+	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 	_current_phase = TurnResolver.TurnPhase.MATCH_OVER
+	_phase_time_remaining = 0.0
+	_phase_duration = 0.0
 	var final_turn: int = _match_manager.get_board().current_turn
 	var board_dict: Dictionary = _match_manager.get_board().to_dict()
 	var stats_dict: Dictionary = _match_manager.get_match_stats().to_dict()
+	_last_winner_team = winner_team
+	_last_end_reason = reason
+	_last_final_turn = final_turn
+	_final_stats_dict = stats_dict.duplicate(true)
 
 	if _can_send_rpc():
 		_rpc_match_ended.rpc(winner_team, reason, final_turn, board_dict, stats_dict)
 	else:
 		_apply_match_ended(winner_team, reason, final_turn, board_dict, stats_dict)
+	_broadcast_state_sync()
 
 
 # --- Host -> Client Broadcast Helpers ---
@@ -991,7 +1031,11 @@ func _rpc_match_ended(winner_team: int, reason: String, final_turn: int, board_d
 func _apply_match_ended(winner_team: int, reason: String, final_turn: int, board_dict: Dictionary, stats_dict: Dictionary = {}) -> void:
 	if not _is_host_authoritative:
 		_client_board.apply_dict(board_dict)
+	_last_winner_team = winner_team
+	_last_end_reason = reason
+	_last_final_turn = final_turn
 	_final_stats_dict = stats_dict.duplicate(true)
+	_phase_time_remaining = 0.0
 	_current_phase = TurnResolver.TurnPhase.MATCH_OVER
 	online_match_ended.emit(winner_team, reason, final_turn)
 
@@ -1227,11 +1271,22 @@ func apply_reconnect_snapshot(payload: Dictionary) -> void:
 	_phase_duration = float(payload.get("duration", float(GameTypes.SELECTION_PHASE_SECONDS)))
 	_active_question = (payload.get("active_question", {}) as Dictionary).duplicate(true)
 
+	if _current_phase == TurnResolver.TurnPhase.MATCH_OVER:
+		_phase_time_remaining = 0.0
+		_last_winner_team = int(payload.get("winner_team", stage_snap.get("winner_team", GameTypes.Team.NONE)))
+		_last_end_reason = str(payload.get("end_reason", ""))
+		_last_final_turn = int(payload.get("final_turn", _client_board.current_turn))
+		var fin_stats: Variant = payload.get("final_stats_dict", {})
+		if typeof(fin_stats) == TYPE_DICTIONARY:
+			_final_stats_dict = (fin_stats as Dictionary).duplicate(true)
+
 	online_match_started.emit(_roster, _my_piece_id, _my_team)
 	if not stage_snap.is_empty():
 		stage_snapshot_updated.emit(stage_snap)
 	state_synced.emit(_current_phase, _phase_time_remaining, _phase_duration, _client_board.current_turn)
-	if _current_phase == TurnResolver.TurnPhase.QUESTION and not _active_question.is_empty():
+	if _current_phase == TurnResolver.TurnPhase.MATCH_OVER:
+		online_match_ended.emit(_last_winner_team, _last_end_reason, _last_final_turn)
+	elif _current_phase == TurnResolver.TurnPhase.QUESTION and not _active_question.is_empty():
 		question_received.emit(_active_question, false, can_local_bishop_support())
 	player_reconnected.emit(_my_piece_id, restored_name)
 

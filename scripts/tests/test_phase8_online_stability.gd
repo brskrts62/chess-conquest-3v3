@@ -49,6 +49,9 @@ func _process(_delta: float) -> bool:
 	_test_phase8c_non_turn_board_and_hud_cleanliness()
 	_test_phase8c_dedicated_reconnect_rematch_and_lobby_flow()
 	_test_phase8c_localization_keys_tr_en_ru()
+	_test_phase8d_act3_golden_final_online_transition()
+	_test_phase8d_match_over_reconnect_no_risk_panel_reopen()
+	_test_phase8d_resolving_and_act3_surrender_and_post_match_flow()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed_count, _failed_count])
 	quit(0 if _failed_count == 0 else 1)
@@ -791,3 +794,213 @@ func _test_phase8c_localization_keys_tr_en_ru() -> void:
 		"EN translation for UI_BTN_CAPTAIN_TRANSFER is 'Change Leader'"
 	)
 	TranslationServer.set_locale(prev_locale)
+
+
+func _test_phase8d_act3_golden_final_online_transition() -> void:
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("ACT3", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "HostP1", "tr", "ACT3", "tok_101")
+	net.server_register_player(102, "GuestP2", "tr", "ACT3", "tok_102")
+	var roster: Dictionary = net.build_final_match_roster()
+
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+	bridge.host_start_match(roster, "tr")
+	net.set_in_match(true)
+
+	var mm: MatchManager = bridge.get_host_match_manager()
+	mm.get_board().current_turn = GameTypes.GOLDEN_FINAL_TURN
+	mm.team_scores[GameTypes.Team.ALPHA] = 75
+	mm.team_scores[GameTypes.Team.BRAVO] = 95
+	mm.team_captains[GameTypes.Team.ALPHA] = "alpha_1"
+	mm.team_captains[GameTypes.Team.BRAVO] = "bravo_0"
+	mm._golden_final_question = mm.get_question_bank().draw_question_for_golden_final("tr")
+	mm._enter_phase(TurnResolver.TurnPhase.SELECTION)
+
+	var scene_host := MainScene.new()
+	root.add_child(scene_host)
+	var old_net_h: NetworkManager = scene_host._network_manager
+	scene_host._network_manager = net
+	var old_bridge_h: OnlineMatchBridge = scene_host._online_bridge
+	scene_host._online_bridge = bridge
+	scene_host._local_piece_id = "alpha_0"
+	scene_host._local_team = GameTypes.Team.ALPHA
+	scene_host._is_online_match = true
+
+	var scene_guest := MainScene.new()
+	root.add_child(scene_guest)
+	var old_bridge_g: OnlineMatchBridge = scene_guest._online_bridge
+	scene_guest._online_bridge = bridge
+	scene_guest._local_piece_id = "bravo_0"
+	scene_guest._local_team = GameTypes.Team.BRAVO
+	scene_guest._is_online_match = true
+
+	# Connect bridge signals to guest scene
+	bridge.state_synced.connect(scene_guest._on_online_state_synced)
+	bridge.online_match_ended.connect(scene_guest._on_online_match_ended)
+	bridge.turn_resolution_received.connect(scene_guest._on_online_turn_resolution)
+	bridge.question_received.connect(scene_guest._on_online_question_received)
+
+	# Connect bridge signals to host scene
+	bridge.state_synced.connect(scene_host._on_online_state_synced)
+	bridge.online_match_ended.connect(scene_host._on_online_match_ended)
+	bridge.turn_resolution_received.connect(scene_host._on_online_turn_resolution)
+	bridge.question_received.connect(scene_host._on_online_question_received)
+
+	# Sync Act 3 Selection -> both clients open Golden Final risk panel, Lideri Degis hidden
+	bridge._broadcast_state_sync()
+	_assert_true(
+		scene_host._golden_final_panel.visible
+		and scene_guest._golden_final_panel.visible
+		and not scene_host._hud.is_captain_transfer_visible(),
+		"Act 3 Selection opens Golden Final risk panel and hides Change Leader button"
+	)
+
+	# Both humans pick risk x1 / x3 -> advances cleanly to QUESTION and closes risk panel
+	bridge.server_handle_risk_multiplier(101, GameTypes.RiskMultiplier.SAFE)
+	bridge.server_handle_risk_multiplier(102, GameTypes.RiskMultiplier.ALL_IN)
+	bridge.process_host_tick(0.05)
+	_assert_true(
+		mm.get_phase() == TurnResolver.TurnPhase.QUESTION
+		and not scene_host._golden_final_panel.visible
+		and not scene_guest._golden_final_panel.visible,
+		"Act 3 risk selection transitions cleanly to QUESTION and closes Golden Final panel"
+	)
+
+	# Submit answers -> resolve_current_turn -> MATCH_OVER (no 0s resolution hang!)
+	var q_payload: Dictionary = mm.get_assigned_question("alpha_0")
+	var q_id: String = str(q_payload.get("id", ""))
+	var raw_q: Dictionary = mm.get_question_bank().get_question_raw(q_id)
+	var correct_idx: int = int(raw_q.get("correct_index", 0))
+	bridge.server_handle_answer(101, (correct_idx + 1) % 4, 800)
+	bridge.server_handle_answer(102, correct_idx, 800)
+	mm.resolve_current_turn()
+
+	_assert_true(
+		mm.get_phase() == TurnResolver.TurnPhase.MATCH_OVER
+		and bridge.get_current_phase() == TurnResolver.TurnPhase.MATCH_OVER
+		and scene_host._match_over_overlay.visible
+		and scene_guest._match_over_overlay.visible
+		and not scene_host._golden_final_panel.visible
+		and not scene_guest._golden_final_panel.visible
+		and not scene_host._hud.is_surrender_button_visible()
+		and not scene_host._hud.is_captain_transfer_visible()
+		and scene_guest._match_over_waiting_label.visible,
+		"Act 3 Turn 19 resolves deterministically to MATCH_OVER with Match Over overlay open on both clients and HUD buttons hidden"
+	)
+
+	scene_host._network_manager = old_net_h
+	scene_host._online_bridge = old_bridge_h
+	scene_guest._online_bridge = old_bridge_g
+	root.remove_child(scene_guest)
+	root.remove_child(scene_host)
+	scene_guest.free()
+	scene_host.free()
+	bridge.free()
+	net.free()
+
+
+func _test_phase8d_match_over_reconnect_no_risk_panel_reopen() -> void:
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("MREC", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "HostP1", "tr", "MREC", "tok_h")
+	net.server_register_player(102, "GuestP2", "tr", "MREC", "tok_g")
+	var roster: Dictionary = net.build_final_match_roster()
+
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+	bridge.host_start_match(roster, "tr")
+	net.set_in_match(true)
+
+	var mm: MatchManager = bridge.get_host_match_manager()
+	mm.get_board().current_turn = GameTypes.GOLDEN_FINAL_TURN
+	mm.team_scores[GameTypes.Team.ALPHA] = 75
+	mm.team_scores[GameTypes.Team.BRAVO] = 95
+	mm._execute_surrender(GameTypes.Team.ALPHA)
+
+	# Guest disconnects and reconnects during MATCH_OVER
+	net.server_handle_peer_disconnected(102)
+	net.server_register_player(205, "GuestP2", "tr", "MREC", "tok_g")
+	var restore_res: Dictionary = bridge.server_handle_reconnect_restore(205, "bravo_0", "GuestP2")
+
+	var scene := MainScene.new()
+	root.add_child(scene)
+	var old_net: NetworkManager = scene._network_manager
+	scene._network_manager = net
+	scene._online_bridge.apply_reconnect_snapshot(restore_res.get("payload", {}))
+
+	_assert_true(
+		not scene._golden_final_panel.visible
+		and scene._match_over_overlay.visible
+		and scene._match_over_waiting_label.visible
+		and not scene._hud.is_surrender_button_visible(),
+		"Reconnecting during Turn 19 MATCH_OVER opens Match Over overlay directly and never reopens Golden Final risk panel"
+	)
+
+	scene._network_manager = old_net
+	root.remove_child(scene)
+	scene.free()
+	bridge.free()
+	net.free()
+
+
+func _test_phase8d_resolving_and_act3_surrender_and_post_match_flow() -> void:
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("RSUR", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "HostP1", "tr", "RSUR", "tok_h")
+	net.server_register_player(102, "GuestP2", "tr", "RSUR", "tok_g")
+	var roster: Dictionary = net.build_final_match_roster()
+
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+	bridge.host_start_match(roster, "tr")
+	net.set_in_match(true)
+
+	var mm: MatchManager = bridge.get_host_match_manager()
+	mm.get_board().current_turn = 18
+	mm.advance_to_question_phase()
+	mm.resolve_current_turn() # Bridge enters _host_resolution_pause > 0 (RESOLUTION)
+
+	var scene := MainScene.new()
+	root.add_child(scene)
+	var old_net: NetworkManager = scene._network_manager
+	scene._network_manager = net
+	scene._local_piece_id = "alpha_0"
+	scene._local_team = GameTypes.Team.ALPHA
+	scene._is_online_match = true
+	bridge.online_match_ended.connect(scene._on_online_match_ended)
+
+	# Surrender during RESOLUTION pause -> must immediately end match & open Match Over
+	var res_surr: Dictionary = bridge.server_handle_surrender(101)
+	_assert_true(
+		bool(res_surr.get("ok", false))
+		and bool(res_surr.get("surrendered", false))
+		and mm.get_phase() == TurnResolver.TurnPhase.MATCH_OVER
+		and bridge.get_current_phase() == TurnResolver.TurnPhase.MATCH_OVER
+		and scene._match_over_overlay.visible
+		and not scene._turn_reveal_card.visible,
+		"Surrender during RESOLUTION phase immediately cancels pause, enters MATCH_OVER, and opens Match Over overlay"
+	)
+
+	# Rematch & Return to Lobby still work cleanly after resolving surrender
+	var rem_res: Dictionary = bridge.server_handle_rematch(101)
+	_assert_true(
+		bool(rem_res.get("ok", false))
+		and bridge.is_match_active()
+		and bridge.get_host_match_manager().get_board().current_turn == 1,
+		"Host Rematch works cleanly after RESOLUTION surrender"
+	)
+
+	var ret_res: Dictionary = bridge.server_handle_return_to_lobby(101)
+	_assert_true(
+		bool(ret_res.get("ok", false))
+		and not bridge.is_match_active()
+		and net.get_human_player_count() == 2,
+		"Host Return to Lobby works cleanly after Rematch"
+	)
+
+	scene._network_manager = old_net
+	root.remove_child(scene)
+	scene.free()
+	bridge.free()
+	net.free()

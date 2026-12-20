@@ -1864,6 +1864,20 @@ func _process_online_match(delta: float) -> void:
 		_golden_final_panel.update_timer(remaining, total_dur)
 
 
+func _force_close_all_match_popups() -> void:
+	if _question_modal != null:
+		_question_modal.close_modal()
+	if _turn_reveal_card != null:
+		_turn_reveal_card.close_reveal()
+	if _golden_final_panel != null:
+		_golden_final_panel.close_panel()
+	if _surrender_confirm_overlay != null:
+		_surrender_confirm_overlay.visible = false
+	if _hud != null:
+		_hud.hide_surrender_vote_bar()
+		_hud.hide_resolution_summary()
+
+
 func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team: int) -> void:
 	_is_online_match = true
 	_local_piece_id = my_piece_id
@@ -1880,26 +1894,28 @@ func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team:
 		_return_lobby_button.visible = false
 	if _match_over_waiting_label != null:
 		_match_over_waiting_label.visible = false
-	if _surrender_confirm_overlay != null:
-		_surrender_confirm_overlay.visible = false
-	_question_modal.close_modal()
-	if _turn_reveal_card != null:
-		_turn_reveal_card.close_reveal()
-	if _golden_final_panel != null:
-		_golden_final_panel.close_panel()
-	_hud.hide_resolution_summary()
+	_force_close_all_match_popups()
 	_hud.hide_team_signal_toast()
-	_hud.hide_surrender_vote_bar()
 	_hud.set_online_mode(true)
 	_board_view.clear_resolution_highlights()
 	_board_view.clear_team_vote_pins()
 
 	_show_screen(ScreenState.IN_MATCH)
-	_enter_online_visual_phase(TurnResolver.TurnPhase.SELECTION)
+	var initial_phase: int = _online_bridge.get_current_phase()
+	if initial_phase == TurnResolver.TurnPhase.IDLE:
+		initial_phase = TurnResolver.TurnPhase.SELECTION
+	_enter_online_visual_phase(initial_phase)
 
 
 func _on_online_state_synced(phase: int, remaining: float, dur: float, turn_num: int) -> void:
 	if not _is_online_match:
+		return
+	if phase == TurnResolver.TurnPhase.MATCH_OVER:
+		_visual_resolution_remaining = 0.0
+		_post_resolution_phase = TurnResolver.TurnPhase.IDLE
+		if _online_last_visual_phase != TurnResolver.TurnPhase.MATCH_OVER or not _match_over_overlay.visible:
+			_enter_online_visual_phase(TurnResolver.TurnPhase.MATCH_OVER)
+		_refresh_online_hud(TurnResolver.TurnPhase.MATCH_OVER, 0.0, dur)
 		return
 	if _visual_resolution_remaining > 0.0:
 		_post_resolution_phase = phase
@@ -1914,6 +1930,19 @@ func _enter_online_visual_phase(phase: int) -> void:
 	var board: BoardState = _online_bridge.get_display_board()
 	_online_last_visual_turn = board.current_turn if board != null else -1
 	_board_view.set_board_state(board, _local_piece_id)
+
+	if phase == TurnResolver.TurnPhase.MATCH_OVER:
+		_force_close_all_match_popups()
+		_board_view.set_valid_moves([])
+		_board_view.set_interactive(false)
+		if not _match_over_overlay.visible:
+			var snap: Dictionary = _online_bridge.get_stage_snapshot()
+			var win_t: int = int(snap.get("winner_team", _online_bridge._last_winner_team))
+			var fin_t: int = int(snap.get("turn", board.current_turn if board != null else _online_final_turn))
+			_on_online_match_ended(win_t, _online_bridge._last_end_reason, fin_t)
+			return
+		_refresh_online_hud(TurnResolver.TurnPhase.MATCH_OVER, 0.0, 0.0)
+		return
 
 	if phase == TurnResolver.TurnPhase.SELECTION:
 		_record_turn_start_snapshot(board)
@@ -1943,7 +1972,7 @@ func _enter_online_visual_phase(phase: int) -> void:
 		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 			_board_view.set_active_stage_piece("")
 			_board_view.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
-			if _golden_final_panel != null:
+			if _golden_final_panel != null and _online_bridge.get_current_phase() == TurnResolver.TurnPhase.SELECTION:
 				var scores: Dictionary = stage_snap.get("team_scores", {})
 				var a_score: int = int(scores.get(GameTypes.Team.ALPHA, scores.get(str(GameTypes.Team.ALPHA), 0)))
 				var b_score: int = int(scores.get(GameTypes.Team.BRAVO, scores.get(str(GameTypes.Team.BRAVO), 0)))
@@ -1956,6 +1985,9 @@ func _enter_online_visual_phase(phase: int) -> void:
 		else:
 			_board_view.set_active_stage_piece("")
 			_board_view.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
+
+		if act != GameTypes.MatchAct.ACT_3_GOLDEN_FINAL and _golden_final_panel != null:
+			_golden_final_panel.close_panel()
 
 		if can_local_select:
 			_human_acted_this_phase = false
@@ -1980,6 +2012,12 @@ func _enter_online_visual_phase(phase: int) -> void:
 			_status_key = "BOARD_SELECT_TARGET"
 		_board_view.set_interactive(false)
 		_board_view.set_valid_moves([])
+	elif phase == TurnResolver.TurnPhase.RESOLUTION:
+		if _golden_final_panel != null:
+			_golden_final_panel.close_panel()
+		_question_modal.close_modal()
+		_board_view.set_interactive(false)
+		_board_view.set_valid_moves([])
 
 	_refresh_online_hud(phase, _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
 
@@ -1987,6 +2025,8 @@ func _enter_online_visual_phase(phase: int) -> void:
 func _on_online_question_received(payload: Dictionary, is_final: bool, can_bishop_support: bool) -> void:
 	if not _is_online_match:
 		return
+	if _golden_final_panel != null:
+		_golden_final_panel.close_panel()
 	_board_view.set_interactive(false)
 	_board_view.set_valid_moves([])
 	if payload.is_empty():
@@ -2049,6 +2089,11 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 	_board_view.refresh_view()
 	_play_resolution_sfx(summary)
 
+	if _online_bridge.get_current_phase() == TurnResolver.TurnPhase.MATCH_OVER:
+		_visual_resolution_remaining = 0.0
+		_post_resolution_phase = TurnResolver.TurnPhase.IDLE
+		return
+
 	var reveal_data: Dictionary = summary.get("reveal_data", {})
 	if not str(reveal_data.get("question_id", "")).is_empty() and _turn_reveal_card != null:
 		var seats_meta: Dictionary = _online_bridge.get_seats_metadata()
@@ -2064,15 +2109,11 @@ func _on_online_match_ended(winner_team: int, _reason: String, final_turn: int) 
 	if not _is_online_match:
 		return
 	_online_final_turn = final_turn
+	_online_last_visual_phase = TurnResolver.TurnPhase.MATCH_OVER
 	_visual_resolution_remaining = 0.0
-	_question_modal.close_modal()
-	if _turn_reveal_card != null:
-		_turn_reveal_card.close_reveal()
-	if _golden_final_panel != null:
-		_golden_final_panel.close_panel()
-	if _surrender_confirm_overlay != null:
-		_surrender_confirm_overlay.visible = false
-	_hud.hide_surrender_vote_bar()
+	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
+	_force_close_all_match_popups()
+	_board_view.set_valid_moves([])
 	_board_view.set_interactive(false)
 	_board_view.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
 	_reset_match_over_review_state(false)
@@ -2080,6 +2121,7 @@ func _on_online_match_ended(winner_team: int, _reason: String, final_turn: int) 
 	_update_match_over_card_width()
 	_refresh_match_over_online_controls()
 	_match_over_overlay.visible = true
+	_refresh_online_hud(TurnResolver.TurnPhase.MATCH_OVER, 0.0, 0.0)
 	_play_sfx("play_victory" if winner_team == _local_team else "play_defeat")
 
 
