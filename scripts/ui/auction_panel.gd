@@ -6,6 +6,8 @@ extends Control
 
 signal bid_selected(amount: int)
 
+const GameTypes = preload("res://scripts/core/game_types.gd")
+
 var _card_panel: PanelContainer
 var _title_label: Label
 var _subtitle_label: Label
@@ -16,11 +18,13 @@ var _bid_slider: HSlider
 var _adjust_buttons: Dictionary = {}
 var _pass_button: Button
 var _submit_button: Button
+var _rule_note_label: Label
 var _locked_label: Label
 
 var _current_bid: int = 0
 var _selected_bid: int = -1
 var _team_points: int = 0
+var _max_bid: int = 0
 var _is_locked: bool = false
 
 
@@ -36,6 +40,7 @@ func _ready() -> void:
 func open_panel(coord_str: String, team_points: int, already_submitted: bool = false) -> void:
 	_ensure_built()
 	_team_points = maxi(0, team_points)
+	_max_bid = mini(_team_points, GameTypes.AUCTION_MAX_BID)
 	_is_locked = already_submitted
 	if not already_submitted:
 		_selected_bid = -1
@@ -46,9 +51,11 @@ func open_panel(coord_str: String, team_points: int, already_submitted: bool = f
 	_points_label.text = TranslationServer.translate("AUCTION_YOUR_POINTS_FMT") % _team_points
 	_pass_button.text = TranslationServer.translate("AUCTION_BID_PASS")
 	_submit_button.text = TranslationServer.translate("AUCTION_BTN_SUBMIT")
+	if _rule_note_label != null:
+		_rule_note_label.text = TranslationServer.translate("AUCTION_RULE_NOTE")
 
 	_bid_slider.min_value = 0.0
-	_bid_slider.max_value = float(_team_points)
+	_bid_slider.max_value = float(_max_bid)
 	_bid_slider.step = 1.0
 	_bid_slider.set_value_no_signal(float(_current_bid))
 
@@ -70,7 +77,7 @@ func update_timer(time_remaining: float, total_duration: float) -> void:
 
 func set_locked_bid(amount: int) -> void:
 	_ensure_built()
-	var clamped: int = clampi(amount, 0, _team_points)
+	var clamped: int = clampi(amount, 0, _max_bid)
 	_current_bid = clamped
 	_selected_bid = clamped
 	_is_locked = true
@@ -95,11 +102,15 @@ func get_slider_max() -> int:
 	return int(_bid_slider.max_value) if _bid_slider != null else 0
 
 
+func get_rule_note_text() -> String:
+	return _rule_note_label.text if _rule_note_label != null else ""
+
+
 func set_bid_value(amount: int) -> void:
 	_ensure_built()
 	if _is_locked:
 		return
-	_current_bid = clampi(amount, 0, _team_points)
+	_current_bid = clampi(amount, 0, _max_bid)
 	_bid_slider.set_value_no_signal(float(_current_bid))
 	_sync_controls()
 
@@ -111,7 +122,7 @@ func adjust_bid(delta: int) -> void:
 func submit_current_bid() -> void:
 	if _is_locked:
 		return
-	var bid_to_send: int = clampi(_current_bid, 0, _team_points)
+	var bid_to_send: int = clampi(_current_bid, 0, _max_bid)
 	set_locked_bid(bid_to_send)
 	bid_selected.emit(bid_to_send)
 
@@ -137,18 +148,18 @@ func _sync_controls() -> void:
 			else (TranslationServer.translate("AUCTION_BID_PTS") % _current_bid)
 		)
 	if _bid_slider != null:
-		_bid_slider.editable = not _is_locked and _team_points > 0
+		_bid_slider.editable = not _is_locked and _max_bid > 0
 	for delta_var: Variant in _adjust_buttons.keys():
 		var delta: int = int(delta_var)
 		var btn: Button = _adjust_buttons[delta] as Button
 		if btn == null:
 			continue
-		if _is_locked or _team_points <= 0:
+		if _is_locked or _max_bid <= 0:
 			btn.disabled = true
 		elif delta < 0:
 			btn.disabled = (_current_bid <= 0)
 		else:
-			btn.disabled = (_current_bid >= _team_points)
+			btn.disabled = (_current_bid >= _max_bid)
 	if _pass_button != null:
 		_pass_button.disabled = _is_locked
 	if _submit_button != null:
@@ -158,7 +169,7 @@ func _sync_controls() -> void:
 func _on_slider_value_changed(new_val: float) -> void:
 	if _is_locked:
 		return
-	_current_bid = clampi(int(roundf(new_val)), 0, _team_points)
+	_current_bid = clampi(int(roundf(new_val)), 0, _max_bid)
 	_sync_controls()
 
 
@@ -274,6 +285,13 @@ func _build_ui() -> void:
 	_submit_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_submit_button.pressed.connect(submit_current_bid)
 	action_row.add_child(_submit_button)
+
+	_rule_note_label = Label.new()
+	_rule_note_label.add_theme_font_size_override("font_size", 18)
+	_rule_note_label.add_theme_color_override("font_color", Color(0.76, 0.86, 0.96, 0.92))
+	_rule_note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rule_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_rule_note_label)
 
 	_locked_label = Label.new()
 	_locked_label.add_theme_font_size_override("font_size", 22)

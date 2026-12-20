@@ -249,7 +249,8 @@ AUCTION_BID_PASS,Pas (0),Pass (0),Пас (0)
 AUCTION_BTN_SUBMIT,Teklifi Gönder,Submit Bid,Сделать ставку
 AUCTION_BID_PTS,%d Puan,%d Pts,%d Очк.
 AUCTION_BID_LOCKED_FMT,Gizli teklif kilitlendi: %d Puan. Rakip bekleniyor...,Secret bid locked: %d Pts. Waiting for opponent...,Скрытая ставка принята: %d очк. Ожидание соперника...
-AUCTION_RESULT_WINNER,%s açık artırmayı %d Puan ile kazandı! (Soru önceliği),%s won the auction with %d Pts! (Question priority),%s выиграла аукцион за %d очк.! (Приоритет в вопросе)
+AUCTION_RESULT_WINNER,%s açık artırmayı %d Puan ile kazandı (+%d rakibe geçti)!,%s won the auction with %d Pts (+%d transferred to opponent)!,%s выиграла аукцион за %d очк. (+%d перешло сопернику)!
+AUCTION_RULE_NOTE,Maks. 10 Puan • Kazananın ödediği puan rakip takıma geçer.,Max 10 Pts • Winning bid transfers to the opposing team.,Макс. 10 очков • Ставка победителя переходит сопернику.
 AUCTION_RESULT_NONE,İki taraf da Pas geçti — normal soru oynanıyor.,Both sides passed — standard question phase.,Обе стороны пасовали — обычный вопрос.
 PROMOTION_TITLE,Piyon Terfisi!,Pawn Promotion!,Превращение пешки!
 PROMOTION_SUBTITLE,Piyonun rakip arka sıraya ulaştı! Yeni rolünü seç:,Your Pawn reached the enemy back row! Choose its new role:,Ваша пешка достигла последней линии врага! Выберите новую роль:
@@ -269,11 +270,11 @@ TP_EVENT_DEFENSE_BLOCK,%s kritik bir saldırıyı savunmada durdurdu!,%s stopped
 TP_EVENT_SCORE_SWING,"%s, tek turda +%d puanlık büyük bir çıkış yakaladı!",%s surged ahead with +%d pts in a single turn!,%s совершила рывок на +%d очк. за один ход!
 TP_EVENT_SURRENDER,%s teslim oldu ve maç sona erdi.,"%s surrendered, ending the match.","%s сдалась, и матч завершился."
 TP_EVENT_FALLBACK,%s maçı dengeli oyunuyla kontrol altında tuttu.,%s controlled the match with steady play.,%s контролировала матч уверенной игрой.
-TITLE_SHARPSHOOTER,Keskin Nişancı,Sharpshooter,Снайпер
-TITLE_CONQUEROR,Fetih Ustası,Conqueror,Завоеватель
-TITLE_KINGSLAYER,Şah Avcısı,Kingslayer,Охотник на короля
-TITLE_IRON_WALL,Demir Duvar,Iron Wall,Железная стена
-TITLE_ASCENDANT,Yükselen Güç,Ascendant,Восхождение
+TITLE_SHARPSHOOTER,Taktisyen,Tactician,Тактик
+TITLE_CONQUEROR,Alan Hâkimi,Board Control,Контроль доски
+TITLE_KINGSLAYER,Hücum Lideri,Vanguard,Лидер атаки
+TITLE_IRON_WALL,Savunma Lideri,Defender,Защитник
+TITLE_ASCENDANT,Stratejist,Strategist,Стратег
 LOBBY_BTN_COPY_INVITE,Davet Linki Kopyala,Copy Invite Link,Скопировать ссылку
 LOBBY_BTN_COPIED,Kopyalandı!,Copied!,Скопировано!
 LOBBY_STATUS_INVITE_COPIED,Davet linki panoya kopyalandı.,Invite link copied to clipboard.,Ссылка-приглашение скопирована в буфер обмена.
@@ -281,4 +282,4 @@ LOBBY_STATUS_INVITE_PREFILLED,Davet linki yüklendi (Oda: %s). Adını yazıp Od
 LEADER_VOTE_ACTIVE_FMT,Lider Oylaması: %s • %d/%d,Leader Vote: %s • %d/%d,Голосование за лидера: %s • %d/%d
 LEADER_VOTE_APPROVED_FMT,Onaylandı (%d/%d)! Yeni Lider: %s,Approved (%d/%d)! New Leader: %s,Одобрено (%d/%d)! Новый лидер: %s
 LEADER_VOTE_REJECTED,Lider değişim oylaması reddedildi.,Leader change vote was declined.,Голосование за смену лидера отклонено.
-SIGNAL_BTN_SENT,Gönderildi ✓,Sent ✓,Отправлено ✓
+SIGNAL_BTN_SENT,Gönderildi!,Sent!,Отправлено!

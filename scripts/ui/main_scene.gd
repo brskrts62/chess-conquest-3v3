@@ -1546,7 +1546,7 @@ func _on_auction_resolved(result: Dictionary) -> void:
 	else:
 		_play_sfx("play_auction_win")
 		var t_name: String = TranslationServer.translate("TEAM_ALPHA" if win_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
-		_hud.show_info_toast(TranslationServer.translate("AUCTION_RESULT_WINNER") % [t_name, win_bid])
+		_hud.show_info_toast(TranslationServer.translate("AUCTION_RESULT_WINNER") % [t_name, win_bid, win_bid])
 
 
 func _on_piece_promoted(piece_id: String, new_role: int) -> void:

@@ -71,7 +71,7 @@ func _test_auction_bidding_and_tie_rules() -> void:
 		"Targeting a 3-Star Power Tile triggers AUCTION phase before QUESTION"
 	)
 
-	# UI slider & fine-adjust clamp check (0..15)
+	# UI slider & fine-adjust clamp check (0..AUCTION_MAX_BID=10 when score=15)
 	var auc_ui := AuctionPanel.new()
 	root.add_child(auc_ui)
 	auc_ui.open_panel("c5", 15, false)
@@ -84,41 +84,68 @@ func _test_auction_bidding_and_tie_rules() -> void:
 	auc_ui.set_bid_value(99)
 	var after_max_clamp: int = auc_ui.get_selected_bid()
 	_assert_true(
-		auc_ui.get_slider_max() == 15
+		auc_ui.get_slider_max() == GameTypes.AUCTION_MAX_BID
 		and after_plus5 == 5
 		and after_minus1 == 4
 		and after_minus5_clamp == 0
-		and after_max_clamp == 15
+		and after_max_clamp == GameTypes.AUCTION_MAX_BID
 		and not auc_ui.is_adjust_button_enabled(5)
+		and not auc_ui.get_rule_note_text().is_empty()
 		and auc_ui.is_submit_enabled()
 		and auc_ui.is_pass_enabled(),
-		"AuctionPanel slider (0..15) and -5/-1/+1/+5 buttons clamp cleanly"
+		"AuctionPanel slider (0..10 cap), rule note, and -5/-1/+1/+5 buttons clamp cleanly"
 	)
 	root.remove_child(auc_ui)
 	auc_ui.free()
 
-	# Reject negative bid and bid > team score
+	# Reject negative bid, bid > AUCTION_MAX_BID, and bid > team score
 	var neg_bid: Dictionary = mm.submit_auction_bid(GameTypes.Team.ALPHA, -1)
-	var bad_bid: Dictionary = mm.submit_auction_bid(GameTypes.Team.ALPHA, 20)
+	var over_cap_bid: Dictionary = mm.submit_auction_bid(GameTypes.Team.ALPHA, 11)
+	mm.team_scores[GameTypes.Team.ALPHA] = 5
+	var low_score_bid: Dictionary = mm.submit_auction_bid(GameTypes.Team.ALPHA, 7)
+	mm.team_scores[GameTypes.Team.ALPHA] = 15
 	_assert_true(
 		not bool(neg_bid.get("accepted", true))
 		and str(neg_bid.get("reason", "")) == "invalid_bid"
-		and not bool(bad_bid.get("accepted", true))
-		and str(bad_bid.get("reason", "")) == "insufficient_points",
-		"Server rejects negative bids and bids exceeding team's available score"
+		and not bool(over_cap_bid.get("accepted", true))
+		and str(over_cap_bid.get("reason", "")) == "bid_exceeds_max"
+		and not bool(low_score_bid.get("accepted", true))
+		and str(low_score_bid.get("reason", "")) == "insufficient_points",
+		"Server rejects negative bids, bids > 10 cap, and bids exceeding team's available score"
 	)
 
-	# Custom non-multiple-of-10 tie bid (e.g. 3 vs 3) goes to attacking team
+	# Custom tie bid (3 vs 3) goes to attacking team and transfers 3 pts to opponent (Alpha 15->12, Bravo 25->28)
 	mm.submit_auction_bid(GameTypes.Team.ALPHA, 3)
 	mm.submit_auction_bid(GameTypes.Team.BRAVO, 3)
 	var res: Dictionary = mm.resolve_auction()
 	_assert_true(
 		int(res.get("winner_team", GameTypes.Team.NONE)) == GameTypes.Team.ALPHA
 		and int(res.get("winning_bid", 0)) == 3
+		and int(res.get("transferred_to_team", GameTypes.Team.NONE)) == GameTypes.Team.BRAVO
 		and mm.get_team_score(GameTypes.Team.ALPHA) == 12
-		and mm.get_team_score(GameTypes.Team.BRAVO) == 25
+		and mm.get_team_score(GameTypes.Team.BRAVO) == 28
 		and mm.get_phase() == TurnResolver.TurnPhase.QUESTION,
-		"Custom integer tie bid (3 vs 3) goes to attacking team, deducts 3 pts, and advances to QUESTION"
+		"Custom integer tie bid (3 vs 3) goes to attacking team, transfers 3 pts to opponent, and advances to QUESTION"
+	)
+
+	# Non-tie winner (Bravo bids 8 vs Alpha bids 4 -> Bravo pays 8 to Alpha, Alpha pays nothing)
+	mm.resolve_current_turn()
+	mm.get_board().current_turn = 2
+	var b0_non_tie: BoardState.PieceState = mm.get_board().get_piece("bravo_0")
+	b0_non_tie.coord = Vector2i(5, 7)
+	mm.submit_move("bravo_0", Vector2i(6, 5))
+	mm.advance_to_question_phase()
+	var alpha_before_nt: int = mm.get_team_score(GameTypes.Team.ALPHA)
+	var bravo_before_nt: int = mm.get_team_score(GameTypes.Team.BRAVO)
+	mm.submit_auction_bid(GameTypes.Team.ALPHA, 4)
+	mm.submit_auction_bid(GameTypes.Team.BRAVO, 8)
+	var res_nt: Dictionary = mm.resolve_auction()
+	_assert_true(
+		int(res_nt.get("winner_team", GameTypes.Team.NONE)) == GameTypes.Team.BRAVO
+		and int(res_nt.get("winning_bid", 0)) == 8
+		and mm.get_team_score(GameTypes.Team.BRAVO) == bravo_before_nt - 8
+		and mm.get_team_score(GameTypes.Team.ALPHA) == alpha_before_nt + 8,
+		"Non-tie auction winner transfers winning bid to opposing team while loser pays nothing"
 	)
 
 	# 0 vs 0 passes -> Team.NONE (standard question)
@@ -171,6 +198,17 @@ func _test_zero_score_auction_autoskip_and_bot_flexible_bid() -> void:
 	_assert_true(
 		all_in_range and saw_non_zero_under_5,
 		"LocalBotAI places flexible integer bids in 0..5 when team score is 5"
+	)
+
+	mm.team_scores[GameTypes.Team.BRAVO] = 40
+	var all_capped_10: bool = true
+	for _j: int in range(30):
+		var b_cap: int = bot._pick_smart_auction_bid(mm, GameTypes.Team.BRAVO)
+		if b_cap < 0 or b_cap > GameTypes.AUCTION_MAX_BID:
+			all_capped_10 = false
+	_assert_true(
+		all_capped_10,
+		"LocalBotAI caps auction bids at AUCTION_MAX_BID (10) even when team score is 40"
 	)
 
 
@@ -397,7 +435,7 @@ func _test_localization_keys_tr_en_ru() -> void:
 	var keys: Array[String] = [
 		"PHASE_AUCTION", "PHASE_PROMOTION", "AUCTION_TITLE", "AUCTION_SUBTITLE_FMT",
 		"AUCTION_YOUR_POINTS_FMT", "AUCTION_BID_PASS", "AUCTION_BTN_SUBMIT", "AUCTION_BID_PTS",
-		"AUCTION_BID_LOCKED_FMT", "AUCTION_RESULT_WINNER", "AUCTION_RESULT_NONE",
+		"AUCTION_BID_LOCKED_FMT", "AUCTION_RESULT_WINNER", "AUCTION_RESULT_NONE", "AUCTION_RULE_NOTE",
 		"PROMOTION_TITLE", "PROMOTION_SUBTITLE", "PROMOTION_WAITING",
 		"PROMOTION_DONE_FMT", "TILE_SHIELD_TOOLTIP",
 	]

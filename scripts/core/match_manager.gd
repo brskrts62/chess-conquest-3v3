@@ -836,6 +836,8 @@ func submit_auction_bid(team_or_piece: Variant, bid_amount: int) -> Dictionary:
 		return {"accepted": false, "reason": "wrong_phase"}
 	if bid_amount < 0:
 		return {"accepted": false, "reason": "invalid_bid"}
+	if bid_amount > GameTypes.AUCTION_MAX_BID:
+		return {"accepted": false, "reason": "bid_exceeds_max"}
 
 	var team: int = GameTypes.Team.NONE
 	if typeof(team_or_piece) == TYPE_INT:
@@ -883,8 +885,11 @@ func resolve_auction() -> Dictionary:
 		win_team = atk_team
 		win_bid = bid_a
 
+	var transferred_to_team: int = GameTypes.Team.NONE
 	if win_team != GameTypes.Team.NONE and win_bid > 0:
 		add_team_score(win_team, -win_bid)
+		transferred_to_team = GameTypes.get_enemy_team(win_team)
+		add_team_score(transferred_to_team, win_bid)
 		var submitters: Dictionary = _auction_state.get("bid_submitters", {})
 		var win_pid: String = str(submitters.get(win_team, ""))
 		if win_pid.is_empty():
@@ -907,6 +912,7 @@ func resolve_auction() -> Dictionary:
 	var result: Dictionary = {
 		"winner_team": win_team,
 		"winning_bid": win_bid,
+		"transferred_to_team": transferred_to_team,
 		"alpha_bid": bid_a,
 		"bravo_bid": bid_b,
 		"target_coord": _auction_state.get("target_coord", [-1, -1]),

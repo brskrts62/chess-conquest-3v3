@@ -395,10 +395,15 @@ func _test_v101_staged_leader_vote_and_title_badges() -> void:
 	var title_lbl: Label = title_pill.get_child(0) as Label
 	_assert_true(
 		not title_lbl.clip_text
-		and title_lbl.text == "Keskin Nişancı"
+		and title_lbl.text == "Taktisyen"
 		and title_lbl.get_combined_minimum_size().x > 40.0
 		and title_pill.get_combined_minimum_size().x > 40.0,
-		"v1.0.1: Match-over title badge renders full 'Keskin Nişancı' text without clipping to empty box"
+		"v1.0.3: Match-over title badge renders full 'Taktisyen' text without clipping to empty box"
+	)
+	_assert_true(
+		TranslationServer.translate("SIGNAL_BTN_SENT") == "Gönderildi!"
+		and TranslationServer.translate("SIGNAL_BTN_SENT").find("✓") == -1,
+		"v1.0.3: SIGNAL_BTN_SENT uses clean ASCII-compatible 'Gönderildi!' without missing checkmark glyph"
 	)
 
 	root.remove_child(scene)
