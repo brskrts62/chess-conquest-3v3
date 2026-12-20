@@ -148,11 +148,28 @@ static func can_host_on_platform(is_web: bool) -> bool:
 	return not is_web
 
 
-static func resolve_default_ws_url(query_string: String = "") -> String:
+static func resolve_default_ws_url(
+	query_string: String = "",
+	saved_url: String = "",
+	page_protocol: String = ""
+) -> String:
 	var query_server: String = NetworkManager.extract_server_url_from_query(query_string)
 	if not query_server.is_empty():
 		return query_server
+	if not saved_url.strip_edges().is_empty():
+		var clean: String = NetworkManager.sanitize_saved_ws_url(saved_url, page_protocol)
+		if not clean.is_empty() and NetworkManager.is_valid_ws_url(clean):
+			return clean
 	return NetworkManager.DEFAULT_PRODUCTION_WSS_URL
+
+
+static func sanitize_saved_room_code(raw_code: String, target_ws_url: String) -> String:
+	var code: String = NetworkManager.normalize_room_code(raw_code)
+	if code.is_empty():
+		return NetworkManager.DEFAULT_PRODUCTION_ROOM_CODE
+	if NetworkManager.normalize_ws_url(target_ws_url) == NetworkManager.DEFAULT_PRODUCTION_WSS_URL and code == "TEST":
+		return NetworkManager.DEFAULT_PRODUCTION_ROOM_CODE
+	return code
 
 
 static func get_default_ws_url_for_context(
@@ -979,25 +996,31 @@ func _read_web_value(s_key: String, q_key: String) -> String:
 func _restore_saved_lobby_inputs() -> void:
 	if _web_mode_override != -1 or DisplayServer.get_name() == "headless":
 		return
-	var query_server_override: String = ""
+	var search_str: String = ""
+	var page_proto: String = ""
 	if is_web_platform():
 		var raw_search: Variant = JavaScriptBridge.eval("window.location.search", true)
-		var search_str: String = "" if raw_search == null or str(raw_search) == "null" else str(raw_search)
-		query_server_override = NetworkManager.extract_server_url_from_query(search_str)
+		search_str = "" if raw_search == null or str(raw_search) == "null" else str(raw_search)
+		var raw_proto: Variant = JavaScriptBridge.eval("window.location.protocol", true)
+		page_proto = "" if raw_proto == null or str(raw_proto) == "null" else str(raw_proto)
 	var cfg := ConfigFile.new()
 	var ok: bool = (cfg.load(LOBBY_SETTINGS_PATH) == OK)
-	for item: Array in [["player_name", "name", _name_input, false], ["ws_url", "ws", _ws_url_input, false], ["room_code", "room", _room_code_input, true]]:
-		var k: String = str(item[0])
-		var inp: LineEdit = item[2] as LineEdit
-		if inp == null:
-			continue
-		if k == "ws_url" and not query_server_override.is_empty():
-			inp.text = query_server_override
-			continue
-		var v: String = _read_web_value("cc3v3_" + k, str(item[1]))
-		if v.is_empty() and ok:
-			v = str(cfg.get_value(LOBBY_SETTINGS_SECTION, k, "")).strip_edges()
-		if k == "ws_url" and (v == "wss://chess-conquest-3v3.onrender.com" or v == "wss://brskrts62.github.io"):
-			v = ""
-		if not v.is_empty():
-			inp.text = NetworkManager.normalize_room_code(v) if bool(item[3]) else v
+
+	var saved_name: String = _read_web_value("cc3v3_player_name", "name")
+	if saved_name.is_empty() and ok:
+		saved_name = str(cfg.get_value(LOBBY_SETTINGS_SECTION, "player_name", "")).strip_edges()
+	if not saved_name.is_empty() and _name_input != null:
+		_name_input.text = saved_name
+
+	var saved_ws: String = _read_web_value("cc3v3_ws_url", "ws")
+	if saved_ws.is_empty() and ok:
+		saved_ws = str(cfg.get_value(LOBBY_SETTINGS_SECTION, "ws_url", "")).strip_edges()
+	if _ws_url_input != null:
+		_ws_url_input.text = resolve_default_ws_url(search_str, saved_ws, page_proto)
+
+	var saved_room: String = _read_web_value("cc3v3_room_code", "room")
+	if saved_room.is_empty() and ok:
+		saved_room = str(cfg.get_value(LOBBY_SETTINGS_SECTION, "room_code", "")).strip_edges()
+	if _room_code_input != null:
+		var target_url: String = _ws_url_input.text if _ws_url_input != null else NetworkManager.DEFAULT_PRODUCTION_WSS_URL
+		_room_code_input.text = sanitize_saved_room_code(saved_room, target_url)

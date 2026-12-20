@@ -34,6 +34,7 @@ func _process(_delta: float) -> bool:
 	_test_idle_room_gc()
 	_test_wss_query_mixed_content_and_states()
 	_test_render_wss_default_and_cold_start_ux()
+	_test_wss_url_preservation_and_https_fallback()
 	_test_session_store_persistence_and_fallback()
 	_test_disconnect_45s_bot_fallback_and_reconnect_snapshot()
 	_test_online_rematch_and_return_to_lobby()
@@ -234,6 +235,45 @@ func _test_render_wss_default_and_cold_start_ux() -> void:
 	root.remove_child(net)
 	lobby.free()
 	net.free()
+
+
+func _test_wss_url_preservation_and_https_fallback() -> void:
+	var client := NetworkManager.new()
+	client.set_client_ws_url_for_test(NetworkManager.DEFAULT_PRODUCTION_WSS_URL)
+	client.apply_lobby_snapshot({
+		"room_code": "PLAY",
+		"transport_mode": NetworkManager.TransportMode.WEBSOCKET,
+		"ws_url": "ws://127.0.0.1:8080",
+		"is_dedicated_server": true,
+		"room_owner_peer_id": 2,
+		"seats": {},
+		"players": {},
+	})
+	_assert_true(
+		client.get_ws_url() == NetworkManager.DEFAULT_PRODUCTION_WSS_URL,
+		"Server snapshot ws://127.0.0.1:8080 never overwrites client connected wss:// URL"
+	)
+
+	var store := SessionStore.new()
+	store.configure_persistence("/tmp/test_session_8b_hotfix.json", false)
+	store.save_session("tok_wss_keep", client.get_room_code(), client.get_ws_url(), "Alice")
+	_assert_true(
+		str(store.load_session().get("ws_url", "")) == NetworkManager.DEFAULT_PRODUCTION_WSS_URL,
+		"SessionStore saves client's actual wss:// URL instead of ws://127.0.0.1:8080"
+	)
+	client.free()
+
+	_assert_true(
+		OnlineLobbyView.resolve_default_ws_url("", "ws://127.0.0.1:8080", "https:") == NetworkManager.DEFAULT_PRODUCTION_WSS_URL
+		and OnlineLobbyView.resolve_default_ws_url("", "ws://localhost:8765", "https:") == NetworkManager.DEFAULT_PRODUCTION_WSS_URL
+		and OnlineLobbyView.resolve_default_ws_url("", "wss://custom.example.com", "https:") == "wss://custom.example.com",
+		"HTTPS page ignores saved insecure ws://localhost/127.0.0.1 and falls back to DEFAULT_PRODUCTION_WSS_URL"
+	)
+	_assert_true(
+		OnlineLobbyView.sanitize_saved_room_code("TEST", NetworkManager.DEFAULT_PRODUCTION_WSS_URL) == "PLAY"
+		and OnlineLobbyView.sanitize_saved_room_code("TEST", "ws://127.0.0.1:8765") == "TEST",
+		"Stale TEST room code resets to PLAY for Render production URL while keeping TEST for local ws://"
+	)
 
 
 func _test_session_store_persistence_and_fallback() -> void:

@@ -71,6 +71,7 @@ var _transport_mode: int = TransportMode.ENET
 var _room_code: String = ""
 var _room_code_required: bool = false
 var _ws_url: String = DEFAULT_WS_URL
+var _client_connected_ws_url: String = ""
 var _is_dedicated_server: bool = false
 var _room_owner_peer_id: int = 1
 var _connection_state: int = ConnectionState.OFFLINE
@@ -249,6 +250,38 @@ static func is_insecure_ws_on_https(ws_url: String, page_protocol: String) -> bo
 		return false
 	var normalized: String = normalize_ws_url(ws_url)
 	return normalized.begins_with("ws://")
+
+
+static func is_localhost_ws_url(ws_url: String) -> bool:
+	var normalized: String = normalize_ws_url(ws_url)
+	var scheme_sep: int = normalized.find("://")
+	if scheme_sep == -1:
+		return false
+	var rest: String = normalized.substr(scheme_sep + 3)
+	var path_idx: int = rest.find("/")
+	var authority: String = rest if path_idx == -1 else rest.substr(0, path_idx)
+	var host_only: String = authority.to_lower()
+	if host_only.begins_with("["):
+		var close_idx: int = host_only.find("]")
+		if close_idx != -1:
+			host_only = host_only.substr(0, close_idx + 1)
+	else:
+		var colon_idx: int = host_only.find(":")
+		if colon_idx != -1:
+			host_only = host_only.substr(0, colon_idx)
+	return host_only == "127.0.0.1" or host_only == "localhost" or host_only == "0.0.0.0" or host_only == "[::1]"
+
+
+static func sanitize_saved_ws_url(raw_url: String, page_protocol: String = "") -> String:
+	var trimmed: String = raw_url.strip_edges()
+	if trimmed.is_empty():
+		return ""
+	if trimmed == "wss://chess-conquest-3v3.onrender.com" or trimmed == "wss://brskrts62.github.io":
+		return ""
+	if page_protocol.strip_edges().to_lower().begins_with("https"):
+		if is_insecure_ws_on_https(trimmed, page_protocol) or is_localhost_ws_url(trimmed):
+			return DEFAULT_PRODUCTION_WSS_URL
+	return trimmed
 
 
 static func get_connection_state_key(state: int) -> String:
@@ -517,6 +550,7 @@ func join_game(
 
 		var normalized_url: String = normalize_ws_url(address, port)
 		_ws_url = normalized_url
+		_client_connected_ws_url = normalized_url
 		_host_address = normalized_url
 		_host_port = extract_port_from_ws_url(normalized_url, port)
 		_room_code = clean_code
@@ -583,6 +617,7 @@ func leave_game() -> void:
 	_in_match = false
 	_room_code = ""
 	_room_code_required = false
+	_client_connected_ws_url = ""
 	_is_dedicated_server = false
 	_room_owner_peer_id = 1
 	init_empty_seats()
@@ -655,7 +690,17 @@ func get_room_code() -> String:
 
 
 func get_ws_url() -> String:
+	if not _is_host and not _client_connected_ws_url.is_empty():
+		return _client_connected_ws_url
 	return _ws_url
+
+
+func set_client_ws_url_for_test(ws_url: String) -> void:
+	_is_host = false
+	_transport_mode = TransportMode.WEBSOCKET
+	var normalized: String = normalize_ws_url(ws_url)
+	_ws_url = normalized
+	_client_connected_ws_url = normalized
 
 
 func is_dedicated_server() -> bool:
@@ -1029,7 +1074,13 @@ func apply_lobby_snapshot(snapshot: Dictionary) -> void:
 	_host_port = int(snapshot.get("host_port", DEFAULT_PORT))
 	_room_code = str(snapshot.get("room_code", _room_code))
 	_transport_mode = int(snapshot.get("transport_mode", _transport_mode))
-	_ws_url = str(snapshot.get("ws_url", _ws_url))
+	var snap_ws_url: String = str(snapshot.get("ws_url", _ws_url))
+	if _is_host:
+		_ws_url = snap_ws_url
+	elif not _client_connected_ws_url.is_empty():
+		_ws_url = _client_connected_ws_url
+	elif _ws_url.is_empty() or (not _ws_url.begins_with("wss://") and not is_localhost_ws_url(snap_ws_url)):
+		_ws_url = snap_ws_url
 	_is_dedicated_server = bool(snapshot.get("is_dedicated_server", false))
 	_room_owner_peer_id = int(snapshot.get("room_owner_peer_id", 1))
 
@@ -1202,7 +1253,7 @@ func _on_connected_to_server() -> void:
 	set_connection_state(ConnectionState.ONLINE)
 	if _can_send_rpc():
 		var tok: String = get_local_session_token()
-		_session_store.save_session(tok, _room_code, _ws_url, _local_player_name)
+		_session_store.save_session(tok, _room_code, get_ws_url(), _local_player_name)
 		_rpc_register_player.rpc_id(1, _local_player_name, _local_locale, _room_code, tok)
 	else:
 		connection_succeeded.emit(false)
