@@ -182,6 +182,17 @@ func get_seen_question_ids() -> Array[String]:
 	return ids
 
 
+func export_seen_question_ids() -> Array[String]:
+	return get_seen_question_ids()
+
+
+func import_seen_question_ids(ids: Array) -> void:
+	for raw_id: Variant in ids:
+		var q_id: String = str(raw_id)
+		if not q_id.is_empty() and _questions_by_id.has(q_id):
+			_seen_question_ids[q_id] = true
+
+
 func is_disk_fallback_active() -> bool:
 	return _disk_fallback_active
 

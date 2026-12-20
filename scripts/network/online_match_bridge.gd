@@ -61,6 +61,7 @@ var _last_winner_team: int = GameTypes.Team.NONE
 var _last_end_reason: String = ""
 var _last_final_turn: int = 1
 var _is_active: bool = false
+var _rematch_seen_question_ids: Array[String] = []
 
 
 func bind_network_manager(net_mgr: NetworkManager) -> void:
@@ -784,10 +785,14 @@ func server_handle_rematch(sender_peer_id: int) -> Dictionary:
 		return {"ok": false, "reason": "not_room_owner"}
 
 	var locale: String = _match_manager.active_locale if _match_manager != null else "en"
+	if _match_manager != null and _match_manager.get_question_bank() != null:
+		_rematch_seen_question_ids = _match_manager.get_question_bank().export_seen_question_ids()
 	stop_match()
 	_network_manager.reset_room_for_rematch()
 	var fresh_roster: Dictionary = _network_manager.build_final_match_roster()
 	var err: Error = host_start_match(fresh_roster, locale)
+	if err == OK and _match_manager != null and _match_manager.get_question_bank() != null and not _rematch_seen_question_ids.is_empty():
+		_match_manager.get_question_bank().import_seen_question_ids(_rematch_seen_question_ids)
 	return {"ok": err == OK, "error": err}
 
 
@@ -797,6 +802,7 @@ func server_handle_return_to_lobby(sender_peer_id: int) -> Dictionary:
 	if not _network_manager.is_room_owner(sender_peer_id):
 		return {"ok": false, "reason": "not_room_owner"}
 
+	_rematch_seen_question_ids.clear()
 	stop_match()
 	_network_manager.reset_room_for_rematch()
 	if _can_send_rpc():
