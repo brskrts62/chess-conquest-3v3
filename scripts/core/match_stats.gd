@@ -29,6 +29,7 @@ func reset(board: BoardState = null, roster_seats: Dictionary = {}) -> void:
 			"role": GameTypes.PieceRole.KNIGHT,
 			"display_name": "",
 			"is_bot": true,
+			"is_human": false,
 			"tiles_captured": 0,
 			"questions_answered": 0,
 			"questions_correct": 0,
@@ -53,8 +54,11 @@ func apply_roster_metadata(roster_seats: Dictionary) -> void:
 		if entry.is_empty():
 			continue
 		entry["role"] = int(r_seat.get("role", entry.get("role", GameTypes.PieceRole.KNIGHT)))
-		entry["display_name"] = str(r_seat.get("name", ""))
-		entry["is_bot"] = bool(r_seat.get("is_bot", true))
+		var disp_name: String = str(r_seat.get("name", r_seat.get("display_name", r_seat.get("player_name", "")))).strip_edges()
+		var is_bot_val: bool = bool(r_seat.get("is_bot", not bool(r_seat.get("is_human", false))))
+		entry["display_name"] = disp_name
+		entry["is_bot"] = is_bot_val
+		entry["is_human"] = not is_bot_val
 		_seats[seat_id] = entry
 
 
@@ -331,6 +335,7 @@ func from_dict(data: Dictionary) -> void:
 		entry["role"] = int(src.get("role", entry["role"]))
 		entry["display_name"] = str(src.get("display_name", ""))
 		entry["is_bot"] = bool(src.get("is_bot", true))
+		entry["is_human"] = not entry["is_bot"]
 		entry["tiles_captured"] = int(src.get("tiles_captured", 0))
 		entry["questions_answered"] = int(src.get("questions_answered", 0))
 		entry["questions_correct"] = int(src.get("questions_correct", 0))
@@ -378,12 +383,12 @@ static func format_seat_display_name(
 	local_piece_id: String = "",
 	is_local_match: bool = false
 ) -> String:
-	var disp: String = str(entry.get("display_name", "")).strip_edges()
-	var is_bot: bool = bool(entry.get("is_bot", true))
+	var disp: String = str(entry.get("display_name", entry.get("name", entry.get("player_name", "")))).strip_edges()
+	var is_bot: bool = bool(entry.get("is_bot", not bool(entry.get("is_human", false))))
 	if not disp.is_empty():
 		return "%s (%s)" % [disp, role_name]
 	if (not is_bot or is_local_match) and piece_id == local_piece_id:
 		return "%s (%s)" % [TranslationServer.translate("STATS_YOU_LABEL"), role_name]
 	if is_bot:
 		return "%s (%s)" % [TranslationServer.translate("STATS_BOT_LABEL"), role_name]
-	return "%s (%s)" % [piece_id, role_name]
+	return "%s (%s)" % [TranslationServer.translate("LOBBY_PLAYER_DEFAULT"), role_name]

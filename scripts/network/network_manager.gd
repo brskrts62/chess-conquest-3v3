@@ -74,6 +74,7 @@ var _ws_url: String = DEFAULT_WS_URL
 var _client_connected_ws_url: String = ""
 var _is_dedicated_server: bool = false
 var _room_owner_peer_id: int = 1
+var _room_owner_session_token: String = ""
 var _connection_state: int = ConnectionState.OFFLINE
 var _last_rtt_ms: int = 0
 var _heartbeat_accum: float = 0.0
@@ -116,8 +117,10 @@ func _make_empty_seat(piece_id: String, team: int, slot_index: int) -> Dictionar
 		"slot_index": slot_index,
 		"peer_id": 0,
 		"name": "",
+		"display_name": "",
 		"role": GameTypes.PieceRole.KNIGHT,
 		"is_bot": true,
+		"is_human": false,
 		"locale": "en",
 	}
 
@@ -458,6 +461,7 @@ func host_game(
 	_transport_mode = transport_mode
 	_is_dedicated_server = dedicated
 	_room_owner_peer_id = 0 if dedicated else 1
+	_room_owner_session_token = ""
 
 	var peer: MultiplayerPeer = null
 	if transport_mode == TransportMode.WEBSOCKET:
@@ -537,6 +541,7 @@ func join_game(
 	_local_locale = locale if not locale.is_empty() else "en"
 	_transport_mode = transport_mode
 	_is_dedicated_server = false
+	_room_owner_session_token = ""
 
 	var peer: MultiplayerPeer = null
 	if transport_mode == TransportMode.WEBSOCKET:
@@ -620,6 +625,7 @@ func leave_game() -> void:
 	_client_connected_ws_url = ""
 	_is_dedicated_server = false
 	_room_owner_peer_id = 1
+	_room_owner_session_token = ""
 	init_empty_seats()
 	lobby_state_changed.emit(get_lobby_snapshot())
 
@@ -711,6 +717,16 @@ func get_room_owner_peer_id() -> int:
 	return _room_owner_peer_id
 
 
+func get_room_owner_session_token() -> String:
+	return _room_owner_session_token
+
+
+func is_room_owner(peer_id: int) -> bool:
+	if _is_dedicated_server:
+		return peer_id > 0 and peer_id == _room_owner_peer_id
+	return peer_id == 1
+
+
 func can_local_start_match() -> bool:
 	if _is_host and not _is_dedicated_server:
 		return true
@@ -730,6 +746,7 @@ func configure_server_room_for_test(
 	_room_code_required = not _room_code.is_empty()
 	_is_dedicated_server = dedicated
 	_room_owner_peer_id = 0 if dedicated else 1
+	_room_owner_session_token = ""
 	_is_host = true
 	init_empty_seats()
 
@@ -764,6 +781,11 @@ func tick_reconnect_reservations(delta: float) -> Array[String]:
 			_reserved_seats[token] = entry
 	for tok: String in expired:
 		_reserved_seats.erase(tok)
+		if _is_dedicated_server and tok == _room_owner_session_token:
+			if _room_owner_peer_id > 0 and _players.has(_room_owner_peer_id):
+				_room_owner_session_token = str((_players[_room_owner_peer_id] as Dictionary).get("session_token", ""))
+			else:
+				_room_owner_session_token = ""
 	return expired
 
 
@@ -809,6 +831,7 @@ func server_register_player(
 		var r_role: int = int(resv.get("role", GameTypes.PieceRole.KNIGHT))
 		var r_name: String = _sanitize_name(player_name, str(resv.get("name", "Player %d" % peer_id)))
 		var r_locale: String = locale if not locale.is_empty() else str(resv.get("locale", "en"))
+		var was_owner: bool = bool(resv.get("was_room_owner", false)) or (not _room_owner_session_token.is_empty() and session_token == _room_owner_session_token)
 		_reserved_seats.erase(session_token)
 
 		var restored_player := {
@@ -825,12 +848,15 @@ func server_register_player(
 			var seat: Dictionary = _seats[r_seat_id] as Dictionary
 			seat["peer_id"] = peer_id
 			seat["name"] = r_name
+			seat["display_name"] = r_name
 			seat["role"] = r_role
 			seat["is_bot"] = false
+			seat["is_human"] = true
 			seat["locale"] = r_locale
 			_seats[r_seat_id] = seat
-		if _is_dedicated_server and _room_owner_peer_id == 0:
+		if _is_dedicated_server and (was_owner or _room_owner_peer_id <= 0):
 			_room_owner_peer_id = peer_id
+			_room_owner_session_token = session_token
 		player_reconnected_mid_match.emit(peer_id, r_seat_id, r_name)
 		_broadcast_lobby_state()
 		return {
@@ -874,13 +900,19 @@ func server_register_player(
 	var seat: Dictionary = _seats[seat_id]
 	seat["peer_id"] = peer_id
 	seat["name"] = clean_name
+	seat["display_name"] = clean_name
 	seat["role"] = assigned_role
 	seat["is_bot"] = false
+	seat["is_human"] = true
 	seat["locale"] = clean_locale
 	_seats[seat_id] = seat
 
-	if _is_dedicated_server and _room_owner_peer_id <= 0:
-		_room_owner_peer_id = peer_id
+	if _is_dedicated_server:
+		if not _room_owner_session_token.is_empty() and session_token == _room_owner_session_token:
+			_room_owner_peer_id = peer_id
+		elif _room_owner_peer_id <= 0:
+			_room_owner_peer_id = peer_id
+			_room_owner_session_token = session_token
 
 	_broadcast_lobby_state()
 	return {"ok": true, "piece_id": seat_id, "team": assigned_team, "role": assigned_role}
@@ -915,8 +947,10 @@ func server_set_player_team(peer_id: int, target_team: int) -> Dictionary:
 	var new_seat: Dictionary = _seats[new_seat_id]
 	new_seat["peer_id"] = peer_id
 	new_seat["name"] = str(player_entry.get("name", ""))
+	new_seat["display_name"] = str(player_entry.get("name", ""))
 	new_seat["role"] = role
 	new_seat["is_bot"] = false
+	new_seat["is_human"] = true
 	new_seat["locale"] = str(player_entry.get("locale", "en"))
 	_seats[new_seat_id] = new_seat
 
@@ -955,6 +989,7 @@ func server_handle_peer_disconnected(peer_id: int) -> Dictionary:
 	var team: int = int(player_entry.get("team", GameTypes.Team.ALPHA))
 	var session_token: String = str(player_entry.get("session_token", ""))
 	var player_locale: String = str(player_entry.get("locale", "en"))
+	var was_owner: bool = (peer_id == _room_owner_peer_id) or (not session_token.is_empty() and session_token == _room_owner_session_token)
 	_players.erase(peer_id)
 
 	if _in_match and not session_token.is_empty():
@@ -964,6 +999,7 @@ func server_handle_peer_disconnected(peer_id: int) -> Dictionary:
 			"role": preserved_role,
 			"name": player_name,
 			"locale": player_locale,
+			"was_room_owner": was_owner,
 			"remaining_sec": RECONNECT_GRACE_SECONDS,
 		}
 
@@ -1022,9 +1058,14 @@ func build_final_match_roster() -> Dictionary:
 			used_alpha_roles.append(bot_role_a)
 			a_seat["role"] = bot_role_a
 			a_seat["is_bot"] = true
+			a_seat["is_human"] = false
+			a_seat["display_name"] = ""
 			a_seat["peer_id"] = 0
 		else:
 			var p_a: int = int(a_seat["peer_id"])
+			a_seat["is_bot"] = false
+			a_seat["is_human"] = true
+			a_seat["display_name"] = str(a_seat.get("name", ""))
 			human_piece_ids.append(a_id)
 			peer_to_piece[p_a] = a_id
 			piece_to_peer[a_id] = p_a
@@ -1037,9 +1078,14 @@ func build_final_match_roster() -> Dictionary:
 			used_bravo_roles.append(bot_role_b)
 			b_seat["role"] = bot_role_b
 			b_seat["is_bot"] = true
+			b_seat["is_human"] = false
+			b_seat["display_name"] = ""
 			b_seat["peer_id"] = 0
 		else:
 			var p_b: int = int(b_seat["peer_id"])
+			b_seat["is_bot"] = false
+			b_seat["is_human"] = true
+			b_seat["display_name"] = str(b_seat.get("name", ""))
 			human_piece_ids.append(b_id)
 			peer_to_piece[p_b] = b_id
 			piece_to_peer[b_id] = p_b

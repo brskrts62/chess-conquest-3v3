@@ -42,7 +42,8 @@ func open_reveal(
 	reveal_data: Dictionary,
 	question_bank: QuestionBank,
 	seats_meta: Dictionary = {},
-	local_piece_id: String = ""
+	local_piece_id: String = "",
+	is_local_match: bool = false
 ) -> void:
 	_ensure_built()
 	_last_reveal_data = reveal_data.duplicate(true)
@@ -109,9 +110,16 @@ func open_reveal(
 		if s_entry.is_empty() or not bool(s_entry.get("included_in_act", true)):
 			continue
 		var s_team: int = int(s_entry.get("team", GameTypes.Team.ALPHA))
-		var meta: Dictionary = seats_meta.get(seat_id, {})
+		var meta: Dictionary = (seats_meta.get(seat_id, {}) as Dictionary).duplicate(true)
+		for key_name: String in ["display_name", "player_name", "name", "is_bot", "is_human"]:
+			if s_entry.has(key_name) and not meta.has(key_name):
+				meta[key_name] = s_entry[key_name]
+		if str(meta.get("display_name", meta.get("name", ""))).strip_edges().is_empty():
+			var fallback_name: String = str(s_entry.get("display_name", s_entry.get("player_name", ""))).strip_edges()
+			if not fallback_name.is_empty():
+				meta["display_name"] = fallback_name
 		var role_id: int = int(s_entry.get("role", GameTypes.PieceRole.KNIGHT))
-		var p_name: String = MatchStats.format_seat_display_name(seat_id, meta, _get_piece_name(role_id), local_piece_id, local_piece_id == "alpha_0")
+		var p_name: String = MatchStats.format_seat_display_name(seat_id, meta, _get_piece_name(role_id), local_piece_id, is_local_match)
 		var answered: bool = bool(s_entry.get("answered", false))
 		var ans_str: String = (
 			_format_answer_text(question_bank, q_id, s_entry.get("player_answer", null), false)

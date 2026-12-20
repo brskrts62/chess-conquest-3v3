@@ -47,6 +47,7 @@ var _is_online_match: bool = false
 var _local_piece_id: String = HUMAN_PIECE_ID
 var _local_team: int = GameTypes.Team.ALPHA
 var _online_last_visual_phase: int = TurnResolver.TurnPhase.IDLE
+var _online_last_visual_turn: int = -1
 var _online_final_turn: int = 1
 
 var _match_container: MarginContainer
@@ -75,7 +76,12 @@ var _answers_scroll: ScrollContainer
 var _answers_list: VBoxContainer
 var _play_again_button: Button
 var _return_lobby_button: Button
+var _match_over_waiting_label: Label
 var _main_menu_button: Button
+var _surrender_confirm_overlay: Control
+var _surrender_confirm_label: Label
+var _surrender_confirm_yes_btn: Button
+var _surrender_confirm_no_btn: Button
 
 var _match_over_winner_team: int = GameTypes.Team.NONE
 var _match_over_active_tab: int = 0
@@ -258,7 +264,8 @@ func _build_scene_tree() -> void:
 	add_child(_golden_final_panel)
 	_apply_full_rect(_golden_final_panel)
 
-	# 5. Match Over Overlay
+	# 5. Surrender Confirm Modal & Match Over Overlay
+	_build_surrender_confirm_overlay()
 	_build_match_over_overlay()
 
 	# 6. Main Menu, Role Selection & Online Lobby Views
@@ -287,6 +294,76 @@ func _build_scene_tree() -> void:
 	_online_lobby_view.bind_network_manager(_network_manager)
 
 
+func _build_surrender_confirm_overlay() -> void:
+	_surrender_confirm_overlay = Control.new()
+	_surrender_confirm_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_surrender_confirm_overlay.visible = false
+	add_child(_surrender_confirm_overlay)
+	_apply_full_rect(_surrender_confirm_overlay)
+
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.03, 0.04, 0.07, 0.78)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_surrender_confirm_overlay.add_child(backdrop)
+	_apply_full_rect(backdrop)
+
+	var center := CenterContainer.new()
+	_surrender_confirm_overlay.add_child(center)
+	_apply_full_rect(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(680, 0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.13, 0.14, 0.20, 0.98)
+	sb.border_color = Color(0.94, 0.42, 0.42, 1.0)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(16)
+	sb.set_content_margin_all(28)
+	panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 22)
+	panel.add_child(vbox)
+
+	_surrender_confirm_label = Label.new()
+	_surrender_confirm_label.add_theme_font_size_override("font_size", 28)
+	_surrender_confirm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_surrender_confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_surrender_confirm_label)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 16)
+	vbox.add_child(btn_row)
+
+	_surrender_confirm_yes_btn = Button.new()
+	_surrender_confirm_yes_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_surrender_confirm_yes_btn.custom_minimum_size = Vector2(0, 68)
+	_surrender_confirm_yes_btn.add_theme_font_size_override("font_size", 24)
+	_surrender_confirm_yes_btn.pressed.connect(_on_surrender_confirm_accepted)
+	btn_row.add_child(_surrender_confirm_yes_btn)
+
+	_surrender_confirm_no_btn = Button.new()
+	_surrender_confirm_no_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_surrender_confirm_no_btn.custom_minimum_size = Vector2(0, 68)
+	_surrender_confirm_no_btn.add_theme_font_size_override("font_size", 24)
+	_surrender_confirm_no_btn.pressed.connect(_on_surrender_confirm_cancelled)
+	btn_row.add_child(_surrender_confirm_no_btn)
+
+
+func _refresh_surrender_confirm_texts() -> void:
+	if _surrender_confirm_label != null:
+		_surrender_confirm_label.text = TranslationServer.translate("SURRENDER_CONFIRM_PROMPT")
+	if _surrender_confirm_yes_btn != null:
+		_surrender_confirm_yes_btn.text = TranslationServer.translate("UI_BTN_CONFIRM")
+	if _surrender_confirm_no_btn != null:
+		_surrender_confirm_no_btn.text = TranslationServer.translate("UI_BTN_CANCEL")
+
+
+func is_surrender_confirm_visible() -> bool:
+	return _surrender_confirm_overlay != null and _surrender_confirm_overlay.visible
+
+
 func _build_match_over_overlay() -> void:
 	_match_over_overlay = Control.new()
 	_match_over_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -296,6 +373,7 @@ func _build_match_over_overlay() -> void:
 
 	var backdrop := ColorRect.new()
 	backdrop.color = Color(0.03, 0.04, 0.07, 0.85)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_match_over_overlay.add_child(backdrop)
 	_apply_full_rect(backdrop)
 
@@ -422,6 +500,14 @@ func _build_match_over_overlay() -> void:
 	_return_lobby_button.pressed.connect(_on_return_lobby_pressed)
 	vbox.add_child(_return_lobby_button)
 
+	_match_over_waiting_label = Label.new()
+	_match_over_waiting_label.add_theme_font_size_override("font_size", 24)
+	_match_over_waiting_label.add_theme_color_override("font_color", Color(0.84, 0.90, 1.0, 0.95))
+	_match_over_waiting_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_match_over_waiting_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_match_over_waiting_label.visible = false
+	vbox.add_child(_match_over_waiting_label)
+
 	_main_menu_button = Button.new()
 	_main_menu_button.custom_minimum_size = Vector2(0, 76)
 	_main_menu_button.add_theme_font_size_override("font_size", 28)
@@ -444,6 +530,7 @@ func _connect_signals() -> void:
 	_match_manager.match_ended.connect(_on_match_ended)
 	_match_manager.team_signal_emitted.connect(_on_local_team_signal_emitted)
 	_match_manager.surrender_vote_updated.connect(_on_local_surrender_vote_updated)
+	_match_manager.captain_changed.connect(_on_captain_updated)
 
 	_board_view.move_selected.connect(_on_board_move_selected)
 	_board_view.team_vote_selected.connect(_on_board_team_vote_selected)
@@ -481,8 +568,11 @@ func _connect_signals() -> void:
 	_online_bridge.online_match_ended.connect(_on_online_match_ended)
 	_online_bridge.team_votes_updated.connect(_on_online_team_votes_updated)
 	_online_bridge.team_signal_received.connect(_on_local_team_signal_emitted)
+	_online_bridge.captain_updated.connect(_on_captain_updated)
+	_online_bridge.captain_transfer_vote_updated.connect(_on_online_captain_transfer_vote_updated)
 	_online_bridge.surrender_vote_updated.connect(_on_local_surrender_vote_updated)
 	_online_bridge.returned_to_lobby.connect(_on_online_returned_to_lobby)
+	_network_manager.lobby_state_changed.connect(_on_network_lobby_state_changed)
 	_network_manager.connection_lost.connect(_on_network_connection_lost)
 
 	_question_modal.answer_submitted.connect(_on_modal_answer_submitted)
@@ -505,6 +595,8 @@ func _show_screen(target_screen: int) -> void:
 			_turn_reveal_card.close_reveal()
 		if _golden_final_panel != null:
 			_golden_final_panel.close_panel()
+		if _surrender_confirm_overlay != null:
+			_surrender_confirm_overlay.visible = false
 		_match_over_overlay.visible = false
 		_hud.hide_resolution_summary()
 		_hud.hide_team_signal_toast()
@@ -601,6 +693,10 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	_play_again_button.visible = true
 	if _return_lobby_button != null:
 		_return_lobby_button.visible = false
+	if _match_over_waiting_label != null:
+		_match_over_waiting_label.visible = false
+	if _surrender_confirm_overlay != null:
+		_surrender_confirm_overlay.visible = false
 	_selected_human_role = human_role
 	_match_over_overlay.visible = false
 	_reset_match_over_review_state(true)
@@ -673,7 +769,7 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 	var has_reveal_q: bool = not str(reveal_data.get("question_id", "")).is_empty()
 	if has_reveal_q and _turn_reveal_card != null:
 		var seats_meta: Dictionary = _match_manager.get_match_stats().to_dict().get("seats", {})
-		_turn_reveal_card.open_reveal(reveal_data, _match_manager.get_question_bank(), seats_meta, HUMAN_PIECE_ID)
+		_turn_reveal_card.open_reveal(reveal_data, _match_manager.get_question_bank(), seats_meta, HUMAN_PIECE_ID, true)
 		_visual_resolution_remaining = GameTypes.REVEAL_CARD_DURATION_SECONDS
 	else:
 		_visual_resolution_remaining = float(GameTypes.RESOLUTION_PHASE_SECONDS)
@@ -688,11 +784,14 @@ func _on_match_ended(winner_team: int, _reason: String) -> void:
 		_turn_reveal_card.close_reveal()
 	if _golden_final_panel != null:
 		_golden_final_panel.close_panel()
+	if _surrender_confirm_overlay != null:
+		_surrender_confirm_overlay.visible = false
 	_hud.hide_surrender_vote_bar()
 	_board_view.set_interactive(false)
 	_board_view.refresh_view()
 	_reset_match_over_review_state(false)
 	_update_match_over_texts(winner_team)
+	_refresh_match_over_online_controls()
 	_update_match_over_card_width()
 	_match_over_overlay.visible = true
 	_play_sfx("play_victory" if winner_team == _local_team else "play_defeat")
@@ -757,7 +856,7 @@ func _enter_visual_phase(phase: int) -> void:
 			_board_view.set_interactive(false)
 		else:
 			_human_acted_this_phase = true
-			_status_key = "STAGE_WAIT_TURN"
+			_status_key = "STAGE_WAIT_OPPONENT_TEAM" if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else "STAGE_WAIT_TURN"
 			_board_view.set_valid_moves([])
 			_board_view.set_interactive(false)
 		_bot_ai.on_phase_started(phase, _match_manager)
@@ -969,6 +1068,9 @@ func _on_locale_changed(new_locale: String) -> void:
 		_board_view.refresh_view()
 	if _match_over_overlay.visible:
 		_update_match_over_texts(_match_over_winner_team)
+		_refresh_match_over_online_controls()
+	if _surrender_confirm_overlay != null and _surrender_confirm_overlay.visible:
+		_refresh_surrender_confirm_texts()
 
 
 func _refresh_hud(phase: int, time_remaining: float, phase_duration: float) -> void:
@@ -1080,10 +1182,25 @@ func _on_local_team_signal_emitted(team: int, piece_id: String, signal_id: int) 
 
 
 func _on_surrender_requested() -> void:
+	if _surrender_confirm_overlay != null:
+		_refresh_surrender_confirm_texts()
+		_surrender_confirm_overlay.visible = true
+		return
+	_on_surrender_confirm_accepted()
+
+
+func _on_surrender_confirm_accepted() -> void:
+	if _surrender_confirm_overlay != null:
+		_surrender_confirm_overlay.visible = false
 	if _is_online_match:
 		_online_bridge.request_surrender()
 		return
 	_match_manager.request_surrender(HUMAN_PIECE_ID)
+
+
+func _on_surrender_confirm_cancelled() -> void:
+	if _surrender_confirm_overlay != null:
+		_surrender_confirm_overlay.visible = false
 
 
 func _on_surrender_vote_submitted(agree: bool) -> void:
@@ -1099,7 +1216,10 @@ func _on_local_surrender_vote_updated(team: int, state: Dictionary) -> void:
 	if bool(state.get("cancelled", false)):
 		_hud.hide_surrender_vote_bar()
 	else:
-		_hud.show_surrender_vote_bar(_format_display_name_for_seat(str(state.get("initiator", ""))))
+		var votes: Dictionary = state.get("votes", {})
+		var declines: Dictionary = state.get("declines", {})
+		var already_voted: bool = bool(votes.get(_local_piece_id, false)) or bool(declines.get(_local_piece_id, false))
+		_hud.show_surrender_vote_bar(_format_display_name_for_seat(str(state.get("initiator", ""))), not already_voted)
 
 
 func _on_captain_transfer_requested() -> void:
@@ -1107,6 +1227,22 @@ func _on_captain_transfer_requested() -> void:
 		_online_bridge.request_captain_transfer()
 		return
 	_match_manager.request_captain_transfer(HUMAN_PIECE_ID)
+
+
+func _on_captain_updated(team: int, new_captain_id: String, _reason: String) -> void:
+	if team == _local_team:
+		_hud.show_info_toast(TranslationServer.translate("CAPTAIN_ASSIGNED") % _format_display_name_for_seat(new_captain_id))
+	if _screen_state == ScreenState.IN_MATCH:
+		if _is_online_match:
+			_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
+		else:
+			_refresh_hud(_match_manager.get_phase(), _match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(_match_manager.get_phase()))
+
+
+func _on_online_captain_transfer_vote_updated(team: int, voter_piece_id: String, vote_count: int) -> void:
+	if team != _local_team:
+		return
+	_hud.show_info_toast(TranslationServer.translate("LEADER_CHANGE_VOTE_NOTICE") % [_format_display_name_for_seat(voter_piece_id), vote_count])
 
 
 func _on_reveal_continue_requested() -> void:
@@ -1733,28 +1869,42 @@ func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team:
 	_local_piece_id = my_piece_id
 	_local_team = my_team
 	_online_last_visual_phase = TurnResolver.TurnPhase.IDLE
+	_online_last_visual_turn = -1
 	_visual_resolution_remaining = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 
 	_match_over_overlay.visible = false
 	_reset_match_over_review_state(true)
 	_play_again_button.visible = false
+	if _return_lobby_button != null:
+		_return_lobby_button.visible = false
+	if _match_over_waiting_label != null:
+		_match_over_waiting_label.visible = false
+	if _surrender_confirm_overlay != null:
+		_surrender_confirm_overlay.visible = false
 	_question_modal.close_modal()
+	if _turn_reveal_card != null:
+		_turn_reveal_card.close_reveal()
+	if _golden_final_panel != null:
+		_golden_final_panel.close_panel()
 	_hud.hide_resolution_summary()
+	_hud.hide_team_signal_toast()
+	_hud.hide_surrender_vote_bar()
 	_hud.set_online_mode(true)
 	_board_view.clear_resolution_highlights()
+	_board_view.clear_team_vote_pins()
 
 	_show_screen(ScreenState.IN_MATCH)
 	_enter_online_visual_phase(TurnResolver.TurnPhase.SELECTION)
 
 
-func _on_online_state_synced(phase: int, remaining: float, dur: float, _turn_num: int) -> void:
+func _on_online_state_synced(phase: int, remaining: float, dur: float, turn_num: int) -> void:
 	if not _is_online_match:
 		return
 	if _visual_resolution_remaining > 0.0:
 		_post_resolution_phase = phase
 		return
-	if phase != _online_last_visual_phase:
+	if phase != _online_last_visual_phase or (phase == TurnResolver.TurnPhase.SELECTION and turn_num != _online_last_visual_turn):
 		_enter_online_visual_phase(phase)
 	_refresh_online_hud(phase, remaining, dur)
 
@@ -1762,18 +1912,70 @@ func _on_online_state_synced(phase: int, remaining: float, dur: float, _turn_num
 func _enter_online_visual_phase(phase: int) -> void:
 	_online_last_visual_phase = phase
 	var board: BoardState = _online_bridge.get_display_board()
+	_online_last_visual_turn = board.current_turn if board != null else -1
 	_board_view.set_board_state(board, _local_piece_id)
 
 	if phase == TurnResolver.TurnPhase.SELECTION:
 		_record_turn_start_snapshot(board)
 		_question_modal.close_modal()
-		_human_acted_this_phase = false
+		if _turn_reveal_card != null:
+			_turn_reveal_card.close_reveal()
+		_hud.hide_team_signal_toast()
 		_human_has_question = false
-		_status_key = "BOARD_SELECT_TARGET"
 		_board_view.set_locked_target(Vector2i(-1, -1))
-		_board_view.set_valid_moves(MoveRules.get_valid_moves(board, _local_piece_id))
-		_board_view.set_interactive(true)
+		_board_view.clear_team_vote_pins()
+
+		var stage_snap: Dictionary = _online_bridge.get_stage_snapshot()
+		var turn_num: int = board.current_turn if board != null else 1
+		var act: int = int(stage_snap.get("act", GameTypes.get_match_act(turn_num)))
+		var active_pid: String = str(stage_snap.get("active_piece_id", GameTypes.get_act1_active_piece_id(turn_num) if act == GameTypes.MatchAct.ACT_1_OPENING else ""))
+		var atk_team: int = int(stage_snap.get("attacking_team", GameTypes.get_act2_attacking_team(turn_num) if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else GameTypes.Team.NONE))
+		var can_local_select: bool = false
+
+		if act == GameTypes.MatchAct.ACT_1_OPENING:
+			_board_view.set_active_stage_piece(active_pid)
+			_board_view.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
+			can_local_select = (active_pid == _local_piece_id)
+		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+			_board_view.set_active_stage_piece("")
+			can_local_select = (atk_team == _local_team)
+			_board_view.set_act2_team_selection(_local_team if can_local_select else GameTypes.Team.NONE, _local_piece_id)
+		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
+			_board_view.set_active_stage_piece("")
+			_board_view.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
+			if _golden_final_panel != null:
+				var scores: Dictionary = stage_snap.get("team_scores", {})
+				var a_score: int = int(scores.get(GameTypes.Team.ALPHA, scores.get(str(GameTypes.Team.ALPHA), 0)))
+				var b_score: int = int(scores.get(GameTypes.Team.BRAVO, scores.get(str(GameTypes.Team.BRAVO), 0)))
+				_golden_final_panel.open_panel(
+					str(stage_snap.get("golden_final_category", "")),
+					a_score,
+					b_score,
+					_local_team
+				)
+		else:
+			_board_view.set_active_stage_piece("")
+			_board_view.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
+
+		if can_local_select:
+			_human_acted_this_phase = false
+			_human_voted_act2 = false
+			_status_key = "BOARD_ACT2_TEAM_VOTE" if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else "BOARD_SELECT_TARGET"
+			_board_view.set_valid_moves(MoveRules.get_valid_moves(board, _local_piece_id))
+			_board_view.set_interactive(true)
+		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
+			_human_acted_this_phase = false
+			_status_key = "ACT_3_GOLDEN_FINAL"
+			_board_view.set_valid_moves([])
+			_board_view.set_interactive(false)
+		else:
+			_human_acted_this_phase = true
+			_status_key = "STAGE_WAIT_OPPONENT_TEAM" if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else "STAGE_WAIT_TURN"
+			_board_view.set_valid_moves([])
+			_board_view.set_interactive(false)
 	elif phase == TurnResolver.TurnPhase.QUESTION or phase == TurnResolver.TurnPhase.FINAL_QUESTION:
+		if _golden_final_panel != null:
+			_golden_final_panel.close_panel()
 		if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
 			_status_key = "BOARD_SELECT_TARGET"
 		_board_view.set_interactive(false)
@@ -1849,7 +2051,8 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 
 	var reveal_data: Dictionary = summary.get("reveal_data", {})
 	if not str(reveal_data.get("question_id", "")).is_empty() and _turn_reveal_card != null:
-		_turn_reveal_card.open_reveal(reveal_data, _match_manager.get_question_bank(), {}, _local_piece_id)
+		var seats_meta: Dictionary = _online_bridge.get_seats_metadata()
+		_turn_reveal_card.open_reveal(reveal_data, _match_manager.get_question_bank(), seats_meta, _local_piece_id, false)
 		_visual_resolution_remaining = GameTypes.REVEAL_CARD_DURATION_SECONDS
 	else:
 		_visual_resolution_remaining = float(GameTypes.RESOLUTION_PHASE_SECONDS)
@@ -1863,17 +2066,47 @@ func _on_online_match_ended(winner_team: int, _reason: String, final_turn: int) 
 	_online_final_turn = final_turn
 	_visual_resolution_remaining = 0.0
 	_question_modal.close_modal()
+	if _turn_reveal_card != null:
+		_turn_reveal_card.close_reveal()
+	if _golden_final_panel != null:
+		_golden_final_panel.close_panel()
+	if _surrender_confirm_overlay != null:
+		_surrender_confirm_overlay.visible = false
+	_hud.hide_surrender_vote_bar()
 	_board_view.set_interactive(false)
 	_board_view.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
 	_reset_match_over_review_state(false)
 	_update_match_over_texts(winner_team)
 	_update_match_over_card_width()
-	var can_rematch: bool = _network_manager != null and _network_manager.can_local_start_match()
-	_play_again_button.visible = can_rematch
-	if _return_lobby_button != null:
-		_return_lobby_button.visible = can_rematch
+	_refresh_match_over_online_controls()
 	_match_over_overlay.visible = true
 	_play_sfx("play_victory" if winner_team == _local_team else "play_defeat")
+
+
+func _refresh_match_over_online_controls() -> void:
+	if not _is_online_match:
+		_play_again_button.visible = true
+		_play_again_button.disabled = false
+		if _return_lobby_button != null:
+			_return_lobby_button.visible = false
+		if _match_over_waiting_label != null:
+			_match_over_waiting_label.visible = false
+		return
+
+	var can_rematch: bool = _network_manager != null and _network_manager.can_local_start_match()
+	_play_again_button.visible = can_rematch
+	_play_again_button.disabled = not can_rematch
+	if _return_lobby_button != null:
+		_return_lobby_button.visible = can_rematch
+		_return_lobby_button.disabled = not can_rematch
+	if _match_over_waiting_label != null:
+		_match_over_waiting_label.text = TranslationServer.translate("MATCH_OVER_WAITING_HOST")
+		_match_over_waiting_label.visible = not can_rematch
+
+
+func _on_network_lobby_state_changed(_snapshot: Dictionary) -> void:
+	if _is_online_match and _match_over_overlay != null and _match_over_overlay.visible:
+		_refresh_match_over_online_controls()
 
 
 func _on_play_again_pressed() -> void:
@@ -1889,15 +2122,18 @@ func _on_return_lobby_pressed() -> void:
 
 
 func _on_online_returned_to_lobby() -> void:
+	_is_online_match = false
 	_visual_resolution_remaining = 0.0
 	_question_modal.close_modal()
 	if _turn_reveal_card != null:
 		_turn_reveal_card.close_reveal()
 	if _golden_final_panel != null:
 		_golden_final_panel.close_panel()
+	if _surrender_confirm_overlay != null:
+		_surrender_confirm_overlay.visible = false
 	_match_over_overlay.visible = false
 	_hud.set_online_mode(false)
-	_online_lobby_view.refresh_texts()
+	_online_lobby_view.show_connected_room()
 	_show_screen(ScreenState.ONLINE_LOBBY)
 
 

@@ -514,19 +514,28 @@ func show_team_signal_toast(sender_label: String, signal_id: int) -> void:
 	_signal_toast_panel.visible = true
 
 
+func show_info_toast(message: String) -> void:
+	if _signal_toast_panel == null or _signal_toast_label == null or message.strip_edges().is_empty():
+		return
+	_signal_toast_label.text = message
+	_signal_toast_panel.visible = true
+
+
 func hide_team_signal_toast() -> void:
 	if _signal_toast_panel != null:
 		_signal_toast_panel.visible = false
 
 
-func show_surrender_vote_bar(initiator_label: String) -> void:
+func show_surrender_vote_bar(initiator_label: String, can_vote: bool = true) -> void:
 	if _surrender_vote_bar == null or _surrender_vote_label == null:
 		return
 	_surrender_vote_label.text = TranslationServer.translate("SURRENDER_VOTE_BANNER") % initiator_label
 	if _surrender_agree_btn != null:
 		_surrender_agree_btn.text = TranslationServer.translate("UI_BTN_AGREE")
+		_surrender_agree_btn.disabled = not can_vote
 	if _surrender_decline_btn != null:
 		_surrender_decline_btn.text = TranslationServer.translate("UI_BTN_DECLINE")
+		_surrender_decline_btn.disabled = not can_vote
 	_surrender_vote_bar.visible = true
 
 
@@ -561,6 +570,14 @@ func is_surrender_button_enabled() -> bool:
 
 func is_captain_transfer_visible() -> bool:
 	return _captain_transfer_button != null and _captain_transfer_button.visible
+
+
+func get_captain_transfer_button_text() -> String:
+	return _captain_transfer_button.text if _captain_transfer_button != null else ""
+
+
+func is_pass_button_enabled() -> bool:
+	return _pass_button != null and not _pass_button.disabled
 
 
 func are_team_signals_visible() -> bool:
@@ -679,7 +696,23 @@ func _refresh_stage_hud_texts() -> void:
 
 	if _captain_transfer_button != null:
 		_captain_transfer_button.text = TranslationServer.translate("UI_BTN_CAPTAIN_TRANSFER")
-		_captain_transfer_button.visible = (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and not my_cap.is_empty() and local_pid != my_cap)
+		var is_my_team_turn: bool = (
+			(act == GameTypes.MatchAct.ACT_2_TEAM_WAR and atk_team == local_team)
+			or (act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL)
+		)
+		_captain_transfer_button.visible = (is_my_team_turn and not my_cap.is_empty() and local_pid != my_cap)
+		_captain_transfer_button.disabled = not _captain_transfer_button.visible
+
+	var can_local_act_selection: bool = false
+	if _last_phase == TurnResolver.TurnPhase.SELECTION:
+		if act == GameTypes.MatchAct.ACT_1_OPENING:
+			can_local_act_selection = (active_pid == local_pid)
+		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+			can_local_act_selection = (atk_team == local_team)
+	if _pass_button != null:
+		_pass_button.disabled = not can_local_act_selection
+	if _castle_button != null:
+		_castle_button.disabled = not (can_local_act_selection and _last_can_castle and not _last_castle_used)
 
 	if _surrender_button != null:
 		_surrender_button.text = TranslationServer.translate("UI_BTN_SURRENDER")

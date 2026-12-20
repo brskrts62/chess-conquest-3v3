@@ -18,6 +18,10 @@ const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
 const DedicatedServer = preload("res://scripts/network/dedicated_server.gd")
 const OnlineLobbyView = preload("res://scripts/ui/online_lobby_view.gd")
+const HudPanel = preload("res://scripts/ui/hud_panel.gd")
+const TurnRevealCard = preload("res://scripts/ui/turn_reveal_card.gd")
+const QuestionBank = preload("res://scripts/core/question_bank.gd")
+const MainScene = preload("res://scripts/ui/main_scene.gd")
 
 var _passed_count: int = 0
 var _failed_count: int = 0
@@ -39,6 +43,12 @@ func _process(_delta: float) -> bool:
 	_test_disconnect_45s_bot_fallback_and_reconnect_snapshot()
 	_test_online_rematch_and_return_to_lobby()
 	_test_localization_keys_tr_en_ru()
+	_test_phase8c_surrender_confirm_and_majority()
+	_test_phase8c_change_leader_rpc_and_bot_support()
+	_test_phase8c_reveal_names_and_reconnect_consistency()
+	_test_phase8c_non_turn_board_and_hud_cleanliness()
+	_test_phase8c_dedicated_reconnect_rematch_and_lobby_flow()
+	_test_phase8c_localization_keys_tr_en_ru()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed_count, _failed_count])
 	quit(0 if _failed_count == 0 else 1)
@@ -429,4 +439,355 @@ func _test_localization_keys_tr_en_ru() -> void:
 				all_ok = false
 				printerr("[FAIL] Missing translation for '%s' in '%s'" % [k, loc])
 		_assert_true(all_ok, "All Phase 8-A localization keys translate cleanly in '%s'" % loc)
+	TranslationServer.set_locale(prev_locale)
+
+
+func _test_phase8c_surrender_confirm_and_majority() -> void:
+	var scene := MainScene.new()
+	root.add_child(scene)
+	scene._start_new_match(GameTypes.PieceRole.KNIGHT)
+	scene._match_manager.get_board().current_turn = 12
+
+	scene._on_surrender_requested()
+	_assert_true(
+		scene.is_surrender_confirm_visible()
+		and scene._match_manager.get_phase() != TurnResolver.TurnPhase.MATCH_OVER,
+		"Surrender button opens localized confirmation modal without immediately ending match"
+	)
+
+	scene._on_surrender_confirm_cancelled()
+	_assert_true(
+		not scene.is_surrender_confirm_visible()
+		and scene._match_manager.get_phase() != TurnResolver.TurnPhase.MATCH_OVER,
+		"Cancelling surrender confirmation keeps match active"
+	)
+
+	scene._on_surrender_requested()
+	scene._on_surrender_confirm_accepted()
+	_assert_true(
+		not scene.is_surrender_confirm_visible()
+		and scene._match_manager.get_phase() == TurnResolver.TurnPhase.MATCH_OVER
+		and scene._match_manager.get_winner_team() == GameTypes.Team.BRAVO,
+		"Confirming surrender in single-human match ends match cleanly"
+	)
+
+	root.remove_child(scene)
+	scene.free()
+
+	# Online 2-human team majority surrender
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("SURR", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "Alice", "tr", "SURR", "tok_a")
+	net.server_register_player(102, "Bob", "tr", "SURR", "tok_b")
+	net.server_set_player_team(102, GameTypes.Team.ALPHA)
+	var roster: Dictionary = net.build_final_match_roster()
+
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+	bridge.host_start_match(roster, "tr")
+	bridge.get_host_match_manager().get_board().current_turn = 12
+
+	var vote_events: Array = []
+	bridge.surrender_vote_updated.connect(func(team: int, state: Dictionary) -> void: vote_events.append({"team": team, "state": state}))
+
+	var init_res: Dictionary = bridge.server_handle_surrender(101)
+	_assert_true(
+		bool(init_res.get("ok", false))
+		and bool(init_res.get("pending_majority", false))
+		and not bool(init_res.get("surrendered", true))
+		and vote_events.size() == 1,
+		"Online 2+ human team surrender initiates team majority vote instead of instant end"
+	)
+
+	var agree_res: Dictionary = bridge.server_handle_surrender_vote(102, true)
+	_assert_true(
+		bool(agree_res.get("ok", false))
+		and bool(agree_res.get("surrendered", false))
+		and bridge.get_host_match_manager().get_phase() == TurnResolver.TurnPhase.MATCH_OVER,
+		"Online 2-human team surrender completes when majority agrees"
+	)
+
+	bridge.free()
+	net.free()
+
+
+func _test_phase8c_change_leader_rpc_and_bot_support() -> void:
+	var prev_locale: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("tr")
+	var hud := HudPanel.new()
+	var top: PanelContainer = hud.create_top_panel()
+	var bot: PanelContainer = hud.create_bottom_panel()
+	root.add_child(top)
+	root.add_child(bot)
+
+	# Opponent turn -> hidden
+	hud.update_hud(8, TurnResolver.TurnPhase.SELECTION, 12.0, 18.0, 5, 5, GameTypes.PieceRole.KNIGHT, false, false, false, 0, "STAGE_WAIT_OPPONENT_TEAM", GameTypes.Team.ALPHA)
+	hud.update_stage_hud({
+		"turn": 8,
+		"act": GameTypes.MatchAct.ACT_2_TEAM_WAR,
+		"attacking_team": GameTypes.Team.BRAVO,
+		"team_captains": {GameTypes.Team.ALPHA: "alpha_1", GameTypes.Team.BRAVO: "bravo_0"},
+		"local_piece_id": "alpha_0",
+		"local_team": GameTypes.Team.ALPHA,
+	})
+	_assert_true(not hud.is_captain_transfer_visible(), "Change Leader button is hidden on opponent team turn")
+
+	# Own team turn, non-captain -> visible with "Lideri Değiş"
+	hud.update_stage_hud({
+		"turn": 9,
+		"act": GameTypes.MatchAct.ACT_2_TEAM_WAR,
+		"attacking_team": GameTypes.Team.ALPHA,
+		"team_captains": {GameTypes.Team.ALPHA: "alpha_1", GameTypes.Team.BRAVO: "bravo_0"},
+		"local_piece_id": "alpha_0",
+		"local_team": GameTypes.Team.ALPHA,
+	})
+	_assert_true(
+		hud.is_captain_transfer_visible() and hud.get_captain_transfer_button_text() == "Lideri Değiş",
+		"Change Leader button is visible on own team turn in Act 2 and displays 'Lideri Değiş'"
+	)
+
+	# Own team captain -> hidden
+	hud.update_stage_hud({
+		"turn": 9,
+		"act": GameTypes.MatchAct.ACT_2_TEAM_WAR,
+		"attacking_team": GameTypes.Team.ALPHA,
+		"team_captains": {GameTypes.Team.ALPHA: "alpha_0", GameTypes.Team.BRAVO: "bravo_0"},
+		"local_piece_id": "alpha_0",
+		"local_team": GameTypes.Team.ALPHA,
+	})
+	_assert_true(not hud.is_captain_transfer_visible(), "Change Leader button is hidden for current team leader")
+
+	root.remove_child(top)
+	root.remove_child(bot)
+	top.free()
+	bot.free()
+	TranslationServer.set_locale(prev_locale)
+
+	# 1 human + 2 bots with bot leader -> bot teammate supports human request
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("LEAD", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "HumanAlpha", "tr", "LEAD", "tok_h1")
+	var roster: Dictionary = net.build_final_match_roster()
+
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+	bridge.host_start_match(roster, "tr")
+
+	var mm: MatchManager = bridge.get_host_match_manager()
+	mm.get_board().current_turn = 7
+	mm.team_captains[GameTypes.Team.ALPHA] = "alpha_1" # Bot is currently leader
+	mm.team_captains[GameTypes.Team.BRAVO] = "bravo_0"
+
+	var cap_events: Array = []
+	bridge.captain_updated.connect(func(team: int, new_cap: String, _reason: String) -> void: cap_events.append({"team": team, "cap": new_cap}))
+
+	var tr_res: Dictionary = bridge.server_handle_captain_transfer(101)
+	_assert_true(
+		bool(tr_res.get("ok", false))
+		and bool(tr_res.get("transferred", false))
+		and mm.get_team_captain(GameTypes.Team.ALPHA) == "alpha_0"
+		and not cap_events.is_empty()
+		and str(cap_events[-1]["cap"]) == "alpha_0",
+		"Bot teammate supports human Change Leader request when a bot is leader, transferring leadership to human via bridge"
+	)
+
+	bridge.free()
+	net.free()
+
+
+func _test_phase8c_reveal_names_and_reconnect_consistency() -> void:
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("REVL", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "AlpHost", "tr", "REVL", "tok_101")
+	net.server_register_player(102, "BoraGuest", "tr", "REVL", "tok_102")
+	var roster: Dictionary = net.build_final_match_roster()
+
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+	bridge.host_start_match(roster, "tr")
+
+	# Disconnect BoraGuest (bravo_0) and reconnect with new peer 205
+	net.server_handle_peer_disconnected(102)
+	var reg_reconn: Dictionary = net.server_register_player(205, "BoraGuest", "tr", "REVL", "tok_102")
+	var restore_res: Dictionary = bridge.server_handle_reconnect_restore(205, "bravo_0", "BoraGuest")
+
+	var client_bridge := OnlineMatchBridge.new()
+	client_bridge.apply_reconnect_snapshot(restore_res.get("payload", {}))
+
+	var mm: MatchManager = bridge.get_host_match_manager()
+	var q_bank := QuestionBank.new()
+	q_bank.load_from_file(QuestionBank.DEFAULT_QUESTIONS_PATH)
+
+	# Simulate turn resolution reveal data
+	mm.advance_to_question_phase()
+	var reveal_data: Dictionary = mm.resolve_current_turn().get("reveal_data", {})
+	var reveal_card := TurnRevealCard.new()
+	root.add_child(reveal_card)
+	reveal_card.open_reveal(reveal_data, q_bank, client_bridge.get_seats_metadata(), "alpha_0", false)
+
+	var rows: Dictionary = reveal_card.get_displayed_seat_rows()
+	var bravo_rows: Array = rows.get(GameTypes.Team.BRAVO, [])
+	var found_bora: bool = false
+	for r_var: Variant in bravo_rows:
+		var r: Dictionary = r_var as Dictionary
+		if str(r.get("piece_id", "")) == "bravo_0":
+			var lbl: String = str(r.get("label", ""))
+			found_bora = (lbl.find("BoraGuest") != -1 and lbl.find("Bot") == -1)
+	_assert_true(
+		bool(reg_reconn.get("reconnected", false))
+		and not bool((client_bridge.get_seats_metadata().get("bravo_0", {}) as Dictionary).get("is_bot", true))
+		and found_bora,
+		"TurnRevealCard displays real player name for reconnected opponent instead of 'Bot (...)'"
+	)
+
+	root.remove_child(reveal_card)
+	reveal_card.free()
+	client_bridge.free()
+	bridge.free()
+	net.free()
+
+
+func _test_phase8c_non_turn_board_and_hud_cleanliness() -> void:
+	var scene := MainScene.new()
+	root.add_child(scene)
+
+	# Simulate online match on Turn 2 (Act 1, active piece is bravo_0, local player is alpha_0)
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("WAIT", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "Alp", "tr", "WAIT", "tok_alp")
+	net.server_register_player(102, "Bora", "tr", "WAIT", "tok_bora")
+	var roster: Dictionary = net.build_final_match_roster()
+
+	var old_net: NetworkManager = scene._network_manager
+	scene._network_manager = net
+	scene._online_bridge.bind_network_manager(net)
+	scene._online_bridge.host_start_match(roster, "tr")
+
+	var mm: MatchManager = scene._online_bridge.get_host_match_manager()
+	mm.get_board().current_turn = 2 # bravo_0's turn in Act 1
+	scene._local_piece_id = "alpha_0"
+	scene._local_team = GameTypes.Team.ALPHA
+	scene._is_online_match = true
+	scene._enter_online_visual_phase(TurnResolver.TurnPhase.SELECTION)
+
+	_assert_true(
+		scene._board_view._valid_moves.is_empty()
+		and not scene._board_view._interactive
+		and not scene._hud.is_pass_button_enabled()
+		and scene._status_key == "STAGE_WAIT_TURN",
+		"Act 1 non-active player sees no green valid moves, Pass/Defend is disabled, and waiting status is shown"
+	)
+
+	# Turn 8 (Act 2, Bravo attacking, Alpha waiting)
+	mm.get_board().current_turn = 8
+	scene._enter_online_visual_phase(TurnResolver.TurnPhase.SELECTION)
+	_assert_true(
+		scene._board_view._valid_moves.is_empty()
+		and not scene._board_view._interactive
+		and not scene._hud.is_pass_button_enabled()
+		and scene._status_key == "STAGE_WAIT_OPPONENT_TEAM",
+		"Act 2 waiting team sees no green valid moves, Pass/Defend is disabled, and opponent waiting status is shown"
+	)
+
+	scene._online_bridge.stop_match()
+	scene._network_manager = old_net
+	net.free()
+	root.remove_child(scene)
+	scene.free()
+
+
+func _test_phase8c_dedicated_reconnect_rematch_and_lobby_flow() -> void:
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("PLAY", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "HostOwner", "tr", "PLAY", "tok_owner")
+	net.server_register_player(102, "GuestPlayer", "tr", "PLAY", "tok_guest")
+
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+	var server := DedicatedServer.new()
+	server.attach_network(net, bridge)
+	server._bind_server_signals()
+
+	bridge.host_start_match(net.build_final_match_roster(), "tr")
+	net.set_in_match(true)
+
+	# Owner (101) refreshes / reconnects with new peer_id 205 -> must reclaim room_owner_peer_id
+	net.server_handle_peer_disconnected(101)
+	_assert_true(net.get_room_owner_peer_id() == 102, "Temporary owner transfers to guest while original owner is disconnected")
+	var owner_reconn: Dictionary = net.server_register_player(205, "HostOwner", "tr", "PLAY", "tok_owner")
+	_assert_true(
+		bool(owner_reconn.get("ok", false))
+		and net.get_room_owner_peer_id() == 205
+		and net.is_room_owner(205),
+		"Original room owner reconnecting with new peer_id automatically reclaims room_owner_peer_id"
+	)
+
+	# End match and tick DedicatedServer for >6s -> server must stay ready (not auto-stop match!)
+	bridge.get_host_match_manager().get_board().current_turn = 12
+	bridge.server_handle_surrender(102)
+	for _i: int in range(7):
+		server._process(1.0)
+
+	# Non-owner (102) cannot trigger rematch, owner (205) can
+	var guest_rematch: Dictionary = bridge.server_handle_rematch(102)
+	_assert_true(not bool(guest_rematch.get("ok", true)) and str(guest_rematch.get("reason", "")) == "not_room_owner", "Non-owner cannot trigger rematch")
+
+	var owner_rematch: Dictionary = bridge.server_handle_rematch(205)
+	_assert_true(
+		bool(owner_rematch.get("ok", false))
+		and bridge.is_match_active()
+		and bridge.get_host_match_manager().get_board().current_turn == 1
+		and net.is_in_match(),
+		"Reconnected room owner triggers Rematch cleanly even >6s after match end -> Turn 1/19"
+	)
+
+	# Owner triggers Return to Lobby -> preserves PLAY room & both players
+	var returned_events: Array = []
+	bridge.returned_to_lobby.connect(func() -> void: returned_events.append(true))
+	var lobby_res: Dictionary = bridge.server_handle_return_to_lobby(205)
+	_assert_true(
+		bool(lobby_res.get("ok", false))
+		and returned_events.size() == 1
+		and not bridge.is_match_active()
+		and not net.is_in_match()
+		and net.get_room_code() == "PLAY"
+		and net.get_human_player_count() == 2,
+		"Room owner triggers Return to Lobby -> preserves PLAY room & connected players without disconnecting"
+	)
+
+	server.free()
+	bridge.free()
+	net.free()
+
+
+func _test_phase8c_localization_keys_tr_en_ru() -> void:
+	var prev_locale: String = TranslationServer.get_locale()
+	var keys: Array[String] = [
+		"SURRENDER_CONFIRM_PROMPT", "UI_BTN_CONFIRM", "UI_BTN_CANCEL",
+		"LEADER_CHANGE_VOTE_NOTICE", "STAGE_WAIT_OPPONENT_TEAM", "MATCH_OVER_WAITING_HOST",
+		"STAGE_WAIT_TURN", "CAPTAIN_ASSIGNED", "UI_BTN_CAPTAIN_TRANSFER", "HUD_CAPTAIN_LABEL",
+	]
+	for loc: String in ["tr", "en", "ru"]:
+		TranslationServer.set_locale(loc)
+		var all_ok: bool = true
+		for k: String in keys:
+			var translated: String = TranslationServer.translate(k)
+			if translated.is_empty() or translated == k:
+				all_ok = false
+				printerr("[FAIL] Missing Phase 8-C translation for '%s' in '%s'" % [k, loc])
+		_assert_true(all_ok, "All Phase 8-C localization keys translate cleanly in '%s'" % loc)
+	_assert_true(
+		TranslationServer.translate("UI_BTN_CAPTAIN_TRANSFER") == "Сменить лидера",
+		"RU translation for UI_BTN_CAPTAIN_TRANSFER is 'Сменить лидера'"
+	)
+	TranslationServer.set_locale("tr")
+	_assert_true(
+		TranslationServer.translate("UI_BTN_CAPTAIN_TRANSFER") == "Lideri Değiş",
+		"TR translation for UI_BTN_CAPTAIN_TRANSFER is 'Lideri Değiş'"
+	)
+	TranslationServer.set_locale("en")
+	_assert_true(
+		TranslationServer.translate("UI_BTN_CAPTAIN_TRANSFER") == "Change Leader",
+		"EN translation for UI_BTN_CAPTAIN_TRANSFER is 'Change Leader'"
+	)
 	TranslationServer.set_locale(prev_locale)

@@ -15,6 +15,7 @@ signal bot_takeover_notice(piece_id: String, player_name: String)
 signal team_votes_updated(team: int, votes: Dictionary, locked_action: Dictionary)
 signal team_signal_received(team: int, piece_id: String, signal_id: int)
 signal captain_updated(team: int, new_captain_id: String, reason: String)
+signal captain_transfer_vote_updated(team: int, voter_piece_id: String, vote_count: int)
 signal surrender_vote_updated(team: int, state: Dictionary)
 signal stage_snapshot_updated(snapshot: Dictionary)
 signal player_reconnected(piece_id: String, player_name: String)
@@ -138,6 +139,35 @@ func get_stage_snapshot() -> Dictionary:
 	return _client_stage_snapshot.duplicate(true)
 
 
+func get_seats_metadata() -> Dictionary:
+	var merged: Dictionary = {}
+	var roster_seats: Dictionary = _roster.get("seats", {})
+	var snap_seats: Dictionary = {}
+	if _is_host_authoritative and _match_manager != null:
+		snap_seats = _match_manager.get_match_stats().to_dict().get("seats", {})
+	else:
+		snap_seats = _client_stage_snapshot.get("seats", {})
+
+	for seat_id: String in NetworkManager.SEAT_IDS:
+		var r_entry: Dictionary = (roster_seats.get(seat_id, {}) as Dictionary).duplicate(true)
+		var s_entry: Dictionary = (snap_seats.get(seat_id, {}) as Dictionary).duplicate(true)
+		if r_entry.is_empty() and s_entry.is_empty():
+			continue
+		var combined: Dictionary = s_entry.duplicate(true)
+		for k: Variant in r_entry.keys():
+			combined[k] = r_entry[k]
+		var disp: String = str(r_entry.get("display_name", r_entry.get("name", s_entry.get("display_name", "")))).strip_edges()
+		if not disp.is_empty():
+			combined["name"] = disp
+			combined["display_name"] = disp
+			combined["player_name"] = disp
+		var is_bot_val: bool = bool(r_entry.get("is_bot", s_entry.get("is_bot", true)))
+		combined["is_bot"] = is_bot_val
+		combined["is_human"] = not is_bot_val
+		merged[seat_id] = combined
+	return merged
+
+
 func host_start_match(
 	roster: Dictionary,
 	host_locale: String = "en",
@@ -192,6 +222,7 @@ func host_start_match(
 	else:
 		_apply_match_started(roster, board_dict, dur)
 
+	_broadcast_state_sync()
 	_bot_ai.on_phase_started(TurnResolver.TurnPhase.SELECTION, _match_manager)
 	return OK
 
@@ -535,7 +566,18 @@ func server_handle_captain_transfer(sender_peer_id: int) -> Dictionary:
 	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
 	if piece_id.is_empty():
 		return {"ok": false, "reason": "unknown_peer"}
-	return _match_manager.request_captain_transfer(piece_id)
+	var res: Dictionary = _match_manager.request_captain_transfer(piece_id)
+	if bool(res.get("ok", false)):
+		if bool(res.get("transferred", false)):
+			_broadcast_state_sync()
+		else:
+			var team: int = int(res.get("team", GameTypes.Team.ALPHA))
+			var vote_count: int = int(res.get("vote_count", 1))
+			if _can_send_rpc():
+				_rpc_captain_transfer_vote_updated.rpc(team, piece_id, vote_count)
+			else:
+				captain_transfer_vote_updated.emit(team, piece_id, vote_count)
+	return res
 
 
 func server_handle_disconnect_takeover(peer_id: int, piece_id: String, player_name: String) -> void:
@@ -558,17 +600,21 @@ func server_handle_disconnect_takeover(peer_id: int, piece_id: String, player_na
 		var seat: Dictionary = seats[piece_id]
 		seat["peer_id"] = 0
 		seat["is_bot"] = true
+		seat["is_human"] = false
 		seats[piece_id] = seat
 		_roster["seats"] = seats
 
 	_acted_humans.erase(piece_id)
 	if _bot_ai != null:
 		_bot_ai.set_piece_controlled_by_bot(piece_id, _match_manager)
+	if _match_manager != null:
+		_match_manager.set_roster_metadata(seats)
 
 	if _can_send_rpc():
 		_rpc_bot_takeover.rpc(piece_id, player_name)
 	else:
 		bot_takeover_notice.emit(piece_id, player_name)
+	_broadcast_state_sync()
 
 
 func server_handle_reconnect_restore(new_peer_id: int, piece_id: String, player_name: String) -> Dictionary:
@@ -595,7 +641,10 @@ func server_handle_reconnect_restore(new_peer_id: int, piece_id: String, player_
 		var seat: Dictionary = seats[piece_id] as Dictionary
 		seat["peer_id"] = new_peer_id
 		seat["is_bot"] = false
+		seat["is_human"] = true
 		seat["name"] = player_name
+		seat["display_name"] = player_name
+		seat["player_name"] = player_name
 		seats[piece_id] = seat
 		_roster["seats"] = seats
 
@@ -615,6 +664,7 @@ func server_handle_reconnect_restore(new_peer_id: int, piece_id: String, player_
 	var reconnect_payload: Dictionary = {
 		"roster": _roster.duplicate(true),
 		"my_piece_id": piece_id,
+		"player_name": player_name,
 		"board_dict": board_dict,
 		"stage_snapshot": stage_snap,
 		"phase": phase,
@@ -623,10 +673,13 @@ func server_handle_reconnect_restore(new_peer_id: int, piece_id: String, player_
 		"active_question": active_q,
 	}
 
-	if _can_send_rpc() and new_peer_id > 1:
-		_rpc_reconnect_snapshot.rpc_id(new_peer_id, reconnect_payload)
+	if _can_send_rpc():
+		if new_peer_id > 1:
+			_rpc_reconnect_snapshot.rpc_id(new_peer_id, reconnect_payload)
+		_rpc_peer_seat_restored.rpc(piece_id, player_name, seats)
 	else:
 		player_reconnected.emit(piece_id, player_name)
+	_broadcast_state_sync()
 
 	return {"ok": true, "piece_id": piece_id, "payload": reconnect_payload}
 
@@ -647,29 +700,29 @@ func request_return_to_lobby() -> void:
 		_rpc_request_return_to_lobby.rpc_id(1)
 
 
+func _is_server_authority() -> bool:
+	return _is_host_authoritative or (_network_manager != null and _network_manager.is_host())
+
+
 func server_handle_rematch(sender_peer_id: int) -> Dictionary:
-	if not _is_host_authoritative or _network_manager == null:
+	if not _is_server_authority() or _network_manager == null:
 		return {"ok": false, "reason": "not_host"}
-	if _network_manager.is_dedicated_server() and sender_peer_id != _network_manager.get_room_owner_peer_id():
+	if not _network_manager.is_room_owner(sender_peer_id):
 		return {"ok": false, "reason": "not_room_owner"}
-	if not _network_manager.is_dedicated_server() and sender_peer_id != 1:
-		return {"ok": false, "reason": "not_host"}
 
 	var locale: String = _match_manager.active_locale if _match_manager != null else "en"
 	stop_match()
-	_network_manager.clear_reservations()
+	_network_manager.reset_room_for_rematch()
 	var fresh_roster: Dictionary = _network_manager.build_final_match_roster()
 	var err: Error = host_start_match(fresh_roster, locale)
 	return {"ok": err == OK, "error": err}
 
 
 func server_handle_return_to_lobby(sender_peer_id: int) -> Dictionary:
-	if not _is_host_authoritative or _network_manager == null:
+	if not _is_server_authority() or _network_manager == null:
 		return {"ok": false, "reason": "not_host"}
-	if _network_manager.is_dedicated_server() and sender_peer_id != _network_manager.get_room_owner_peer_id():
+	if not _network_manager.is_room_owner(sender_peer_id):
 		return {"ok": false, "reason": "not_room_owner"}
-	if not _network_manager.is_dedicated_server() and sender_peer_id != 1:
-		return {"ok": false, "reason": "not_host"}
 
 	stop_match()
 	_network_manager.reset_room_for_rematch()
@@ -1087,7 +1140,40 @@ func _rpc_team_signal_received(team: int, piece_id: String, signal_id: int) -> v
 
 @rpc("authority", "call_local", "reliable")
 func _rpc_captain_updated(team: int, new_captain_id: String, reason: String) -> void:
+	if _client_stage_snapshot.is_empty():
+		_client_stage_snapshot = {}
+	var caps: Dictionary = (_client_stage_snapshot.get("team_captains", {}) as Dictionary).duplicate()
+	caps[team] = new_captain_id
+	_client_stage_snapshot["team_captains"] = caps
 	captain_updated.emit(team, new_captain_id, reason)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_captain_transfer_vote_updated(team: int, voter_piece_id: String, vote_count: int) -> void:
+	if team == _my_team:
+		captain_transfer_vote_updated.emit(team, voter_piece_id, vote_count)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_peer_seat_restored(piece_id: String, player_name: String, seats_dict: Dictionary) -> void:
+	if not _is_host_authoritative:
+		if not seats_dict.is_empty():
+			_roster["seats"] = seats_dict.duplicate(true)
+			if not _client_stage_snapshot.is_empty():
+				var snap_seats: Dictionary = (_client_stage_snapshot.get("seats", {}) as Dictionary).duplicate(true)
+				if seats_dict.has(piece_id):
+					var r_seat: Dictionary = seats_dict[piece_id] as Dictionary
+					var s_seat: Dictionary = (snap_seats.get(piece_id, {}) as Dictionary).duplicate(true)
+					s_seat["display_name"] = player_name
+					s_seat["name"] = player_name
+					s_seat["player_name"] = player_name
+					s_seat["is_bot"] = false
+					s_seat["is_human"] = true
+					if r_seat.has("role"):
+						s_seat["role"] = r_seat["role"]
+					snap_seats[piece_id] = s_seat
+					_client_stage_snapshot["seats"] = snap_seats
+	player_reconnected.emit(piece_id, player_name)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1106,8 +1192,35 @@ func apply_reconnect_snapshot(payload: Dictionary) -> void:
 	_is_active = true
 	_my_piece_id = str(payload.get("my_piece_id", "alpha_0"))
 	_my_team = GameTypes.Team.BRAVO if _my_piece_id.begins_with("bravo") else GameTypes.Team.ALPHA
+	var restored_name: String = str(payload.get("player_name", "")).strip_edges()
+
+	var r_seats: Dictionary = (_roster.get("seats", {}) as Dictionary).duplicate(true)
+	if r_seats.has(_my_piece_id):
+		var my_r_seat: Dictionary = r_seats[_my_piece_id] as Dictionary
+		if restored_name.is_empty():
+			restored_name = str(my_r_seat.get("name", my_r_seat.get("display_name", ""))).strip_edges()
+		my_r_seat["is_bot"] = false
+		my_r_seat["is_human"] = true
+		if not restored_name.is_empty():
+			my_r_seat["name"] = restored_name
+			my_r_seat["display_name"] = restored_name
+			my_r_seat["player_name"] = restored_name
+		r_seats[_my_piece_id] = my_r_seat
+		_roster["seats"] = r_seats
+
 	_client_board.apply_dict(payload.get("board_dict", {}))
 	var stage_snap: Dictionary = (payload.get("stage_snapshot", {}) as Dictionary).duplicate(true)
+	var s_seats: Dictionary = (stage_snap.get("seats", {}) as Dictionary).duplicate(true)
+	if s_seats.has(_my_piece_id):
+		var my_s_seat: Dictionary = s_seats[_my_piece_id] as Dictionary
+		my_s_seat["is_bot"] = false
+		my_s_seat["is_human"] = true
+		if not restored_name.is_empty():
+			my_s_seat["display_name"] = restored_name
+			my_s_seat["name"] = restored_name
+			my_s_seat["player_name"] = restored_name
+		s_seats[_my_piece_id] = my_s_seat
+		stage_snap["seats"] = s_seats
 	_client_stage_snapshot = stage_snap
 	_current_phase = int(payload.get("phase", TurnResolver.TurnPhase.SELECTION))
 	_phase_time_remaining = float(payload.get("remaining", 0.0))
@@ -1120,19 +1233,19 @@ func apply_reconnect_snapshot(payload: Dictionary) -> void:
 	state_synced.emit(_current_phase, _phase_time_remaining, _phase_duration, _client_board.current_turn)
 	if _current_phase == TurnResolver.TurnPhase.QUESTION and not _active_question.is_empty():
 		question_received.emit(_active_question, false, can_local_bishop_support())
-	player_reconnected.emit(_my_piece_id, "")
+	player_reconnected.emit(_my_piece_id, restored_name)
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _rpc_request_rematch() -> void:
-	if not _is_host_authoritative:
+	if not _is_server_authority():
 		return
 	server_handle_rematch(_get_rpc_sender_id())
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _rpc_request_return_to_lobby() -> void:
-	if not _is_host_authoritative:
+	if not _is_server_authority():
 		return
 	server_handle_return_to_lobby(_get_rpc_sender_id())
 

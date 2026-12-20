@@ -166,7 +166,20 @@ func _test_hud_stage_scores_signals_and_quiet_controls() -> void:
 	})
 	_assert_true(hud.is_surrender_button_enabled(), "Surrender button unlocks on Turn 12+")
 	_assert_true(hud.are_team_signals_visible(), "4 team signal buttons are visible during Act 2 Selection")
-	_assert_true(hud.is_captain_transfer_visible(), "Captain transfer button is visible for non-captain teammate in Act 2")
+	_assert_true(not hud.is_captain_transfer_visible(), "Change Leader button is hidden when opponent team is active")
+
+	hud.update_stage_hud({
+		"turn": 12,
+		"act": GameTypes.MatchAct.ACT_2_TEAM_WAR,
+		"active_piece_id": "",
+		"attacking_team": GameTypes.Team.ALPHA,
+		"team_scores": {GameTypes.Team.ALPHA: 40, GameTypes.Team.BRAVO: 35},
+		"team_captains": {GameTypes.Team.ALPHA: "alpha_1", GameTypes.Team.BRAVO: "bravo_0"},
+		"center_owner": GameTypes.Team.NONE,
+		"local_piece_id": "alpha_0",
+		"local_team": GameTypes.Team.ALPHA,
+	})
+	_assert_true(hud.is_captain_transfer_visible(), "Change Leader button is visible for non-captain teammate on own team turn in Act 2")
 
 	root.remove_child(top)
 	root.remove_child(bot)

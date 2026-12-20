@@ -176,10 +176,10 @@ ACT_1_OPENING,1. Perde - Açılış,Act 1 - Opening,Акт 1 - Дебют
 ACT_2_TEAM_WAR,2. Perde - Takım Savaşı,Act 2 - Team War,Акт 2 - Командная битва
 ACT_3_GOLDEN_FINAL,3. Perde - Altın Final,Act 3 - Golden Final,Акт 3 - Золотой финал
 ACT_OVERTIME,Altın Uzatma,Golden Overtime,Золотой овертайм
-STAGE_WAIT_TURN,Sıra diğer oyuncuda...,Waiting for active turn...,Ожидание активного хода...
+STAGE_WAIT_TURN,Aktif oyuncunun hamlesi bekleniyor...,Waiting for active player's move...,Ожидание хода активного игрока...
 STAGE_DEFENSE_BLOCKED,Savunma hamleyi engelledi!,Defense blocked the move!,Защита заблокировала ход!
 STAGE_CENTER_BONUS,Merkez Hâkimiyeti: +%d puan!,Center Control: +%d pts!,Контроль центра: +%d очк.!
-CAPTAIN_ASSIGNED,Yeni Kaptan: %s,New Captain: %s,Новый капитан: %s
+CAPTAIN_ASSIGNED,Yeni Lider: %s,New Leader: %s,Новый лидер: %s
 RISK_SAFE,x1 Güvenli,x1 Safe,x1 Безопасно
 RISK_BOLD,x2 Cesur,x2 Bold,x2 Смело
 RISK_ALL_IN,x3 Rest,x3 All-In,x3 Ва-банк
@@ -191,13 +191,13 @@ SIGNAL_PUSH_KING,Şah'a Yüklen,Push the King,Давим на Короля
 SIGNAL_HOLD_CENTER,Merkezi Tut,Hold the Center,Держим центр
 SIGNAL_PLAY_SAFE,Risk Alma,Play Safe,Играем осторожно
 UI_BTN_SURRENDER,Teslim Ol,Surrender,Сдаться
-UI_BTN_CAPTAIN_TRANSFER,Kaptan Devir,Pass Captain,Сменить капитана
+UI_BTN_CAPTAIN_TRANSFER,Lideri Değiş,Change Leader,Сменить лидера
 UI_BTN_AGREE,Onayla,Agree,Согласен
 UI_BTN_DECLINE,Reddet,Decline,Отказать
 UI_BTN_CONTINUE,Devam Et,Continue,Продолжить
 HUD_SCORE_PTS,%d Puan,%d Pts,%d Очк.
 HUD_CENTER_BONUS_BADGE,(+5 Merkez),(+5 Center),(+5 Центр)
-HUD_CAPTAIN_LABEL,Kaptan: %s,Captain: %s,Капитан: %s
+HUD_CAPTAIN_LABEL,Lider: %s,Leader: %s,Лидер: %s
 HUD_ACTIVE_PLAYER_LABEL,Aktif: %s,Active: %s,Ход: %s
 HUD_TURN_OF_19,Tur %d/19,Turn %d/19,Ход %d/19
 HUD_OVERTIME_TURN,Uzatma • Tur %d,Overtime • Turn %d,Овертайм • Ход %d
@@ -231,3 +231,9 @@ UI_BTN_REMATCH,Tekrar Oyna,Rematch,Реванш
 UI_BTN_RETURN_LOBBY,Lobiye Dön,Return to Lobby,В лобби
 LOBBY_STATUS_COLD_START,Sunucu uyanıyor (ilk bağlantıda ~30-50 sn sürebilir)... (%ds),Server is waking up (first connection may take ~30-50s)... (%ds),Сервер просыпается (первое подключение может занять ~30-50с)... (%ds)
 LOBBY_STATUS_COLD_START_RETRY,Sunucu uyanıyor (ilk bağlantıda ~30-50 sn sürebilir)... (%ds • Deneme %d),Server is waking up (first connection may take ~30-50s)... (%ds • Attempt %d),Сервер просыпается (первое подключение может занять ~30-50с)... (%ds • Попытка %d)
+SURRENDER_CONFIRM_PROMPT,Teslim olmak istediğinize emin misiniz?,Are you sure you want to surrender?,"Вы уверены, что хотите сдаться?"
+UI_BTN_CONFIRM,Onayla,Confirm,Подтвердить
+UI_BTN_CANCEL,İptal,Cancel,Отмена
+LEADER_CHANGE_VOTE_NOTICE,Lideri Değiş oylaması: %s (%d/2),Change Leader vote: %s (%d/2),Голосование «Сменить лидера»: %s (%d/2)
+STAGE_WAIT_OPPONENT_TEAM,Rakip takımın hamlesi bekleniyor...,Waiting for opponent team's move...,Ожидание хода команды соперника...
+MATCH_OVER_WAITING_HOST,Oda sahibinin Tekrar Oyna / Lobiye Dön seçimi bekleniyor...,Waiting for room host to choose Rematch / Return to Lobby...,Ожидание выбора владельца комнаты: Реванш / В лобби...,Сервер просыпается (первое подключение может занять ~30-50с)... (%ds • Попытка %d)

@@ -134,6 +134,15 @@ func reset_to_idle() -> void:
 	refresh_texts()
 
 
+func show_connected_room() -> void:
+	_is_connected_view = true
+	_is_connecting = false
+	if _join_button != null:
+		_join_button.disabled = false
+	_update_view_mode()
+	refresh_texts()
+
+
 static func is_web_platform() -> bool:
 	return OS.has_feature("web")
 
@@ -802,8 +811,9 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 		else:
 			var p_name: String = str(seat.get("name", "Player"))
 			var role_name: String = _get_role_name(int(seat.get("role", GameTypes.PieceRole.KNIGHT)))
+			var owner_pid: int = int(snapshot.get("room_owner_peer_id", 1))
 			var tags: Array[String] = []
-			if peer_id == 1:
+			if peer_id == owner_pid:
 				tags.append(tr("LOBBY_BADGE_HOST"))
 			if peer_id == local_peer_id:
 				tags.append(tr("LOBBY_BADGE_YOU"))

@@ -240,9 +240,10 @@ func set_roster_metadata(roster_seats: Dictionary) -> void:
 		if not roster_seats.has(seat_id):
 			continue
 		var seat: Dictionary = roster_seats[seat_id] as Dictionary
-		if seat.has("is_bot") and not bool(seat.get("is_bot", true)):
+		var is_bot_val: bool = bool(seat.get("is_bot", not bool(seat.get("is_human", false))))
+		if not is_bot_val:
 			detected_humans.append(seat_id)
-	if not detected_humans.is_empty():
+	if not roster_seats.is_empty():
 		set_human_pieces(detected_humans)
 
 
@@ -420,8 +421,13 @@ func submit_risk_multiplier(team_or_piece: Variant, multiplier: int) -> Dictiona
 	return {"accepted": true, "team": team, "multiplier": multiplier}
 
 
+func _is_human_piece(piece_id: String) -> bool:
+	return piece_id in _human_piece_ids
+
+
 func request_captain_transfer(voter_piece_id: String) -> Dictionary:
-	if get_current_act() < GameTypes.MatchAct.ACT_2_TEAM_WAR:
+	var act: int = get_current_act()
+	if act < GameTypes.MatchAct.ACT_2_TEAM_WAR or (act != GameTypes.MatchAct.ACT_2_TEAM_WAR and act != GameTypes.MatchAct.ACT_3_GOLDEN_FINAL):
 		return {"ok": false, "reason": "not_in_act2"}
 	var piece: BoardState.PieceState = board.get_piece(voter_piece_id)
 	if piece == null:
@@ -436,12 +442,21 @@ func request_captain_transfer(voter_piece_id: String) -> Dictionary:
 
 	var reqs: Dictionary = _captain_transfer_requests.get(team, {})
 	reqs[voter_piece_id] = true
+
+	var cap_is_human: bool = _is_human_piece(current_cap)
+	var voter_is_human: bool = _is_human_piece(voter_piece_id)
+	if not cap_is_human and voter_is_human:
+		for teammate: BoardState.PieceState in board.get_team_pieces(team):
+			if teammate.piece_id != current_cap and not _is_human_piece(teammate.piece_id):
+				reqs[teammate.piece_id] = true
+
 	_captain_transfer_requests[team] = reqs
 
 	if reqs.size() >= 2:
-		var new_cap: String = _transfer_captain(team, current_cap, "silent_transfer_vote")
-		return {"ok": true, "transferred": true, "new_captain_id": new_cap, "vote_count": reqs.size()}
-	return {"ok": true, "transferred": false, "vote_count": reqs.size()}
+		var preferred: String = voter_piece_id if (not cap_is_human and voter_is_human) else ""
+		var new_cap: String = _transfer_captain(team, current_cap, "silent_transfer_vote", preferred)
+		return {"ok": true, "transferred": true, "team": team, "new_captain_id": new_cap, "vote_count": reqs.size()}
+	return {"ok": true, "transferred": false, "team": team, "vote_count": reqs.size()}
 
 
 func send_team_signal(piece_id: String, signal_id: int) -> Dictionary:
@@ -499,18 +514,23 @@ func request_surrender(requester_piece_id: String) -> Dictionary:
 	var votes: Dictionary = {}
 	for h_id: String in human_teammates:
 		votes[h_id] = (h_id == requester_piece_id)
+	var required_majority: int = int(human_teammates.size() / 2) + 1
 	var vote_state: Dictionary = {
 		"initiator": requester_piece_id,
 		"required": human_teammates.duplicate(),
+		"required_majority": required_majority,
 		"votes": votes,
+		"declines": {},
 	}
 	_active_surrender_votes[team] = vote_state
 	surrender_vote_updated.emit(team, vote_state.duplicate(true))
 	return {
 		"ok": true,
 		"surrendered": false,
+		"pending_majority": true,
 		"pending_unanimity": true,
 		"required_count": human_teammates.size(),
+		"required_majority": required_majority,
 	}
 
 
@@ -530,26 +550,39 @@ func vote_surrender(voter_piece_id: String, agree: bool) -> Dictionary:
 	if not (voter_piece_id in required):
 		return {"ok": false, "reason": "not_eligible_voter"}
 
-	if not agree:
-		_active_surrender_votes.erase(team)
-		surrender_vote_updated.emit(team, {"cancelled": true, "rejected_by": voter_piece_id})
-		return {"ok": true, "resolved": true, "surrendered": false, "reason": "surrender_rejected"}
-
+	var required_majority: int = int(vote_state.get("required_majority", int(required.size() / 2) + 1))
 	var votes: Dictionary = vote_state.get("votes", {})
-	votes[voter_piece_id] = true
+	var declines: Dictionary = vote_state.get("declines", {})
+
+	if agree:
+		votes[voter_piece_id] = true
+		declines.erase(voter_piece_id)
+	else:
+		declines[voter_piece_id] = true
+		votes[voter_piece_id] = false
+
 	vote_state["votes"] = votes
+	vote_state["declines"] = declines
 	_active_surrender_votes[team] = vote_state
 
-	var all_agreed: bool = true
+	var agree_count: int = 0
+	var decline_count: int = 0
 	for req_id: Variant in required:
-		if not bool(votes.get(str(req_id), false)):
-			all_agreed = false
-			break
+		var s_req: String = str(req_id)
+		if bool(votes.get(s_req, false)):
+			agree_count += 1
+		elif bool(declines.get(s_req, false)):
+			decline_count += 1
 
-	if all_agreed:
+	if agree_count >= required_majority:
 		_active_surrender_votes.erase(team)
 		_execute_surrender(team)
 		return {"ok": true, "resolved": true, "surrendered": true, "winner_team": winner_team}
+
+	if (required.size() - decline_count) < required_majority:
+		_active_surrender_votes.erase(team)
+		surrender_vote_updated.emit(team, {"cancelled": true, "rejected_by": voter_piece_id})
+		return {"ok": true, "resolved": true, "surrendered": false, "reason": "surrender_rejected"}
 
 	surrender_vote_updated.emit(team, vote_state.duplicate(true))
 	return {"ok": true, "resolved": false, "surrendered": false}
@@ -1111,9 +1144,15 @@ func _rank_team_seats(team: int, exclude_seat: String = "") -> Array[String]:
 	return seats
 
 
-func _transfer_captain(team: int, current_cap: String, reason: String) -> String:
-	var candidates: Array[String] = _rank_team_seats(team, current_cap)
-	var new_cap: String = candidates[0] if not candidates.is_empty() else current_cap
+func _transfer_captain(team: int, current_cap: String, reason: String, preferred_candidate: String = "") -> String:
+	var new_cap: String = ""
+	if not preferred_candidate.is_empty() and preferred_candidate != current_cap:
+		var pref_piece: BoardState.PieceState = board.get_piece(preferred_candidate)
+		if pref_piece != null and pref_piece.team == team:
+			new_cap = preferred_candidate
+	if new_cap.is_empty():
+		var candidates: Array[String] = _rank_team_seats(team, current_cap)
+		new_cap = candidates[0] if not candidates.is_empty() else current_cap
 	team_captains[team] = new_cap
 	_captain_override_streak[team] = 0
 	_captain_transfer_requests[team] = {}
@@ -1293,9 +1332,16 @@ func _build_reveal_data(
 		if act == GameTypes.MatchAct.ACT_1_OPENING:
 			included = (seat_id == active_pid) or (seat_team == def_team)
 
+		var stat_entry: Dictionary = match_stats.get_seat_stats(seat_id)
+		var seat_is_human: bool = (seat_id in _human_piece_ids) or (not bool(stat_entry.get("is_bot", true)))
+		var seat_name: String = str(stat_entry.get("display_name", "")).strip_edges()
 		seats_out[seat_id] = {
 			"team": seat_team,
 			"role": seat_role,
+			"display_name": seat_name,
+			"player_name": seat_name,
+			"is_bot": not seat_is_human,
+			"is_human": seat_is_human,
 			"answered": answered,
 			"player_answer": player_ans,
 			"is_correct": is_ok,

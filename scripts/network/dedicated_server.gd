@@ -203,16 +203,6 @@ func _process(delta: float) -> void:
 		_online_bridge.process_host_tick(delta)
 	tick_idle_room_gc(delta)
 
-	if _post_match_reset_timer > 0.0:
-		_post_match_reset_timer -= maxf(0.0, delta)
-		if _post_match_reset_timer <= 0.0:
-			_post_match_reset_timer = -1.0
-			if _online_bridge != null:
-				_online_bridge.stop_match()
-			if _network_manager != null:
-				_network_manager.lobby_state_changed.emit(_network_manager.get_lobby_snapshot())
-			print("[DedicatedServer] Match reset complete; room %s ready for next match." % _network_manager.get_room_code())
-
 
 func _bind_server_signals() -> void:
 	if _network_manager != null:
@@ -253,10 +243,9 @@ func _start_match() -> void:
 
 
 func _on_online_match_ended(winner_team: int, reason: String, final_turn: int) -> void:
-	print("[DedicatedServer] Match ended (winner=%d, reason=%s, turn=%d). Resetting room in %.1fs." % [
+	_post_match_reset_timer = -1.0
+	print("[DedicatedServer] Match ended (winner=%d, reason=%s, turn=%d). Awaiting room owner Rematch / Return to Lobby." % [
 		winner_team,
 		reason,
 		final_turn,
-		POST_MATCH_RESET_SECONDS,
 	])
-	_post_match_reset_timer = POST_MATCH_RESET_SECONDS

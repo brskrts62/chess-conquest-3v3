@@ -420,7 +420,7 @@ func _test_surrender_protocol_and_spam_guard() -> void:
 		"Local single-human surrender on Turn 12+ ends match cleanly with King toppled"
 	)
 
-	# 2) Multi-human team unanimity & spam guard
+	# 2) Multi-human team majority & spam guard
 	var mm_online := MatchManager.new()
 	mm_online.get_question_bank().configure_history_persistence("", false)
 	mm_online.start_match([], [], "en")
@@ -429,8 +429,8 @@ func _test_surrender_protocol_and_spam_guard() -> void:
 
 	var init_vote: Dictionary = mm_online.request_surrender("alpha_0")
 	_assert_true(
-		bool(init_vote.get("ok", false)) and bool(init_vote.get("pending_unanimity", false)),
-		"Multi-human team surrender waits for full human unanimity"
+		bool(init_vote.get("ok", false)) and bool(init_vote.get("pending_majority", false)),
+		"Multi-human team surrender waits for team majority"
 	)
 
 	var spam_res: Dictionary = mm_online.request_surrender("alpha_0")
@@ -439,20 +439,28 @@ func _test_surrender_protocol_and_spam_guard() -> void:
 		"Player cannot initiate surrender vote more than once per match"
 	)
 
-	var reject_res: Dictionary = mm_online.vote_surrender("alpha_1", false)
+	var decline_1: Dictionary = mm_online.vote_surrender("alpha_1", false)
+	_assert_true(
+		bool(decline_1.get("ok", false))
+		and not bool(decline_1.get("resolved", true))
+		and not bool(decline_1.get("surrendered", true)),
+		"Single decline does not cancel 3-human surrender vote while 2/3 majority is still possible"
+	)
+
+	var reject_res: Dictionary = mm_online.vote_surrender("alpha_2", false)
 	_assert_true(
 		bool(reject_res.get("ok", false))
+		and bool(reject_res.get("resolved", false))
 		and not bool(reject_res.get("surrendered", true))
 		and mm_online.get_phase() != TurnResolver.TurnPhase.MATCH_OVER,
-		"Any human teammate rejecting cancels surrender vote"
+		"Majority declining (2/3) cancels surrender vote"
 	)
 
 	mm_online.request_surrender("alpha_1")
-	mm_online.vote_surrender("alpha_0", true)
-	var final_vote: Dictionary = mm_online.vote_surrender("alpha_2", true)
+	var final_vote: Dictionary = mm_online.vote_surrender("alpha_0", true)
 	_assert_true(
 		bool(final_vote.get("surrendered", false)) and mm_online.get_winner_team() == GameTypes.Team.BRAVO,
-		"Full human unanimity completes surrender"
+		"Team majority (2/3) completes surrender"
 	)
 
 
