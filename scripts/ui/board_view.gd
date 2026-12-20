@@ -378,12 +378,10 @@ func _draw() -> void:
 			if tile.fortification_hp > 0:
 				_draw_fortification_badge(rect, tile.fortification_hp, font, badge_font_size)
 
-			# 1-Turn Power Star Shield border + [S1] badge.
+			# 1-Turn Power Star Shield border + high-contrast [S1] pill badge.
 			if tile.is_shielded():
 				draw_rect(rect.grow(-2.5), Color(0.28, 0.90, 1.0, 0.96), false, 3.2)
-				var sh_txt: String = "S%d" % tile.shield_turns
-				var sh_pos := Vector2(rect.position.x + 4.0, rect.end.y - 6.0)
-				draw_string(font, sh_pos, sh_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(12, int(_tile_size * 0.22)), Color(0.42, 0.95, 1.0, 1.0))
+				_draw_shield_badge(rect, tile.shield_turns, font, badge_font_size)
 
 			# Supply-cut (isolated) warning.
 			if tile.owner_team != GameTypes.Team.NONE and not tile.is_supplied:
@@ -675,6 +673,25 @@ func _draw_supply_cut_warning(rect: Rect2, font: Font, font_size: int) -> void:
 	draw_rect(rect.grow(-3.0), COLOR_SUPPLY_WARN, false, 3.5)
 	var corner := Vector2(rect.position.x + 6.0, rect.position.y + float(font_size) + 4.0)
 	draw_string(font, corner, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size + 4, COLOR_SUPPLY_WARN)
+
+
+func _draw_shield_badge(rect: Rect2, shield_turns: int, font: Font, font_size: int) -> void:
+	var f_size: int = clampi(int(roundf(_tile_size * 0.20)), 11, maxi(12, font_size))
+	var badge_w: float = clampf(_tile_size * 0.34, 26.0, 36.0)
+	var badge_h: float = clampf(_tile_size * 0.22, 16.0, 22.0)
+	var pill := Rect2(rect.position.x + 4.0, rect.end.y - badge_h - 4.0, badge_w, badge_h)
+	draw_rect(pill, Color(0.05, 0.14, 0.22, 0.94), true)
+	draw_rect(pill, Color(0.32, 0.92, 1.0, 0.98), false, 1.6)
+	var sh_txt: String = "S%d" % shield_turns
+	draw_string(
+		font,
+		Vector2(pill.position.x, pill.get_center().y + float(f_size) * 0.35),
+		sh_txt,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		pill.size.x,
+		f_size,
+		Color(0.86, 0.98, 1.0, 1.0)
+	)
 
 
 func _get_resolution_color(kind: String, team: int) -> Color:

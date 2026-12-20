@@ -825,15 +825,28 @@ func _on_match_phase_changed(new_phase: int, _duration: float) -> void:
 	_enter_visual_phase(new_phase)
 
 
+func _clear_selection_board_overlays(next_status_key: String = "") -> void:
+	if _board_view != null:
+		_board_view.clear_team_vote_pins()
+		_board_view.set_act2_team_selection(GameTypes.Team.NONE)
+		_board_view.set_locked_target(Vector2i(-1, -1))
+		_board_view.set_valid_moves([])
+		_board_view.set_interactive(false)
+	if not next_status_key.is_empty():
+		_status_key = next_status_key
+	elif _status_key in [
+		"BOARD_ACT2_ALLY_PIN",
+		"BOARD_ACT2_TEAM_VOTE",
+		"BOARD_ACT2_VOTE_READY",
+		"BOARD_HINT_OWN_PIECE_ONLY",
+	]:
+		_status_key = "BOARD_SELECT_TARGET"
+
+
 func _on_turn_resolved(summary: Dictionary) -> void:
 	_question_modal.close_modal()
 	_golden_final_panel.close_panel()
-	_board_view.set_valid_moves([])
-	_board_view.set_locked_target(Vector2i(-1, -1))
-	_board_view.clear_team_vote_pins()
-	_board_view.set_interactive(false)
-	if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
-		_status_key = "BOARD_SELECT_TARGET"
+	_clear_selection_board_overlays()
 
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
@@ -943,10 +956,8 @@ func _enter_visual_phase(phase: int) -> void:
 			_golden_final_panel.close_panel()
 		if _promotion_panel != null:
 			_promotion_panel.close_panel()
-		_board_view.set_interactive(false)
-		_board_view.set_valid_moves([])
+		_clear_selection_board_overlays("PHASE_AUCTION")
 		_human_acted_this_phase = false
-		_status_key = "PHASE_AUCTION"
 		var auc_snap: Dictionary = _match_manager.get_public_auction_snapshot()
 		var raw_c: Array = auc_snap.get("target_coord", [-1, -1])
 		var coord_txt: String = _coord_to_algebraic(Vector2i(int(raw_c[0]), int(raw_c[1]))) if raw_c.size() >= 2 else "?"
@@ -957,10 +968,8 @@ func _enter_visual_phase(phase: int) -> void:
 	elif phase == TurnResolver.TurnPhase.PROMOTION:
 		if _auction_panel != null:
 			_auction_panel.close_panel()
-		_board_view.set_interactive(false)
-		_board_view.set_valid_moves([])
+		_clear_selection_board_overlays("PHASE_PROMOTION")
 		_human_acted_this_phase = false
-		_status_key = "PHASE_PROMOTION"
 		var prom_info: Dictionary = _match_manager.get_stage_snapshot().get("pending_promotion", {})
 		var is_my_promo: bool = str(prom_info.get("piece_id", "")) == HUMAN_PIECE_ID
 		if _promotion_panel != null:
@@ -973,10 +982,7 @@ func _enter_visual_phase(phase: int) -> void:
 			_auction_panel.close_panel()
 		if _promotion_panel != null:
 			_promotion_panel.close_panel()
-		if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
-			_status_key = "BOARD_SELECT_TARGET"
-		_board_view.set_interactive(false)
-		_board_view.set_valid_moves([])
+		_clear_selection_board_overlays()
 		var q_payload: Dictionary = _match_manager.get_assigned_question(HUMAN_PIECE_ID)
 		_human_has_question = not q_payload.is_empty()
 		_human_acted_this_phase = not _human_has_question
@@ -988,10 +994,7 @@ func _enter_visual_phase(phase: int) -> void:
 		_bot_ai.on_phase_started(phase, _match_manager)
 
 	elif phase == TurnResolver.TurnPhase.FINAL_QUESTION:
-		if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
-			_status_key = "BOARD_SELECT_TARGET"
-		_board_view.set_interactive(false)
-		_board_view.set_valid_moves([])
+		_clear_selection_board_overlays()
 		_human_has_question = true
 		_human_acted_this_phase = false
 		var final_payload: Dictionary = _match_manager.get_final_question_payload()
@@ -1437,6 +1440,8 @@ func _on_piece_promoted(piece_id: String, new_role: int) -> void:
 
 
 func _on_online_team_votes_updated(team: int, votes: Dictionary, locked_action: Dictionary) -> void:
+	if _online_bridge != null and _online_bridge.get_current_phase() != TurnResolver.TurnPhase.SELECTION:
+		return
 	if team == _local_team and _board_view != null:
 		_board_view.set_team_vote_pins(votes, locked_action)
 
@@ -1859,13 +1864,27 @@ func _add_stats_row(
 		name_lbl.clip_text = true
 		name_box.add_child(name_lbl)
 
+		var title_pill := PanelContainer.new()
+		title_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		var pill_style := StyleBoxFlat.new()
+		pill_style.bg_color = Color(0.28, 0.21, 0.07, 0.94)
+		pill_style.border_color = Color(0.95, 0.78, 0.30, 0.90)
+		pill_style.set_border_width_all(1)
+		pill_style.set_corner_radius_all(6)
+		pill_style.content_margin_left = 8
+		pill_style.content_margin_right = 8
+		pill_style.content_margin_top = 2
+		pill_style.content_margin_bottom = 2
+		title_pill.add_theme_stylebox_override("panel", pill_style)
+		name_box.add_child(title_pill)
+
 		var title_lbl := Label.new()
-		title_lbl.text = "★ %s" % title_text
+		title_lbl.text = title_text
 		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		title_lbl.add_theme_font_size_override("font_size", 15)
-		title_lbl.add_theme_color_override("font_color", Color(0.95, 0.80, 0.36, 1.0))
+		title_lbl.add_theme_font_size_override("font_size", 14)
+		title_lbl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.38, 1.0))
 		title_lbl.clip_text = true
-		name_box.add_child(title_lbl)
+		title_pill.add_child(title_lbl)
 
 		var tail_specs: Array = [
 			{"text": col_tiles, "ratio": 0.7, "align": HORIZONTAL_ALIGNMENT_CENTER},
@@ -2292,8 +2311,7 @@ func _enter_online_visual_phase(phase: int) -> void:
 		if _promotion_panel != null:
 			_promotion_panel.close_panel()
 		_board_view.set_interactive(false)
-		_board_view.set_valid_moves([])
-		_status_key = "PHASE_AUCTION"
+		_clear_selection_board_overlays("PHASE_AUCTION")
 		var auc_snap: Dictionary = _online_bridge.get_stage_snapshot().get("auction_state", {})
 		var raw_c: Array = auc_snap.get("target_coord", [-1, -1])
 		var coord_txt: String = _coord_to_algebraic(Vector2i(int(raw_c[0]), int(raw_c[1]))) if raw_c.size() >= 2 else "?"
@@ -2307,9 +2325,7 @@ func _enter_online_visual_phase(phase: int) -> void:
 	elif phase == TurnResolver.TurnPhase.PROMOTION:
 		if _auction_panel != null:
 			_auction_panel.close_panel()
-		_board_view.set_interactive(false)
-		_board_view.set_valid_moves([])
-		_status_key = "PHASE_PROMOTION"
+		_clear_selection_board_overlays("PHASE_PROMOTION")
 		var prom_info: Dictionary = _online_bridge.get_stage_snapshot().get("pending_promotion", {})
 		var is_my_promo: bool = str(prom_info.get("piece_id", "")) == _local_piece_id
 		_human_acted_this_phase = not is_my_promo
@@ -2322,16 +2338,12 @@ func _enter_online_visual_phase(phase: int) -> void:
 			_auction_panel.close_panel()
 		if _promotion_panel != null:
 			_promotion_panel.close_panel()
-		if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
-			_status_key = "BOARD_SELECT_TARGET"
-		_board_view.set_interactive(false)
-		_board_view.set_valid_moves([])
+		_clear_selection_board_overlays()
 	elif phase == TurnResolver.TurnPhase.RESOLUTION:
 		if _golden_final_panel != null:
 			_golden_final_panel.close_panel()
 		_question_modal.close_modal()
-		_board_view.set_interactive(false)
-		_board_view.set_valid_moves([])
+		_clear_selection_board_overlays()
 
 	_refresh_online_hud(phase, _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
 
@@ -2389,13 +2401,8 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 	_question_modal.close_modal()
 	if _golden_final_panel != null:
 		_golden_final_panel.close_panel()
-	_board_view.set_valid_moves([])
-	_board_view.set_locked_target(Vector2i(-1, -1))
-	_board_view.clear_team_vote_pins()
-	_board_view.set_interactive(false)
+	_clear_selection_board_overlays()
 	_board_view.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
-	if _status_key == "BOARD_HINT_OWN_PIECE_ONLY":
-		_status_key = "BOARD_SELECT_TARGET"
 
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])

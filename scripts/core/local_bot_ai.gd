@@ -311,16 +311,14 @@ func _schedule_auction_bids(match_manager: MatchManager) -> void:
 
 func _pick_smart_auction_bid(match_manager: MatchManager, team_id: int) -> int:
 	var score: int = match_manager.get_team_score(team_id)
-	var affordable: Array[int] = [0]
-	for opt: int in GameTypes.AUCTION_BID_OPTIONS:
-		if opt > 0 and opt <= score:
-			affordable.append(opt)
-	if affordable.size() <= 1:
+	if score <= 0:
 		return 0
 	var roll: float = _rng.randf()
-	if roll < 0.30:
+	if roll < 0.25:
 		return 0
-	return affordable[mini(affordable.size() - 1, _rng.randi_range(1, affordable.size() - 1))]
+	if score <= 5:
+		return _rng.randi_range(mini(2, score), score)
+	return clampi(int(roundf(float(score) * _rng.randf_range(0.25, 0.65))), 1, mini(score, 40))
 
 
 func _pick_smart_risk_multiplier(match_manager: MatchManager, team_id: int) -> int:

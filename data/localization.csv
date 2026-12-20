@@ -245,7 +245,8 @@ PHASE_PROMOTION,Piyon Terfisi,Pawn Promotion,Превращение пешки
 AUCTION_TITLE,3 Yıldızlı Kare Açık Artırması,3-Star Tile Auction,Аукцион за 3-звёздочную клетку
 AUCTION_SUBTITLE_FMT,Hedef: %s • Fethedilince 1 turluk kalkan (rakip hedef alamaz) kazanır.,Target: %s • Grants a 1-turn shield (untargetable by enemies) on capture.,Цель: %s • Даёт щит на 1 ход (враг не может атаковать) при захвате.
 AUCTION_YOUR_POINTS_FMT,Takım Puanınız: %d Puan,Your Team Score: %d Pts,Очки вашей команды: %d очк.
-AUCTION_BID_PASS,0 (Pas),0 (Pass),0 (Пас)
+AUCTION_BID_PASS,Pas (0),Pass (0),Пас (0)
+AUCTION_BTN_SUBMIT,Teklifi Gönder,Submit Bid,Сделать ставку
 AUCTION_BID_PTS,%d Puan,%d Pts,%d Очк.
 AUCTION_BID_LOCKED_FMT,Gizli teklif kilitlendi: %d Puan. Rakip bekleniyor...,Secret bid locked: %d Pts. Waiting for opponent...,Скрытая ставка принята: %d очк. Ожидание соперника...
 AUCTION_RESULT_WINNER,%s açık artırmayı %d Puan ile kazandı! (Soru önceliği),%s won the auction with %d Pts! (Question priority),%s выиграла аукцион за %d очк.! (Приоритет в вопросе)

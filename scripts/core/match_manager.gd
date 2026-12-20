@@ -631,7 +631,7 @@ func has_all_auction_bids() -> bool:
 func submit_auction_bid(team_or_piece: Variant, bid_amount: int) -> Dictionary:
 	if get_phase() != TurnResolver.TurnPhase.AUCTION or _auction_state.is_empty():
 		return {"accepted": false, "reason": "wrong_phase"}
-	if not (bid_amount in GameTypes.AUCTION_BID_OPTIONS):
+	if bid_amount < 0:
 		return {"accepted": false, "reason": "invalid_bid"}
 
 	var team: int = GameTypes.Team.NONE
@@ -761,13 +761,18 @@ func advance_to_question_phase() -> Dictionary:
 			var tile: BoardTile = board.get_tile(target_coord)
 			if tile != null:
 				if cur_phase == TurnResolver.TurnPhase.SELECTION and tile.is_power_star() and not _auction_completed_for_turn:
-					_auction_state = {
-						"target_coord": [target_coord.x, target_coord.y],
-						"attacking_team": get_active_attacking_team(),
-						"bids": {},
-					}
-					_enter_phase(TurnResolver.TurnPhase.AUCTION)
-					return {}
+					if get_team_score(GameTypes.Team.ALPHA) <= 0 and get_team_score(GameTypes.Team.BRAVO) <= 0:
+						_auction_completed_for_turn = true
+						_auction_advantage_team = GameTypes.Team.NONE
+						_last_auction_winning_bid = 0
+					else:
+						_auction_state = {
+							"target_coord": [target_coord.x, target_coord.y],
+							"attacking_team": get_active_attacking_team(),
+							"bids": {},
+						}
+						_enter_phase(TurnResolver.TurnPhase.AUCTION)
+						return {}
 				var q_payload: Dictionary = question_bank.draw_question_for_tile(
 					tile.tile_type,
 					tile.base_color_type,

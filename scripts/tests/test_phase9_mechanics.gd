@@ -13,6 +13,7 @@ const BoardState = preload("res://scripts/core/board_state.gd")
 const MoveRules = preload("res://scripts/core/move_rules.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
 const MatchManager = preload("res://scripts/core/match_manager.gd")
+const LocalBotAI = preload("res://scripts/core/local_bot_ai.gd")
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
 const AuctionPanel = preload("res://scripts/ui/auction_panel.gd")
@@ -30,9 +31,11 @@ func _process(_delta: float) -> bool:
 	_did_run = true
 	print("=== Chess Conquest 3v3 Phase 9-A Mechanics Tests ===")
 	_test_auction_bidding_and_tie_rules()
+	_test_zero_score_auction_autoskip_and_bot_flexible_bid()
 	_test_power_star_shield_protection_and_decay()
 	_test_pawn_promotion_choices_timeout_and_bot()
 	_test_online_sync_reconnect_and_match_over_dismissal()
+	_test_phase_overlay_cleanup_on_question_and_resolution()
 	_test_localization_keys_tr_en_ru()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed_count, _failed_count])
@@ -68,38 +71,54 @@ func _test_auction_bidding_and_tie_rules() -> void:
 		"Targeting a 3-Star Power Tile triggers AUCTION phase before QUESTION"
 	)
 
-	# UI insufficient-point button lock check
+	# UI slider & fine-adjust clamp check (0..15)
 	var auc_ui := AuctionPanel.new()
 	root.add_child(auc_ui)
 	auc_ui.open_panel("c5", 15, false)
+	auc_ui.adjust_bid(5)
+	var after_plus5: int = auc_ui.get_selected_bid()
+	auc_ui.adjust_bid(-1)
+	var after_minus1: int = auc_ui.get_selected_bid()
+	auc_ui.adjust_bid(-5)
+	var after_minus5_clamp: int = auc_ui.get_selected_bid()
+	auc_ui.set_bid_value(99)
+	var after_max_clamp: int = auc_ui.get_selected_bid()
 	_assert_true(
-		auc_ui.is_bid_button_enabled(0)
-		and auc_ui.is_bid_button_enabled(10)
-		and not auc_ui.is_bid_button_enabled(20)
-		and not auc_ui.is_bid_button_enabled(30),
-		"AuctionPanel disables bid buttons (20/30) exceeding team score (15)"
+		auc_ui.get_slider_max() == 15
+		and after_plus5 == 5
+		and after_minus1 == 4
+		and after_minus5_clamp == 0
+		and after_max_clamp == 15
+		and not auc_ui.is_adjust_button_enabled(5)
+		and auc_ui.is_submit_enabled()
+		and auc_ui.is_pass_enabled(),
+		"AuctionPanel slider (0..15) and -5/-1/+1/+5 buttons clamp cleanly"
 	)
 	root.remove_child(auc_ui)
 	auc_ui.free()
 
-	# Reject bid > team score
+	# Reject negative bid and bid > team score
+	var neg_bid: Dictionary = mm.submit_auction_bid(GameTypes.Team.ALPHA, -1)
 	var bad_bid: Dictionary = mm.submit_auction_bid(GameTypes.Team.ALPHA, 20)
 	_assert_true(
-		not bool(bad_bid.get("accepted", true)) and str(bad_bid.get("reason", "")) == "insufficient_points",
-		"Server rejects bid exceeding team's available score"
+		not bool(neg_bid.get("accepted", true))
+		and str(neg_bid.get("reason", "")) == "invalid_bid"
+		and not bool(bad_bid.get("accepted", true))
+		and str(bad_bid.get("reason", "")) == "insufficient_points",
+		"Server rejects negative bids and bids exceeding team's available score"
 	)
 
-	# Tie goes to attacking team (Alpha=10 vs Bravo=10 -> Alpha wins & loses 10 pts)
-	mm.submit_auction_bid(GameTypes.Team.ALPHA, 10)
-	mm.submit_auction_bid(GameTypes.Team.BRAVO, 10)
+	# Custom non-multiple-of-10 tie bid (e.g. 3 vs 3) goes to attacking team
+	mm.submit_auction_bid(GameTypes.Team.ALPHA, 3)
+	mm.submit_auction_bid(GameTypes.Team.BRAVO, 3)
 	var res: Dictionary = mm.resolve_auction()
 	_assert_true(
 		int(res.get("winner_team", GameTypes.Team.NONE)) == GameTypes.Team.ALPHA
-		and int(res.get("winning_bid", 0)) == 10
-		and mm.get_team_score(GameTypes.Team.ALPHA) == 5
+		and int(res.get("winning_bid", 0)) == 3
+		and mm.get_team_score(GameTypes.Team.ALPHA) == 12
 		and mm.get_team_score(GameTypes.Team.BRAVO) == 25
 		and mm.get_phase() == TurnResolver.TurnPhase.QUESTION,
-		"Tie auction bid goes to attacking team, deducts winning bid, and advances to QUESTION"
+		"Custom integer tie bid (3 vs 3) goes to attacking team, deducts 3 pts, and advances to QUESTION"
 	)
 
 	# 0 vs 0 passes -> Team.NONE (standard question)
@@ -120,12 +139,50 @@ func _test_auction_bidding_and_tie_rules() -> void:
 	)
 
 
+func _test_zero_score_auction_autoskip_and_bot_flexible_bid() -> void:
+	# 1) 0-0 team scores skip AUCTION directly to QUESTION
+	var mm := MatchManager.new()
+	mm.get_question_bank().configure_history_persistence("", false)
+	mm.start_match([GameTypes.PieceRole.KNIGHT, GameTypes.PieceRole.BISHOP, GameTypes.PieceRole.ROOK], [], "en")
+	mm.set_human_pieces(["alpha_0", "bravo_0"])
+	mm.team_scores[GameTypes.Team.ALPHA] = 0
+	mm.team_scores[GameTypes.Team.BRAVO] = 0
+
+	var a0: BoardState.PieceState = mm.get_board().get_piece("alpha_0")
+	a0.coord = Vector2i(1, 2)
+	mm.submit_move("alpha_0", Vector2i(2, 4))
+	mm.advance_to_question_phase()
+	_assert_true(
+		mm.get_phase() == TurnResolver.TurnPhase.QUESTION,
+		"Targeting a 3-Star tile when both teams have 0 pts skips AUCTION directly to QUESTION"
+	)
+
+	# 2) LocalBotAI produces flexible non-10-multiple bids when score = 5
+	var bot := LocalBotAI.new()
+	mm.team_scores[GameTypes.Team.BRAVO] = 5
+	var saw_non_zero_under_5: bool = false
+	var all_in_range: bool = true
+	for _i: int in range(30):
+		var b: int = bot._pick_smart_auction_bid(mm, GameTypes.Team.BRAVO)
+		if b < 0 or b > 5:
+			all_in_range = false
+		if b >= 1 and b <= 5:
+			saw_non_zero_under_5 = true
+	_assert_true(
+		all_in_range and saw_non_zero_under_5,
+		"LocalBotAI places flexible integer bids in 0..5 when team score is 5"
+	)
+
+
 func _test_power_star_shield_protection_and_decay() -> void:
 	var mm := MatchManager.new()
 	mm.get_question_bank().configure_history_persistence("", false)
 	mm.start_match([GameTypes.PieceRole.KNIGHT, GameTypes.PieceRole.BISHOP, GameTypes.PieceRole.ROOK], [GameTypes.PieceRole.KNIGHT, GameTypes.PieceRole.BISHOP, GameTypes.PieceRole.ROOK], "en")
 	mm.set_human_pieces(["alpha_0", "bravo_0"])
 
+	# In _test_power_star_shield_protection_and_decay, give Alpha/Bravo >0 pts so auction still runs when tested
+	mm.team_scores[GameTypes.Team.ALPHA] = 10
+	mm.team_scores[GameTypes.Team.BRAVO] = 10
 	var a0: BoardState.PieceState = mm.get_board().get_piece("alpha_0")
 	a0.coord = Vector2i(1, 2)
 	mm.submit_move("alpha_0", Vector2i(2, 4))
@@ -258,6 +315,9 @@ func _test_online_sync_reconnect_and_match_over_dismissal() -> void:
 	net.set_in_match(true)
 
 	var mm: MatchManager = bridge.get_host_match_manager()
+	# In _test_power_star_shield_protection_and_decay, give Alpha/Bravo >0 pts so auction still runs when tested
+	mm.team_scores[GameTypes.Team.ALPHA] = 10
+	mm.team_scores[GameTypes.Team.BRAVO] = 10
 	var a0: BoardState.PieceState = mm.get_board().get_piece("alpha_0")
 	a0.coord = Vector2i(1, 8)
 	mm.get_board().set_tile_owner(Vector2i(1, 9), GameTypes.Team.NONE, 0)
@@ -313,11 +373,30 @@ func _test_online_sync_reconnect_and_match_over_dismissal() -> void:
 	net.free()
 
 
+func _test_phase_overlay_cleanup_on_question_and_resolution() -> void:
+	var scene := MainScene.new()
+	root.add_child(scene)
+	scene._is_online_match = true
+	scene._local_team = GameTypes.Team.ALPHA
+	scene._local_piece_id = "alpha_0"
+	scene._status_key = "BOARD_ACT2_ALLY_PIN"
+	scene._board_view.set_act2_team_selection(GameTypes.Team.ALPHA)
+	scene._board_view.set_team_vote_pins({"alpha_0": {"type": "move", "piece_id": "alpha_1", "target_coord": Vector2i(3, 4)}}, {})
+	scene._enter_online_visual_phase(TurnResolver.TurnPhase.QUESTION)
+	_assert_true(
+		scene._board_view.get_grouped_vote_pins().is_empty()
+		and scene._status_key != "BOARD_ACT2_ALLY_PIN",
+		"Entering QUESTION clears Act 2 ally vote pins and BOARD_ACT2_ALLY_PIN status"
+	)
+	root.remove_child(scene)
+	scene.free()
+
+
 func _test_localization_keys_tr_en_ru() -> void:
 	var prev_locale: String = TranslationServer.get_locale()
 	var keys: Array[String] = [
 		"PHASE_AUCTION", "PHASE_PROMOTION", "AUCTION_TITLE", "AUCTION_SUBTITLE_FMT",
-		"AUCTION_YOUR_POINTS_FMT", "AUCTION_BID_PASS", "AUCTION_BID_PTS",
+		"AUCTION_YOUR_POINTS_FMT", "AUCTION_BID_PASS", "AUCTION_BTN_SUBMIT", "AUCTION_BID_PTS",
 		"AUCTION_BID_LOCKED_FMT", "AUCTION_RESULT_WINNER", "AUCTION_RESULT_NONE",
 		"PROMOTION_TITLE", "PROMOTION_SUBTITLE", "PROMOTION_WAITING",
 		"PROMOTION_DONE_FMT", "TILE_SHIELD_TOOLTIP",
