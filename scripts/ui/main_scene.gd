@@ -108,7 +108,13 @@ func _ready() -> void:
 		_dedicated_server.name = "DedicatedServer"
 		add_child(_dedicated_server)
 		_dedicated_server.attach_network(_network_manager, _online_bridge)
-		_dedicated_server.start_from_cli()
+		var server_err: Error = _dedicated_server.start_from_cli()
+		if server_err != OK:
+			printerr("[DedicatedServer] Fatal startup error (err=%d:%s). Exiting with code 1." % [
+				server_err,
+				error_string(server_err),
+			])
+			get_tree().quit(1)
 		return
 
 	_apply_full_rect(self)

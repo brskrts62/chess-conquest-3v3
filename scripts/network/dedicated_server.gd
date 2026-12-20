@@ -10,6 +10,7 @@ const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd"
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
 
 const DEFAULT_CLOUD_PORT: int = 8080
+const DEFAULT_BIND_ADDRESS: String = NetworkManager.DEFAULT_WS_BIND_ADDRESS
 const DEFAULT_IDLE_ROOM_TIMEOUT_SECONDS: float = 300.0
 const POST_MATCH_RESET_SECONDS: float = 5.0
 
@@ -115,9 +116,13 @@ func start_from_cli() -> Error:
 	combined.append_array(OS.get_cmdline_args())
 	combined.append_array(OS.get_cmdline_user_args())
 	var config: Dictionary = parse_cli_args(combined)
-	var env_port: String = OS.get_environment("PORT")
-	if not env_port.strip_edges().is_empty():
+	var env_port: String = OS.get_environment("PORT").strip_edges()
+	if not env_port.is_empty():
 		config["port"] = resolve_cloud_port(combined, env_port)
+	if str(config.get("room_code", "")).is_empty():
+		var env_room: String = NetworkManager.normalize_room_code(OS.get_environment("ROOM_CODE"))
+		if not env_room.is_empty():
+			config["room_code"] = env_room
 	return start_server(config)
 
 
@@ -149,10 +154,17 @@ func start_server(config: Dictionary) -> Error:
 		true
 	)
 	if err != OK:
-		printerr("[DedicatedServer] Failed to start WebSocket server on port %d (err=%d)" % [port, err])
+		printerr("[DedicatedServer] Failed to start WebSocket server (port=%d, bind_address='%s', room_code='%s', err=%d:%s)" % [
+			port,
+			DEFAULT_BIND_ADDRESS,
+			room_code,
+			err,
+			error_string(err),
+		])
 		return err
 
-	print("[DedicatedServer] Listening on ws://0.0.0.0:%d | Room Code: %s | Locale: %s" % [
+	print("[DedicatedServer] Listening on ws://%s:%d | Room Code: %s | Locale: %s" % [
+		DEFAULT_BIND_ADDRESS,
 		port,
 		_network_manager.get_room_code(),
 		_locale,

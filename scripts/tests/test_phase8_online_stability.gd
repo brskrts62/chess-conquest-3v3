@@ -29,6 +29,7 @@ func _process(_delta: float) -> bool:
 	_did_run = true
 	print("=== Chess Conquest 3v3 Phase 8-A Online Stability & Cloud Tests ===")
 	_test_cloud_port_and_render_yaml()
+	_test_dedicated_server_live_ws_bind()
 	_test_idle_room_gc()
 	_test_wss_query_mixed_content_and_states()
 	_test_session_store_persistence_and_fallback()
@@ -69,6 +70,56 @@ func _test_cloud_port_and_render_yaml() -> void:
 		not render_yaml.is_empty() and render_yaml.find("Dockerfile") != -1 and render_yaml.find("8080") != -1,
 		"render.yaml exists and configures Docker cloud service with PORT 8080"
 	)
+	_assert_true(
+		render_yaml.find("healthCheckPath") == -1,
+		"render.yaml omits HTTP healthCheckPath so Render uses TCP port probing"
+	)
+	var render_room_code: String = ""
+	var yaml_lines: PackedStringArray = render_yaml.split("\n")
+	for idx: int in range(yaml_lines.size()):
+		if yaml_lines[idx].find("key: ROOM_CODE") != -1 and idx + 1 < yaml_lines.size():
+			var val_line: String = yaml_lines[idx + 1].strip_edges()
+			if val_line.begins_with("value:"):
+				render_room_code = val_line.substr("value:".length()).strip_edges().trim_prefix("\"").trim_suffix("\"")
+				break
+	_assert_true(
+		not render_room_code.is_empty() and NetworkManager.is_valid_room_code(render_room_code),
+		"render.yaml ROOM_CODE ('%s') is valid under ROOM_CODE_ALPHABET" % render_room_code
+	)
+
+
+func _test_dedicated_server_live_ws_bind() -> void:
+	var server := DedicatedServer.new()
+	root.add_child(server)
+	var err: Error = server.start_server({
+		"port": 18082,
+		"room_code": "PLAY",
+		"locale": "tr",
+	})
+	_assert_true(err == OK, "DedicatedServer.start_server binds WebSocket on port 18082 with ROOM_CODE=PLAY")
+
+	var ws_client := WebSocketMultiplayerPeer.new()
+	var cli_err: Error = ws_client.create_client("ws://127.0.0.1:18082")
+	_assert_true(cli_err == OK, "Local WebSocketMultiplayerPeer client initiates connection to ws://127.0.0.1:18082")
+
+	if err == OK and cli_err == OK:
+		var connected: bool = false
+		var srv_peer: MultiplayerPeer = server._network_manager._peer
+		for _step: int in range(50):
+			if srv_peer != null:
+				srv_peer.poll()
+			ws_client.poll()
+			if ws_client.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+				connected = true
+				break
+			OS.delay_msec(10)
+		_assert_true(connected, "Local WebSocketMultiplayerPeer client reaches CONNECTION_CONNECTED against DedicatedServer")
+
+	ws_client.close()
+	if server._network_manager != null:
+		server._network_manager.leave_game()
+	root.remove_child(server)
+	server.free()
 
 
 func _test_idle_room_gc() -> void:

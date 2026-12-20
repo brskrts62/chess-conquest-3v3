@@ -33,6 +33,7 @@ const SessionStore = preload("res://scripts/network/session_store.gd")
 const DEFAULT_PORT: int = 7777
 const DEFAULT_HOST: String = "127.0.0.1"
 const DEFAULT_WS_PORT: int = 8765
+const DEFAULT_WS_BIND_ADDRESS: String = "*"
 const DEFAULT_WS_URL: String = "ws://127.0.0.1:8765"
 const DEFAULT_PRODUCTION_WSS_URL: String = "wss://chess-conquest-3v3.onrender.com"
 const RECONNECT_GRACE_SECONDS: float = 45.0
@@ -298,6 +299,11 @@ func host_game(
 ) -> Error:
 	leave_game()
 
+	if port < 1 or port > 65535:
+		printerr("[NetworkManager] Invalid port=%d (expected 1..65535)" % port)
+		connection_failed.emit("ERR_HOST_FAILED")
+		return ERR_INVALID_PARAMETER
+
 	var clean_name: String = _sanitize_name(player_name, "Host")
 	_local_player_name = clean_name
 	_local_locale = locale if not locale.is_empty() else "en"
@@ -314,6 +320,7 @@ func host_game(
 			resolved_code = generate_room_code()
 		else:
 			if not is_valid_room_code(room_code):
+				printerr("[NetworkManager] Invalid room_code='%s' (expected %d chars from '%s')" % [room_code, ROOM_CODE_LENGTH, ROOM_CODE_ALPHABET])
 				connection_failed.emit("ERR_INVALID_ROOM_CODE")
 				return ERR_INVALID_PARAMETER
 			resolved_code = normalize_room_code(room_code)
@@ -322,8 +329,14 @@ func host_game(
 		_ws_url = "ws://%s:%d" % [DEFAULT_HOST, port]
 
 		var ws_peer := WebSocketMultiplayerPeer.new()
-		var ws_err: Error = ws_peer.create_server(port)
+		var ws_err: Error = ws_peer.create_server(port, DEFAULT_WS_BIND_ADDRESS, null)
 		if ws_err != OK:
+			printerr("[NetworkManager] WebSocketMultiplayerPeer.create_server failed (port=%d, bind_address='%s', tls=null, err=%d:%s)" % [
+				port,
+				DEFAULT_WS_BIND_ADDRESS,
+				ws_err,
+				error_string(ws_err),
+			])
 			connection_failed.emit("ERR_HOST_FAILED")
 			return ws_err
 		peer = ws_peer
