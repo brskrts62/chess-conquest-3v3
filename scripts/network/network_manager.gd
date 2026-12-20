@@ -14,6 +14,7 @@ signal player_disconnected_mid_match(peer_id: int, piece_id: String, player_name
 signal player_reconnected_mid_match(new_peer_id: int, piece_id: String, player_name: String)
 signal connection_state_changed(new_state: int, state_key: String)
 signal heartbeat_updated(rtt_ms: int)
+signal cold_start_waiting(elapsed_sec: int, attempt: int)
 
 enum TransportMode {
 	ENET = 0,
@@ -35,7 +36,11 @@ const DEFAULT_HOST: String = "127.0.0.1"
 const DEFAULT_WS_PORT: int = 8765
 const DEFAULT_WS_BIND_ADDRESS: String = "*"
 const DEFAULT_WS_URL: String = "ws://127.0.0.1:8765"
-const DEFAULT_PRODUCTION_WSS_URL: String = "wss://chess-conquest-3v3.onrender.com"
+const DEFAULT_PRODUCTION_WSS_URL: String = "wss://chess-conquest-3v3-server.onrender.com"
+const DEFAULT_PRODUCTION_ROOM_CODE: String = "PLAY"
+const COLD_START_HINT_SECONDS: float = 5.0
+const COLD_START_TIMEOUT_SECONDS: float = 65.0
+const COLD_START_RETRY_INTERVAL_SECONDS: float = 4.0
 const RECONNECT_GRACE_SECONDS: float = 45.0
 const HEARTBEAT_INTERVAL_SECONDS: float = 5.0
 const MAX_PLAYERS: int = 6
@@ -73,6 +78,13 @@ var _last_rtt_ms: int = 0
 var _heartbeat_accum: float = 0.0
 var _local_session_token: String = ""
 var _session_store: SessionStore = SessionStore.new()
+var _ws_connect_in_progress: bool = false
+var _ws_connect_elapsed: float = 0.0
+var _ws_connect_attempt: int = 0
+var _ws_retry_countdown: float = -1.0
+var _ws_cold_start_notified: bool = false
+var _ws_last_reported_sec: int = -1
+var _ws_pending_url: String = ""
 
 # peer_id (int) -> { peer_id, name, team, role, piece_id, locale, session_token }
 var _players: Dictionary = {}
@@ -276,12 +288,113 @@ func get_local_session_token() -> String:
 
 
 func _process(delta: float) -> void:
+	if _ws_connect_in_progress:
+		tick_connection_wait(delta)
+		return
 	if _is_host or _connection_state != ConnectionState.ONLINE:
 		return
 	_heartbeat_accum += maxf(0.0, delta)
 	if _heartbeat_accum >= HEARTBEAT_INTERVAL_SECONDS:
 		_heartbeat_accum = 0.0
 		send_heartbeat_ping()
+
+
+func is_ws_connecting() -> bool:
+	return _ws_connect_in_progress
+
+
+func is_cold_start_waiting() -> bool:
+	return _ws_connect_in_progress and _ws_cold_start_notified
+
+
+func get_ws_connect_elapsed() -> float:
+	return _ws_connect_elapsed
+
+
+func get_ws_connect_attempt() -> int:
+	return _ws_connect_attempt
+
+
+func begin_ws_connect_tracking_for_test(ws_url: String) -> void:
+	_transport_mode = TransportMode.WEBSOCKET
+	_reset_ws_connect_tracking()
+	_ws_connect_in_progress = true
+	_ws_connect_attempt = 1
+	_ws_pending_url = ws_url
+	set_connection_state(ConnectionState.CONNECTING)
+
+
+func tick_connection_wait(delta: float) -> Dictionary:
+	if not _ws_connect_in_progress:
+		return {"state": "idle", "elapsed": 0.0, "attempt": 0}
+	_ws_connect_elapsed += maxf(0.0, delta)
+	if _ws_connect_elapsed >= COLD_START_TIMEOUT_SECONDS:
+		var final_elapsed: float = _ws_connect_elapsed
+		var final_attempt: int = _ws_connect_attempt
+		_reset_ws_connect_tracking()
+		leave_game()
+		set_connection_state(ConnectionState.OFFLINE)
+		connection_failed.emit("ERR_JOIN_FAILED")
+		return {"state": "timeout", "elapsed": final_elapsed, "attempt": final_attempt}
+	if _ws_connect_elapsed >= COLD_START_HINT_SECONDS:
+		_ws_cold_start_notified = true
+		var sec: int = int(floorf(_ws_connect_elapsed))
+		if sec != _ws_last_reported_sec:
+			_ws_last_reported_sec = sec
+			cold_start_waiting.emit(sec, _ws_connect_attempt)
+	if _ws_retry_countdown >= 0.0:
+		_ws_retry_countdown -= maxf(0.0, delta)
+		if _ws_retry_countdown <= 0.0:
+			_ws_retry_countdown = -1.0
+			_retry_ws_client_connection()
+	return {
+		"state": "waking" if _ws_cold_start_notified else "connecting",
+		"elapsed": _ws_connect_elapsed,
+		"attempt": _ws_connect_attempt,
+		"retrying": _ws_retry_countdown >= 0.0,
+	}
+
+
+func handle_ws_attempt_failed_for_retry() -> bool:
+	if _ws_connect_in_progress and _transport_mode == TransportMode.WEBSOCKET and _ws_connect_elapsed < COLD_START_TIMEOUT_SECONDS:
+		if _peer != null:
+			_peer.close()
+			_peer = null
+		if is_inside_tree() and multiplayer != null and multiplayer.multiplayer_peer != null:
+			multiplayer.multiplayer_peer = null
+		_ws_retry_countdown = COLD_START_RETRY_INTERVAL_SECONDS
+		set_connection_state(ConnectionState.CONNECTING)
+		if _ws_connect_elapsed >= COLD_START_HINT_SECONDS:
+			_ws_cold_start_notified = true
+			_ws_last_reported_sec = int(floorf(_ws_connect_elapsed))
+			cold_start_waiting.emit(_ws_last_reported_sec, _ws_connect_attempt)
+		return true
+	return false
+
+
+func _retry_ws_client_connection() -> void:
+	_ws_connect_attempt += 1
+	if _ws_pending_url.is_empty():
+		return
+	var ws_peer := WebSocketMultiplayerPeer.new()
+	var ws_err: Error = ws_peer.create_client(_ws_pending_url)
+	if ws_err == OK:
+		_peer = ws_peer
+		_bind_multiplayer_signals()
+		if is_inside_tree() and multiplayer != null:
+			multiplayer.multiplayer_peer = _peer
+	else:
+		_ws_retry_countdown = COLD_START_RETRY_INTERVAL_SECONDS
+
+
+func _reset_ws_connect_tracking() -> void:
+	_ws_connect_in_progress = false
+	_ws_connect_elapsed = 0.0
+	_ws_connect_attempt = 0
+	_ws_retry_countdown = -1.0
+	_ws_cold_start_notified = false
+	_ws_last_reported_sec = -1
+	_ws_pending_url = ""
 
 
 func send_heartbeat_ping() -> void:
@@ -438,6 +551,15 @@ func join_game(
 	_bind_multiplayer_signals()
 	if is_inside_tree() and multiplayer != null:
 		multiplayer.multiplayer_peer = _peer
+	if transport_mode == TransportMode.WEBSOCKET:
+		_ws_connect_in_progress = true
+		_ws_connect_elapsed = 0.0
+		_ws_connect_attempt = 1
+		_ws_retry_countdown = -1.0
+		_ws_cold_start_notified = false
+		_ws_last_reported_sec = -1
+		_ws_pending_url = _ws_url
+		set_connection_state(ConnectionState.CONNECTING)
 	return OK
 
 
@@ -451,6 +573,7 @@ func join_websocket_game(
 
 
 func leave_game() -> void:
+	_reset_ws_connect_tracking()
 	if _peer != null:
 		_peer.close()
 		_peer = null
@@ -978,6 +1101,7 @@ func _rpc_registration_accepted(snapshot: Dictionary) -> void:
 
 @rpc("authority", "reliable")
 func _rpc_registration_rejected(reason_key: String) -> void:
+	_reset_ws_connect_tracking()
 	leave_game()
 	registration_rejected.emit(reason_key)
 	connection_failed.emit(reason_key)
@@ -1074,6 +1198,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 
 func _on_connected_to_server() -> void:
+	_reset_ws_connect_tracking()
 	set_connection_state(ConnectionState.ONLINE)
 	if _can_send_rpc():
 		var tok: String = get_local_session_token()
@@ -1084,6 +1209,9 @@ func _on_connected_to_server() -> void:
 
 
 func _on_connection_failed() -> void:
+	if handle_ws_attempt_failed_for_retry():
+		return
+	_reset_ws_connect_tracking()
 	leave_game()
 	set_connection_state(ConnectionState.OFFLINE)
 	connection_failed.emit("ERR_JOIN_FAILED")

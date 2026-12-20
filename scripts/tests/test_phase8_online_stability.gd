@@ -17,6 +17,7 @@ const SessionStore = preload("res://scripts/network/session_store.gd")
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
 const DedicatedServer = preload("res://scripts/network/dedicated_server.gd")
+const OnlineLobbyView = preload("res://scripts/ui/online_lobby_view.gd")
 
 var _passed_count: int = 0
 var _failed_count: int = 0
@@ -32,6 +33,7 @@ func _process(_delta: float) -> bool:
 	_test_dedicated_server_live_ws_bind()
 	_test_idle_room_gc()
 	_test_wss_query_mixed_content_and_states()
+	_test_render_wss_default_and_cold_start_ux()
 	_test_session_store_persistence_and_fallback()
 	_test_disconnect_45s_bot_fallback_and_reconnect_snapshot()
 	_test_online_rematch_and_return_to_lobby()
@@ -163,6 +165,75 @@ func _test_wss_query_mixed_content_and_states() -> void:
 		and NetworkManager.get_connection_state_key(NetworkManager.ConnectionState.RECONNECTING) == "NET_STATUS_RECONNECTING",
 		"ConnectionState maps cleanly to localization keys"
 	)
+
+
+func _test_render_wss_default_and_cold_start_ux() -> void:
+	_assert_true(
+		NetworkManager.DEFAULT_PRODUCTION_WSS_URL == "wss://chess-conquest-3v3-server.onrender.com"
+		and NetworkManager.DEFAULT_PRODUCTION_ROOM_CODE == "PLAY",
+		"NetworkManager targets live Render wss:// URL and PLAY default room"
+	)
+	_assert_true(
+		OnlineLobbyView.resolve_default_ws_url("") == "wss://chess-conquest-3v3-server.onrender.com"
+		and OnlineLobbyView.resolve_default_ws_url("?server=wss%3A%2F%2Fcustom.example.com") == "wss://custom.example.com",
+		"OnlineLobbyView.resolve_default_ws_url defaults to Render wss:// and respects ?server= override"
+	)
+
+	var net := NetworkManager.new()
+	var lobby := OnlineLobbyView.new()
+	root.add_child(net)
+	root.add_child(lobby)
+	lobby.bind_network_manager(net)
+
+	_assert_true(
+		lobby._ws_url_input.text == NetworkManager.DEFAULT_PRODUCTION_WSS_URL
+		and lobby._room_code_input.text == "PLAY",
+		"OnlineLobbyView initializes with live Render wss:// URL and PLAY room code"
+	)
+
+	var cold_events: Array = []
+	var fail_events: Array = []
+	net.cold_start_waiting.connect(func(sec: int, attempt: int) -> void: cold_events.append({"sec": sec, "attempt": attempt}))
+	net.connection_failed.connect(func(reason: String) -> void: fail_events.append(reason))
+
+	net.begin_ws_connect_tracking_for_test(NetworkManager.DEFAULT_PRODUCTION_WSS_URL)
+	net.tick_connection_wait(3.0)
+	_assert_true(
+		net.is_ws_connecting() and not net.is_cold_start_waiting() and cold_events.is_empty(),
+		"Cold-start hint does not trigger before 5 seconds"
+	)
+
+	net.tick_connection_wait(2.5)
+	_assert_true(
+		net.is_cold_start_waiting()
+		and cold_events.size() == 1
+		and int(cold_events[0]["sec"]) == 5
+		and lobby._status_key == "LOBBY_STATUS_COLD_START",
+		"After >5s connect wait, cold_start_waiting fires and OnlineLobbyView shows LOBBY_STATUS_COLD_START"
+	)
+
+	var retried: bool = net.handle_ws_attempt_failed_for_retry()
+	_assert_true(
+		retried and fail_events.is_empty() and net.is_ws_connecting(),
+		"Early Render 502/503 drop during cold-start schedules retry without premature ERR_JOIN_FAILED"
+	)
+
+	net.tick_connection_wait(4.5)
+	_assert_true(
+		net.get_ws_connect_attempt() >= 2 and fail_events.is_empty(),
+		"Cold-start retry increments attempt (>=2) after retry interval"
+	)
+
+	net.tick_connection_wait(56.0)
+	_assert_true(
+		not net.is_ws_connecting() and fail_events.size() == 1 and str(fail_events[0]) == "ERR_JOIN_FAILED",
+		"Cold-start times out cleanly after >=65s and emits ERR_JOIN_FAILED"
+	)
+
+	root.remove_child(lobby)
+	root.remove_child(net)
+	lobby.free()
+	net.free()
 
 
 func _test_session_store_persistence_and_fallback() -> void:
@@ -307,6 +378,7 @@ func _test_localization_keys_tr_en_ru() -> void:
 	var keys: Array[String] = [
 		"NET_STATUS_OFFLINE", "NET_STATUS_CONNECTING", "NET_STATUS_ONLINE", "NET_STATUS_RECONNECTING",
 		"ERR_INSECURE_WS_ON_HTTPS", "NET_RECONNECT_RESTORED", "UI_BTN_REMATCH", "UI_BTN_RETURN_LOBBY",
+		"LOBBY_STATUS_COLD_START", "LOBBY_STATUS_COLD_START_RETRY",
 	]
 	for loc: String in ["tr", "en", "ru"]:
 		TranslationServer.set_locale(loc)

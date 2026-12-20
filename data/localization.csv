@@ -229,3 +229,5 @@ ERR_INSECURE_WS_ON_HTTPS,HTTPS sayfasında güvensiz ws:// yerine wss:// sunucu 
 NET_RECONNECT_RESTORED,Bağlantı yenilendi; koltuğuna geri döndün.,Reconnected and restored your match seat.,Переподключение выполнено; вы вернулись на своё место.
 UI_BTN_REMATCH,Tekrar Oyna,Rematch,Реванш
 UI_BTN_RETURN_LOBBY,Lobiye Dön,Return to Lobby,В лобби
+LOBBY_STATUS_COLD_START,Sunucu uyanıyor (ilk bağlantıda ~30-50 sn sürebilir)... (%ds),Server is waking up (first connection may take ~30-50s)... (%ds),Сервер просыпается (первое подключение может занять ~30-50с)... (%ds)
+LOBBY_STATUS_COLD_START_RETRY,Sunucu uyanıyor (ilk bağlantıda ~30-50 sn sürebilir)... (%ds • Deneme %d),Server is waking up (first connection may take ~30-50s)... (%ds • Attempt %d),Сервер просыпается (первое подключение может занять ~30-50с)... (%ds • Попытка %d)

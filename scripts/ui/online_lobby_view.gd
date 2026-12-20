@@ -22,6 +22,7 @@ const ROLE_DEFS: Array[Dictionary] = [
 
 var _network_manager: NetworkManager = null
 var _is_connected_view: bool = false
+var _is_connecting: bool = false
 var _selected_transport_mode: int = NetworkManager.TransportMode.ENET
 var _web_mode_override: int = -1
 var _status_key: String = "LOBBY_STATUS_IDLE"
@@ -101,15 +102,31 @@ func bind_network_manager(net_mgr: NetworkManager) -> void:
 		_network_manager.connection_lost.connect(_on_connection_lost)
 	if not _network_manager.connection_state_changed.is_connected(_on_connection_state_changed):
 		_network_manager.connection_state_changed.connect(_on_connection_state_changed)
+	if not _network_manager.cold_start_waiting.is_connected(_on_cold_start_waiting):
+		_network_manager.cold_start_waiting.connect(_on_cold_start_waiting)
 
 
 func _on_connection_state_changed(new_state: int, state_key: String) -> void:
 	if not _is_connected_view and (new_state == NetworkManager.ConnectionState.CONNECTING or new_state == NetworkManager.ConnectionState.RECONNECTING):
+		if _status_key == "LOBBY_STATUS_COLD_START" or _status_key == "LOBBY_STATUS_COLD_START_RETRY":
+			return
 		_set_status(state_key, [])
+
+
+func _on_cold_start_waiting(elapsed_sec: int, attempt: int) -> void:
+	if _is_connected_view:
+		return
+	if attempt > 1:
+		_set_status("LOBBY_STATUS_COLD_START_RETRY", [elapsed_sec, attempt])
+	else:
+		_set_status("LOBBY_STATUS_COLD_START", [elapsed_sec])
 
 
 func reset_to_idle() -> void:
 	_is_connected_view = false
+	_is_connecting = false
+	if _join_button != null:
+		_join_button.disabled = false
 	_status_key = "LOBBY_STATUS_IDLE_WEB" if _is_web_mode() else "LOBBY_STATUS_IDLE"
 	_status_args = []
 	_apply_platform_constraints()
@@ -129,6 +146,13 @@ static func resolve_transport_mode(requested_mode: int, is_web: bool) -> int:
 
 static func can_host_on_platform(is_web: bool) -> bool:
 	return not is_web
+
+
+static func resolve_default_ws_url(query_string: String = "") -> String:
+	var query_server: String = NetworkManager.extract_server_url_from_query(query_string)
+	if not query_server.is_empty():
+		return query_server
+	return NetworkManager.DEFAULT_PRODUCTION_WSS_URL
 
 
 static func get_default_ws_url_for_context(
@@ -164,26 +188,15 @@ func _is_web_mode() -> bool:
 
 
 func _detect_browser_ws_url(override_protocol: String = "", override_host: String = "") -> String:
-	if not _is_web_mode():
-		return NetworkManager.DEFAULT_WS_URL
-	var proto: String = override_protocol
-	var host: String = override_host
-	if proto.is_empty() and host.is_empty() and is_web_platform():
+	if not override_protocol.is_empty() or not override_host.is_empty():
+		return get_default_ws_url_for_context(true, override_protocol, override_host)
+	if is_web_platform():
 		var raw_search: Variant = JavaScriptBridge.eval("window.location.search", true)
 		var search_str: String = "" if raw_search == null else str(raw_search)
-		if search_str != "null":
-			var query_server: String = NetworkManager.extract_server_url_from_query(search_str)
-			if not query_server.is_empty():
-				return query_server
-		var raw_proto: Variant = JavaScriptBridge.eval("window.location.protocol", true)
-		var raw_host: Variant = JavaScriptBridge.eval("window.location.hostname", true)
-		proto = "" if raw_proto == null else str(raw_proto)
-		host = "" if raw_host == null else str(raw_host)
-		if proto == "null":
-			proto = ""
-		if host == "null":
-			host = ""
-	return get_default_ws_url_for_context(true, proto, host)
+		if search_str == "null":
+			search_str = ""
+		return resolve_default_ws_url(search_str)
+	return NetworkManager.DEFAULT_PRODUCTION_WSS_URL
 
 
 func _apply_platform_constraints(override_protocol: String = "", override_host: String = "") -> void:
@@ -191,9 +204,13 @@ func _apply_platform_constraints(override_protocol: String = "", override_host: 
 		_selected_transport_mode = NetworkManager.TransportMode.WEBSOCKET
 		if _ws_url_input != null:
 			_ws_url_input.text = _detect_browser_ws_url(override_protocol, override_host)
+		if _room_code_input != null and _room_code_input.text.strip_edges().is_empty():
+			_room_code_input.text = NetworkManager.DEFAULT_PRODUCTION_ROOM_CODE
 		if _status_key == "LOBBY_STATUS_IDLE":
 			_status_key = "LOBBY_STATUS_IDLE_WEB"
 	else:
+		if _ws_url_input != null and _ws_url_input.text.strip_edges().is_empty():
+			_ws_url_input.text = NetworkManager.DEFAULT_PRODUCTION_WSS_URL
 		if _status_key == "LOBBY_STATUS_IDLE_WEB":
 			_status_key = "LOBBY_STATUS_IDLE"
 	_update_view_mode()
@@ -396,7 +413,7 @@ func _build_ui() -> void:
 	_ws_fields_vbox.add_child(ws_url_row)
 
 	_ws_url_input = LineEdit.new()
-	_ws_url_input.text = NetworkManager.DEFAULT_WS_URL
+	_ws_url_input.text = NetworkManager.DEFAULT_PRODUCTION_WSS_URL
 	_ws_url_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ws_url_input.custom_minimum_size = Vector2(0, 64)
 	_ws_url_input.add_theme_font_size_override("font_size", 26)
@@ -415,6 +432,7 @@ func _build_ui() -> void:
 	_ws_fields_vbox.add_child(room_code_row)
 
 	_room_code_input = LineEdit.new()
+	_room_code_input.text = NetworkManager.DEFAULT_PRODUCTION_ROOM_CODE
 	_room_code_input.max_length = NetworkManager.ROOM_CODE_LENGTH
 	_room_code_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_room_code_input.custom_minimum_size = Vector2(0, 64)
@@ -650,7 +668,11 @@ func _on_join_pressed() -> void:
 		var norm_url: String = NetworkManager.normalize_ws_url(raw_url)
 		_save_lobby_inputs(p_name, norm_url, code)
 		_set_status("LOBBY_STATUS_WS_CONNECTING", [norm_url, code])
-		_network_manager.join_websocket_game(raw_url, code, p_name, _get_active_locale())
+		var join_err: Error = _network_manager.join_websocket_game(raw_url, code, p_name, _get_active_locale())
+		if join_err == OK:
+			_is_connecting = true
+			if _join_button != null:
+				_join_button.disabled = true
 		return
 
 	var port: int = _parse_port(_port_input.text)
@@ -692,6 +714,9 @@ func _on_role_selected(role_id: int) -> void:
 
 func _on_connection_succeeded(is_host_flag: bool) -> void:
 	_is_connected_view = true
+	_is_connecting = false
+	if _join_button != null:
+		_join_button.disabled = false
 	if _network_manager != null and _network_manager.get_transport_mode() == NetworkManager.TransportMode.WEBSOCKET:
 		_save_lobby_inputs(_name_input.text.strip_edges(), _network_manager.get_ws_url(), _network_manager.get_room_code())
 		if is_host_flag:
@@ -709,12 +734,18 @@ func _on_connection_succeeded(is_host_flag: bool) -> void:
 
 func _on_connection_failed(reason_key: String) -> void:
 	_is_connected_view = false
+	_is_connecting = false
+	if _join_button != null:
+		_join_button.disabled = false
 	_set_status(reason_key, [])
 	_update_view_mode()
 
 
 func _on_connection_lost(reason_key: String) -> void:
 	_is_connected_view = false
+	_is_connecting = false
+	if _join_button != null:
+		_join_button.disabled = false
 	_set_status(reason_key, [])
 	_update_view_mode()
 
@@ -821,6 +852,11 @@ func _set_status(key: String, args: Array) -> void:
 func _refresh_status_label() -> void:
 	if _status_label == null:
 		return
+	var is_cold_start: bool = (_status_key == "LOBBY_STATUS_COLD_START" or _status_key == "LOBBY_STATUS_COLD_START_RETRY")
+	_status_label.add_theme_color_override(
+		"font_color",
+		Color(1.0, 0.84, 0.35, 1.0) if is_cold_start else Color(0.78, 0.88, 1.0, 1.0)
+	)
 	var raw: String = tr(_status_key)
 	if _status_args.is_empty():
 		_status_label.text = raw
@@ -943,6 +979,11 @@ func _read_web_value(s_key: String, q_key: String) -> String:
 func _restore_saved_lobby_inputs() -> void:
 	if _web_mode_override != -1 or DisplayServer.get_name() == "headless":
 		return
+	var query_server_override: String = ""
+	if is_web_platform():
+		var raw_search: Variant = JavaScriptBridge.eval("window.location.search", true)
+		var search_str: String = "" if raw_search == null or str(raw_search) == "null" else str(raw_search)
+		query_server_override = NetworkManager.extract_server_url_from_query(search_str)
 	var cfg := ConfigFile.new()
 	var ok: bool = (cfg.load(LOBBY_SETTINGS_PATH) == OK)
 	for item: Array in [["player_name", "name", _name_input, false], ["ws_url", "ws", _ws_url_input, false], ["room_code", "room", _room_code_input, true]]:
@@ -950,8 +991,13 @@ func _restore_saved_lobby_inputs() -> void:
 		var inp: LineEdit = item[2] as LineEdit
 		if inp == null:
 			continue
+		if k == "ws_url" and not query_server_override.is_empty():
+			inp.text = query_server_override
+			continue
 		var v: String = _read_web_value("cc3v3_" + k, str(item[1]))
 		if v.is_empty() and ok:
 			v = str(cfg.get_value(LOBBY_SETTINGS_SECTION, k, "")).strip_edges()
+		if k == "ws_url" and (v == "wss://chess-conquest-3v3.onrender.com" or v == "wss://brskrts62.github.io"):
+			v = ""
 		if not v.is_empty():
 			inp.text = NetworkManager.normalize_room_code(v) if bool(item[3]) else v
