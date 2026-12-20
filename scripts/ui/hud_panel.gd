@@ -88,6 +88,8 @@ var _last_castle_used: bool = false
 var _last_can_bishop: bool = false
 var _last_bishop_cd: int = 0
 var _last_status_key: String = "BOARD_SELECT_TARGET"
+var _signal_cooldown_remaining: float = 0.0
+var _active_signal_id: int = 0
 
 
 func bind_locale_manager(owner_node: Node) -> void:
@@ -412,14 +414,18 @@ func create_bottom_panel() -> PanelContainer:
 		GameTypes.TeamSignal.HOLD_CENTER,
 		GameTypes.TeamSignal.PLAY_SAFE,
 	]:
+		var captured_sig_id: int = sig_id
 		var sig_btn := Button.new()
 		sig_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sig_btn.custom_minimum_size = Vector2(0, 52)
 		sig_btn.add_theme_font_size_override("font_size", 19)
 		sig_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		sig_btn.pressed.connect(func() -> void: team_signal_requested.emit(sig_id))
+		sig_btn.pressed.connect(func() -> void:
+			trigger_signal_feedback(captured_sig_id)
+			team_signal_requested.emit(captured_sig_id)
+		)
 		_signal_row.add_child(sig_btn)
-		_signal_buttons[sig_id] = sig_btn
+		_signal_buttons[captured_sig_id] = sig_btn
 
 	return _bottom_panel
 
@@ -524,6 +530,43 @@ func show_info_toast(message: String) -> void:
 func hide_team_signal_toast() -> void:
 	if _signal_toast_panel != null:
 		_signal_toast_panel.visible = false
+	reset_signal_feedback()
+
+
+func trigger_signal_feedback(signal_id: int, cooldown_sec: float = 1.2) -> void:
+	_active_signal_id = signal_id
+	_signal_cooldown_remaining = maxf(0.1, cooldown_sec)
+	_refresh_signal_buttons_state()
+
+
+func tick_signal_feedback(delta: float) -> void:
+	if _signal_cooldown_remaining <= 0.0:
+		return
+	_signal_cooldown_remaining = maxf(0.0, _signal_cooldown_remaining - maxf(0.0, delta))
+	if _signal_cooldown_remaining <= 0.0:
+		_active_signal_id = 0
+		_refresh_signal_buttons_state()
+
+
+func reset_signal_feedback() -> void:
+	_signal_cooldown_remaining = 0.0
+	_active_signal_id = 0
+	_refresh_signal_buttons_state()
+
+
+func _refresh_signal_buttons_state() -> void:
+	var on_cooldown: bool = _signal_cooldown_remaining > 0.0
+	for sig_id: Variant in _signal_buttons.keys():
+		var btn: Button = _signal_buttons[sig_id] as Button
+		if btn == null:
+			continue
+		btn.disabled = on_cooldown
+		if on_cooldown and int(sig_id) == _active_signal_id:
+			btn.modulate = Color(1.0, 0.90, 0.45, 1.0)
+		elif on_cooldown:
+			btn.modulate = Color(0.65, 0.70, 0.78, 0.75)
+		else:
+			btn.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
 
 func show_surrender_vote_bar(initiator_label: String, can_vote: bool = true) -> void:
@@ -582,6 +625,10 @@ func is_pass_button_enabled() -> bool:
 
 func is_surrender_button_visible() -> bool:
 	return _surrender_button != null and _surrender_button.visible
+
+
+func get_surrender_tooltip_text() -> String:
+	return _surrender_button.tooltip_text if _surrender_button != null else ""
 
 
 func are_team_signals_visible() -> bool:
@@ -709,13 +756,12 @@ func _refresh_stage_hud_texts() -> void:
 		_captain_transfer_button.disabled = not _captain_transfer_button.visible
 
 	var can_local_act_selection: bool = false
-	if _last_phase == TurnResolver.TurnPhase.SELECTION:
+	if _last_phase == TurnResolver.TurnPhase.SELECTION and _last_status_key != "STAGE_WAIT_TURN" and _last_status_key != "STAGE_WAIT_OPPONENT_TEAM" and not bool(_stage_info.get("human_lock_confirmed", false)):
 		if act == GameTypes.MatchAct.ACT_1_OPENING:
 			can_local_act_selection = (active_pid == local_pid)
 		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 			can_local_act_selection = (atk_team == local_team)
-	if _pass_button != null:
-		_pass_button.disabled = not can_local_act_selection
+	_apply_pass_button_visual_state(can_local_act_selection)
 	if _castle_button != null:
 		_castle_button.disabled = not (can_local_act_selection and _last_can_castle and not _last_castle_used)
 
@@ -737,6 +783,7 @@ func _refresh_stage_hud_texts() -> void:
 			var btn: Button = _signal_buttons[sig_id] as Button
 			if btn != null:
 				btn.text = TranslationServer.translate(GameTypes.get_team_signal_key(int(sig_id)))
+		_refresh_signal_buttons_state()
 
 	if _lock_move_button != null:
 		var show_lock: bool = (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _last_phase == TurnResolver.TurnPhase.SELECTION and atk_team == local_team)
@@ -851,8 +898,19 @@ func _refresh_localized_texts() -> void:
 	_bishop_button.disabled = not (_last_phase == TurnResolver.TurnPhase.QUESTION and _last_can_bishop and _last_bishop_cd == 0)
 
 	_pass_button.text = TranslationServer.translate("UI_BTN_PASS")
-	_pass_button.disabled = _last_phase != TurnResolver.TurnPhase.SELECTION
+	var allow_pass: bool = (_last_phase == TurnResolver.TurnPhase.SELECTION and _last_status_key != "STAGE_WAIT_TURN" and _last_status_key != "STAGE_WAIT_OPPONENT_TEAM")
+	_apply_pass_button_visual_state(allow_pass)
+	if _surrender_button != null and _last_phase != TurnResolver.TurnPhase.MATCH_OVER:
+		_surrender_button.text = TranslationServer.translate("UI_BTN_SURRENDER")
+		_surrender_button.tooltip_text = TranslationServer.translate("SURRENDER_TOO_EARLY") if _last_turn < GameTypes.SURRENDER_MIN_TURN else ""
 	_refresh_stage_hud_texts()
+
+
+func _apply_pass_button_visual_state(enabled: bool) -> void:
+	if _pass_button == null:
+		return
+	_pass_button.disabled = not enabled
+	_pass_button.modulate = Color(1.0, 1.0, 1.0, 1.0) if enabled else Color(0.55, 0.58, 0.64, 0.65)
 
 
 func _refresh_resolution_banner_texts() -> void:

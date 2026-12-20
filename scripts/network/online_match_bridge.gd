@@ -1156,11 +1156,31 @@ func _on_host_surrender_vote_updated(team: int, state: Dictionary) -> void:
 		surrender_vote_updated.emit(team, state)
 
 
+func get_same_team_peers(team: int) -> Array[int]:
+	var peers: Array[int] = []
+	var prefix: String = "alpha_" if team == GameTypes.Team.ALPHA else ("bravo_" if team == GameTypes.Team.BRAVO else "")
+	if prefix.is_empty():
+		return peers
+	var peer_to_piece: Dictionary = _roster.get("peer_to_piece", {})
+	for raw_peer: Variant in peer_to_piece.keys():
+		var piece_id: String = str(peer_to_piece[raw_peer])
+		if piece_id.begins_with(prefix):
+			peers.append(int(raw_peer))
+	return peers
+
+
 func _on_host_team_signal_emitted(team: int, piece_id: String, signal_id: int) -> void:
-	if _can_send_rpc():
-		_rpc_team_signal_received.rpc(team, piece_id, signal_id)
-	else:
-		team_signal_received.emit(team, piece_id, signal_id)
+	var target_peers: Array[int] = get_same_team_peers(team)
+	if not _can_send_rpc():
+		if team == _my_team or target_peers.is_empty():
+			team_signal_received.emit(team, piece_id, signal_id)
+		return
+	for peer_id: int in target_peers:
+		if peer_id == 1:
+			if team == _my_team:
+				team_signal_received.emit(team, piece_id, signal_id)
+		elif peer_id > 1:
+			_rpc_team_signal_received.rpc_id(peer_id, team, piece_id, signal_id)
 
 
 func _broadcast_team_votes(team: int, votes: Dictionary, locked_action: Dictionary) -> void:

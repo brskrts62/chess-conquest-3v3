@@ -48,6 +48,7 @@ var _local_piece_id: String = HUMAN_PIECE_ID
 var _local_team: int = GameTypes.Team.ALPHA
 var _online_last_visual_phase: int = TurnResolver.TurnPhase.IDLE
 var _online_last_visual_turn: int = -1
+var _online_last_visual_act: int = -1
 var _online_final_turn: int = 1
 
 var _match_container: MarginContainer
@@ -62,6 +63,7 @@ var _onboarding: OnboardingTracker = OnboardingTracker.new()
 var _match_over_overlay: Control
 var _match_over_card: PanelContainer
 var _winner_label: Label
+var _match_over_reason_label: Label
 var _summary_label: Label
 var _mvp_panel: PanelContainer
 var _mvp_label: Label
@@ -84,6 +86,7 @@ var _surrender_confirm_yes_btn: Button
 var _surrender_confirm_no_btn: Button
 
 var _match_over_winner_team: int = GameTypes.Team.NONE
+var _match_over_reason: String = ""
 var _match_over_active_tab: int = 0
 var _review_wrong_only: bool = false
 var _cached_match_over_stats: Dictionary = {}
@@ -137,6 +140,9 @@ func _process(delta: float) -> void:
 		return
 	if _screen_state != ScreenState.IN_MATCH:
 		return
+
+	if _hud != null:
+		_hud.tick_signal_feedback(delta)
 
 	if _is_online_match:
 		_process_online_match(delta)
@@ -401,6 +407,14 @@ func _build_match_over_overlay() -> void:
 	_winner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_winner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_winner_label)
+
+	_match_over_reason_label = Label.new()
+	_match_over_reason_label.add_theme_font_size_override("font_size", 28)
+	_match_over_reason_label.add_theme_color_override("font_color", Color(1.0, 0.80, 0.36, 1.0))
+	_match_over_reason_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_match_over_reason_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_match_over_reason_label.visible = false
+	vbox.add_child(_match_over_reason_label)
 
 	_summary_label = Label.new()
 	_summary_label.add_theme_font_size_override("font_size", 30)
@@ -698,6 +712,7 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	if _surrender_confirm_overlay != null:
 		_surrender_confirm_overlay.visible = false
 	_selected_human_role = human_role
+	_match_over_reason = ""
 	_match_over_overlay.visible = false
 	_reset_match_over_review_state(true)
 	_question_modal.close_modal()
@@ -777,8 +792,9 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 	_refresh_hud(TurnResolver.TurnPhase.RESOLUTION, _visual_resolution_remaining, _visual_resolution_remaining)
 
 
-func _on_match_ended(winner_team: int, _reason: String) -> void:
+func _on_match_ended(winner_team: int, reason: String) -> void:
 	_visual_resolution_remaining = 0.0
+	_match_over_reason = reason
 	_question_modal.close_modal()
 	if _turn_reveal_card != null:
 		_turn_reveal_card.close_reveal()
@@ -1160,10 +1176,12 @@ func _on_team_signal_requested(signal_id: int) -> void:
 
 func _format_display_name_for_seat(piece_id: String) -> String:
 	var seats: Dictionary = (
-		_online_bridge.get_stage_snapshot().get("seats", {})
+		_online_bridge.get_seats_metadata()
 		if _is_online_match
 		else _match_manager.get_match_stats().to_dict().get("seats", {})
 	)
+	if _is_online_match and seats.is_empty():
+		seats = _online_bridge.get_stage_snapshot().get("seats", {})
 	var entry: Dictionary = seats.get(piece_id, {})
 	var role_id: int = int(entry.get("role", GameTypes.PieceRole.KNIGHT))
 	var role_name: String = _hud._get_piece_name(role_id)
@@ -1179,6 +1197,7 @@ func _format_display_name_for_seat(piece_id: String) -> String:
 func _on_local_team_signal_emitted(team: int, piece_id: String, signal_id: int) -> void:
 	if team == _local_team:
 		_hud.show_team_signal_toast(_format_display_name_for_seat(piece_id), signal_id)
+		_play_sfx("play_tile_select")
 
 
 func _on_surrender_requested() -> void:
@@ -1234,9 +1253,30 @@ func _on_captain_updated(team: int, new_captain_id: String, _reason: String) -> 
 		_hud.show_info_toast(TranslationServer.translate("CAPTAIN_ASSIGNED") % _format_display_name_for_seat(new_captain_id))
 	if _screen_state == ScreenState.IN_MATCH:
 		if _is_online_match:
-			_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
+			var cur_phase: int = _online_bridge.get_current_phase()
+			var board: BoardState = _online_bridge.get_display_board()
+			if team == _local_team and cur_phase == TurnResolver.TurnPhase.SELECTION and board != null:
+				var snap: Dictionary = _online_bridge.get_stage_snapshot()
+				var turn_num: int = board.current_turn
+				var snap_matches: bool = (not snap.is_empty() and int(snap.get("turn", -1)) == turn_num)
+				var act: int = int(snap.get("act", GameTypes.get_match_act(turn_num))) if snap_matches else GameTypes.get_match_act(turn_num)
+				var atk_team: int = int(snap.get("attacking_team", GameTypes.get_act2_attacking_team(turn_num))) if snap_matches else GameTypes.get_act2_attacking_team(turn_num)
+				if act == GameTypes.MatchAct.ACT_2_TEAM_WAR and atk_team == _local_team and not _human_acted_this_phase:
+					_board_view.set_act2_team_selection(_local_team, _local_piece_id)
+					_board_view.set_valid_moves(MoveRules.get_valid_moves(board, _local_piece_id))
+					_board_view.set_interactive(true)
+					_status_key = "BOARD_ACT2_VOTE_READY" if _human_voted_act2 else "BOARD_ACT2_TEAM_VOTE"
+			_refresh_online_hud(cur_phase, _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
 		else:
-			_refresh_hud(_match_manager.get_phase(), _match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(_match_manager.get_phase()))
+			var cur_phase_l: int = _match_manager.get_phase()
+			var board_l: BoardState = _match_manager.get_board()
+			if team == _local_team and cur_phase_l == TurnResolver.TurnPhase.SELECTION and board_l != null:
+				if _match_manager.get_current_act() == GameTypes.MatchAct.ACT_2_TEAM_WAR and _match_manager.get_active_attacking_team() == _local_team and not _human_acted_this_phase:
+					_board_view.set_act2_team_selection(_local_team, HUMAN_PIECE_ID)
+					_board_view.set_valid_moves(MoveRules.get_valid_moves(board_l, HUMAN_PIECE_ID))
+					_board_view.set_interactive(true)
+					_status_key = "BOARD_ACT2_VOTE_READY" if _human_voted_act2 else "BOARD_ACT2_TEAM_VOTE"
+			_refresh_hud(cur_phase_l, _match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(cur_phase_l))
 
 
 func _on_online_captain_transfer_vote_updated(team: int, voter_piece_id: String, vote_count: int) -> void:
@@ -1300,6 +1340,19 @@ func _update_match_over_texts(winner_team: int) -> void:
 	_winner_label.text = TranslationServer.translate("GAME_WIN_ALPHA") if winner_team == GameTypes.Team.ALPHA else TranslationServer.translate("GAME_WIN_BRAVO")
 	var col: Color = Color(0.45, 0.78, 1.0, 1.0) if winner_team == GameTypes.Team.ALPHA else Color(1.0, 0.45, 0.45, 1.0)
 	_winner_label.add_theme_color_override("font_color", col)
+	if _match_over_reason_label != null:
+		if _match_over_reason == "surrender":
+			var surr_team: int = GameTypes.get_enemy_team(winner_team)
+			if _local_team == winner_team:
+				_match_over_reason_label.text = TranslationServer.translate("MATCH_OVER_OPPONENT_SURRENDERED")
+			elif _local_team == surr_team:
+				_match_over_reason_label.text = TranslationServer.translate("MATCH_OVER_YOU_SURRENDERED")
+			else:
+				var team_str: String = TranslationServer.translate("TEAM_ALPHA" if surr_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
+				_match_over_reason_label.text = TranslationServer.translate("MATCH_OVER_TEAM_SURRENDERED") % team_str
+			_match_over_reason_label.visible = true
+		else:
+			_match_over_reason_label.visible = false
 	var turn_count: int = _online_final_turn if _is_online_match else _match_manager.get_board().current_turn
 	_summary_label.text = TranslationServer.translate("GAME_FINAL_SUMMARY") % turn_count
 	var stats_dict: Dictionary = (
@@ -1316,6 +1369,10 @@ func _update_match_over_texts(winner_team: int) -> void:
 		_return_lobby_button.text = TranslationServer.translate("UI_BTN_RETURN_LOBBY")
 	if _main_menu_button != null:
 		_main_menu_button.text = TranslationServer.translate("UI_BTN_MAIN_MENU")
+
+
+func get_match_over_reason_text() -> String:
+	return _match_over_reason_label.text if (_match_over_reason_label != null and _match_over_reason_label.visible) else ""
 
 
 func _render_match_over_stats(stats_dict: Dictionary) -> void:
@@ -1884,6 +1941,8 @@ func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team:
 	_local_team = my_team
 	_online_last_visual_phase = TurnResolver.TurnPhase.IDLE
 	_online_last_visual_turn = -1
+	_online_last_visual_act = -1
+	_match_over_reason = ""
 	_visual_resolution_remaining = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 
@@ -1920,7 +1979,8 @@ func _on_online_state_synced(phase: int, remaining: float, dur: float, turn_num:
 	if _visual_resolution_remaining > 0.0:
 		_post_resolution_phase = phase
 		return
-	if phase != _online_last_visual_phase or (phase == TurnResolver.TurnPhase.SELECTION and turn_num != _online_last_visual_turn):
+	var sync_act: int = GameTypes.get_match_act(turn_num)
+	if phase != _online_last_visual_phase or (phase == TurnResolver.TurnPhase.SELECTION and (turn_num != _online_last_visual_turn or sync_act != _online_last_visual_act)):
 		_enter_online_visual_phase(phase)
 	_refresh_online_hud(phase, remaining, dur)
 
@@ -1950,15 +2010,18 @@ func _enter_online_visual_phase(phase: int) -> void:
 		if _turn_reveal_card != null:
 			_turn_reveal_card.close_reveal()
 		_hud.hide_team_signal_toast()
+		_hud.reset_signal_feedback()
 		_human_has_question = false
 		_board_view.set_locked_target(Vector2i(-1, -1))
 		_board_view.clear_team_vote_pins()
 
 		var stage_snap: Dictionary = _online_bridge.get_stage_snapshot()
 		var turn_num: int = board.current_turn if board != null else 1
-		var act: int = int(stage_snap.get("act", GameTypes.get_match_act(turn_num)))
-		var active_pid: String = str(stage_snap.get("active_piece_id", GameTypes.get_act1_active_piece_id(turn_num) if act == GameTypes.MatchAct.ACT_1_OPENING else ""))
-		var atk_team: int = int(stage_snap.get("attacking_team", GameTypes.get_act2_attacking_team(turn_num) if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else GameTypes.Team.NONE))
+		var snap_matches_turn: bool = (not stage_snap.is_empty() and int(stage_snap.get("turn", -1)) == turn_num)
+		var act: int = int(stage_snap.get("act", GameTypes.get_match_act(turn_num))) if snap_matches_turn else GameTypes.get_match_act(turn_num)
+		var active_pid: String = str(stage_snap.get("active_piece_id", GameTypes.get_act1_active_piece_id(turn_num) if act == GameTypes.MatchAct.ACT_1_OPENING else "")) if snap_matches_turn else (GameTypes.get_act1_active_piece_id(turn_num) if act == GameTypes.MatchAct.ACT_1_OPENING else "")
+		var atk_team: int = int(stage_snap.get("attacking_team", GameTypes.get_act2_attacking_team(turn_num) if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else GameTypes.Team.NONE)) if snap_matches_turn else (GameTypes.get_act2_attacking_team(turn_num) if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else GameTypes.Team.NONE)
+		_online_last_visual_act = act
 		var can_local_select: bool = false
 
 		if act == GameTypes.MatchAct.ACT_1_OPENING:
@@ -2105,10 +2168,11 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 	_refresh_online_hud(TurnResolver.TurnPhase.RESOLUTION, _visual_resolution_remaining, _visual_resolution_remaining)
 
 
-func _on_online_match_ended(winner_team: int, _reason: String, final_turn: int) -> void:
+func _on_online_match_ended(winner_team: int, reason: String, final_turn: int) -> void:
 	if not _is_online_match:
 		return
 	_online_final_turn = final_turn
+	_match_over_reason = reason
 	_online_last_visual_phase = TurnResolver.TurnPhase.MATCH_OVER
 	_visual_resolution_remaining = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE

@@ -236,4 +236,7 @@ UI_BTN_CONFIRM,Onayla,Confirm,Подтвердить
 UI_BTN_CANCEL,İptal,Cancel,Отмена
 LEADER_CHANGE_VOTE_NOTICE,Lideri Değiş oylaması: %s (%d/2),Change Leader vote: %s (%d/2),Голосование «Сменить лидера»: %s (%d/2)
 STAGE_WAIT_OPPONENT_TEAM,Rakip takımın hamlesi bekleniyor...,Waiting for opponent team's move...,Ожидание хода команды соперника...
-MATCH_OVER_WAITING_HOST,Oda sahibinin Tekrar Oyna / Lobiye Dön seçimi bekleniyor...,Waiting for room host to choose Rematch / Return to Lobby...,Ожидание выбора владельца комнаты: Реванш / В лобби...,Сервер просыпается (первое подключение может занять ~30-50с)... (%ds • Попытка %d)
+MATCH_OVER_WAITING_HOST,Oda sahibinin Tekrar Oyna / Lobiye Dön seçimi bekleniyor...,Waiting for room host to choose Rematch / Return to Lobby...,Ожидание выбора владельца комнаты: Реванш / В лобби...
+MATCH_OVER_OPPONENT_SURRENDERED,Rakip teslim oldu!,Opponent surrendered!,Соперник сдался!
+MATCH_OVER_YOU_SURRENDERED,Takımınız teslim oldu.,Your team surrendered.,Ваша команда сдалась.
+MATCH_OVER_TEAM_SURRENDERED,%s teslim oldu.,%s surrendered.,%s сдалась.,Сервер просыпается (первое подключение может занять ~30-50с)... (%ds • Попытка %d)

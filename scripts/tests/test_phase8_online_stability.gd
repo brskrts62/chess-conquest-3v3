@@ -52,6 +52,9 @@ func _process(_delta: float) -> bool:
 	_test_phase8d_act3_golden_final_online_transition()
 	_test_phase8d_match_over_reconnect_no_risk_panel_reopen()
 	_test_phase8d_resolving_and_act3_surrender_and_post_match_flow()
+	_test_phase8e_surrender_match_over_reason_and_tooltip()
+	_test_phase8e_online_team_signals_same_team_only()
+	_test_phase8e_act2_turn7_and_leader_change_highlights_and_pass_lock()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed_count, _failed_count])
 	quit(0 if _failed_count == 0 else 1)
@@ -1000,6 +1003,193 @@ func _test_phase8d_resolving_and_act3_surrender_and_post_match_flow() -> void:
 	)
 
 	scene._network_manager = old_net
+	root.remove_child(scene)
+	scene.free()
+	bridge.free()
+	net.free()
+
+
+func _test_phase8e_surrender_match_over_reason_and_tooltip() -> void:
+	var prev_locale: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("tr")
+	var scene := MainScene.new()
+	root.add_child(scene)
+	scene._start_new_match(GameTypes.PieceRole.KNIGHT)
+
+	_assert_true(
+		not scene._hud.is_surrender_button_enabled()
+		and scene._hud.get_surrender_tooltip_text() == TranslationServer.translate("SURRENDER_TOO_EARLY"),
+		"Pre-Turn 12 Surrender button is disabled with localized Turn 12 tooltip"
+	)
+
+	# Surrendering team (Alpha) sees "Takımınız teslim oldu."
+	scene._local_team = GameTypes.Team.ALPHA
+	scene._on_match_ended(GameTypes.Team.BRAVO, "surrender")
+	_assert_true(
+		scene.get_match_over_reason_text() == "Takımınız teslim oldu.",
+		"Surrendering team sees 'Takımınız teslim oldu.' on Match Over screen"
+	)
+
+	# Winning team (Bravo) sees "Rakip teslim oldu!" / "Opponent surrendered!" / "Соперник сдался!"
+	scene._local_team = GameTypes.Team.BRAVO
+	scene._update_match_over_texts(GameTypes.Team.BRAVO)
+	_assert_true(
+		scene.get_match_over_reason_text() == "Rakip teslim oldu!",
+		"Winning team sees 'Rakip teslim oldu!' in TR when opponent surrendered"
+	)
+	TranslationServer.set_locale("en")
+	scene._update_match_over_texts(GameTypes.Team.BRAVO)
+	_assert_true(
+		scene.get_match_over_reason_text() == "Opponent surrendered!",
+		"Winning team sees 'Opponent surrendered!' in EN when opponent surrendered"
+	)
+	TranslationServer.set_locale("ru")
+	scene._update_match_over_texts(GameTypes.Team.BRAVO)
+	_assert_true(
+		scene.get_match_over_reason_text() == "Соперник сдался!",
+		"Winning team sees 'Соперник сдался!' in RU when opponent surrendered"
+	)
+
+	TranslationServer.set_locale(prev_locale)
+	root.remove_child(scene)
+	scene.free()
+
+
+func _test_phase8e_online_team_signals_same_team_only() -> void:
+	var prev_locale: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("tr")
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("SIG8", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "AlphaOne", "tr", "SIG8", "tok_101")
+	net.server_register_player(102, "BravoOne", "tr", "SIG8", "tok_102")
+	net.server_register_player(103, "AlphaTwo", "tr", "SIG8", "tok_103")
+	net.server_set_player_team(103, GameTypes.Team.ALPHA)
+	var roster: Dictionary = net.build_final_match_roster()
+
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+	bridge.host_start_match(roster, "tr")
+
+	var alpha_peers: Array[int] = bridge.get_same_team_peers(GameTypes.Team.ALPHA)
+	var bravo_peers: Array[int] = bridge.get_same_team_peers(GameTypes.Team.BRAVO)
+	_assert_true(
+		(101 in alpha_peers) and (103 in alpha_peers) and not (102 in alpha_peers)
+		and (102 in bravo_peers) and bravo_peers.size() == 1,
+		"get_same_team_peers routes team signals exclusively to same-team peers"
+	)
+
+	var scene_alpha := MainScene.new()
+	root.add_child(scene_alpha)
+	var old_bridge_a: OnlineMatchBridge = scene_alpha._online_bridge
+	scene_alpha._online_bridge = bridge
+	scene_alpha._local_piece_id = "alpha_0"
+	scene_alpha._local_team = GameTypes.Team.ALPHA
+	scene_alpha._is_online_match = true
+	bridge.team_signal_received.connect(scene_alpha._on_local_team_signal_emitted)
+
+	var scene_bravo := MainScene.new()
+	root.add_child(scene_bravo)
+	var old_bridge_b: OnlineMatchBridge = scene_bravo._online_bridge
+	scene_bravo._online_bridge = bridge
+	scene_bravo._local_piece_id = "bravo_0"
+	scene_bravo._local_team = GameTypes.Team.BRAVO
+	scene_bravo._is_online_match = true
+	bridge.team_signal_received.connect(scene_bravo._on_local_team_signal_emitted)
+
+	bridge.server_handle_team_signal(101, GameTypes.TeamSignal.PUSH_KING)
+	_assert_true(
+		scene_alpha._hud.get_signal_toast_text().find("AlphaOne") != -1
+		and scene_alpha._hud.get_signal_toast_text().find("Şah'a Yüklen") != -1
+		and scene_bravo._hud.get_signal_toast_text().is_empty(),
+		"Online team signal displays '[Player] ([Role]): \"[Message]\"' on same team and is hidden from opponent team"
+	)
+
+	# Button feedback cooldown & recovery
+	scene_alpha._hud.trigger_signal_feedback(GameTypes.TeamSignal.PUSH_KING, 1.2)
+	var sig_btn: Button = scene_alpha._hud._signal_buttons[GameTypes.TeamSignal.PUSH_KING]
+	var was_disabled: bool = sig_btn.disabled
+	scene_alpha._hud.tick_signal_feedback(1.3)
+	_assert_true(
+		was_disabled and not sig_btn.disabled,
+		"Team signal button applies short anti-spam cooldown and recovers cleanly"
+	)
+
+	scene_alpha._online_bridge = old_bridge_a
+	scene_bravo._online_bridge = old_bridge_b
+	root.remove_child(scene_bravo)
+	root.remove_child(scene_alpha)
+	scene_bravo.free()
+	scene_alpha.free()
+	bridge.free()
+	net.free()
+	TranslationServer.set_locale(prev_locale)
+
+
+func _test_phase8e_act2_turn7_and_leader_change_highlights_and_pass_lock() -> void:
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("ACT2", NetworkManager.TransportMode.WEBSOCKET, true)
+	net.server_register_player(101, "AlphaPlayer", "tr", "ACT2", "tok_101")
+	var roster: Dictionary = net.build_final_match_roster()
+
+	var bridge := OnlineMatchBridge.new()
+	bridge.bind_network_manager(net)
+	bridge.host_start_match(roster, "tr")
+
+	var scene := MainScene.new()
+	root.add_child(scene)
+	var old_net: NetworkManager = scene._network_manager
+	var old_bridge: OnlineMatchBridge = scene._online_bridge
+	scene._network_manager = net
+	scene._online_bridge = bridge
+	scene._local_piece_id = "alpha_0"
+	scene._local_team = GameTypes.Team.ALPHA
+	scene._is_online_match = true
+	scene._screen_state = MainScene.ScreenState.IN_MATCH
+
+	var mm: MatchManager = bridge.get_host_match_manager()
+	# Simulate Turn 7 board while stage_snapshot still has stale Turn 6 Act 1 metadata
+	mm.get_board().current_turn = 7
+	bridge._client_stage_snapshot = {
+		"turn": 6,
+		"act": GameTypes.MatchAct.ACT_1_OPENING,
+		"active_piece_id": "bravo_2",
+		"attacking_team": GameTypes.Team.BRAVO,
+	}
+	scene._enter_online_visual_phase(TurnResolver.TurnPhase.SELECTION)
+	_assert_true(
+		not scene._board_view._valid_moves.is_empty()
+		and scene._board_view._interactive
+		and scene._status_key == "BOARD_ACT2_TEAM_VOTE"
+		and scene._hud.is_pass_button_enabled(),
+		"Turn 7 Act 2 opening draws green valid moves and enables interactive board even if snapshot was still on Turn 6"
+	)
+
+	# Simulate Lideri Degis -> alpha_0 becomes leader -> board & valid moves stay active
+	scene._board_view.set_valid_moves([])
+	scene._board_view.set_interactive(false)
+	scene._status_key = "STAGE_WAIT_TURN"
+	mm.team_captains[GameTypes.Team.ALPHA] = "alpha_0"
+	scene._on_captain_updated(GameTypes.Team.ALPHA, "alpha_0", "silent_transfer_vote")
+	_assert_true(
+		not scene._board_view._valid_moves.is_empty()
+		and scene._board_view._interactive
+		and scene._status_key == "BOARD_ACT2_TEAM_VOTE",
+		"Becoming team leader via Change Leader immediately restores green valid moves and interactive board"
+	)
+
+	# Turn 8 (Bravo attacking, Alpha waiting) -> Pass/Defend disabled and dimmed
+	mm.get_board().current_turn = 8
+	bridge._client_stage_snapshot = mm.get_stage_snapshot()
+	scene._enter_online_visual_phase(TurnResolver.TurnPhase.SELECTION)
+	_assert_true(
+		not scene._hud.is_pass_button_enabled()
+		and scene._hud._pass_button.modulate.a < 0.8
+		and scene._status_key == "STAGE_WAIT_OPPONENT_TEAM",
+		"Opponent team turn keeps Pass/Defend disabled and visually dimmed"
+	)
+
+	scene._network_manager = old_net
+	scene._online_bridge = old_bridge
 	root.remove_child(scene)
 	scene.free()
 	bridge.free()
