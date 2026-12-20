@@ -198,7 +198,7 @@ func _extract_correct_answer(q_raw: Dictionary) -> Variant:
 		return int(q_raw.get("correct_index", 0))
 	if q_type == "numeric_estimation":
 		return float(q_raw.get("correct_value", 0.0))
-	if q_type == "mate_in_1":
+	if q_type == "mate_in_1" or q_type == "chess_tactic":
 		return str(q_raw.get("solution_uci", ""))
 	return null
 
@@ -209,6 +209,6 @@ func _extract_wrong_answer(q_raw: Dictionary) -> Variant:
 		return (int(q_raw.get("correct_index", 0)) + 1) % 4
 	if q_type == "numeric_estimation":
 		return float(q_raw.get("correct_value", 0.0)) + 99999.0
-	if q_type == "mate_in_1":
+	if q_type == "mate_in_1" or q_type == "chess_tactic":
 		return "a1a2"
 	return null

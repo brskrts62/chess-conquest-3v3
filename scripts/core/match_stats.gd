@@ -139,7 +139,7 @@ static func _extract_correct_answer(raw_q: Dictionary) -> Variant:
 		return int(raw_q.get("correct_index", -1))
 	if q_type == "numeric_estimation":
 		return float(raw_q.get("correct_value", 0.0))
-	if q_type == "mate_in_1":
+	if q_type == "mate_in_1" or q_type == "chess_tactic":
 		return str(raw_q.get("solution_uci", ""))
 	return null
 

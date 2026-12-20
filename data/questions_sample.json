@@ -5,7 +5,7 @@
       "id": "mc_01",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "Satrançta 'Rok' hamlesi hangi iki taş arasında yapılır?",
@@ -38,7 +38,7 @@
       "id": "mc_02",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "Dünyanın yüzölçümü bakımından en büyük ülkesi hangisidir?",
@@ -71,7 +71,7 @@
       "id": "mc_03",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "Suyun deniz seviyesindeki kaynama sıcaklığı kaç °C'dir?",
@@ -104,7 +104,7 @@
       "id": "mc_04",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "Standart bir satranç tahtasında toplam kaç kare vardır?",
@@ -137,7 +137,7 @@
       "id": "mc_05",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "geography",
       "prompt": {
         "tr": "Görsel ipucu: Kırmızı zemin üzerinde beyaz hilal ve beş köşeli yıldız hangi ülkenin bayrağıdır?",
@@ -170,7 +170,7 @@
       "id": "mc_06",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "FİNAL: 1997'de IBM Deep Blue bilgisayarına yenilen dünya satranç şampiyonu kimdir?",
@@ -197,13 +197,14 @@
           "Владимир Крамник"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "is_final": true
     },
     {
       "id": "mc_07",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "Satrançta başlangıçta her oyuncunun kaç Piyonu vardır?",
@@ -236,7 +237,7 @@
       "id": "mc_08",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "Satrançta diğer taşların üzerinden atlayabilen tek taş hangisidir?",
@@ -269,7 +270,7 @@
       "id": "mc_09",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Japonya'nın başkenti neresidir?",
@@ -302,7 +303,7 @@
       "id": "mc_10",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "science",
       "prompt": {
         "tr": "Güneş Sistemi'ndeki en büyük gezegen hangisidir?",
@@ -335,7 +336,7 @@
       "id": "mc_11",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Altının kimyasal sembolü nedir?",
@@ -368,7 +369,7 @@
       "id": "mc_12",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "Amazon Nehri hangi kıtada yer alır?",
@@ -401,7 +402,7 @@
       "id": "mc_13",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "İnsanlık tarihinde Ay'a ilk ayak basan astronot kimdir?",
@@ -434,7 +435,7 @@
       "id": "mc_14",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Görsel ipucu: Beyaz zemin ortasında kırmızı bir daire bulunan bayrak hangi ülkeye aittir?",
@@ -467,7 +468,7 @@
       "id": "mc_15",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "Satrançta 'En Passant' (Geçerken Alma) hamlesi hangi taşla yapılır?",
@@ -500,7 +501,7 @@
       "id": "mc_16",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "Dünyanın en derin okyanus noktası olan Mariana Çukuru hangi okyanustadır?",
@@ -533,7 +534,7 @@
       "id": "mc_17",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Dünya atmosferinde hacimce en yüksek oranda bulunan gaz hangisidir?",
@@ -566,7 +567,7 @@
       "id": "mc_18",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "FİNAL: 1886 yılında ilk resmî Dünya Satranç Şampiyonu unvanını kazanan oyuncu kimdir?",
@@ -593,13 +594,14 @@
           "Александр Алехин"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "is_final": true
     },
     {
       "id": "mc_19",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "Matbaayı Avrupa'da hareketli metal harflerle yaygınlaştıran mucit kimdir?",
@@ -632,7 +634,7 @@
       "id": "mc_20",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "history",
       "prompt": {
         "tr": "Antik Mısır'da firavunların mezarları olarak inşa edilen ünlü anıtlar hangileridir?",
@@ -665,7 +667,7 @@
       "id": "mc_21",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "İstanbul'un fethi hangi yılda gerçekleşmiştir?",
@@ -698,7 +700,7 @@
       "id": "mc_22",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "İpek Yolu tarihsel olarak hangi iki büyük bölgeyi birbirine bağlamıştır?",
@@ -731,7 +733,7 @@
       "id": "mc_23",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "1492 yılında Atlantik'i aşarak Amerika kıtasına ulaşan denizci kimdir?",
@@ -764,7 +766,7 @@
       "id": "mc_24",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "Antik Yunan'da demokrasinin doğduğu şehir devleti hangisidir?",
@@ -797,7 +799,7 @@
       "id": "mc_25",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "history",
       "prompt": {
         "tr": "Rönesans hareketi Avrupa'da ilk olarak hangi ülkede başlamıştır?",
@@ -830,7 +832,7 @@
       "id": "mc_26",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "Türkiye Cumhuriyeti'nin kurucusu ve ilk Cumhurbaşkanı kimdir?",
@@ -863,7 +865,7 @@
       "id": "mc_27",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "FİNAL: Mezopotamya'da çivi yazısını icat eden uygarlık hangisidir?",
@@ -890,13 +892,14 @@
           "Персы"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "is_final": true
     },
     {
       "id": "mc_28",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Dünyanın en uzun nehri olarak bilinen Nil Nehri hangi kıtadadır?",
@@ -929,7 +932,7 @@
       "id": "mc_29",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Kanada'nın başkenti hangi şehirdir?",
@@ -962,7 +965,7 @@
       "id": "mc_30",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "geography",
       "prompt": {
         "tr": "Dünyanın en büyük sıcak çölü olan Sahra Çölü nerededir?",
@@ -995,7 +998,7 @@
       "id": "mc_31",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "Avustralya'nın başkenti neresidir?",
@@ -1028,7 +1031,7 @@
       "id": "mc_32",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "FİNAL: Hem Asya hem de Avrupa kıtalarında toprağı bulunan şehir hangisidir?",
@@ -1055,13 +1058,14 @@
           "Баку"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "is_final": true
     },
     {
       "id": "mc_33",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "Bitkilerin güneş ışığını kullanarak besin üretmesine ne ad verilir?",
@@ -1094,7 +1098,7 @@
       "id": "mc_34",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "Elektrik direncinin SI birimi hangisidir?",
@@ -1127,7 +1131,7 @@
       "id": "mc_35",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "science",
       "prompt": {
         "tr": "İnsan vücudundaki en büyük iç organ hangisidir?",
@@ -1160,7 +1164,7 @@
       "id": "mc_36",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Halk arasında 'Kızıl Gezegen' olarak bilinen gezegen hangisidir?",
@@ -1193,7 +1197,7 @@
       "id": "mc_37",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Penisilini 1928 yılında keşfeden bilim insanı kimdir?",
@@ -1226,7 +1230,7 @@
       "id": "mc_38",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "FİNAL: Atom çekirdeğinde bulunan yüksüz (nötr) temel parçacık hangisidir?",
@@ -1253,13 +1257,14 @@
           "Позитрон"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "is_final": true
     },
     {
       "id": "mc_39",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "Ünlü 'Mona Lisa' tablosu hangi ressama aittir?",
@@ -1292,7 +1297,7 @@
       "id": "mc_40",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "culture",
       "prompt": {
         "tr": "'Suç ve Ceza' romanının yazarı kimdir?",
@@ -1325,7 +1330,7 @@
       "id": "mc_41",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "culture",
       "prompt": {
         "tr": "Standart bir akustik veya elektro gitarda genellikle kaç tel vardır?",
@@ -1358,7 +1363,7 @@
       "id": "mc_42",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "culture",
       "prompt": {
         "tr": "'Dokuzuncu Senfoni' ve 'Ay Işığı Sonatı' hangi bestecinin eserleridir?",
@@ -1391,7 +1396,7 @@
       "id": "mc_43",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "'Romeo ve Juliet' ile 'Hamlet' oyunlarının yazarı kimdir?",
@@ -1424,7 +1429,7 @@
       "id": "mc_44",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "'Yıldızlı Gece' (The Starry Night) tablosunu hangi ressam yapmıştır?",
@@ -1457,7 +1462,7 @@
       "id": "mc_45",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "culture",
       "prompt": {
         "tr": "Louvre Müzesi hangi şehirde bulunmaktadır?",
@@ -1490,7 +1495,7 @@
       "id": "mc_46",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "culture",
       "prompt": {
         "tr": "Japon kağıt katlama sanatına ne ad verilir?",
@@ -1523,7 +1528,7 @@
       "id": "mc_47",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "culture",
       "prompt": {
         "tr": "'Savaş ve Barış' romanının yazarı kimdir?",
@@ -1556,7 +1561,7 @@
       "id": "mc_48",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "FİNAL: İspanyol edebiyatının başyapıtı 'Don Kişot'un yazarı kimdir?",
@@ -1583,13 +1588,14 @@
           "Пабло Неруда"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "is_final": true
     },
     {
       "id": "mc_49",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "Standart bir futbol maçında her takım sahaya kaç oyuncuyla çıkar?",
@@ -1622,7 +1628,7 @@
       "id": "mc_50",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "sports",
       "prompt": {
         "tr": "Wimbledon tenis turnuvası hangi zemin türünde oynanır?",
@@ -1655,7 +1661,7 @@
       "id": "mc_51",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "sports",
       "prompt": {
         "tr": "Olimpiyat bayrağındaki iç içe geçmiş halkaların sayısı kaçtır?",
@@ -1688,7 +1694,7 @@
       "id": "mc_52",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "sports",
       "prompt": {
         "tr": "Basketbolda serbest atış çizgisinden yapılan başarılı bir atış kaç sayı değerindedir?",
@@ -1721,7 +1727,7 @@
       "id": "mc_53",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "FIFA Dünya Kupası tarihsel olarak en çok hangi ülke tarafından kazanılmıştır?",
@@ -1754,7 +1760,7 @@
       "id": "mc_54",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "Erkekler 100 metre dünya rekoru (9.58 sn) hangi sprintere aittir?",
@@ -1787,7 +1793,7 @@
       "id": "mc_55",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "sports",
       "prompt": {
         "tr": "Buz hokeyinde sahada aynı anda bir takımda (kaleci dahil) kaç oyuncu bulunur?",
@@ -1820,7 +1826,7 @@
       "id": "mc_56",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "sports",
       "prompt": {
         "tr": "Voleybolda bir takımın topu karşı sahaya göndermeden önce yapabileceği maksimum pas/dokunuş sayısı kaçtır?",
@@ -1853,7 +1859,7 @@
       "id": "mc_57",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "sports",
       "prompt": {
         "tr": "Tour de France yarışı hangi spor dalında düzenlenir?",
@@ -1886,7 +1892,7 @@
       "id": "mc_58",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "FİNAL: Bir bovling oyununda art arda atılabilecek tüm strikelarla alınabilecek maksimum puan kaçtır?",
@@ -1913,13 +1919,14 @@
           "350"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "is_final": true
     },
     {
       "id": "mc_59",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "Satrançta 'Pat' (Stalemate) durumu oluştuğunda oyunun sonucu ne olur?",
@@ -1952,7 +1959,7 @@
       "id": "mc_60",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "Satrançta göreceli taş değerlerine göre Vezir kaç Piyon değerinde kabul edilir?",
@@ -1985,7 +1992,7 @@
       "id": "num_01",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Işığın boşluktaki hızı saniyede yaklaşık kaç bin kilometredir?",
@@ -2004,7 +2011,7 @@
       "id": "num_02",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Everest Dağı'nın yüksekliği deniz seviyesinden yaklaşık kaç metredir?",
@@ -2023,7 +2030,7 @@
       "id": "num_03",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "İlk modern Olimpiyat Oyunları Atina'da hangi yılda düzenlenmiştir?",
@@ -2042,7 +2049,7 @@
       "id": "num_04",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "final",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "FİNAL: Bir satranç tahtasının ilk karesine 1, sonraki her karesine bir önceki karenin 2 katı buğday konursa 10. karede kaç tane buğday olur?",
@@ -2055,13 +2062,14 @@
         "tr": "tane",
         "en": "grains",
         "ru": "зёрен"
-      }
+      },
+      "is_final": true
     },
     {
       "id": "num_05",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Dünya'nın Ay'a olan ortalama uzaklığı yaklaşık kaç bin kilometredir?",
@@ -2080,7 +2088,7 @@
       "id": "num_06",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Dünya'nın Ekvator çevresi yaklaşık kaç kilometredir?",
@@ -2099,7 +2107,7 @@
       "id": "num_07",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "Ses dalgalarının 20 °C havadaki hızı saniyede yaklaşık kaç metredir?",
@@ -2118,7 +2126,7 @@
       "id": "num_08",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "history",
       "prompt": {
         "tr": "Yuri Gagarin uzaya ilk insanlı uçuşunu hangi yılda gerçekleştirdi?",
@@ -2137,7 +2145,7 @@
       "id": "num_09",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "Standart bir 8x8 satranç tahtasında maç başlangıcında beyaz ve siyah toplam kaç taş bulunur (piyonlar dahil)?",
@@ -2156,7 +2164,7 @@
       "id": "num_10",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "final",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "FİNAL: Eyfel Kulesi'nin anteni hariç yaklaşık yüksekliği kaç metredir?",
@@ -2169,13 +2177,14 @@
         "tr": "metre",
         "en": "meters",
         "ru": "метров"
-      }
+      },
+      "is_final": true
     },
     {
       "id": "num_11",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "Yetişkin bir insanda normalde toplam kaç kemik bulunur?",
@@ -2194,7 +2203,7 @@
       "id": "num_12",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "science",
       "prompt": {
         "tr": "Güneş ışığının Güneş'ten Dünya'ya ulaşması yaklaşık kaç dakika sürer?",
@@ -2213,7 +2222,7 @@
       "id": "num_13",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Mutlak sıfır sıcaklığı yaklaşık kaç °C'dir?",
@@ -2232,7 +2241,7 @@
       "id": "num_14",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Birleşmiş Milletler'in tanıdığı yaklaşık egemen ülke sayısı kaçtır?",
@@ -2251,7 +2260,7 @@
       "id": "num_15",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Kuzey ve Güney Amerika'yı ayıran Panama Kanalı yaklaşık kaç kilometre uzunluğundadır?",
@@ -2270,7 +2279,7 @@
       "id": "num_16",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "geography",
       "prompt": {
         "tr": "Dünya yüzeyinin yaklaşık yüzde kaçı sularla kaplıdır?",
@@ -2289,7 +2298,7 @@
       "id": "num_17",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "Berlin Duvarı hangi yılda yıkılmıştır?",
@@ -2308,7 +2317,7 @@
       "id": "num_18",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "Wright Kardeşler ilk motorlu uçuşu hangi yılda gerçekleştirdi?",
@@ -2327,7 +2336,7 @@
       "id": "num_19",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "Modern bir konser piyanosunda toplam kaç tuş bulunur?",
@@ -2346,7 +2355,7 @@
       "id": "num_20",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "culture",
       "prompt": {
         "tr": "Dante'nin 'İlahi Komedya' eseri toplam kaç kantodan oluşur?",
@@ -2365,7 +2374,7 @@
       "id": "num_21",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "culture",
       "prompt": {
         "tr": "İlk Oscar (Akademi) Ödülleri töreni hangi yılda düzenlendi?",
@@ -2384,7 +2393,7 @@
       "id": "num_22",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "Olimpiyat maraton koşusunun standart mesafesi yaklaşık kaç kilometredir?",
@@ -2403,7 +2412,7 @@
       "id": "num_23",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "Bir basketbol potasının yerden standart yüksekliği kaç santimetredir?",
@@ -2422,7 +2431,7 @@
       "id": "num_24",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "sports",
       "prompt": {
         "tr": "Standart bir olimpik yüzme havuzunun uzunluğu kaç metredir?",
@@ -2441,7 +2450,7 @@
       "id": "num_25",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "8x8 standart satranç tahtasında toplam kaç adet beyaz renkli kare vardır?",
@@ -2460,7 +2469,7 @@
       "id": "num_26",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "FIDE tarafından Büyükusta (GM) unvanı resmen hangi yılda verilmeye başlandı?",
@@ -2479,7 +2488,7 @@
       "id": "num_27",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "final",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "FİNAL: Bir günlük (24 saat) sürede toplam kaç dakika vardır?",
@@ -2492,13 +2501,14 @@
         "tr": "dakika",
         "en": "minutes",
         "ru": "минут"
-      }
+      },
+      "is_final": true
     },
     {
       "id": "num_28",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "final",
+      "difficulty": 3,
       "category": "geography",
       "prompt": {
         "tr": "FİNAL: Dünyanın en yüksek aktif yanardağlarından Etna Yanardağı yaklaşık kaç metre yüksekliğindedir?",
@@ -2511,13 +2521,14 @@
         "tr": "metre",
         "en": "meters",
         "ru": "метров"
-      }
+      },
+      "is_final": true
     },
     {
       "id": "mate_01",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Vezir ile mat hamlesini bulun.",
@@ -2531,7 +2542,7 @@
       "id": "mate_02",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Arka sıra matını bulun.",
@@ -2545,7 +2556,7 @@
       "id": "mate_03",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Çoban matı karesine saldırın.",
@@ -2559,7 +2570,7 @@
       "id": "mate_04",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Boğmaca matı hamlesini yapın.",
@@ -2573,7 +2584,7 @@
       "id": "mate_05",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Kale ve At ile Arap matını yapın.",
@@ -2587,7 +2598,7 @@
       "id": "mate_06",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Fil desteğiyle Vezir matını bulun.",
@@ -2601,7 +2612,7 @@
       "id": "mate_07",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Çift Kale ile merdiven matını tamamlayın.",
@@ -2615,7 +2626,7 @@
       "id": "mate_08",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Şah desteğiyle Vezir matı yapın.",
@@ -2629,7 +2640,7 @@
       "id": "mate_09",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Fil desteğiyle mat hamlesini bulun.",
@@ -2643,7 +2654,7 @@
       "id": "mate_10",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Arka sıra zayıflığından yararlanın.",
@@ -2657,7 +2668,7 @@
       "id": "mate_11",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Kale ile mat hamlesini bulun.",
@@ -2671,7 +2682,7 @@
       "id": "mate_12",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): At ile köşedeki şaha boğmaca matı yapın.",
@@ -2685,7 +2696,7 @@
       "id": "mate_13",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Şah desteğiyle Kale matını bulun.",
@@ -2699,7 +2710,7 @@
       "id": "mate_14",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Şah ve Vezir işbirliğiyle mat yapın.",
@@ -2713,7 +2724,7 @@
       "id": "mate_15",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Kale ile 8. yatayda mat yapın.",
@@ -2727,7 +2738,7 @@
       "id": "mate_16",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Vezir ve Fil bataryasıyla mat yapın.",
@@ -2741,7 +2752,7 @@
       "id": "mate_17",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Klasik Çoban Matı hamlesini tamamlayın.",
@@ -2755,7 +2766,7 @@
       "id": "mate_18",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Arka sıradaki mat hamlesini bulun.",
@@ -2769,7 +2780,7 @@
       "id": "mate_19",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Kale ile beyazların arka sırasına inin.",
@@ -2783,7 +2794,7 @@
       "id": "mate_20",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Vezir ile arka sıra matı yapın.",
@@ -2797,7 +2808,7 @@
       "id": "mc_61",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "Matbaayı Avrupa'da hareketli metal harflerle yaygınlaştıran mucit kimdir?",
@@ -2830,7 +2841,7 @@
       "id": "mc_62",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "history",
       "prompt": {
         "tr": "Magna Carta hangi yıl imzalanmıştır?",
@@ -2863,7 +2874,7 @@
       "id": "mc_63",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "İstanbul'un fethi hangi Osmanlı padişahı döneminde gerçekleşmiştir?",
@@ -2896,7 +2907,7 @@
       "id": "mc_64",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "Antik Mısır'da yazı için yaygın olarak kullanılan bitki hangisidir?",
@@ -2929,7 +2940,7 @@
       "id": "mc_65",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "1789'da başlayan Fransız Devrimi'nde halkın bastığı ünlü kale/hapishane hangisidir?",
@@ -2962,7 +2973,7 @@
       "id": "mc_66",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "İlk modern Olimpiyat Oyunları 1896'da hangi şehirde düzenlenmiştir?",
@@ -2995,7 +3006,7 @@
       "id": "mc_67",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "history",
       "prompt": {
         "tr": "Amerika Birleşik Devletleri'nin ilk başkanı kimdir?",
@@ -3028,7 +3039,7 @@
       "id": "mc_68",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "1969 yılında Ay'a ayak basan ilk insan kimdir?",
@@ -3061,7 +3072,7 @@
       "id": "mc_69",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "Çin'deki ünlü Terracotta (Toprak) Askerler hangi imparatorun mezarı için yapılmıştır?",
@@ -3094,7 +3105,7 @@
       "id": "mc_70",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "Berlin Duvarı hangi yıl yıkılmıştır?",
@@ -3127,7 +3138,7 @@
       "id": "mc_71",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "İnka İmparatorluğu'nun ünlü dağ şehri Machu Picchu günümüzde hangi ülkededir?",
@@ -3160,7 +3171,7 @@
       "id": "mc_72",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "history",
       "prompt": {
         "tr": "İlk uzay uçuşunu gerçekleştiren Yuri Gagarin hangi yıl uzaya çıkmıştır?",
@@ -3193,7 +3204,7 @@
       "id": "mc_73",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "1923'te kurulan Türkiye Cumhuriyeti'nin ilk başkenti ilan edilen şehir hangisidir?",
@@ -3226,7 +3237,7 @@
       "id": "mc_74",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "Mezopotamya'da çivi yazısını icat eden uygarlık hangisidir?",
@@ -3259,7 +3270,7 @@
       "id": "mc_75",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "Ünlü 'İpek Yolu' tarih boyunca esas olarak hangi iki bölgeyi birbirine bağlamıştır?",
@@ -3292,7 +3303,7 @@
       "id": "mc_76",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "Antik Roma'da gladyatör dövüşlerinin yapıldığı dev amfitiyatro hangisidir?",
@@ -3325,7 +3336,7 @@
       "id": "mc_77",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 3,
       "category": "history",
       "prompt": {
         "tr": "Rosetta Taşı'ndaki hiyeroglifleri çözen Fransız dilbilimci kimdir?",
@@ -3352,13 +3363,14 @@
           "Артур Эванс"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "is_final": true
     },
     {
       "id": "mc_78",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "MÖ 1259'da imzalanan ve bilinen en eski yazılı barış antlaşmalarından biri sayılan Kadeş Antlaşması hangi iki devlet arasındadır?",
@@ -3385,13 +3397,14 @@
           "Персией и Вавилоном"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "is_final": true
     },
     {
       "id": "mc_79",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "Dünyanın yüzölçümü bakımından en büyük okyanusu hangisidir?",
@@ -3424,7 +3437,7 @@
       "id": "mc_80",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Yeni Zelanda'nın başkenti hangi şehirdir?",
@@ -3457,7 +3470,7 @@
       "id": "mc_81",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "İsviçre'nin fiili başkenti (federal hükümet merkezi) hangi şehirdir?",
@@ -3490,7 +3503,7 @@
       "id": "mc_82",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "geography",
       "prompt": {
         "tr": "Afrika kıtasındaki en yüksek dağ hangisidir?",
@@ -3523,7 +3536,7 @@
       "id": "mc_83",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "Brezilya'nın resmi dili nedir?",
@@ -3556,7 +3569,7 @@
       "id": "mc_84",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "Dünyanın en derin gölü olan Baykal Gölü hangi ülkededir?",
@@ -3589,7 +3602,7 @@
       "id": "mc_85",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Hem Asya hem Avrupa kıtasında toprakları bulunan iki şehir arasında en ünlüsü hangisidir?",
@@ -3622,7 +3635,7 @@
       "id": "mc_86",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Japonya'nın en yüksek dağı hangisidir?",
@@ -3655,7 +3668,7 @@
       "id": "mc_87",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "geography",
       "prompt": {
         "tr": "Dünyanın en uzun sıradağları olan And Dağları hangi kıtadadır?",
@@ -3688,7 +3701,7 @@
       "id": "mc_88",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "Süveyş Kanalı hangi iki denizi birbirine bağlar?",
@@ -3721,7 +3734,7 @@
       "id": "mc_89",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "Dünyanın yüzölçümü en küçük bağımsız devleti hangisidir?",
@@ -3754,7 +3767,7 @@
       "id": "mc_90",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Dünyanın en büyük sıcak çölü hangisidir?",
@@ -3787,7 +3800,7 @@
       "id": "mc_91",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Tuna Nehri hangi denize dökülür?",
@@ -3820,7 +3833,7 @@
       "id": "mc_92",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "geography",
       "prompt": {
         "tr": "İzlanda'nın başkenti hangi şehirdir?",
@@ -3853,7 +3866,7 @@
       "id": "mc_93",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "Ekvator çizgisi aşağıdaki kıtaların hangisinden GEÇMEZ?",
@@ -3886,7 +3899,7 @@
       "id": "mc_94",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "Panama Kanalı hangi iki okyanusu birbirine bağlar?",
@@ -3919,7 +3932,7 @@
       "id": "mc_95",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Okyanuslardaki en derin nokta olan Challenger Çukuru hangi hendektedir?",
@@ -3946,13 +3959,14 @@
           "Жёлоб Пуэрто-Рико"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "is_final": true
     },
     {
       "id": "mc_96",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Yüzölçümü bakımından dünyanın en büyük adası hangisidir?",
@@ -3979,13 +3993,14 @@
           "Новая Гвинея"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "is_final": true
     },
     {
       "id": "mc_97",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "science",
       "prompt": {
         "tr": "Periyodik tabloda sembolü 'Au' olan element hangisidir?",
@@ -4018,7 +4033,7 @@
       "id": "mc_98",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Güneş Sistemi'nde Güneş'e en yakın gezegen hangisidir?",
@@ -4051,7 +4066,7 @@
       "id": "mc_99",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Suyun kimyasal formülü nedir?",
@@ -4084,7 +4099,7 @@
       "id": "mc_100",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "Bitkilerin güneş ışığı kullanarak besin üretmesi sürecine ne ad verilir?",
@@ -4117,7 +4132,7 @@
       "id": "mc_101",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "Elektrik akımının SI birimi hangisidir?",
@@ -4150,7 +4165,7 @@
       "id": "mc_102",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "science",
       "prompt": {
         "tr": "Periyodik tabloda sembolü 'Fe' olan element hangisidir?",
@@ -4183,7 +4198,7 @@
       "id": "mc_103",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Aşıların geliştirilmesinde öncü olan ve kuduz aşısını bulan Fransız bilim insanı kimdir?",
@@ -4216,7 +4231,7 @@
       "id": "mc_104",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "İnsan vücudundaki en uzun kemik hangisidir?",
@@ -4249,7 +4264,7 @@
       "id": "mc_105",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "Oda sıcaklığında (yaklaşık 20°C) sıvı halde bulunan tek metal hangisidir?",
@@ -4282,7 +4297,7 @@
       "id": "mc_106",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "Güneş Sistemi'ndeki halkalarıyla en ünlü dev gezegen hangisidir?",
@@ -4315,7 +4330,7 @@
       "id": "mc_107",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "science",
       "prompt": {
         "tr": "Kuvvetin SI birimi hangisidir?",
@@ -4348,7 +4363,7 @@
       "id": "mc_108",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "DNA molekülünün çift sarmal yapısını 1953'te açıklayan bilim insanları arasında aşağıdakilerden hangisi yoktur?",
@@ -4381,7 +4396,7 @@
       "id": "mc_109",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Ses dalgaları aşağıdakilerden hangisinde YAYILAMAZ?",
@@ -4414,7 +4429,7 @@
       "id": "mc_110",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "Radyoaktivite üzerine çalışmalarıyla hem Fizik hem Kimya Nobel Ödülü kazanan bilim insanı kimdir?",
@@ -4447,7 +4462,7 @@
       "id": "mc_111",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "Kandaki oksijeni taşıyan kırmızı kan hücrelerindeki demir içeren protein hangisidir?",
@@ -4480,7 +4495,7 @@
       "id": "mc_112",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "science",
       "prompt": {
         "tr": "Doğadaki en sert doğal mineral hangisidir?",
@@ -4513,7 +4528,7 @@
       "id": "mc_113",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Evrensel gaz sabiti, kütleçekim ve kuantum mekaniği alanlarında tanınan 'Planck sabiti' genellikle hangi harfle gösterilir?",
@@ -4540,13 +4555,14 @@
           "k"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "is_final": true
     },
     {
       "id": "mc_114",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Hücrenin enerji santrali olarak bilinen ve ATP üreten organel hangisidir?",
@@ -4573,13 +4589,14 @@
           "Лизосома"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "is_final": true
     },
     {
       "id": "mc_115",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "'Yıldızlı Gece' (The Starry Night) tablosunu hangi ressam yapmıştır?",
@@ -4612,7 +4629,7 @@
       "id": "mc_116",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "'Savaş ve Barış' ve 'Anna Karenina' romanlarının yazarı kimdir?",
@@ -4645,7 +4662,7 @@
       "id": "mc_117",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "culture",
       "prompt": {
         "tr": "Dokuzuncu Senfonisi ve 'Ay Işığı Sonatı' ile tanınan Alman besteci kimdir?",
@@ -4678,7 +4695,7 @@
       "id": "mc_118",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "culture",
       "prompt": {
         "tr": "William Shakespeare'in ünlü 'Olmak ya da olmamak' repliği hangi oyundadır?",
@@ -4711,7 +4728,7 @@
       "id": "mc_119",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "culture",
       "prompt": {
         "tr": "Leonardo da Vinci'nin 'Mona Lisa' tablosu hangi müzede sergilenmektedir?",
@@ -4744,7 +4761,7 @@
       "id": "mc_120",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "Yunan mitolojisinde şimşeklerin ve gökyüzünün tanrısı kimdir?",
@@ -4777,7 +4794,7 @@
       "id": "mc_121",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "Klasik bir piyanoda standart olarak kaç adet tuş bulunur?",
@@ -4810,7 +4827,7 @@
       "id": "mc_122",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "culture",
       "prompt": {
         "tr": "'Don Kişot' romanının yazarı Miguel de Cervantes hangi ülkedendir?",
@@ -4843,7 +4860,7 @@
       "id": "mc_123",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "culture",
       "prompt": {
         "tr": "Eriyen saatlerin yer aldığı 'Belleğin Azmi' tablosunun ressamı kimdir?",
@@ -4876,7 +4893,7 @@
       "id": "mc_124",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "culture",
       "prompt": {
         "tr": "Japon kağıt katlama sanatına ne ad verilir?",
@@ -4909,7 +4926,7 @@
       "id": "mc_125",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "'1984' ve 'Hayvan Çiftliği' kitaplarının yazarı kimdir?",
@@ -4942,7 +4959,7 @@
       "id": "mc_126",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "Kuğu Gölü ve Fındıkkıran balelerinin ünlü Rus bestecisi kimdir?",
@@ -4975,7 +4992,7 @@
       "id": "mc_127",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "culture",
       "prompt": {
         "tr": "Michelangelo'nun mermerden yonttuğu ünlü 'Davut' heykeli hangi İtalyan şehrindedir?",
@@ -5008,7 +5025,7 @@
       "id": "mc_128",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "culture",
       "prompt": {
         "tr": "Geleneksel haiku şiiri kaç heceli dize yapısına (5-7-5) sahiptir?",
@@ -5041,7 +5058,7 @@
       "id": "mc_129",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 1,
       "category": "culture",
       "prompt": {
         "tr": "Edirne'deki ünlü Selimiye Camii'nin mimarı kimdir?",
@@ -5068,13 +5085,14 @@
           "Мимар Кемаледдин"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "is_final": true
     },
     {
       "id": "mc_130",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "Nobel Edebiyat Ödülü'nü 2006 yılında kazanan Türk yazar kimdir?",
@@ -5101,13 +5119,14 @@
           "Ахмет Хамди Танпынар"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "is_final": true
     },
     {
       "id": "mc_131",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "Futbolda bir takım sahada kaleci dahil kaç oyuncuyla maça başlar?",
@@ -5140,7 +5159,7 @@
       "id": "mc_132",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "sports",
       "prompt": {
         "tr": "Basketbolda üç sayı çizgisinin dışından atılan başarılı şut kaç puan kazandırır?",
@@ -5173,7 +5192,7 @@
       "id": "mc_133",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "sports",
       "prompt": {
         "tr": "Teniste çim kortta oynanan en eski Grand Slam turnuvası hangisidir?",
@@ -5206,7 +5225,7 @@
       "id": "mc_134",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "sports",
       "prompt": {
         "tr": "100 metre ve 200 metre dünya rekorlarını elinde tutan Jamaikalı sprinter kimdir?",
@@ -5239,7 +5258,7 @@
       "id": "mc_135",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "Voleybolda bir seti kazanmak için (karar seti hariç) en az 2 farkla ulaşılması gereken standart puan kaçtır?",
@@ -5272,7 +5291,7 @@
       "id": "mc_136",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "Bir beyzbol takımında savunma sahasında aynı anda kaç oyuncu görev yapar?",
@@ -5305,7 +5324,7 @@
       "id": "mc_137",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "sports",
       "prompt": {
         "tr": "NBA tarihinde tüm zamanların en çok sayı atan oyuncusu rekorunu kıran yıldız kimdir?",
@@ -5338,7 +5357,7 @@
       "id": "mc_138",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "sports",
       "prompt": {
         "tr": "FIFA Dünya Kupası tarihinde en çok şampiyonluk kazanan milli takım hangisidir (5 kez)?",
@@ -5371,7 +5390,7 @@
       "id": "mc_139",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "sports",
       "prompt": {
         "tr": "Boks tarihinde 'En Büyük' (The Greatest) lakabıyla anılan efsanevi ağır sıklet şampiyonu kimdir?",
@@ -5404,7 +5423,7 @@
       "id": "mc_140",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "Tour de France hangi spor dalının en prestijli yarışıdır?",
@@ -5437,7 +5456,7 @@
       "id": "mc_141",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "Formula 1 tarihinde 7 dünya şampiyonluğu bulunan iki pilottan biri Michael Schumacher, diğeri kimdir?",
@@ -5470,7 +5489,7 @@
       "id": "mc_142",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "sports",
       "prompt": {
         "tr": "Yüzmede olimpiyat havuzunun standart uzunluğu kaç metredir?",
@@ -5503,7 +5522,7 @@
       "id": "mc_143",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "sports",
       "prompt": {
         "tr": "Olimpiyat tarihinde toplam 28 madalya (23'ü altın) ile tüm zamanların en çok madalya kazanan sporcusu kimdir?",
@@ -5536,7 +5555,7 @@
       "id": "mc_144",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "sports",
       "prompt": {
         "tr": "Bir maraton yarışının resmi mesafesi yaklaşık kaç kilometredir?",
@@ -5569,7 +5588,7 @@
       "id": "mc_145",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "UEFA Şampiyonlar Ligi kupasını en fazla kazanan kulüp hangisidir?",
@@ -5596,13 +5615,14 @@
           "Реал Мадрид"
         ]
       },
-      "correct_index": 3
+      "correct_index": 3,
+      "is_final": true
     },
     {
       "id": "mc_146",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "final",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "Teniste 4 Grand Slam'in tamamını aynı takvim yılında kazanmaya ne ad verilir?",
@@ -5629,13 +5649,14 @@
           "Серия Мастерс"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "is_final": true
     },
     {
       "id": "mc_147",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "Satrançta piyonların başlangıç konumundan ilk hamlede en fazla kaç kare ileri gidebilme hakkı vardır?",
@@ -5668,7 +5689,7 @@
       "id": "mc_148",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "Satrançta sadece aynı renkli karelerde çapraz hareket eden taş hangisidir?",
@@ -5701,7 +5722,7 @@
       "id": "mc_149",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "Satrançta taşların üzerinden atlayabilen tek taş hangisidir?",
@@ -5734,7 +5755,7 @@
       "id": "mc_150",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "Bir piyon karşı tarafın son sırasına ulaştığında aşağıdakilerden hangisine TERFİ EDEMEZ?",
@@ -5767,7 +5788,7 @@
       "id": "mc_151",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "Şah çekilmemiş bir oyuncunun yapacak hiçbir yasal hamlesi kalmaması durumunda oyun ne olur?",
@@ -5800,7 +5821,7 @@
       "id": "mc_152",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "Standart satrançta piyon hariç değeri geleneksel olarak 9 puan kabul edilen taş hangisidir?",
@@ -5833,7 +5854,7 @@
       "id": "mc_153",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "Satrançta 'Geçerken Alma' (En Passant) hamlesi hangi taşla ve hangi taşa karşı yapılır?",
@@ -5866,7 +5887,7 @@
       "id": "mc_154",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "Dünya Satranç Şampiyonu unvanını 1972'de Boris Spassky'yi yenerek kazanan Amerikalı büyükusta kimdir?",
@@ -5899,7 +5920,7 @@
       "id": "mc_155",
       "tile_color": "white",
       "type": "multiple_choice",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "FIDE'nin açılımı nedir?",
@@ -5932,7 +5953,7 @@
       "id": "num_29",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "history",
       "prompt": {
         "tr": "İstanbul hangi yılda fethedilmiştir?",
@@ -5951,7 +5972,7 @@
       "id": "num_30",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "Türkiye Cumhuriyeti hangi yılda ilan edilmiştir?",
@@ -5970,7 +5991,7 @@
       "id": "num_31",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "İkinci Dünya Savaşı hangi yılda sona ermiştir?",
@@ -5989,7 +6010,7 @@
       "id": "num_32",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "history",
       "prompt": {
         "tr": "Birinci Dünya Savaşı hangi yılda başlamıştır?",
@@ -6008,7 +6029,7 @@
       "id": "num_33",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "history",
       "prompt": {
         "tr": "Kristof Kolomb Amerika kıtasına ilk kez hangi yılda ulaşmıştır?",
@@ -6027,7 +6048,7 @@
       "id": "num_34",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "final",
+      "difficulty": 1,
       "category": "history",
       "prompt": {
         "tr": "Fransız İhtilali hangi yılda başlamıştır?",
@@ -6040,13 +6061,14 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
-      }
+      },
+      "is_final": true
     },
     {
       "id": "num_35",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Dünya üzerindeki saat dilimlerinin standart toplam sayısı kaçtır?",
@@ -6065,7 +6087,7 @@
       "id": "num_36",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Everest Dağı'nın deniz seviyesinden yüksekliği yaklaşık kaç metredir?",
@@ -6084,7 +6106,7 @@
       "id": "num_37",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "geography",
       "prompt": {
         "tr": "Afrika kıtasında toplam kaç bağımsız BM üyesi ülke vardır?",
@@ -6103,7 +6125,7 @@
       "id": "num_38",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "geography",
       "prompt": {
         "tr": "Bir meridyenden bir sonraki tam saat dilimi meridyenine geçiş kaç derecelik boylam farkıdır?",
@@ -6122,7 +6144,7 @@
       "id": "num_39",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Türkiye'de toplam kaç coğrafi bölge vardır?",
@@ -6141,7 +6163,7 @@
       "id": "num_40",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "final",
+      "difficulty": 2,
       "category": "geography",
       "prompt": {
         "tr": "Ekvator çevresi yaklaşık kaç bin kilometredir?",
@@ -6154,13 +6176,14 @@
         "tr": "bin km",
         "en": "thousand km",
         "ru": "тыс. км"
-      }
+      },
+      "is_final": true
     },
     {
       "id": "num_41",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "science",
       "prompt": {
         "tr": "Normal atmosfer basıncında saf suyun kaynama noktası kaç °C'dir?",
@@ -6179,7 +6202,7 @@
       "id": "num_42",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Sağlıklı bir yetişkin insanın toplam kaç dişi vardır (yirmi yaş dişleri dahil)?",
@@ -6198,7 +6221,7 @@
       "id": "num_43",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "İnsan genomunda normalde kaç çift kromozom bulunur (toplam sayıyı girin)?",
@@ -6217,7 +6240,7 @@
       "id": "num_44",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "science",
       "prompt": {
         "tr": "Dünya'nın kendi ekseni etrafındaki bir tam dönüşü yaklaşık kaç saattir?",
@@ -6236,7 +6259,7 @@
       "id": "num_45",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "science",
       "prompt": {
         "tr": "Güneş ışığının Dünya'ya ulaşması yaklaşık kaç dakika sürer?",
@@ -6255,7 +6278,7 @@
       "id": "num_46",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "final",
+      "difficulty": 1,
       "category": "science",
       "prompt": {
         "tr": "Mutlak sıfır noktası yaklaşık kaç °C'dir (işaret dahil)?",
@@ -6268,13 +6291,14 @@
         "tr": "°C",
         "en": "°C",
         "ru": "°C"
-      }
+      },
+      "is_final": true
     },
     {
       "id": "num_47",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "Bir oktavda kaç adet temel nota (Do'dan Si'ye) vardır?",
@@ -6293,7 +6317,7 @@
       "id": "num_48",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "culture",
       "prompt": {
         "tr": "Klasik bir kemanda kaç adet tel bulunur?",
@@ -6312,7 +6336,7 @@
       "id": "num_49",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "culture",
       "prompt": {
         "tr": "Leonardo da Vinci'nin 'Son Akşam Yemeği' tablosunda İsa ve havariler dahil toplam kaç kişi vardır?",
@@ -6331,7 +6355,7 @@
       "id": "num_50",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "culture",
       "prompt": {
         "tr": "Bir yılda (artık olmayan yılda) toplam kaç gün vardır?",
@@ -6350,7 +6374,7 @@
       "id": "num_51",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "Standart bir futbol maçının normal süresi (uzatmalar hariç) kaç dakikadır?",
@@ -6369,7 +6393,7 @@
       "id": "num_52",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "sports",
       "prompt": {
         "tr": "Standart bir NBA basketbol maçının normal süresi (uzatmalar hariç) kaç dakikadır?",
@@ -6388,7 +6412,7 @@
       "id": "num_53",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "sports",
       "prompt": {
         "tr": "Standart bir golf turu genellikle kaç delikten oluşur?",
@@ -6407,7 +6431,7 @@
       "id": "num_54",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "sports",
       "prompt": {
         "tr": "Bir bowling oyununda (10 frame) atılabilecek maksimum (kusursuz) puan kaçtır?",
@@ -6426,7 +6450,7 @@
       "id": "num_55",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "Standart bir satranç tahtasında toplam kaç kare vardır?",
@@ -6445,7 +6469,7 @@
       "id": "num_56",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "Standart bir satranç oyununa başlarken tahtada toplam kaç taş (iki taraf dahil) bulunur?",
@@ -6464,7 +6488,7 @@
       "id": "num_57",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "Her oyuncunun satranç oyununa başlarken kaç piyonu vardır?",
@@ -6483,7 +6507,7 @@
       "id": "num_58",
       "tile_color": "black",
       "type": "numeric_estimation",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "Satrançta açık bir tahtanın merkezindeki bir At en fazla kaç kareyi kontrol edebilir?",
@@ -6502,7 +6526,7 @@
       "id": "mate_21",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Kale ile arka sıra matı yapın.",
@@ -6516,7 +6540,7 @@
       "id": "mate_22",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Kale ile arka sıra matı yapın.",
@@ -6530,7 +6554,7 @@
       "id": "mate_23",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Vezir + Fil desteğiyle mat edin.",
@@ -6544,7 +6568,7 @@
       "id": "mate_24",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Vezir + Fil desteğiyle mat edin.",
@@ -6558,7 +6582,7 @@
       "id": "mate_25",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): At ile boğmaca matı yapın.",
@@ -6572,7 +6596,7 @@
       "id": "mate_26",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): At ile boğmaca matı yapın.",
@@ -6586,7 +6610,7 @@
       "id": "mate_27",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Arap matı (Kale + At) yapın.",
@@ -6600,7 +6624,7 @@
       "id": "mate_28",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Arap matı (Kale + At) yapın.",
@@ -6614,7 +6638,7 @@
       "id": "mate_29",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): İki Kale ile merdiven matı yapın.",
@@ -6628,7 +6652,7 @@
       "id": "mate_30",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): İki Kale ile merdiven matı yapın.",
@@ -6642,7 +6666,7 @@
       "id": "mate_31",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Vezir + At desteğiyle mat edin.",
@@ -6656,7 +6680,7 @@
       "id": "mate_32",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Vezir + At desteğiyle mat edin.",
@@ -6670,7 +6694,7 @@
       "id": "mate_33",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Vezir + Piyon desteğiyle mat edin.",
@@ -6684,7 +6708,7 @@
       "id": "mate_34",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Vezir + Piyon desteğiyle mat edin.",
@@ -6698,7 +6722,7 @@
       "id": "mate_35",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Çift Fil ile çapraz mat yapın.",
@@ -6712,7 +6736,7 @@
       "id": "mate_36",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Şah + Kale ile kenar matı yapın.",
@@ -6726,7 +6750,7 @@
       "id": "mate_37",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Şah + Kale ile kenar matı yapın.",
@@ -6740,7 +6764,7 @@
       "id": "mate_38",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Şah + Vezir ile kenar matı yapın.",
@@ -6754,7 +6778,7 @@
       "id": "mate_39",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Şah + Vezir ile kenar matı yapın.",
@@ -6768,7 +6792,7 @@
       "id": "mate_40",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Vezir ile arka sıra matı yapın.",
@@ -6782,7 +6806,7 @@
       "id": "mate_41",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Vezir ile arka sıra matı yapın.",
@@ -6796,7 +6820,7 @@
       "id": "mate_42",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Kale + Fil ile köşe matı yapın.",
@@ -6810,7 +6834,7 @@
       "id": "mate_43",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Kale + Fil ile köşe matı yapın.",
@@ -6824,7 +6848,7 @@
       "id": "mate_44",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Vezir + Kale ile mat edin.",
@@ -6838,7 +6862,7 @@
       "id": "mate_45",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Vezir + Kale ile mat edin.",
@@ -6852,7 +6876,7 @@
       "id": "mate_46",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 2,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): Vezir + Fil ile uzun çaprazdan mat edin.",
@@ -6866,7 +6890,7 @@
       "id": "mate_47",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 3,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Beyaz oynar): At ile şah-vezir matı (Boğmaca varyantı) yapın.",
@@ -6880,7 +6904,7 @@
       "id": "mate_48",
       "tile_color": "black",
       "type": "mate_in_1",
-      "difficulty": "normal",
+      "difficulty": 1,
       "category": "chess",
       "prompt": {
         "tr": "1 Hamlede Mat (Siyah oynar): Kale ile kapalı köşe matı yapın.",
@@ -6889,6 +6913,2174 @@
       },
       "fen": "3r2k1/8/8/8/8/8/6PP/7K b - - 0 1",
       "solution_uci": "d8d1"
+    },
+    {
+      "id": "v11_mc_01",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "history",
+      "prompt": {
+        "tr": "1648 yılında Otuz Yıl Savaşları'nı sona erdiren ve modern uluslararası hukukta egemen devlet sisteminin temelini atan antlaşma hangisidir?",
+        "en": "Which 1648 treaty ended the Thirty Years' War and established the principle of state sovereignty in modern international law?",
+        "ru": "Какой мирный договор 1648 года завершил Тридцатилетнюю войну и заложил принцип государственного суверенитета?"
+      },
+      "options": {
+        "tr": [
+          "Vestfalya Barışı",
+          "Utrecht Antlaşması",
+          "Augsburg Barışı",
+          "Nantes Fermanı"
+        ],
+        "en": [
+          "Peace of Westphalia",
+          "Treaty of Utrecht",
+          "Peace of Augsburg",
+          "Edict of Nantes"
+        ],
+        "ru": [
+          "Вестфальский мир",
+          "Утрехтский мир",
+          "Аугсбургский мир",
+          "Нантский эдикт"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_02",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "history",
+      "prompt": {
+        "tr": "MÖ 1274'te Hititler ile Mısırlılar arasında gerçekleşen ve tarihin bilinen ilk yazılı barış antlaşmasıyla sonuçlanan savaş hangisidir?",
+        "en": "Which 1274 BC battle between the Hittites and Egyptians led to the earliest known surviving written peace treaty?",
+        "ru": "Какая битва 1274 года до н.э. между хеттами и египтянами привела к первому известному письменному мирному договору?"
+      },
+      "options": {
+        "tr": [
+          "Kadeş Savaşı",
+          "Megiddo Savaşı",
+          "Gaugamela Savaşı",
+          "Karkamış Savaşı"
+        ],
+        "en": [
+          "Battle of Kadesh",
+          "Battle of Megiddo",
+          "Battle of Gaugamela",
+          "Battle of Carchemish"
+        ],
+        "ru": [
+          "Битва при Кадеше",
+          "Битва при Мегиддо",
+          "Битва при Гавгамелах",
+          "Битва при Каркемише"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_03",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "history",
+      "prompt": {
+        "tr": "1215 yılında İngiltere Kralı John'un soyluların baskısıyla imzaladığı ve kralın yetkilerini sınırlayan tarihi belge hangisidir?",
+        "en": "Which 1215 charter signed by King John of England limited royal power under pressure from the barons?",
+        "ru": "Какая хартия 1215 года, подписанная английским королём Иоанном Безземельным, ограничила власть монарха?"
+      },
+      "options": {
+        "tr": [
+          "Magna Carta",
+          "Haklar Bildirgesi",
+          "Domesday Kitabı",
+          "Westminster Tüzüğü"
+        ],
+        "en": [
+          "Magna Carta",
+          "Bill of Rights",
+          "Domesday Book",
+          "Statute of Westminster"
+        ],
+        "ru": [
+          "Великая хартия вольностей",
+          "Билль о правах",
+          "Книга Страшного суда",
+          "Вестминстерский статут"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_04",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "history",
+      "prompt": {
+        "tr": "Napolyon Savaşları'nın ardından Avrupa'nın siyasi haritasını yeniden çizen 1814-1815 diplomatik konferansı hangisidir?",
+        "en": "Which 1814-1815 diplomatic congress redrew the political map of Europe after the Napoleonic Wars?",
+        "ru": "Какой дипломатический конгресс 1814-1815 годов перекроил политическую карту Европы после Наполеоновских войн?"
+      },
+      "options": {
+        "tr": [
+          "Viyana Kongresi",
+          "Berlin Kongresi",
+          "Versay Konferansı",
+          "Potsdam Konferansı"
+        ],
+        "en": [
+          "Congress of Vienna",
+          "Congress of Berlin",
+          "Versailles Conference",
+          "Potsdam Conference"
+        ],
+        "ru": [
+          "Венский конгресс",
+          "Берлинский конгресс",
+          "Версальская конференция",
+          "Потсдамская конференция"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_05",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "history",
+      "prompt": {
+        "tr": "1494 yılında İspanya ve Portekiz arasında Yeni Dünya topraklarını bölüştüren antlaşma hangisidir?",
+        "en": "Which 1494 treaty divided newly discovered lands outside Europe between Spain and Portugal?",
+        "ru": "Какой договор 1494 года разделил открытые земли Нового Света между Испанией и Португалией?"
+      },
+      "options": {
+        "tr": [
+          "Tordesillas Antlaşması",
+          "Zaragoza Antlaşması",
+          "Alcaçovas Antlaşması",
+          "Sevilla Antlaşması"
+        ],
+        "en": [
+          "Treaty of Tordesillas",
+          "Treaty of Zaragoza",
+          "Treaty of Alcacovas",
+          "Treaty of Seville"
+        ],
+        "ru": [
+          "Тордесильясский договор",
+          "Сарагосский договор",
+          "Алкасовашский договор",
+          "Севильский договор"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_06",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "history",
+      "prompt": {
+        "tr": "Anadolu'daki Göbeklitepe arkeolojik alanı yaklaşık olarak hangi döneme tarihlenmektedir?",
+        "en": "Approximately which era does the archaeological site of Gobeklitepe in Anatolia date back to?",
+        "ru": "К какой эпохе приблизительно относится археологический комплекс Гёбекли-Тепе в Анатолии?"
+      },
+      "options": {
+        "tr": [
+          "Çanak Çömleksiz Neolitik Dönem (MÖ 9600-8200)",
+          "Geç Tunç Çağı (MÖ 1400-1200)",
+          "Erken Demir Çağı (MÖ 1100-900)",
+          "Helenistik Dönem (MÖ 300-100)"
+        ],
+        "en": [
+          "Pre-Pottery Neolithic (c. 9600-8200 BC)",
+          "Late Bronze Age (c. 1400-1200 BC)",
+          "Early Iron Age (c. 1100-900 BC)",
+          "Hellenistic Period (c. 300-100 BC)"
+        ],
+        "ru": [
+          "Докерамический неолит (ок. 9600-8200 до н.э.)",
+          "Поздний бронзовый век (ок. 1400-1200 до н.э.)",
+          "Ранний железный век (ок. 1100-900 до н.э.)",
+          "Эллинистический период (ок. 300-100 до н.э.)"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_07",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "history",
+      "prompt": {
+        "tr": "Osmanlı Devleti'nin 1923 yılında tam bağımsızlığının ve bugünkü sınırlarının büyük ölçüde tanındığı antlaşma hangisidir?",
+        "en": "Which 1923 treaty internationally recognized the sovereignty and borders of the Republic of Turkey?",
+        "ru": "Какой договор 1923 года международно признал суверенитет и границы Турецкой Республики?"
+      },
+      "options": {
+        "tr": [
+          "Lozan Antlaşması",
+          "Mudanya Mütarekesi",
+          "Ankara Antlaşması",
+          "Kars Antlaşması"
+        ],
+        "en": [
+          "Treaty of Lausanne",
+          "Armistice of Mudanya",
+          "Treaty of Ankara",
+          "Treaty of Kars"
+        ],
+        "ru": [
+          "Лозаннский договор",
+          "Муданийское перемирие",
+          "Анкарский договор",
+          "Карсский договор"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_08",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "history",
+      "prompt": {
+        "tr": "1944 yılında toplanan ve IMF ile Dünya Bankası'nın kurulmasına zemin hazırlayan uluslararası para konferansı hangisidir?",
+        "en": "Which 1944 conference laid the foundation for the creation of the IMF and the World Bank?",
+        "ru": "Какая конференция 1944 года заложила основу для создания МВФ и Всемирного банка?"
+      },
+      "options": {
+        "tr": [
+          "Bretton Woods Konferansı",
+          "San Francisco Konferansı",
+          "Yalta Konferansı",
+          "Dumbarton Oaks Konferansı"
+        ],
+        "en": [
+          "Bretton Woods Conference",
+          "San Francisco Conference",
+          "Yalta Conference",
+          "Dumbarton Oaks Conference"
+        ],
+        "ru": [
+          "Бреттон-Вудская конференция",
+          "Сан-Францисская конференция",
+          "Ялтинская конференция",
+          "Конференция в Думбартон-Оксе"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_09",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "history",
+      "prompt": {
+        "tr": "Orta Asya'da bilinen en eski Türkçe yazılı anıtlar olan Orhun Yazıtları hangi kağanlık dönemine aittir?",
+        "en": "To which khaganate do the Orkhon Inscriptions, the oldest known Turkic written monuments, belong?",
+        "ru": "К какому каганату относятся Орхонские надписи — древнейшие известные тюркские письменные памятники?"
+      },
+      "options": {
+        "tr": [
+          "İkinci Göktürk Kağanlığı",
+          "Uygur Kağanlığı",
+          "Hazar Kağanlığı",
+          "Karahanlı Devleti"
+        ],
+        "en": [
+          "Second Turkic Khaganate",
+          "Uyghur Khaganate",
+          "Khazar Khaganate",
+          "Kara-Khanid Khanate"
+        ],
+        "ru": [
+          "Второй Тюркский каганат",
+          "Уйгурский каганат",
+          "Хазарский каганат",
+          "Караханидское государство"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_10",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "geography",
+      "prompt": {
+        "tr": "Dünya üzerindeki en derin okyanus çukuru olan Mariana Çukuru'ndaki en derin noktanın adı nedir?",
+        "en": "What is the name of the deepest known point in Earth's oceans, located in the Mariana Trench?",
+        "ru": "Как называется глубочайшая известная точка Мирового океана в Марианской впадине?"
+      },
+      "options": {
+        "tr": [
+          "Challenger Deep",
+          "Sirena Deep",
+          "Horizon Deep",
+          "Milwaukee Deep"
+        ],
+        "en": [
+          "Challenger Deep",
+          "Sirena Deep",
+          "Horizon Deep",
+          "Milwaukee Deep"
+        ],
+        "ru": [
+          "Бездна Челленджера",
+          "Бездна Сирена",
+          "Бездна Горизонт",
+          "Бездна Милуоки"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_11",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "geography",
+      "prompt": {
+        "tr": "Hangi boğaz Asya kıtasını Kuzey Amerika'dan ayırarak Pasifik ile Arktik Okyanusu'nu birbirine bağlar?",
+        "en": "Which strait separates Asia from North America and connects the Pacific and Arctic Oceans?",
+        "ru": "Какой пролив отделяет Азию от Северной Америки и соединяет Тихий и Северный Ледовитый океаны?"
+      },
+      "options": {
+        "tr": [
+          "Bering Boğazı",
+          "Malakka Boğazı",
+          "Davis Boğazı",
+          "Macellan Boğazı"
+        ],
+        "en": [
+          "Bering Strait",
+          "Strait of Malacca",
+          "Davis Strait",
+          "Strait of Magellan"
+        ],
+        "ru": [
+          "Берингов пролив",
+          "Малаккский пролив",
+          "Пролив Дэвиса",
+          "Магелланов пролив"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_12",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "geography",
+      "prompt": {
+        "tr": "Dünyadaki tatlı su hacminin yaklaşık %20'sini barındıran ve en derin göl olan Baykal Gölü hangi ülkededir?",
+        "en": "In which country is Lake Baikal, the world's deepest lake holding about 20% of Earth's unfrozen fresh surface water?",
+        "ru": "В какой стране расположено озеро Байкал — самое глубокое озеро мира?"
+      },
+      "options": {
+        "tr": [
+          "Rusya",
+          "Kazakistan",
+          "Moğolistan",
+          "Kanada"
+        ],
+        "en": [
+          "Russia",
+          "Kazakhstan",
+          "Mongolia",
+          "Canada"
+        ],
+        "ru": [
+          "Россия",
+          "Казахстан",
+          "Монголия",
+          "Канада"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_13",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "geography",
+      "prompt": {
+        "tr": "Denize kıyısı olmayan ülkeler arasında yüzölçümü en büyük olan ülke hangisidir?",
+        "en": "Which is the largest landlocked country in the world by total land area?",
+        "ru": "Какая страна, не имеющая выхода к морю, является крупнейшей в мире по площади?"
+      },
+      "options": {
+        "tr": [
+          "Kazakistan",
+          "Moğolistan",
+          "Çad",
+          "Nijer"
+        ],
+        "en": [
+          "Kazakhstan",
+          "Mongolia",
+          "Chad",
+          "Niger"
+        ],
+        "ru": [
+          "Казахстан",
+          "Монголия",
+          "Чад",
+          "Нигер"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_14",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "geography",
+      "prompt": {
+        "tr": "Kızıldeniz ile Aden Körfezi'ni birbirine bağlayan stratejik su geçidinin adı nedir?",
+        "en": "What is the name of the strategic strait connecting the Red Sea to the Gulf of Aden?",
+        "ru": "Как называется стратегический пролив, соединяющий Красное море с Аденским заливом?"
+      },
+      "options": {
+        "tr": [
+          "Babülmendep Boğazı",
+          "Hürmüz Boğazı",
+          "Cebelitarık Boğazı",
+          "Torres Boğazı"
+        ],
+        "en": [
+          "Bab-el-Mandeb Strait",
+          "Strait of Hormuz",
+          "Strait of Gibraltar",
+          "Torres Strait"
+        ],
+        "ru": [
+          "Баб-эль-Мандебский пролив",
+          "Ормузский пролив",
+          "Гибралтарский пролив",
+          "Торресов пролив"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_15",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "geography",
+      "prompt": {
+        "tr": "Güney Amerika'da Ekvador ve Şili dışında Atlas Okyanusu'na kıyısı olmayan iki ülkeden biri Bolivya'dır; diğeri hangisidir?",
+        "en": "In South America, Bolivia is one of two landlocked countries; which is the other?",
+        "ru": "В Южной Америке Боливия — одна из двух стран без выхода к морю. Какая вторая?"
+      },
+      "options": {
+        "tr": [
+          "Paraguay",
+          "Uruguay",
+          "Surinam",
+          "Guyana"
+        ],
+        "en": [
+          "Paraguay",
+          "Uruguay",
+          "Suriname",
+          "Guyana"
+        ],
+        "ru": [
+          "Парагвай",
+          "Уругвай",
+          "Суринам",
+          "Гайана"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_16",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "geography",
+      "prompt": {
+        "tr": "Hem Avrupa hem Asya topraklarında yer alan İstanbul'un iki yakasını birbirine bağlayan ve Karadeniz'i Marmara'ya bağlayan boğaz hangisidir?",
+        "en": "Which strait connects the Black Sea to the Sea of Marmara, dividing Istanbul between Europe and Asia?",
+        "ru": "Какой пролив соединяет Чёрное море с Мраморным, разделяя Стамбул на европейскую и азиатскую части?"
+      },
+      "options": {
+        "tr": [
+          "İstanbul Boğazı",
+          "Çanakkale Boğazı",
+          "Kerç Boğazı",
+          "Otranto Boğazı"
+        ],
+        "en": [
+          "Bosphorus",
+          "Dardanelles",
+          "Kerch Strait",
+          "Strait of Otranto"
+        ],
+        "ru": [
+          "Босфор",
+          "Дарданеллы",
+          "Керченский пролив",
+          "Пролив Отранто"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_17",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "geography",
+      "prompt": {
+        "tr": "Dünyanın en uzun kara sınırını (yaklaşık 8.891 km) paylaşan iki ülke hangisidir?",
+        "en": "Which two countries share the longest international land border in the world (approx. 8,891 km)?",
+        "ru": "Какие две страны имеют самую протяжённую в мире сухопутную границу (около 8891 км)?"
+      },
+      "options": {
+        "tr": [
+          "Kanada ve ABD",
+          "Rusya ve Kazakistan",
+          "Arjantin ve Şili",
+          "Çin ve Rusya"
+        ],
+        "en": [
+          "Canada and USA",
+          "Russia and Kazakhstan",
+          "Argentina and Chile",
+          "China and Russia"
+        ],
+        "ru": [
+          "Канада и США",
+          "Россия и Казахстан",
+          "Аргентина и Чили",
+          "Китай и Россия"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_18",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "geography",
+      "prompt": {
+        "tr": "Afrika kıtasının en yüksek dağı olan Kilimanjaro hangi ülkede yer almaktadır?",
+        "en": "In which country is Mount Kilimanjaro, the highest peak in Africa, located?",
+        "ru": "В какой стране расположена гора Килиманджаро — высочайшая вершина Африки?"
+      },
+      "options": {
+        "tr": [
+          "Tanzanya",
+          "Kenya",
+          "Etiyopya",
+          "Uganda"
+        ],
+        "en": [
+          "Tanzania",
+          "Kenya",
+          "Ethiopia",
+          "Uganda"
+        ],
+        "ru": [
+          "Танзания",
+          "Кения",
+          "Эфиопия",
+          "Уганда"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_19",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "science",
+      "prompt": {
+        "tr": "1905 yılında fotoelektrik etkiyi açıklayarak 1921 Nobel Fizik Ödülü'nü kazanan bilim insanı kimdir?",
+        "en": "Which scientist won the 1921 Nobel Prize in Physics for explaining the photoelectric effect in 1905?",
+        "ru": "Какой учёный получил Нобелевскую премию по физике 1921 года за объяснение фотоэффекта в 1905 году?"
+      },
+      "options": {
+        "tr": [
+          "Albert Einstein",
+          "Max Planck",
+          "Niels Bohr",
+          "Werner Heisenberg"
+        ],
+        "en": [
+          "Albert Einstein",
+          "Max Planck",
+          "Niels Bohr",
+          "Werner Heisenberg"
+        ],
+        "ru": [
+          "Альберт Эйнштейн",
+          "Макс Планк",
+          "Нильс Бор",
+          "Вернер Гейзенберг"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_20",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "science",
+      "prompt": {
+        "tr": "1953 yılında DNA'nın çift sarmal yapısını X-ışını kırınımı verileriyle (Fotoğraf 51) aydınlatmada kritik rol oynayan bilim insanı kimdir?",
+        "en": "Which scientist captured X-ray diffraction Photo 51, crucial to discovering DNA's double-helix structure in 1953?",
+        "ru": "Какая учёная получила рентгенограмму «Фото 51», ключевую для открытия двойной спирали ДНК в 1953 году?"
+      },
+      "options": {
+        "tr": [
+          "Rosalind Franklin",
+          "Barbara McClintock",
+          "Dorothy Hodgkin",
+          "Lise Meitner"
+        ],
+        "en": [
+          "Rosalind Franklin",
+          "Barbara McClintock",
+          "Dorothy Hodgkin",
+          "Lise Meitner"
+        ],
+        "ru": [
+          "Розалинд Франклин",
+          "Барбара Мак-Клинток",
+          "Дороти Ходжкин",
+          "Лиза Мейтнер"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_21",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "science",
+      "prompt": {
+        "tr": "Periyodik tabloda atom numarası 79 olan ve sembolü Latince 'aurum' kelimesinden gelen element hangisidir?",
+        "en": "Which element has atomic number 79 and the chemical symbol derived from the Latin word 'aurum'?",
+        "ru": "Какой элемент имеет атомный номер 79 и химический символ от латинского слова 'aurum'?"
+      },
+      "options": {
+        "tr": [
+          "Altın (Au)",
+          "Gümüş (Ag)",
+          "Platin (Pt)",
+          "Cıva (Hg)"
+        ],
+        "en": [
+          "Gold (Au)",
+          "Silver (Ag)",
+          "Platinum (Pt)",
+          "Mercury (Hg)"
+        ],
+        "ru": [
+          "Золото (Au)",
+          "Серебро (Ag)",
+          "Платина (Pt)",
+          "Ртуть (Hg)"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_22",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "science",
+      "prompt": {
+        "tr": "Kuantum mekaniğinde bir parçacığın konumunun ve momentumunun aynı anda sonsuz hassasiyetle ölçülemeyeceğini belirten ilke hangisidir?",
+        "en": "Which principle in quantum mechanics states that a particle's position and momentum cannot both be known with arbitrary precision?",
+        "ru": "Какой принцип квантовой механики утверждает невозможность одновременного точного измерения координаты и импульса частицы?"
+      },
+      "options": {
+        "tr": [
+          "Heisenberg Belirsizlik İlkesi",
+          "Pauli Dışlama İlkesi",
+          "Schrödinger Dalga Denklemi",
+          "Planck Sabiti Yasası"
+        ],
+        "en": [
+          "Heisenberg Uncertainty Principle",
+          "Pauli Exclusion Principle",
+          "Schrodinger Wave Equation",
+          "Planck Constant Law"
+        ],
+        "ru": [
+          "Принцип неопределённости Гейзенберга",
+          "Принцип запрета Паули",
+          "Уравнение Шрёдингера",
+          "Закон Планка"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_23",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "science",
+      "prompt": {
+        "tr": "1928 yılında küf mantarından (Penicillium notatum) ilk antibiyotik olan penisilini keşfeden bilim insanı kimdir?",
+        "en": "Who discovered penicillin, the first antibiotic, from Penicillium mold in 1928?",
+        "ru": "Кто открыл первый антибиотик пенициллин из плесневого гриба в 1928 году?"
+      },
+      "options": {
+        "tr": [
+          "Alexander Fleming",
+          "Louis Pasteur",
+          "Robert Koch",
+          "Edward Jenner"
+        ],
+        "en": [
+          "Alexander Fleming",
+          "Louis Pasteur",
+          "Robert Koch",
+          "Edward Jenner"
+        ],
+        "ru": [
+          "Александр Флеминг",
+          "Луи Пастер",
+          "Роберт Кох",
+          "Эдвард Дженнер"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_24",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "science",
+      "prompt": {
+        "tr": "Güneş Sistemi'nde kendi ekseni etrafında diğer gezegenlerin çoğunun tersi yönünde (doğudan batıya) dönen ve en yoğun atmosfere sahip karasal gezegen hangisidir?",
+        "en": "Which terrestrial planet rotates retrograde (east to west) and has the densest atmosphere in the Solar System?",
+        "ru": "Какая планета земной группы вращается в обратном направлении и обладает самой плотной атмосферой?"
+      },
+      "options": {
+        "tr": [
+          "Venüs",
+          "Mars",
+          "Merkür",
+          "Uranüs"
+        ],
+        "en": [
+          "Venus",
+          "Mars",
+          "Mercury",
+          "Uranus"
+        ],
+        "ru": [
+          "Венера",
+          "Марс",
+          "Меркурий",
+          "Уран"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_25",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "science",
+      "prompt": {
+        "tr": "İki ayrı bilim dalında (Fizik ve Kimya) Nobel Ödülü kazanmış tarihteki tek bilim insanı kimdir?",
+        "en": "Who is the only person in history to have won Nobel Prizes in two different scientific fields (Physics and Chemistry)?",
+        "ru": "Кто является единственным учёным в истории, получившим Нобелевские премии в двух разных научных областях (физике и химии)?"
+      },
+      "options": {
+        "tr": [
+          "Marie Curie",
+          "Linus Pauling",
+          "John Bardeen",
+          "Frederick Sanger"
+        ],
+        "en": [
+          "Marie Curie",
+          "Linus Pauling",
+          "John Bardeen",
+          "Frederick Sanger"
+        ],
+        "ru": [
+          "Мария Кюри",
+          "Лайнус Полинг",
+          "Джон Бардин",
+          "Фредерик Сенгер"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_26",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "science",
+      "prompt": {
+        "tr": "1965 yılında Arno Penzias ve Robert Wilson tarafından keşfedilen ve Büyük Patlama teorisini doğrulayan zayıf radyasyon hangisidir?",
+        "en": "What faint radiation discovered in 1965 by Penzias and Wilson provided strong evidence for the Big Bang?",
+        "ru": "Какое излучение, открытое в 1965 году Пензиасом и Уилсоном, подтвердило теорию Большого взрыва?"
+      },
+      "options": {
+        "tr": [
+          "Kozmik Mikrodalga Arka Plan Işıması",
+          "Hawking Radyasyonu",
+          "Çerenkov Işıması",
+          "Senkrotron Radyasyonu"
+        ],
+        "en": [
+          "Cosmic Microwave Background",
+          "Hawking Radiation",
+          "Cherenkov Radiation",
+          "Synchrotron Radiation"
+        ],
+        "ru": [
+          "Реликтовое излучение",
+          "Излучение Хокинга",
+          "Излучение Черенкова",
+          "Синхротронное излучение"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_27",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "science",
+      "prompt": {
+        "tr": "İnsan vücudundaki en büyük iç organ olan ve safra üretimi ile detoksifikasyondan sorumlu organ hangisidir?",
+        "en": "Which is the largest internal organ in the human body, responsible for bile production and detoxification?",
+        "ru": "Какой внутренний орган человека является самым крупным и отвечает за выработку желчи и детоксикацию?"
+      },
+      "options": {
+        "tr": [
+          "Karaciğer",
+          "Akciğer",
+          "Böbrek",
+          "Dalak"
+        ],
+        "en": [
+          "Liver",
+          "Lung",
+          "Kidney",
+          "Spleen"
+        ],
+        "ru": [
+          "Печень",
+          "Лёгкое",
+          "Почка",
+          "Селезёнка"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_28",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "culture",
+      "prompt": {
+        "tr": "Fyodor Dostoyevski'nin 1866 yılında yayımlanan ve başkarakteri Rodion Raskolnikov olan başyapıtı hangisidir?",
+        "en": "Which 1866 novel by Fyodor Dostoevsky follows the protagonist Rodion Raskolnikov?",
+        "ru": "Какой роман Ф. М. Достоевского 1866 года повествует о Родионе Раскольникове?"
+      },
+      "options": {
+        "tr": [
+          "Suç ve Ceza",
+          "Karamazov Kardeşler",
+          "Budala",
+          "Ecinniler"
+        ],
+        "en": [
+          "Crime and Punishment",
+          "The Brothers Karamazov",
+          "The Idiot",
+          "Demons"
+        ],
+        "ru": [
+          "Преступление и наказание",
+          "Братья Карамазовы",
+          "Идиот",
+          "Бесы"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_29",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "culture",
+      "prompt": {
+        "tr": "Mimar Sinan'ın 'ustalık eserim' olarak nitelendirdiği ve 1575 yılında Edirne'de tamamlanan cami hangisidir?",
+        "en": "Which mosque in Edirne, completed in 1575, did Ottoman architect Mimar Sinan call his 'masterpiece'?",
+        "ru": "Какую мечеть в Эдирне (1575) османский зодчий Мимар Синан назвал своим главным шедевром?"
+      },
+      "options": {
+        "tr": [
+          "Selimiye Camii",
+          "Süleymaniye Camii",
+          "Şehzade Camii",
+          "Mihrimah Sultan Camii"
+        ],
+        "en": [
+          "Selimiye Mosque",
+          "Suleymaniye Mosque",
+          "Sehzade Mosque",
+          "Mihrimah Sultan Mosque"
+        ],
+        "ru": [
+          "Мечеть Селимие",
+          "Мечеть Сулеймание",
+          "Мечеть Шехзаде",
+          "Мечеть Михримах Султан"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_30",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "culture",
+      "prompt": {
+        "tr": "İspanyol yazar Miguel de Cervantes'in modern Batı edebiyatının ilk büyük romanı sayılan eseri hangisidir?",
+        "en": "Which novel by Miguel de Cervantes is widely regarded as the first modern European novel?",
+        "ru": "Какой роман Мигеля де Сервантеса считается первым великим романом современной европейской литературы?"
+      },
+      "options": {
+        "tr": [
+          "Don Kişot",
+          "Gargantua",
+          "Gulliver'in Gezileri",
+          "Robinson Crusoe"
+        ],
+        "en": [
+          "Don Quixote",
+          "Gargantua",
+          "Gulliver's Travels",
+          "Robinson Crusoe"
+        ],
+        "ru": [
+          "Дон Кихот",
+          "Гаргантюа и Пантагрюэль",
+          "Путешествия Гулливера",
+          "Робинзон Крузо"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_31",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "culture",
+      "prompt": {
+        "tr": "1937 yılında İspanya İç Savaşı'ndaki bombalamanın dehşetini betimleyen Pablo Picasso tablosu hangisidir?",
+        "en": "Which 1937 painting by Pablo Picasso depicts the horrors of the bombing during the Spanish Civil War?",
+        "ru": "Какая картина Пабло Пикассо 1937 года изображает трагедию бомбардировки во время Гражданской войны в Испании?"
+      },
+      "options": {
+        "tr": [
+          "Guernica",
+          "Avignonlu Kızlar",
+          "Üç Müzisyen",
+          "Ağlayan Kadın"
+        ],
+        "en": [
+          "Guernica",
+          "Les Demoiselles d'Avignon",
+          "Three Musicians",
+          "The Weeping Woman"
+        ],
+        "ru": [
+          "Герника",
+          "Авиньонские девицы",
+          "Три музыканта",
+          "Плачущая женщина"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_32",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "culture",
+      "prompt": {
+        "tr": "Antik Yunan tragedya yazarı Sofokles'in, babasını öldürüp annesiyle evlenmekten kaçınmaya çalışırken kehanete yenik düşen Thebai kralını anlattığı oyunu hangisidir?",
+        "en": "Which tragedy by Sophocles tells the story of the King of Thebes trying to escape a tragic prophecy?",
+        "ru": "Какая трагедия Софокла рассказывает о царе Фив, пытавшемся избежать рокового пророчества?"
+      },
+      "options": {
+        "tr": [
+          "Kral Oedipus",
+          "Antigone",
+          "Elektra",
+          "Medea"
+        ],
+        "en": [
+          "Oedipus Rex",
+          "Antigone",
+          "Electra",
+          "Medea"
+        ],
+        "ru": [
+          "Царь Эдип",
+          "Антигона",
+          "Электра",
+          "Медея"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_33",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "culture",
+      "prompt": {
+        "tr": "Ludwig van Beethoven'in koro bölümü Friedrich Schiller'in 'Neşeye Övgü' şiirine dayanan son tamamlanmış senfonisi hangisidir?",
+        "en": "Which completed symphony by Beethoven features a choral finale based on Schiller's 'Ode to Joy'?",
+        "ru": "В какой симфонии Бетховена звучит финал на слова оды Шиллера «К радости»?"
+      },
+      "options": {
+        "tr": [
+          "9. Senfoni",
+          "5. Senfoni",
+          "6. Senfoni (Pastoral)",
+          "3. Senfoni (Eroica)"
+        ],
+        "en": [
+          "9th Symphony",
+          "5th Symphony",
+          "6th Symphony (Pastoral)",
+          "3rd Symphony (Eroica)"
+        ],
+        "ru": [
+          "9-я симфония",
+          "5-я симфония",
+          "6-я симфония (Пасторальная)",
+          "3-я симфония (Героическая)"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_34",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "culture",
+      "prompt": {
+        "tr": "1927'de yayımlanan ve Virginia Woolf'un 'bilinç akışı' tekniğini ustalıkla kullandığı ünlü romanı hangisidir?",
+        "en": "Which 1927 novel by Virginia Woolf is a landmark example of the stream-of-consciousness technique?",
+        "ru": "Какой роман Вирджинии Вулф 1927 года является классическим образцом техники «потока сознания»?"
+      },
+      "options": {
+        "tr": [
+          "Deniz Feneri",
+          "Uğultulu Tepeler",
+          "Jane Eyre",
+          "Gurur ve Önyargı"
+        ],
+        "en": [
+          "To the Lighthouse",
+          "Wuthering Heights",
+          "Jane Eyre",
+          "Pride and Prejudice"
+        ],
+        "ru": [
+          "На маяк",
+          "Грозовой перевал",
+          "Джейн Эйр",
+          "Гордость и предубеждение"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_35",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "culture",
+      "prompt": {
+        "tr": "Hollandalı ressam Johannes Vermeer'in 'Kuzeyin Mona Lisa'sı' olarak da anılan ünlü tablosu hangisidir?",
+        "en": "Which famous painting by Johannes Vermeer is often nicknamed the 'Mona Lisa of the North'?",
+        "ru": "Какую знаменитую картину Яна Вермеера часто называют «северной Моной Лизой»?"
+      },
+      "options": {
+        "tr": [
+          "İnci Küpeli Kız",
+          "Sütçü Kız",
+          "Gece Devriyesi",
+          "Büyük Dalga"
+        ],
+        "en": [
+          "Girl with a Pearl Earring",
+          "The Milkmaid",
+          "The Night Watch",
+          "The Great Wave"
+        ],
+        "ru": [
+          "Девушка с жемчужной серёжкой",
+          "Молочница",
+          "Ночной дозор",
+          "Большая волна в Канагаве"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_36",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "culture",
+      "prompt": {
+        "tr": "Lev Tolstoy'un 1812 Napolyon istilası dönemindeki Rus toplumunu anlattığı epik romanı hangisidir?",
+        "en": "Which epic novel by Leo Tolstoy chronicles Russian society during Napoleon's 1812 invasion?",
+        "ru": "Какой роман-эпопея Льва Толстого описывает русское общество в эпоху войны 1812 года?"
+      },
+      "options": {
+        "tr": [
+          "Savaş ve Barış",
+          "Anna Karenina",
+          "Diriliş",
+          "Hacı Murat"
+        ],
+        "en": [
+          "War and Peace",
+          "Anna Karenina",
+          "Resurrection",
+          "Hadji Murat"
+        ],
+        "ru": [
+          "Война и мир",
+          "Анна Каренина",
+          "Воскресение",
+          "Хаджи-Мурат"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_37",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "sports",
+      "prompt": {
+        "tr": "Modern Olimpiyat Oyunları'nın 1896 yılında ilk kez düzenlendiği şehir hangisidir?",
+        "en": "In which city were the first modern Olympic Games held in 1896?",
+        "ru": "В каком городе в 1896 году состоялись первые современные Олимпийские игры?"
+      },
+      "options": {
+        "tr": [
+          "Atina",
+          "Paris",
+          "Londra",
+          "St. Louis"
+        ],
+        "en": [
+          "Athens",
+          "Paris",
+          "London",
+          "St. Louis"
+        ],
+        "ru": [
+          "Афины",
+          "Париж",
+          "Лондон",
+          "Сент-Луис"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_38",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "sports",
+      "prompt": {
+        "tr": "FIFA Dünya Kupası tarihinde kupayı 5 kez kazanarak en başarılı ülke unvanını elinde tutan milli takım hangisidir?",
+        "en": "Which national team holds the record for the most FIFA World Cup titles with 5 championships?",
+        "ru": "Какая сборная является рекордсменом по числу побед на чемпионатах мира по футболу (5 титулов)?"
+      },
+      "options": {
+        "tr": [
+          "Brezilya",
+          "Almanya",
+          "İtalya",
+          "Arjantin"
+        ],
+        "en": [
+          "Brazil",
+          "Germany",
+          "Italy",
+          "Argentina"
+        ],
+        "ru": [
+          "Бразилия",
+          "Германия",
+          "Италия",
+          "Аргентина"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_39",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "sports",
+      "prompt": {
+        "tr": "Teniste aynı takvim yılı içinde dört Grand Slam turnuvasının (Avustralya Açık, Fransa Açık, Wimbledon, ABD Açık) tamamını teklerde kazanan son oyuncu kimdir?",
+        "en": "Who was the last singles tennis player to win all four Grand Slam tournaments in the same calendar year (1988)?",
+        "ru": "Кто последней выиграла все четыре турнира Большого шлема в одиночном разряде за один календарный год (1988)?"
+      },
+      "options": {
+        "tr": [
+          "Steffi Graf",
+          "Serena Williams",
+          "Martina Navratilova",
+          "Roger Federer"
+        ],
+        "en": [
+          "Steffi Graf",
+          "Serena Williams",
+          "Martina Navratilova",
+          "Roger Federer"
+        ],
+        "ru": [
+          "Штеффи Граф",
+          "Серена Уильямс",
+          "Мартина Навратилова",
+          "Роджер Федерер"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_40",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "sports",
+      "prompt": {
+        "tr": "Formula 1 tarihinde 7'şer dünya şampiyonluğuyla rekoru paylaşan iki pilot hangileridir?",
+        "en": "Which two drivers share the all-time Formula 1 record with 7 World Championships each?",
+        "ru": "Какие два гонщика делят рекорд Формулы-1 по числу чемпионских титулов (по 7)?"
+      },
+      "options": {
+        "tr": [
+          "Michael Schumacher ve Lewis Hamilton",
+          "Ayrton Senna ve Alain Prost",
+          "Sebastian Vettel ve Max Verstappen",
+          "Niki Lauda ve Juan Manuel Fangio"
+        ],
+        "en": [
+          "Michael Schumacher and Lewis Hamilton",
+          "Ayrton Senna and Alain Prost",
+          "Sebastian Vettel and Max Verstappen",
+          "Niki Lauda and Juan Manuel Fangio"
+        ],
+        "ru": [
+          "Михаэль Шумахер и Льюис Хэмилтон",
+          "Айртон Сенна и Ален Прост",
+          "Себастьян Феттель и Макс Ферстаппен",
+          "Ники Лауда и Хуан Мануэль Фанхио"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_41",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "sports",
+      "prompt": {
+        "tr": "2009 Berlin Dünya Atletizm Şampiyonası'nda Usain Bolt'un kırdığı ve hala geçerli olan 100 metre dünya rekoru kaç saniyedir?",
+        "en": "What is Usain Bolt's still-standing 100m world record time set at the 2009 World Championships in Berlin?",
+        "ru": "Какой мировой рекорд в беге на 100 м установил Усэйн Болт на чемпионате мира 2009 года в Берлине?"
+      },
+      "options": {
+        "tr": [
+          "9.58 sn",
+          "9.63 sn",
+          "9.69 sn",
+          "9.72 sn"
+        ],
+        "en": [
+          "9.58 s",
+          "9.63 s",
+          "9.69 s",
+          "9.72 s"
+        ],
+        "ru": [
+          "9.58 с",
+          "9.63 с",
+          "9.69 с",
+          "9.72 с"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_42",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "sports",
+      "prompt": {
+        "tr": "NBA tarihinde 38.387 sayıyla Kareem Abdul-Jabbar'ın tüm zamanlar sayı rekorunu 2023 yılında kıran basketbolcu kimdir?",
+        "en": "Which player broke Kareem Abdul-Jabbar's all-time NBA scoring record of 38,387 points in 2023?",
+        "ru": "Кто в 2023 году побил рекорд Карима Абдул-Джаббара по набранным очкам в истории НБА?"
+      },
+      "options": {
+        "tr": [
+          "LeBron James",
+          "Michael Jordan",
+          "Kobe Bryant",
+          "Karl Malone"
+        ],
+        "en": [
+          "LeBron James",
+          "Michael Jordan",
+          "Kobe Bryant",
+          "Karl Malone"
+        ],
+        "ru": [
+          "Леброн Джеймс",
+          "Майкл Джордан",
+          "Коби Брайант",
+          "Карл Мэлоун"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_43",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "sports",
+      "prompt": {
+        "tr": "Olimpiyat tarihinde toplam 28 madalya (23'ü altın) kazanarak tüm zamanların en çok madalya kazanan sporcusu unvanını taşıyan yüzücü kimdir?",
+        "en": "Which swimmer is the most decorated Olympian of all time with 28 medals (23 gold)?",
+        "ru": "Какой пловец является самым титулованным олимпийцем в истории с 28 медалями (23 золотых)?"
+      },
+      "options": {
+        "tr": [
+          "Michael Phelps",
+          "Mark Spitz",
+          "Ian Thorpe",
+          "Ryan Lochte"
+        ],
+        "en": [
+          "Michael Phelps",
+          "Mark Spitz",
+          "Ian Thorpe",
+          "Ryan Lochte"
+        ],
+        "ru": [
+          "Майкл Фелпс",
+          "Марк Спитц",
+          "Иан Торп",
+          "Райан Лохте"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_mc_44",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "sports",
+      "prompt": {
+        "tr": "UEFA Şampiyonlar Ligi (ve önceki adıyla Şampiyon Kulüpler Kupası) tarihinde 15 şampiyonlukla açık ara lider olan kulüp hangisidir?",
+        "en": "Which club holds the all-time record for UEFA Champions League / European Cup titles with 15 trophies?",
+        "ru": "Какой клуб является рекордсменом Лиги чемпионов / Кубка европейских чемпионов с 15 титулами?"
+      },
+      "options": {
+        "tr": [
+          "Real Madrid",
+          "AC Milan",
+          "Bayern Münih",
+          "Liverpool"
+        ],
+        "en": [
+          "Real Madrid",
+          "AC Milan",
+          "Bayern Munich",
+          "Liverpool"
+        ],
+        "ru": [
+          "Реал Мадрид",
+          "Милан",
+          "Бавария",
+          "Ливерпуль"
+        ]
+      },
+      "correct_index": 0
+    },
+    {
+      "id": "v11_num_01",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "history",
+      "prompt": {
+        "tr": "İstanbul'un Fatih Sultan Mehmet tarafından fethedildiği yıl hangisidir?",
+        "en": "In what year did Mehmed the Conqueror capture Constantinople?",
+        "ru": "В каком году Мехмед Завоеватель взял Константинополь?"
+      },
+      "correct_value": 1453,
+      "tolerance": 5,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "v11_num_02",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "history",
+      "prompt": {
+        "tr": "Fransız İhtilali'ni başlatan Bastille Baskını hangi yılda gerçekleşmiştir?",
+        "en": "In what year did the Storming of the Bastille begin the French Revolution?",
+        "ru": "В каком году взятие Бастилии положило начало Великой французской революции?"
+      },
+      "correct_value": 1789,
+      "tolerance": 5,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "v11_num_03",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 2,
+      "category": "history",
+      "prompt": {
+        "tr": "Türkiye Cumhuriyeti hangi yılda ilan edilmiştir?",
+        "en": "In what year was the Republic of Turkey proclaimed?",
+        "ru": "В каком году была провозглашена Турецкая Республика?"
+      },
+      "correct_value": 1923,
+      "tolerance": 3,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "v11_num_04",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "history",
+      "prompt": {
+        "tr": "Apollo 11 göreviyle insanlığın Ay'a ilk ayak bastığı yıl hangisidir?",
+        "en": "In what year did Apollo 11 achieve the first crewed Moon landing?",
+        "ru": "В каком году миссия «Аполлон-11» совершила первую высадку человека на Луну?"
+      },
+      "correct_value": 1969,
+      "tolerance": 3,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "v11_num_05",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "geography",
+      "prompt": {
+        "tr": "Dünya'nın en yüksek dağı Everest'in deniz seviyesinden yüksekliği kaç metredir?",
+        "en": "What is the elevation of Mount Everest above sea level in meters?",
+        "ru": "Какова высота горы Эверест над уровнем моря в метрах?"
+      },
+      "correct_value": 8849,
+      "tolerance": 150,
+      "unit": {
+        "tr": "m",
+        "en": "m",
+        "ru": "м"
+      }
+    },
+    {
+      "id": "v11_num_06",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "geography",
+      "prompt": {
+        "tr": "Ekvator çevresi Dünya üzerinde yaklaşık kaç kilometredir?",
+        "en": "What is the approximate equatorial circumference of the Earth in kilometers?",
+        "ru": "Какова приблизительная длина экватора Земли в километрах?"
+      },
+      "correct_value": 40075,
+      "tolerance": 1000,
+      "unit": {
+        "tr": "km",
+        "en": "km",
+        "ru": "км"
+      }
+    },
+    {
+      "id": "v11_num_07",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 2,
+      "category": "geography",
+      "prompt": {
+        "tr": "Türkiye'nin en yüksek dağı olan Ağrı Dağı'nın yüksekliği kaç metredir?",
+        "en": "What is the elevation of Mount Ararat, Turkey's highest peak, in meters?",
+        "ru": "Какова высота горы Арарат — высочайшей вершины Турции — в метрах?"
+      },
+      "correct_value": 5137,
+      "tolerance": 150,
+      "unit": {
+        "tr": "m",
+        "en": "m",
+        "ru": "м"
+      }
+    },
+    {
+      "id": "v11_num_08",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "geography",
+      "prompt": {
+        "tr": "Süveyş Kanalı'nın toplam uzunluğu yaklaşık kaç kilometredir?",
+        "en": "What is the approximate total length of the Suez Canal in kilometers?",
+        "ru": "Какова приблизительная длина Суэцкого канала в километрах?"
+      },
+      "correct_value": 193,
+      "tolerance": 20,
+      "unit": {
+        "tr": "km",
+        "en": "km",
+        "ru": "км"
+      }
+    },
+    {
+      "id": "v11_num_09",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "science",
+      "prompt": {
+        "tr": "Işığın boşluktaki hızı saniyede yaklaşık kaç bin kilometredir?",
+        "en": "What is the approximate speed of light in a vacuum in thousands of km/s?",
+        "ru": "Какова скорость света в вакууме в тысячах км/с?"
+      },
+      "correct_value": 300,
+      "tolerance": 15,
+      "unit": {
+        "tr": "bin km/sn",
+        "en": "k km/s",
+        "ru": "тыс. км/с"
+      }
+    },
+    {
+      "id": "v11_num_10",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "science",
+      "prompt": {
+        "tr": "Mutlak sıfır noktası Celsius ölçeğinde yaklaşık kaç derecedir?",
+        "en": "What is absolute zero on the Celsius scale (rounded to nearest integer)?",
+        "ru": "Чему равен абсолютный ноль по шкале Цельсия?"
+      },
+      "correct_value": -273,
+      "tolerance": 5,
+      "unit": {
+        "tr": "°C",
+        "en": "°C",
+        "ru": "°C"
+      }
+    },
+    {
+      "id": "v11_num_11",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 2,
+      "category": "science",
+      "prompt": {
+        "tr": "Yetişkin bir insan iskeletinde normalde toplam kaç kemik bulunur?",
+        "en": "How many bones are in a normal adult human skeleton?",
+        "ru": "Сколько костей в скелете взрослого человека?"
+      },
+      "correct_value": 206,
+      "tolerance": 10,
+      "unit": {
+        "tr": "kemik",
+        "en": "bones",
+        "ru": "костей"
+      }
+    },
+    {
+      "id": "v11_num_12",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "science",
+      "prompt": {
+        "tr": "Güneş ışığının Dünya'ya ulaşması yaklaşık kaç dakika sürer?",
+        "en": "Approximately how many minutes does it take for sunlight to reach Earth?",
+        "ru": "Примерно сколько минут свет от Солнца идёт до Земли?"
+      },
+      "correct_value": 8,
+      "tolerance": 1,
+      "unit": {
+        "tr": "dk",
+        "en": "min",
+        "ru": "мин"
+      }
+    },
+    {
+      "id": "v11_num_13",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "culture",
+      "prompt": {
+        "tr": "Leonardo da Vinci'nin 'Son Akşam Yemeği' freski hangi yılda tamamlanmıştır?",
+        "en": "In what year did Leonardo da Vinci complete 'The Last Supper'?",
+        "ru": "В каком году Леонардо да Винчи завершил фреску «Тайная вечеря»?"
+      },
+      "correct_value": 1498,
+      "tolerance": 15,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "v11_num_14",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 2,
+      "category": "culture",
+      "prompt": {
+        "tr": "Standart bir konser piyanosunda toplam kaç tuş bulunur?",
+        "en": "How many keys are on a standard modern piano?",
+        "ru": "Сколько клавиш на стандартном концертном пианино?"
+      },
+      "correct_value": 88,
+      "tolerance": 4,
+      "unit": {
+        "tr": "tuş",
+        "en": "keys",
+        "ru": "клавиш"
+      }
+    },
+    {
+      "id": "v11_num_15",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "culture",
+      "prompt": {
+        "tr": "İlk kez 1929 yılında verilen Akademi Ödülleri (Oscar) heykelciğinin yüksekliği yaklaşık kaç santimetredir?",
+        "en": "Approximately how tall is an Oscar statuette in centimeters?",
+        "ru": "Какова примерная высота статуэтки «Оскар» в сантиметрах?"
+      },
+      "correct_value": 34,
+      "tolerance": 4,
+      "unit": {
+        "tr": "cm",
+        "en": "cm",
+        "ru": "см"
+      }
+    },
+    {
+      "id": "v11_num_16",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "culture",
+      "prompt": {
+        "tr": "Johannes Gutenberg'in Avrupa'da hareketli matbaayla bastığı ünlü 42 Satırlık İncil yaklaşık hangi yılda tamamlanmıştır?",
+        "en": "In what year was Gutenberg's 42-line Bible completed in Mainz?",
+        "ru": "В каком году была напечатана знаменитая 42-строчная Библия Гутенберга?"
+      },
+      "correct_value": 1455,
+      "tolerance": 10,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "v11_num_17",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "sports",
+      "prompt": {
+        "tr": "Modern maraton yarışının resmi mesafesi metre cinsinden kaç metredir?",
+        "en": "What is the official distance of a modern marathon in meters?",
+        "ru": "Какова официальная дистанция марафонского бега в метрах?"
+      },
+      "correct_value": 42195,
+      "tolerance": 500,
+      "unit": {
+        "tr": "m",
+        "en": "m",
+        "ru": "м"
+      }
+    },
+    {
+      "id": "v11_num_18",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 2,
+      "category": "sports",
+      "prompt": {
+        "tr": "Olimpiyat bayrağındaki iç içe geçmiş halka sayısı kaçtır?",
+        "en": "How many interlocking rings appear on the Olympic flag?",
+        "ru": "Сколько переплетённых колец изображено на олимпийском флаге?"
+      },
+      "correct_value": 5,
+      "tolerance": 0.5,
+      "unit": {
+        "tr": "halka",
+        "en": "rings",
+        "ru": "колец"
+      }
+    },
+    {
+      "id": "v11_num_19",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "sports",
+      "prompt": {
+        "tr": "Bir NBA basketbol maçında 4 periyodun toplam normal oyun süresi kaç dakikadır?",
+        "en": "What is the total regulation playing time of an NBA game in minutes?",
+        "ru": "Сколько минут длится основное время матча НБА?"
+      },
+      "correct_value": 48,
+      "tolerance": 2,
+      "unit": {
+        "tr": "dk",
+        "en": "min",
+        "ru": "мин"
+      }
+    },
+    {
+      "id": "v11_num_20",
+      "tile_color": "black",
+      "type": "numeric_estimation",
+      "difficulty": 3,
+      "category": "sports",
+      "prompt": {
+        "tr": "İlk FIFA Dünya Kupası turnuvası Uruguay'da hangi yılda düzenlenmiştir?",
+        "en": "In what year was the very first FIFA World Cup held in Uruguay?",
+        "ru": "В каком году прошёл первый чемпионат мира по футболу в Уругвае?"
+      },
+      "correct_value": 1930,
+      "tolerance": 5,
+      "unit": {
+        "tr": "yıl",
+        "en": "year",
+        "ru": "год"
+      }
+    },
+    {
+      "id": "tac_01",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 2,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: At ile Şah ve Vezire çatal atın.",
+        "en": "White to move: Fork the King and Queen with your Knight.",
+        "ru": "Ход белых: поставьте коневую вилку на короля и ферзя."
+      },
+      "fen": "8/2q1k3/8/8/8/2N5/8/4K3 w - - 0 1",
+      "solution_uci": "c3d5"
+    },
+    {
+      "id": "tac_02",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 2,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: At ile Şah ve Vezire çatal atın.",
+        "en": "White to move: Fork the King and Queen with your Knight.",
+        "ru": "Ход белых: поставьте коневую вилку на короля и ферзя."
+      },
+      "fen": "8/4k1q1/8/8/8/6N1/8/4K3 w - - 0 1",
+      "solution_uci": "g3f5"
+    },
+    {
+      "id": "tac_03",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 2,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: At ile Şah ve Vezire çatal atın.",
+        "en": "White to move: Fork the King and Queen with your Knight.",
+        "ru": "Ход белых: поставьте коневую вилку на короля и ферзя."
+      },
+      "fen": "1k1q4/8/8/8/1N6/8/8/4K3 w - - 0 1",
+      "solution_uci": "b4c6"
+    },
+    {
+      "id": "tac_04",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 2,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: At ile Şah ve Kaleye çatal atın.",
+        "en": "White to move: Fork the King and Rook with your Knight.",
+        "ru": "Ход белых: поставьте коневую вилку на короля и ладью."
+      },
+      "fen": "8/3k1r2/8/8/8/5N2/8/4K3 w - - 0 1",
+      "solution_uci": "f3e5"
+    },
+    {
+      "id": "tac_05",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 2,
+      "category": "chess",
+      "prompt": {
+        "tr": "Siyah oynar: At ile Şah ve Vezire çatal atın.",
+        "en": "Black to move: Fork the King and Queen with your Knight.",
+        "ru": "Ход чёрных: поставьте коневую вилку на короля и ферзя."
+      },
+      "fen": "4k3/8/2n5/8/8/8/2Q1K3/8 b - - 0 1",
+      "solution_uci": "c6d4"
+    },
+    {
+      "id": "tac_06",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 2,
+      "category": "chess",
+      "prompt": {
+        "tr": "Siyah oynar: At ile Şah ve Kaleye çatal atın.",
+        "en": "Black to move: Fork the King and Rook with your Knight.",
+        "ru": "Ход чёрных: поставьте коневую вилку на короля и ладью."
+      },
+      "fen": "4k3/8/5n2/8/8/8/3K1R2/8 b - - 0 1",
+      "solution_uci": "f6e4"
+    },
+    {
+      "id": "tac_07",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 2,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Vezir ile Şah çekip Kaleyi kazanın (çatal).",
+        "en": "White to move: Check the King and win the Rook with a Queen fork.",
+        "ru": "Ход белых: объявите шах ферзём и заберите ладью (вилка)."
+      },
+      "fen": "3k4/8/8/r7/8/8/8/4K2Q w - - 0 1",
+      "solution_uci": "h1d5"
+    },
+    {
+      "id": "tac_08",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 3,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Vezir ile çapraz/yatay çatal atarak Kaleyi kazanın.",
+        "en": "White to move: Win the Rook with a Queen fork.",
+        "ru": "Ход белых: выиграйте ладью вилкой ферзя."
+      },
+      "fen": "4k3/8/8/r7/8/8/8/Q3K3 w - - 0 1",
+      "solution_uci": "a1e5"
+    },
+    {
+      "id": "tac_09",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 2,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Vezir ile Şah ve Kaleye çatal atın.",
+        "en": "White to move: Fork the King and Rook with your Queen.",
+        "ru": "Ход белых: поставьте ферзевую вилку на короля и ладью."
+      },
+      "fen": "2k5/8/6r1/8/8/8/6Q1/4K3 w - - 0 1",
+      "solution_uci": "g2c6"
+    },
+    {
+      "id": "tac_10",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 2,
+      "category": "chess",
+      "prompt": {
+        "tr": "Siyah oynar: Vezir ile Şah ve Kaleye çatal atın.",
+        "en": "Black to move: Fork the King and Rook with your Queen.",
+        "ru": "Ход чёрных: поставьте ферзевую вилку на короля и ладью."
+      },
+      "fen": "4k2q/8/8/8/7R/8/8/3K4 b - - 0 1",
+      "solution_uci": "h8d4"
+    },
+    {
+      "id": "tac_11",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 3,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Vezir ile Şah ve Kaleye çatal atın.",
+        "en": "White to move: Fork the King and Rook with your Queen.",
+        "ru": "Ход белых: поставьте ферзевую вилку на короля и ладью."
+      },
+      "fen": "6k1/8/8/r7/8/8/8/3QK3 w - - 0 1",
+      "solution_uci": "d1d5"
+    },
+    {
+      "id": "tac_12",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 3,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Vezir ile Şah ve Kaleye çatal atın.",
+        "en": "White to move: Fork the King and Rook with your Queen.",
+        "ru": "Ход белых: поставьте ферзевую вилку на короля и ладью."
+      },
+      "fen": "2k5/8/4r3/8/8/8/4Q3/6K1 w - - 0 1",
+      "solution_uci": "e2a6"
+    },
+    {
+      "id": "tac_13",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 3,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Kale ile Şah'a şiş taktiği uygulayarak Veziri kazanın.",
+        "en": "White to move: Skewer the King and win the Queen with your Rook.",
+        "ru": "Ход белых: примените линейный удар ладьёй и выиграйте ферзя."
+      },
+      "fen": "3k3q/8/8/8/8/8/8/R3K3 w - - 0 1",
+      "solution_uci": "a1a8"
+    },
+    {
+      "id": "tac_14",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 3,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Kale ile şiş taktiği uygulayarak rakip Kaleyi kazanın.",
+        "en": "White to move: Skewer the King and win the Rook.",
+        "ru": "Ход белых: примените линейный удар ладьёй и заберите ладью."
+      },
+      "fen": "r3k3/8/8/8/8/8/8/4K2R w - - 0 1",
+      "solution_uci": "h1h8"
+    },
+    {
+      "id": "tac_15",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 3,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Fil ile Şah ve Vezire şiş taktiği uygulayın.",
+        "en": "White to move: Skewer the King and Queen with your Bishop.",
+        "ru": "Ход белых: примените линейный удар слоном против короля и ферзя."
+      },
+      "fen": "8/8/6q1/8/4k3/8/8/3BK3 w - - 0 1",
+      "solution_uci": "d1c2"
+    },
+    {
+      "id": "tac_16",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 3,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Fil ile Şah ve Kaleye şiş taktiği uygulayın.",
+        "en": "White to move: Skewer the King and Rook with your Bishop.",
+        "ru": "Ход белых: примените линейный удар слоном против короля и ладьи."
+      },
+      "fen": "8/1r6/8/3k4/8/8/4B3/4K3 w - - 0 1",
+      "solution_uci": "e2f3"
+    },
+    {
+      "id": "tac_17",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 3,
+      "category": "chess",
+      "prompt": {
+        "tr": "Siyah oynar: Kale ile şiş taktiği uygulayarak Veziri kazanın.",
+        "en": "Black to move: Skewer the White King and win the Queen.",
+        "ru": "Ход чёрных: примените линейный удар ладьёй и выиграйте ферзя."
+      },
+      "fen": "r3k3/8/8/8/8/8/8/4K2Q b - - 0 1",
+      "solution_uci": "a8a1"
+    },
+    {
+      "id": "tac_18",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 3,
+      "category": "chess",
+      "prompt": {
+        "tr": "Siyah oynar: Fil ile Şah ve Kaleye şiş taktiği uygulayın.",
+        "en": "Black to move: Skewer the King and Rook with your Bishop.",
+        "ru": "Ход чёрных: примените линейный удар слоном против короля и ладьи."
+      },
+      "fen": "3bk3/8/8/4K3/8/6R1/8/8 b - - 0 1",
+      "solution_uci": "d8c7"
+    },
+    {
+      "id": "tac_19",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 2,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Kaleyi e-hattına getirerek Veziri Şah'a açmaza alın.",
+        "en": "White to move: Pin the Queen to the King with your Rook.",
+        "ru": "Ход белых: свяжите ферзя с королём ладьёй."
+      },
+      "fen": "4k3/8/8/4q3/8/8/8/3R2K1 w - - 0 1",
+      "solution_uci": "d1e1"
+    },
+    {
+      "id": "tac_20",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 3,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Fil ile Veziri Şah'a açmaza alın.",
+        "en": "White to move: Pin the Queen to the King with your Bishop.",
+        "ru": "Ход белых: свяжите ферзя с королём слоном."
+      },
+      "fen": "8/5k2/8/3q4/B7/8/8/4K3 w - - 0 1",
+      "solution_uci": "a4b3"
+    },
+    {
+      "id": "tac_21",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 3,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Fil ile Veziri Şah'a açmaza alın.",
+        "en": "White to move: Pin the Queen to the King with your Bishop.",
+        "ru": "Ход белых: свяжите ферзя с королём слоном."
+      },
+      "fen": "4k3/3q4/8/8/8/8/8/4KB2 w - - 0 1",
+      "solution_uci": "f1b5"
+    },
+    {
+      "id": "tac_22",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 2,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Piyon ile Kale ve Ata çatal atın.",
+        "en": "White to move: Fork the Rook and Knight with your Pawn.",
+        "ru": "Ход белых: сделайте пешечную вилку на ладью и коня."
+      },
+      "fen": "4k3/8/3r1n2/8/4P3/8/8/4K3 w - - 0 1",
+      "solution_uci": "e4e5"
+    },
+    {
+      "id": "tac_23",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 2,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Piyon ile Fil ve Ata çatal atın.",
+        "en": "White to move: Fork the Bishop and Knight with your Pawn.",
+        "ru": "Ход белых: сделайте пешечную вилку на слона и коня."
+      },
+      "fen": "4k3/8/2b1n3/8/3P4/8/8/4K3 w - - 0 1",
+      "solution_uci": "d4d5"
+    },
+    {
+      "id": "tac_24",
+      "tile_color": "black",
+      "type": "chess_tactic",
+      "difficulty": 3,
+      "category": "chess",
+      "prompt": {
+        "tr": "Beyaz oynar: Korunmasız rakip Veziri tek hamlede alın.",
+        "en": "White to move: Capture the undefended Queen.",
+        "ru": "Ход белых: заберите незащищённого ферзя."
+      },
+      "fen": "3qk3/8/8/8/8/8/8/3R2K1 w - - 0 1",
+      "solution_uci": "d1d8"
     }
   ]
 }

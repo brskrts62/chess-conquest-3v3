@@ -68,6 +68,7 @@ func setup_default_board(
 ) -> void:
 	_reset_internal_state()
 
+	var white_cat_idx: int = 0
 	for y in range(GameTypes.BOARD_HEIGHT):
 		for x in range(GameTypes.BOARD_WIDTH):
 			var coord := Vector2i(x, y)
@@ -75,6 +76,9 @@ func setup_default_board(
 			var tile := BoardTile.new(coord, base_color)
 			if base_color == GameTypes.TileType.BLACK:
 				tile.category = GameTypes.BLACK_TILE_CATEGORY
+			elif y >= 1 and y <= 8 and not (coord in GameTypes.POWER_STAR_COORDS):
+				tile.category = GameTypes.WHITE_TILE_CATEGORIES[white_cat_idx % GameTypes.WHITE_TILE_CATEGORIES.size()]
+				white_cat_idx += 1
 			else:
 				tile.category = GameTypes.WHITE_TILE_CATEGORIES[(x + y * 2) % GameTypes.WHITE_TILE_CATEGORIES.size()]
 			_tiles[coord] = tile
@@ -148,6 +152,17 @@ func get_tile(coord: Vector2i) -> BoardTile:
 func get_tile_category(coord: Vector2i) -> String:
 	var tile: BoardTile = get_tile(coord)
 	return tile.category if tile != null else ""
+
+
+func get_tile_categories_map() -> Dictionary:
+	var out: Dictionary = {}
+	for y: int in range(GameTypes.BOARD_HEIGHT):
+		for x: int in range(GameTypes.BOARD_WIDTH):
+			var coord := Vector2i(x, y)
+			var tile: BoardTile = get_tile(coord)
+			if tile != null:
+				out["%d,%d" % [x, y]] = tile.category
+	return out
 
 
 func get_center_control_coords() -> Array[Vector2i]:

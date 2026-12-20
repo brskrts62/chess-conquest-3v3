@@ -9,6 +9,7 @@ signal team_vote_selected(target_piece_id: String, target_coord: Vector2i)
 signal ally_piece_selected(piece_id: String)
 signal piece_clicked(piece_id: String)
 signal invalid_piece_tapped(clicked_piece_id: String, coord: Vector2i)
+signal tile_category_hovered(coord: Vector2i, category: String)
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const BoardTile = preload("res://scripts/core/tile_data.gd")
@@ -42,6 +43,7 @@ var _selectable_team: int = GameTypes.Team.NONE
 var _selected_piece_id: String = "alpha_0"
 var _team_vote_pins: Array[Dictionary] = []
 var _player_streaks: Dictionary = {}
+var _hovered_coord: Vector2i = Vector2i(-1, -1)
 
 var _board_origin: Vector2 = Vector2.ZERO
 var _tile_size: float = 96.0
@@ -303,6 +305,16 @@ func _notification(what: int) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and _board != null:
+		var mm_ev: InputEventMouseMotion = event as InputEventMouseMotion
+		var hover_coord: Vector2i = _pixel_to_coord(mm_ev.position)
+		if hover_coord != _hovered_coord:
+			_hovered_coord = hover_coord
+			var h_tile: BoardTile = _board.get_tile(hover_coord) if GameTypes.is_valid_coord(hover_coord) else null
+			var h_cat: String = h_tile.category if h_tile != null else ""
+			tile_category_hovered.emit(hover_coord, h_cat)
+			queue_redraw()
+
 	if not _interactive or _board == null:
 		return
 
@@ -438,9 +450,11 @@ func _draw() -> void:
 			# Subtle grid line.
 			draw_rect(rect, Color(0.08, 0.09, 0.12, 0.45), false, 1.0)
 
-			# Subtle Category Icon (non-king, non-star tiles).
+			# Subtle Category Icon (non-king, non-star tiles) + short tag on white tiles.
 			if not tile.is_king_base() and not tile.is_power_star() and not tile.category.is_empty():
 				_draw_tile_category_icon(rect, tile.category, tile.base_color_type)
+				if tile.base_color_type == GameTypes.TileType.WHITE and coord.y >= 1 and coord.y <= 8:
+					_draw_tile_category_tag(rect, tile.category, font)
 
 			# Center 4-Square (d4, e4, d5, e5) warm amber frame + active control highlight.
 			if coord in GameTypes.CENTER_CONTROL_COORDS:
@@ -515,6 +529,12 @@ func _draw() -> void:
 
 	# 6) Transient combat/promotion/shield visual juice overlays.
 	_draw_transient_effects()
+
+	# 7) Hover tile category pill.
+	if GameTypes.is_valid_coord(_hovered_coord):
+		var h_tile: BoardTile = _board.get_tile(_hovered_coord)
+		if h_tile != null and not h_tile.is_king_base() and not h_tile.category.is_empty():
+			_draw_hover_category_pill(board_rect, h_tile, font)
 
 
 func _draw_transient_effects() -> void:
@@ -683,6 +703,68 @@ static func get_local_you_badge_rect(tile_rect: Rect2) -> Rect2:
 static func get_category_icon_rect(tile_rect: Rect2) -> Rect2:
 	var side: float = clampf(tile_rect.size.x * 0.24, 10.0, 22.0)
 	return Rect2(tile_rect.position.x + 3.0, tile_rect.end.y - side - 3.0, side, side)
+
+
+static func get_category_tag_rect(tile_rect: Rect2) -> Rect2:
+	var tag_w: float = clampf(tile_rect.size.x * 0.36, 22.0, tile_rect.size.x * 0.42)
+	var tag_h: float = clampf(tile_rect.size.y * 0.20, 12.0, tile_rect.size.y * 0.24)
+	return Rect2(tile_rect.end.x - tag_w - 3.0, tile_rect.end.y - tag_h - 3.0, tag_w, tag_h)
+
+
+static func get_category_short_code(category: String) -> String:
+	match category.strip_edges().to_lower():
+		"history":
+			return TranslationServer.translate("CAT_SHORT_HISTORY")
+		"geography":
+			return TranslationServer.translate("CAT_SHORT_GEOGRAPHY")
+		"science":
+			return TranslationServer.translate("CAT_SHORT_SCIENCE")
+		"culture":
+			return TranslationServer.translate("CAT_SHORT_CULTURE")
+		"sports":
+			return TranslationServer.translate("CAT_SHORT_SPORTS")
+	return ""
+
+
+func _draw_tile_category_tag(tile_rect: Rect2, category: String, font: Font) -> void:
+	var code: String = get_category_short_code(category)
+	if code.is_empty():
+		return
+	var tag_rect: Rect2 = get_category_tag_rect(tile_rect)
+	draw_rect(tag_rect, Color(0.10, 0.13, 0.18, 0.52), true)
+	var f_size: int = maxi(9, int(tag_rect.size.y * 0.68))
+	draw_string(
+		font,
+		Vector2(tag_rect.position.x, tag_rect.get_center().y + float(f_size) * 0.35),
+		code,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		tag_rect.size.x,
+		f_size,
+		Color(0.92, 0.95, 1.0, 0.78)
+	)
+
+
+func _draw_hover_category_pill(board_rect: Rect2, tile: BoardTile, font: Font) -> void:
+	var files := "abcdefgh"
+	var coord_str: String = "%s%d" % [files.substr(tile.coord.x, 1), tile.coord.y + 1]
+	var cat_key: String = "CAT_%s" % tile.category.to_upper()
+	var cat_name: String = TranslationServer.translate(cat_key)
+	var txt: String = "%s • %s" % [coord_str, cat_name]
+	var f_size: int = 16
+	var pill_w: float = minf(board_rect.size.x * 0.68, maxf(170.0, float(txt.length()) * 9.5 + 24.0))
+	var pill_h: float = 28.0
+	var pill_rect := Rect2(board_rect.position.x + (board_rect.size.x - pill_w) * 0.5, board_rect.position.y + 6.0, pill_w, pill_h)
+	draw_rect(pill_rect, Color(0.08, 0.11, 0.16, 0.92), true)
+	draw_rect(pill_rect, Color(0.45, 0.76, 1.0, 0.90), false, 1.5)
+	draw_string(
+		font,
+		Vector2(pill_rect.position.x, pill_rect.get_center().y + float(f_size) * 0.36),
+		txt,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		pill_rect.size.x,
+		f_size,
+		Color(0.95, 0.97, 1.0, 1.0)
+	)
 
 
 static func get_vote_pin_badge_rect(tile_rect: Rect2) -> Rect2:

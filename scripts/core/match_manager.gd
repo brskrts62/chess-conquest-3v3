@@ -253,6 +253,7 @@ func get_stage_snapshot() -> Dictionary:
 		"last_auction_summary": _last_auction_summary.duplicate(true),
 		"pending_promotion": _pending_promotion.duplicate(true),
 		"player_streaks": player_streaks.duplicate(),
+		"tile_categories": board.get_tile_categories_map(),
 		"seats": match_stats.to_dict().get("seats", {}),
 	}
 
@@ -1016,12 +1017,18 @@ func advance_to_question_phase() -> Dictionary:
 						}
 						_enter_phase(TurnResolver.TurnPhase.AUCTION)
 						return {}
+				var preferred_tiers: Array[int] = [1, 2]
+				if tile.is_power_star():
+					preferred_tiers = [3, 2]
+				elif tile.base_color_type == GameTypes.TileType.BLACK or act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+					preferred_tiers = [2, 3, 1]
 				var q_payload: Dictionary = question_bank.draw_question_for_tile(
 					tile.tile_type,
 					tile.base_color_type,
 					active_locale,
 					false,
-					tile.category
+					tile.category,
+					preferred_tiers
 				)
 				_assign_shared_question_to_all(q_payload)
 	elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:

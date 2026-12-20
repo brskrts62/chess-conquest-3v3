@@ -270,6 +270,6 @@ static func get_question_duration_seconds(question_type: String) -> float:
 			return float(QUESTION_SECONDS_MULTIPLE_CHOICE)
 		"numeric_estimation":
 			return float(QUESTION_SECONDS_NUMERIC)
-		"mate_in_1", "chess":
+		"mate_in_1", "chess_tactic", "chess":
 			return float(QUESTION_SECONDS_CHESS)
 	return float(QUESTION_SECONDS_MULTIPLE_CHOICE)

@@ -60,6 +60,18 @@ func load_from_file(path: String = DEFAULT_QUESTIONS_PATH) -> Error:
 	return load_from_dict(parsed as Dictionary)
 
 
+static func _parse_difficulty_tier(q: Dictionary) -> int:
+	var raw_d: Variant = q.get("difficulty", 1)
+	if typeof(raw_d) == TYPE_INT or typeof(raw_d) == TYPE_FLOAT:
+		return clampi(int(raw_d), 1, 3)
+	var s: String = str(raw_d).strip_edges().to_lower()
+	if s == "final":
+		return 3
+	if s.is_valid_int():
+		return clampi(int(s), 1, 3)
+	return 1
+
+
 func load_from_dict(data: Dictionary) -> Error:
 	_questions_by_id.clear()
 	_white_ids.clear()
@@ -81,13 +93,15 @@ func load_from_dict(data: Dictionary) -> Error:
 		if q_id.is_empty():
 			continue
 
+		var diff_tier: int = _parse_difficulty_tier(q)
+		var is_final_flag: bool = bool(q.get("is_final", false)) or str(q.get("difficulty", "")).strip_edges().to_lower() == "final"
+		q["difficulty"] = diff_tier
 		_questions_by_id[q_id] = q
-		var difficulty: String = str(q.get("difficulty", "normal"))
 		var tile_color: String = str(q.get("tile_color", "white"))
 
-		if difficulty == "final":
+		if is_final_flag or diff_tier == 3:
 			_final_ids.append(q_id)
-		elif tile_color == "black":
+		if tile_color == "black":
 			_black_ids.append(q_id)
 		else:
 			_white_ids.append(q_id)
@@ -257,25 +271,26 @@ func draw_question_for_tile(
 	base_color_type: int,
 	locale: String = "",
 	is_final_question: bool = false,
-	preferred_category: String = ""
+	preferred_category: String = "",
+	preferred_tiers: Array[int] = []
 ) -> Dictionary:
 	var q_id: String = ""
 
 	if is_final_question and not _final_ids.is_empty():
-		q_id = _draw_from_deck(_final_ids, "final", preferred_category)
+		q_id = _draw_from_deck(_final_ids, "final", preferred_category, preferred_tiers)
 	else:
 		var effective_color: int = tile_type
 		if tile_type == GameTypes.TileType.POWER_STAR or tile_type == GameTypes.TileType.KING_BASE:
 			effective_color = base_color_type
 
 		if effective_color == GameTypes.TileType.BLACK and not _black_ids.is_empty():
-			q_id = _draw_from_deck(_black_ids, "black", preferred_category)
+			q_id = _draw_from_deck(_black_ids, "black", preferred_category, preferred_tiers)
 		elif not _white_ids.is_empty():
-			q_id = _draw_from_deck(_white_ids, "white", preferred_category)
+			q_id = _draw_from_deck(_white_ids, "white", preferred_category, preferred_tiers)
 		elif not _black_ids.is_empty():
-			q_id = _draw_from_deck(_black_ids, "black", preferred_category)
+			q_id = _draw_from_deck(_black_ids, "black", preferred_category, preferred_tiers)
 		elif not _final_ids.is_empty():
-			q_id = _draw_from_deck(_final_ids, "final", preferred_category)
+			q_id = _draw_from_deck(_final_ids, "final", preferred_category, preferred_tiers)
 
 	if q_id.is_empty():
 		return {}
@@ -284,18 +299,24 @@ func draw_question_for_tile(
 
 func draw_question_for_golden_final(locale: String = "") -> Dictionary:
 	var q_id: String = ""
+	var tiers: Array[int] = [3, 2]
 	if not _final_ids.is_empty():
-		q_id = _draw_from_deck(_final_ids, "final")
+		q_id = _draw_from_deck(_final_ids, "final", "", tiers)
 	elif not _white_ids.is_empty():
-		q_id = _draw_from_deck(_white_ids, "white")
+		q_id = _draw_from_deck(_white_ids, "white", "", tiers)
 	elif not _black_ids.is_empty():
-		q_id = _draw_from_deck(_black_ids, "black")
+		q_id = _draw_from_deck(_black_ids, "black", "", tiers)
 	if q_id.is_empty():
 		return {}
 	return get_localized_question(q_id, locale)
 
 
-func _draw_from_deck(deck: Array[String], deck_kind: String, preferred_category: String = "") -> String:
+func _draw_from_deck(
+	deck: Array[String],
+	deck_kind: String,
+	preferred_category: String = "",
+	preferred_tiers: Array[int] = []
+) -> String:
 	if deck.is_empty():
 		return ""
 
@@ -328,14 +349,38 @@ func _draw_from_deck(deck: Array[String], deck_kind: String, preferred_category:
 
 	var pool: Array[String] = candidates
 	var norm_cat: String = preferred_category.strip_edges().to_lower()
+	var cat_matches: Array[String] = []
 	if not norm_cat.is_empty():
-		var cat_matches: Array[String] = []
 		for q_id: String in candidates:
 			var raw_q: Dictionary = get_question_raw(q_id)
 			if str(raw_q.get("category", "")).strip_edges().to_lower() == norm_cat:
 				cat_matches.append(q_id)
-		if not cat_matches.is_empty():
-			pool = cat_matches
+
+	var matched: bool = false
+	if not cat_matches.is_empty() and not preferred_tiers.is_empty():
+		for tier: int in preferred_tiers:
+			var both_matches: Array[String] = []
+			for q_id: String in cat_matches:
+				if _parse_difficulty_tier(get_question_raw(q_id)) == tier:
+					both_matches.append(q_id)
+			if not both_matches.is_empty():
+				pool = both_matches
+				matched = true
+				break
+
+	if not matched and not cat_matches.is_empty():
+		pool = cat_matches
+		matched = true
+
+	if not matched and not preferred_tiers.is_empty():
+		for tier: int in preferred_tiers:
+			var tier_matches: Array[String] = []
+			for q_id: String in candidates:
+				if _parse_difficulty_tier(get_question_raw(q_id)) == tier:
+					tier_matches.append(q_id)
+			if not tier_matches.is_empty():
+				pool = tier_matches
+				break
 
 	var picked: String = pool[0]
 	_seen_question_ids[picked] = true
@@ -365,7 +410,7 @@ func get_localized_question(question_id: String, locale: String = "") -> Diction
 		"id": question_id,
 		"tile_color": q.get("tile_color", "white"),
 		"type": q.get("type", "multiple_choice"),
-		"difficulty": q.get("difficulty", "normal"),
+		"difficulty": _parse_difficulty_tier(q),
 		"category": q.get("category", ""),
 		"locale": lang,
 		"prompt": prompt_map.get(lang, prompt_map.get(DEFAULT_LOCALE, "")),
@@ -379,7 +424,7 @@ func get_localized_question(question_id: String, locale: String = "") -> Diction
 	elif q_type == "numeric_estimation":
 		var unit_map: Dictionary = q.get("unit", {})
 		payload["unit"] = unit_map.get(lang, unit_map.get(DEFAULT_LOCALE, ""))
-	elif q_type == "mate_in_1":
+	elif q_type == "mate_in_1" or q_type == "chess_tactic":
 		payload["fen"] = q.get("fen", "")
 
 	return payload
@@ -433,7 +478,7 @@ func validate_answer(question_id: String, answer: Variant) -> Dictionary:
 			"question_type": q_type,
 		}
 
-	if q_type == "mate_in_1":
+	if q_type == "mate_in_1" or q_type == "chess_tactic":
 		if typeof(answer) != TYPE_STRING:
 			return {
 				"valid": true,

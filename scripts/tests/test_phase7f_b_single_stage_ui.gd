@@ -437,7 +437,7 @@ func _test_turn_reveal_card_and_golden_final_panel() -> void:
 	var correct_ans: Variant = raw_q.get("correct_index", 0)
 	if str(raw_q.get("type", "")) == "numeric_estimation":
 		correct_ans = float(raw_q.get("correct_value", 0.0))
-	elif str(raw_q.get("type", "")) == "mate_in_1":
+	elif str(raw_q.get("type", "")) == "mate_in_1" or str(raw_q.get("type", "")) == "chess_tactic":
 		correct_ans = str(raw_q.get("solution_uci", ""))
 
 	for pid: String in ["alpha_0", "alpha_1", "alpha_2", "bravo_0"]:

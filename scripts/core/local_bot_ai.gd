@@ -375,7 +375,7 @@ func _pick_question_delay(q_type: String) -> float:
 	match q_type:
 		"numeric_estimation":
 			return _rng.randf_range(3.0, 12.5)
-		"mate_in_1", "chess":
+		"mate_in_1", "chess_tactic", "chess":
 			return _rng.randf_range(4.0, 16.0)
 	return _rng.randf_range(2.0, 9.5)
 
@@ -520,7 +520,7 @@ func _generate_bot_answer(question_bank: QuestionBank, q_payload: Dictionary) ->
 		var sign_dir: float = -1.0 if _rng.randf() < 0.5 else 1.0
 		return correct_val + sign_dir * _rng.randf_range(1.5 * tolerance, 4.0 * tolerance)
 
-	if q_type == "mate_in_1":
+	if q_type == "mate_in_1" or q_type == "chess_tactic":
 		var solution_uci: String = str(raw_q.get("solution_uci", "a1a2"))
 		return solution_uci if should_answer_correctly else "a1a2"
 

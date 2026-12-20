@@ -289,3 +289,12 @@ QUIZ_AUCTION_SUMMARY_WINNER,"Açık Artırma: Alfa %d vs Bravo %d • Öncelik: 
 QUIZ_AUCTION_SUMMARY_PASS,Açık Artırma: 0 vs 0 (Pas) • Normal Soru,Auction: 0 vs 0 (Pass) • Standard Question,Аукцион: 0 vs 0 (Пас) • Обычный вопрос
 AUCTION_BID_SEIZED_FMT,"%s, rakibin +%d Puan açık artırma teklifini kazandı!",%s seized the opponent's +%d Pts auction bid!,%s забрала +%d очк. ставки соперника с аукциона!
 REVEAL_SPEED_TIEBREAKER_FMT,Hız Eşitlik Bozucu: Alfa %.1f sn vs Bravo %.1f sn,Speed Tie-Breaker: Alpha %.1f s vs Bravo %.1f s,Тай-брейк по скорости: Альфа %.1f с vs Браво %.1f с
+QUIZ_BLACK_TACTIC_TITLE,Siyah Kare — Taktik Satranç,Black Tile — Chess Tactics,Чёрная клетка — Шахматная тактика
+QUIZ_DIFF_TIER_1,Seviye 1,Tier 1,Уровень 1
+QUIZ_DIFF_TIER_2,Seviye 2,Tier 2,Уровень 2
+QUIZ_DIFF_TIER_3,Seviye 3,Tier 3,Уровень 3
+CAT_SHORT_HISTORY,TAR,HIS,ИСТ
+CAT_SHORT_GEOGRAPHY,COG,GEO,ГЕО
+CAT_SHORT_SCIENCE,BIL,SCI,НАУ
+CAT_SHORT_CULTURE,KUL,CUL,КУЛ
+CAT_SHORT_SPORTS,SPR,SPT,СПТ

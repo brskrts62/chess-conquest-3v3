@@ -23,6 +23,8 @@ var _card_panel: PanelContainer
 var _title_label: Label
 var _category_badge_panel: PanelContainer
 var _category_badge_label: Label
+var _difficulty_badge_panel: PanelContainer
+var _difficulty_badge_label: Label
 var _auction_banner_panel: PanelContainer
 var _auction_banner_label: Label
 var _timer_label: Label
@@ -117,7 +119,8 @@ func open_question(
 	_update_card_width()
 	if _answer_input != null:
 		_answer_input.text = ""
-	if _mini_board != null and str(_current_payload.get("type", "")) == "mate_in_1":
+	var q_type_open: String = str(_current_payload.get("type", ""))
+	if _mini_board != null and (q_type_open == "mate_in_1" or q_type_open == "chess_tactic"):
 		_mini_board.set_fen(str(_current_payload.get("fen", "")))
 	_render_question()
 
@@ -212,6 +215,7 @@ func _build_ui() -> void:
 	top_row.add_child(_timer_label)
 
 	var badge_row := HBoxContainer.new()
+	badge_row.add_theme_constant_override("separation", 10)
 	vbox.add_child(badge_row)
 
 	_category_badge_panel = PanelContainer.new()
@@ -231,6 +235,24 @@ func _build_ui() -> void:
 	_category_badge_label.add_theme_font_size_override("font_size", 20)
 	_category_badge_label.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
 	_category_badge_panel.add_child(_category_badge_label)
+
+	_difficulty_badge_panel = PanelContainer.new()
+	_difficulty_badge_panel.visible = false
+	var diff_style := StyleBoxFlat.new()
+	diff_style.bg_color = Color(0.18, 0.24, 0.20, 0.96)
+	diff_style.border_color = Color(0.45, 0.85, 0.55, 0.95)
+	diff_style.set_border_width_all(2)
+	diff_style.set_corner_radius_all(10)
+	diff_style.set_content_margin_all(6)
+	diff_style.content_margin_left = 12
+	diff_style.content_margin_right = 12
+	_difficulty_badge_panel.add_theme_stylebox_override("panel", diff_style)
+	badge_row.add_child(_difficulty_badge_panel)
+
+	_difficulty_badge_label = Label.new()
+	_difficulty_badge_label.add_theme_font_size_override("font_size", 20)
+	_difficulty_badge_label.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
+	_difficulty_badge_panel.add_child(_difficulty_badge_label)
 
 	_auction_banner_panel = PanelContainer.new()
 	_auction_banner_panel.visible = false
@@ -411,6 +433,9 @@ func _render_question() -> void:
 	elif q_type == "mate_in_1":
 		_title_label.text = TranslationServer.translate("QUIZ_BLACK_MATE_TITLE")
 		_title_label.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95, 1.0))
+	elif q_type == "chess_tactic":
+		_title_label.text = TranslationServer.translate("QUIZ_BLACK_TACTIC_TITLE")
+		_title_label.add_theme_color_override("font_color", Color(0.95, 0.86, 0.56, 1.0))
 	else:
 		_title_label.text = TranslationServer.translate("QUIZ_WHITE_TITLE")
 		_title_label.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0, 1.0))
@@ -427,6 +452,18 @@ func _render_question() -> void:
 				style.bg_color = Color(accent.r * 0.28, accent.g * 0.28, accent.b * 0.28, 0.96)
 				style.border_color = accent
 			_category_badge_label.add_theme_color_override("font_color", accent.lightened(0.35))
+
+	if _difficulty_badge_panel != null and _difficulty_badge_label != null:
+		var tier: int = clampi(int(_current_payload.get("difficulty", 1)), 1, 3)
+		_difficulty_badge_panel.visible = true
+		var tier_key: String = "QUIZ_DIFF_TIER_%d" % tier
+		_difficulty_badge_label.text = TranslationServer.translate(tier_key)
+		var tier_col: Color = Color(0.32, 0.86, 0.48, 0.95) if tier == 1 else (Color(1.0, 0.78, 0.24, 0.95) if tier == 2 else Color(1.0, 0.36, 0.34, 0.95))
+		var d_style := _difficulty_badge_panel.get_theme_stylebox("panel") as StyleBoxFlat
+		if d_style != null:
+			d_style.bg_color = Color(tier_col.r * 0.26, tier_col.g * 0.26, tier_col.b * 0.26, 0.96)
+			d_style.border_color = tier_col
+		_difficulty_badge_label.add_theme_color_override("font_color", tier_col.lightened(0.35))
 
 	if _auction_banner_panel != null and _auction_banner_label != null:
 		var show_auction: bool = (not _is_final and not _auction_summary.is_empty())
@@ -639,6 +676,14 @@ func is_auction_banner_visible() -> bool:
 
 func get_auction_banner_text() -> String:
 	return _auction_banner_label.text if _auction_banner_label != null else ""
+
+
+func is_difficulty_badge_visible() -> bool:
+	return _difficulty_badge_panel != null and _difficulty_badge_panel.visible
+
+
+func get_difficulty_badge_text() -> String:
+	return _difficulty_badge_label.text if _difficulty_badge_label != null else ""
 
 
 func submit_current_answer() -> void:
