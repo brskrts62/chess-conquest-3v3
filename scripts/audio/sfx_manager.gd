@@ -140,6 +140,10 @@ func play_defense_block() -> void:
 	_play("defense_block")
 
 
+func play_team_signal() -> void:
+	_play("team_signal")
+
+
 func _play(sfx_name: String) -> void:
 	if not can_play_audio():
 		return
@@ -213,6 +217,10 @@ func _build_all_streams() -> void:
 	_streams["defense_block"] = _build_tone_wav([
 		{"freq_start": 320.00, "freq_end": 220.00, "duration": 0.09, "gain": 0.24, "wave": "triangle"},
 		{"freq_start": 440.00, "freq_end": 440.00, "duration": 0.06, "gain": 0.18, "wave": "sine"},
+	])
+	_streams["team_signal"] = _build_tone_wav([
+		{"freq_start": 740.00, "freq_end": 740.00, "duration": 0.05, "gain": 0.20, "wave": "sine"},
+		{"freq_start": 987.77, "freq_end": 987.77, "duration": 0.06, "gain": 0.20, "wave": "sine"},
 	])
 
 

@@ -175,6 +175,7 @@ func _test_sfx_and_board_visual_juice() -> void:
 		"king_damage",
 		"tile_capture",
 		"defense_block",
+		"team_signal",
 	]
 	var all_streams_ok: bool = true
 	for s_name: String in expected_streams:
@@ -192,9 +193,11 @@ func _test_sfx_and_board_visual_juice() -> void:
 	sfx.play_king_damage()
 	sfx.play_tile_capture()
 	sfx.play_defense_block()
+	sfx.play_team_signal()
 	sfx.set_muted(false, false)
 	sfx.play_auction_start()
 	sfx.play_king_damage()
+	sfx.play_team_signal()
 	_assert_true(true, "All new SfxManager play_*() methods execute cleanly in headless and muted modes")
 
 	root.remove_child(sfx)
@@ -326,14 +329,38 @@ func _test_v101_staged_leader_vote_and_title_badges() -> void:
 	_assert_true(
 		scene._hud.is_leader_vote_bar_visible()
 		and scene._hud.get_leader_vote_bar_text().find("2/3") != -1
+		and not scene._hud.is_info_toast_visible()
 		and mm.get_team_captain(GameTypes.Team.ALPHA) == "alpha_0",
-		"v1.0.1: Bot teammate votes after ~1.0s delay, advancing banner to 2/3 Approved with new leader"
+		"v1.0.2: Approved leader vote shows single banner without duplicate info toast"
 	)
 
-	scene._hud.tick_signal_feedback(2.5)
+	scene._hud.tick_signal_feedback(2.6)
 	_assert_true(
 		not scene._hud.is_leader_vote_bar_visible(),
-		"v1.0.1: Approved leader vote banner auto-hides cleanly after 2.4s"
+		"v1.0.2: Approved leader vote banner auto-hides cleanly after 2.5s"
+	)
+
+	# Team signal button feedback ("Gönderildi ✓"), toast flash, and leader banner cleanup
+	mm.team_captains[GameTypes.Team.ALPHA] = "alpha_1"
+	scene._on_captain_transfer_requested()
+	mm.tick(1.2)
+	_assert_true(scene._hud.is_leader_vote_bar_visible(), "v1.0.2: Leader vote result banner visible before signal")
+	scene._hud.trigger_signal_feedback(GameTypes.TeamSignal.HOLD_CENTER, 1.2)
+	scene._on_local_team_signal_emitted(GameTypes.Team.ALPHA, "alpha_0", GameTypes.TeamSignal.HOLD_CENTER)
+	var hold_btn: Button = scene._hud._signal_buttons[GameTypes.TeamSignal.HOLD_CENTER]
+	_assert_true(
+		not scene._hud.is_leader_vote_bar_visible()
+		and hold_btn.disabled
+		and hold_btn.text == TranslationServer.translate("SIGNAL_BTN_SENT")
+		and scene._hud.is_signal_toast_flashing(),
+		"v1.0.2: Team signal clears finished vote banner, shows 'Gönderildi ✓' on button, and flashes toast"
+	)
+	scene._hud.tick_signal_feedback(1.3)
+	_assert_true(
+		not hold_btn.disabled
+		and hold_btn.text == TranslationServer.translate(GameTypes.get_team_signal_key(GameTypes.TeamSignal.HOLD_CENTER))
+		and not scene._hud.is_signal_toast_flashing(),
+		"v1.0.2: Team signal button text/state and toast flash recover cleanly after cooldown"
 	)
 
 	# Multi-human teammate vote with Yes/No buttons and phase-change cancellation
@@ -389,6 +416,7 @@ func _test_localization_keys_tr_en_ru() -> void:
 		"LEADER_VOTE_ACTIVE_FMT",
 		"LEADER_VOTE_APPROVED_FMT",
 		"LEADER_VOTE_REJECTED",
+		"SIGNAL_BTN_SENT",
 	]
 	for loc: String in ["tr", "en", "ru"]:
 		TranslationServer.set_locale(loc)

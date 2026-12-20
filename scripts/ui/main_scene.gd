@@ -930,6 +930,8 @@ func _on_match_ended(winner_team: int, reason: String) -> void:
 
 
 func _enter_visual_phase(phase: int) -> void:
+	if _hud != null:
+		_hud.hide_leader_vote_bar()
 	var board: BoardState = _match_manager.get_board()
 	_board_view.set_board_state(board, HUMAN_PIECE_ID)
 
@@ -1366,7 +1368,7 @@ func _format_display_name_for_seat(piece_id: String) -> String:
 func _on_local_team_signal_emitted(team: int, piece_id: String, signal_id: int) -> void:
 	if team == _local_team:
 		_hud.show_team_signal_toast(_format_display_name_for_seat(piece_id), signal_id)
-		_play_sfx("play_tile_select")
+		_play_sfx("play_team_signal")
 
 
 func _on_surrender_requested() -> void:
@@ -1439,14 +1441,14 @@ func _on_captain_transfer_vote_state_updated(team: int, state: Dictionary) -> vo
 		_hud.show_leader_vote_bar(
 			TranslationServer.translate("LEADER_VOTE_APPROVED_FMT") % [vote_count, total_members, new_cap_name],
 			false,
-			2.4
+			2.5
 		)
 		return
 	if status == "rejected":
 		_hud.show_leader_vote_bar(
 			TranslationServer.translate("LEADER_VOTE_REJECTED"),
 			false,
-			2.0
+			2.5
 		)
 		return
 	var initiator: String = str(state.get("initiator", ""))
@@ -1462,8 +1464,8 @@ func _on_captain_transfer_vote_state_updated(team: int, state: Dictionary) -> vo
 	)
 
 
-func _on_captain_updated(team: int, new_captain_id: String, _reason: String) -> void:
-	if team == _local_team:
+func _on_captain_updated(team: int, new_captain_id: String, reason: String) -> void:
+	if team == _local_team and reason != "transfer_vote" and reason != "silent_transfer_vote":
 		_hud.show_info_toast(TranslationServer.translate("CAPTAIN_ASSIGNED") % _format_display_name_for_seat(new_captain_id))
 	if _screen_state == ScreenState.IN_MATCH:
 		if _is_online_match:
@@ -2350,6 +2352,8 @@ func _on_online_state_synced(phase: int, remaining: float, dur: float, turn_num:
 
 
 func _enter_online_visual_phase(phase: int) -> void:
+	if _hud != null:
+		_hud.hide_leader_vote_bar()
 	_online_last_visual_phase = phase
 	var board: BoardState = _online_bridge.get_display_board()
 	_online_last_visual_turn = board.current_turn if board != null else -1

@@ -281,3 +281,4 @@ LOBBY_STATUS_INVITE_PREFILLED,Davet linki yüklendi (Oda: %s). Adını yazıp Od
 LEADER_VOTE_ACTIVE_FMT,Lider Oylaması: %s • %d/%d,Leader Vote: %s • %d/%d,Голосование за лидера: %s • %d/%d
 LEADER_VOTE_APPROVED_FMT,Onaylandı (%d/%d)! Yeni Lider: %s,Approved (%d/%d)! New Leader: %s,Одобрено (%d/%d)! Новый лидер: %s
 LEADER_VOTE_REJECTED,Lider değişim oylaması reddedildi.,Leader change vote was declined.,Голосование за смену лидера отклонено.
+SIGNAL_BTN_SENT,Gönderildi ✓,Sent ✓,Отправлено ✓

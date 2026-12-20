@@ -53,6 +53,9 @@ var _signal_row: HBoxContainer
 var _signal_buttons: Dictionary = {}
 var _signal_toast_panel: PanelContainer
 var _signal_toast_label: Label
+var _signal_toast_base_style: StyleBoxFlat
+var _signal_toast_flash_remaining: float = 0.0
+const SIGNAL_TOAST_FLASH_DURATION: float = 0.65
 var _surrender_vote_bar: PanelContainer
 var _surrender_vote_label: Label
 var _surrender_agree_btn: Button
@@ -284,9 +287,11 @@ func create_top_panel() -> PanelContainer:
 
 	# Quiet Toast, Surrender Vote Bar, and Onboarding Mini-Tip Strip
 	_signal_toast_panel = _make_compact_banner(Color(0.14, 0.22, 0.34, 0.96), Color(0.45, 0.78, 1.0, 0.90))
+	_signal_toast_base_style = (_signal_toast_panel.get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat
 	_signal_toast_label = Label.new()
 	_signal_toast_label.add_theme_font_size_override("font_size", 20)
 	_signal_toast_label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0, 1.0))
+	_signal_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_signal_toast_panel.add_child(_signal_toast_label)
 	top_vbox.add_child(_signal_toast_panel)
 
@@ -545,9 +550,13 @@ func update_stage_hud(stage_info: Dictionary) -> void:
 func show_team_signal_toast(sender_label: String, signal_id: int) -> void:
 	if _signal_toast_panel == null or _signal_toast_label == null:
 		return
+	if _leader_vote_bar != null and _leader_vote_bar.visible and _leader_vote_auto_hide_remaining > 0.0:
+		hide_leader_vote_bar()
 	var sig_text: String = TranslationServer.translate(GameTypes.get_team_signal_key(signal_id))
 	_signal_toast_label.text = "%s: \"%s\"" % [sender_label, sig_text]
 	_signal_toast_panel.visible = true
+	_signal_toast_flash_remaining = SIGNAL_TOAST_FLASH_DURATION
+	_apply_signal_toast_flash_visual()
 
 
 func show_info_toast(message: String) -> void:
@@ -557,7 +566,29 @@ func show_info_toast(message: String) -> void:
 	_signal_toast_panel.visible = true
 
 
+func is_info_toast_visible() -> bool:
+	return _signal_toast_panel != null and _signal_toast_panel.visible
+
+
+func is_signal_toast_flashing() -> bool:
+	return _signal_toast_flash_remaining > 0.0
+
+
+func _apply_signal_toast_flash_visual() -> void:
+	if _signal_toast_panel == null:
+		return
+	var ratio: float = clampf(_signal_toast_flash_remaining / SIGNAL_TOAST_FLASH_DURATION, 0.0, 1.0)
+	var style: StyleBoxFlat = _signal_toast_base_style.duplicate() as StyleBoxFlat if _signal_toast_base_style != null else StyleBoxFlat.new()
+	style.set_corner_radius_all(10)
+	style.bg_color = Color(0.14, 0.22, 0.34, 0.96).lerp(Color(0.20, 0.36, 0.50, 0.98), ratio)
+	style.border_color = Color(0.45, 0.78, 1.0, 0.90).lerp(Color(1.0, 0.88, 0.38, 1.0), ratio)
+	style.set_border_width_all(3 if ratio > 0.0 else 2)
+	_signal_toast_panel.add_theme_stylebox_override("panel", style)
+
+
 func hide_team_signal_toast() -> void:
+	_signal_toast_flash_remaining = 0.0
+	_apply_signal_toast_flash_visual()
 	if _signal_toast_panel != null:
 		_signal_toast_panel.visible = false
 	reset_signal_feedback()
@@ -575,6 +606,9 @@ func tick_signal_feedback(delta: float) -> void:
 		_leader_vote_auto_hide_remaining = maxf(0.0, _leader_vote_auto_hide_remaining - dt)
 		if _leader_vote_auto_hide_remaining <= 0.0:
 			hide_leader_vote_bar()
+	if _signal_toast_flash_remaining > 0.0:
+		_signal_toast_flash_remaining = maxf(0.0, _signal_toast_flash_remaining - dt)
+		_apply_signal_toast_flash_visual()
 	if _signal_cooldown_remaining <= 0.0:
 		return
 	_signal_cooldown_remaining = maxf(0.0, _signal_cooldown_remaining - dt)
@@ -595,12 +629,41 @@ func _refresh_signal_buttons_state() -> void:
 		var btn: Button = _signal_buttons[sig_id] as Button
 		if btn == null:
 			continue
+		var s_id: int = int(sig_id)
 		btn.disabled = on_cooldown
-		if on_cooldown and int(sig_id) == _active_signal_id:
-			btn.modulate = Color(1.0, 0.90, 0.45, 1.0)
+		if on_cooldown and s_id == _active_signal_id:
+			btn.text = TranslationServer.translate("SIGNAL_BTN_SENT")
+			var active_sb := StyleBoxFlat.new()
+			active_sb.bg_color = Color(0.16, 0.44, 0.34, 1.0)
+			active_sb.border_color = Color(1.0, 0.86, 0.32, 1.0)
+			active_sb.set_border_width_all(2)
+			active_sb.set_corner_radius_all(10)
+			btn.add_theme_stylebox_override("normal", active_sb)
+			btn.add_theme_stylebox_override("disabled", active_sb.duplicate())
+			btn.add_theme_color_override("font_disabled_color", Color(1.0, 0.96, 0.72, 1.0))
+			btn.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		elif on_cooldown:
-			btn.modulate = Color(0.65, 0.70, 0.78, 0.75)
+			btn.text = TranslationServer.translate(GameTypes.get_team_signal_key(s_id))
+			var dim_sb := StyleBoxFlat.new()
+			dim_sb.bg_color = Color(0.11, 0.13, 0.18, 0.85)
+			dim_sb.border_color = Color(0.24, 0.28, 0.36, 0.75)
+			dim_sb.set_border_width_all(1)
+			dim_sb.set_corner_radius_all(10)
+			btn.add_theme_stylebox_override("disabled", dim_sb)
+			btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.60, 0.68, 0.80))
+			btn.modulate = Color(0.80, 0.84, 0.90, 0.78)
 		else:
+			btn.text = TranslationServer.translate(GameTypes.get_team_signal_key(s_id))
+			var ready_sb := StyleBoxFlat.new()
+			ready_sb.bg_color = Color(0.16, 0.21, 0.30, 0.96)
+			ready_sb.border_color = Color(0.36, 0.54, 0.78, 0.92)
+			ready_sb.set_border_width_all(2)
+			ready_sb.set_corner_radius_all(10)
+			var hover_sb := ready_sb.duplicate() as StyleBoxFlat
+			hover_sb.bg_color = ready_sb.bg_color.lightened(0.08)
+			btn.add_theme_stylebox_override("normal", ready_sb)
+			btn.add_theme_stylebox_override("hover", hover_sb)
+			btn.add_theme_stylebox_override("pressed", hover_sb)
 			btn.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
 
@@ -848,10 +911,6 @@ func _refresh_stage_hud_texts() -> void:
 
 	if _signal_row != null:
 		_signal_row.visible = (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _last_phase == TurnResolver.TurnPhase.SELECTION)
-		for sig_id: Variant in _signal_buttons.keys():
-			var btn: Button = _signal_buttons[sig_id] as Button
-			if btn != null:
-				btn.text = TranslationServer.translate(GameTypes.get_team_signal_key(int(sig_id)))
 		_refresh_signal_buttons_state()
 
 	if _lock_move_button != null:
