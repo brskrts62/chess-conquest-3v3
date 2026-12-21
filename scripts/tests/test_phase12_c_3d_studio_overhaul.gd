@@ -58,6 +58,11 @@ func _test_3d_valid_moves_shields_and_orbit_raycast() -> void:
 	bv3d._on_resized()
 	await process_frame
 
+	_assert(bv3d.is_arena_glb_loaded(), "Expected royal_arena_board.glb to be loaded in BoardView3D")
+	_assert(bv3d.is_arena_metrics_loaded(), "Expected arena_metrics.json to be loaded in BoardView3D")
+	var metrics: Dictionary = bv3d.get_arena_metrics()
+	_assert(metrics.get("tile_centers", {}).size() == 80, "Expected 80 tile_centers in arena_metrics.json")
+
 	var board := BoardState.new()
 	board.setup_default_board()
 	var shielded_coord := Vector2i(3, 4)
@@ -67,6 +72,13 @@ func _test_3d_valid_moves_shields_and_orbit_raycast() -> void:
 
 	bv3d.set_board_state(board, "alpha_0")
 	await process_frame
+
+	# Hover marker visibility check
+	bv3d.set_interactive(true)
+	bv3d.set_hovered_coord(Vector2i(3, 4))
+	_assert(bv3d.is_hover_marker_visible() and bv3d.get_hovered_coord() == Vector2i(3, 4), "Expected 3D hover frame visible at (3, 4)")
+	bv3d.set_hovered_coord(Vector2i(-1, -1))
+	_assert(not bv3d.is_hover_marker_visible(), "Expected 3D hover frame hidden when coord is (-1, -1)")
 
 	# Bug C: 3D S1 shield dome + ring must be active when shield_turns > 0
 	_assert(bv3d.get_active_shield_count() == 1, "Expected 1 active 3D shield dome, got %d" % bv3d.get_active_shield_count())
@@ -94,13 +106,25 @@ func _test_3d_valid_moves_shields_and_orbit_raycast() -> void:
 	]
 	for team in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 		bv3d.set_perspective_for_team(team)
-		for orbit_pair in [[0.0, 44.0], [-20.0, 35.0], [20.0, 60.0]]:
+		for orbit_pair in [[0.0, 40.5], [-20.0, 35.0], [20.0, 60.0]]:
 			bv3d.set_camera_orbit(orbit_pair[0], orbit_pair[1])
 			await process_frame
 			for c in sample_coords:
 				var sp: Vector2 = bv3d.grid_to_screen(c)
 				var hit: Vector2i = bv3d.screen_to_grid(sp)
 				_assert(hit == c, "Raycast mismatch team=%d orbit=%s coord=%s -> hit=%s" % [team, str(orbit_pair), str(c), str(hit)])
+
+	# SubViewport scaling mismatch check
+	bv3d.reset_camera_orbit()
+	bv3d.set_perspective_for_team(GameTypes.Team.ALPHA)
+	bv3d._viewport_container.stretch = false
+	bv3d._viewport.size = Vector2i(400, 480)
+	await process_frame
+	for c in sample_coords:
+		var sp_scaled: Vector2 = bv3d.grid_to_screen(c)
+		var hit_scaled: Vector2i = bv3d.screen_to_grid(sp_scaled)
+		_assert(hit_scaled == c, "Scaled SubViewport raycast mismatch coord=%s -> hit=%s" % [str(c), str(hit_scaled)])
+	bv3d._viewport_container.stretch = true
 
 	bv3d.reset_camera_orbit()
 	bv3d.queue_free()

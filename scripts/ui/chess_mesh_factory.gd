@@ -185,14 +185,14 @@ static func get_star_mesh(outer_radius: float = 0.24, inner_radius: float = 0.10
 static func create_team_material(team: int, is_king: bool = false) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	if team == GameTypes.Team.ALPHA:
-		mat.albedo_color = Color("#2152A8") if is_king else Color("#1A438A")
+		mat.albedo_color = Color("#2F6AC4") if is_king else Color("#2558A8")
 	else:
-		mat.albedo_color = Color("#9E2234") if is_king else Color("#861B2A")
-	mat.metallic = 0.18
-	mat.roughness = 0.20
+		mat.albedo_color = Color("#B63046") if is_king else Color("#9C2639")
+	mat.metallic = 0.14
+	mat.roughness = 0.25
 	mat.clearcoat_enabled = true
-	mat.clearcoat = 0.65
-	mat.clearcoat_roughness = 0.15
+	mat.clearcoat = 0.55
+	mat.clearcoat_roughness = 0.16
 	mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	return mat
 
@@ -200,11 +200,13 @@ static func create_team_material(team: int, is_king: bool = false) -> StandardMa
 static func create_accent_material(team: int) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	if team == GameTypes.Team.ALPHA:
-		mat.albedo_color = Color("#D8E0EC")
+		mat.albedo_color = Color("#DCE4F0")
+		mat.metallic = 0.92
+		mat.roughness = 0.20
 	else:
-		mat.albedo_color = Color("#E8C670")
-	mat.metallic = 0.90
-	mat.roughness = 0.20
+		mat.albedo_color = Color("#E6C472")
+		mat.metallic = 0.90
+		mat.roughness = 0.22
 	return mat
 
 

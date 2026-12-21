@@ -9,11 +9,10 @@ signal invalid_piece_tapped(clicked_piece_id: String, coord: Vector2i)
 signal tile_category_hovered(coord: Vector2i, category: String)
 
 const TILE_SIZE: float = 1.0
-const TILE_HEIGHT: float = 0.14
-const PIECE_BASE_Y: float = 0.025
-const CONTACT_SHADOW_Y: float = 0.006
-const CAMERA_FOV_DEG: float = 32.0
-const DEFAULT_CAMERA_PITCH_DEG: float = 44.0
+const PIECE_BASE_Y: float = 0.0
+const CONTACT_SHADOW_Y: float = 0.004
+const CAMERA_FOV_DEG: float = 35.0
+const DEFAULT_CAMERA_PITCH_DEG: float = 40.5
 const MIN_ORBIT_PITCH_DEG: float = 34.0
 const MAX_ORBIT_PITCH_DEG: float = 62.0
 const MAX_ORBIT_YAW_DEG: float = 22.0
@@ -24,15 +23,8 @@ const PROMOTION_PILLAR_DURATION: float = 0.60
 const SHIELD_BREAK_DURATION: float = 0.45
 
 const HDRI_PATH: String = "res://assets/3d/env/studio_small_09_1k.hdr"
-const TEX_MARBLE_LIGHT_ALBEDO: String = "res://assets/3d/textures/marble_light_albedo.png"
-const TEX_MARBLE_LIGHT_NORMAL: String = "res://assets/3d/textures/marble_light_normal.png"
-const TEX_MARBLE_LIGHT_ROUGH: String = "res://assets/3d/textures/marble_light_roughness.png"
-const TEX_MARBLE_DARK_ALBEDO: String = "res://assets/3d/textures/marble_dark_albedo.png"
-const TEX_MARBLE_DARK_NORMAL: String = "res://assets/3d/textures/marble_dark_normal.png"
-const TEX_MARBLE_DARK_ROUGH: String = "res://assets/3d/textures/marble_dark_roughness.png"
-const TEX_WALNUT_ALBEDO: String = "res://assets/3d/textures/walnut_albedo.png"
-const TEX_WALNUT_NORMAL: String = "res://assets/3d/textures/walnut_normal.png"
-const TEX_WALNUT_ROUGH: String = "res://assets/3d/textures/walnut_roughness.png"
+const ARENA_GLB_PATH: String = "res://assets/3d/arena/royal_arena_board.glb"
+const ARENA_METRICS_PATH: String = "res://assets/3d/arena/arena_metrics.json"
 
 var _board: BoardState = null
 var _human_piece_id: String = "alpha_0"
@@ -62,19 +54,35 @@ var _camera: Camera3D = null
 var _env_node: WorldEnvironment = null
 var _key_light: DirectionalLight3D = null
 var _rim_light: DirectionalLight3D = null
+var _fill_light: DirectionalLight3D = null
 var _board_root: Node3D = null
-var _tiles_root: Node3D = null
+var _arena_scene_node: Node3D = null
 var _pieces_root: Node3D = null
 var _markers_root: Node3D = null
 var _fx_root: Node3D = null
 var _overlay_2d: Control = null
 
-var _tile_meshes: Dictionary = {}
+var _arena_metrics: Dictionary = {}
+var _arena_metrics_loaded: bool = false
+var _arena_glb_loaded: bool = false
+var _tile_size: float = TILE_SIZE
+var _board_top_y: float = 0.0
+var _piece_base_y: float = PIECE_BASE_Y
+var _board_min_x: float = -4.0
+var _board_max_x: float = 4.0
+var _board_min_z: float = -5.0
+var _board_max_z: float = 5.0
+var _frame_outer_half_x: float = 4.625
+var _frame_outer_half_z: float = 5.625
+var _tile_centers: Dictionary = {}
+
 var _piece_nodes: Dictionary = {}
 var _piece_coords: Dictionary = {}
 var _king_nodes: Dictionary = {}
 var _valid_move_nodes: Dictionary = {}
 var _locked_marker: Node3D = null
+var _hover_marker: Node3D = null
+var _hover_frame_mat: StandardMaterial3D = null
 var _shield_nodes: Dictionary = {}
 var _streak_nodes: Dictionary = {}
 var _active_move_tweens: Array[Tween] = []
@@ -138,7 +146,7 @@ func _build_3d_scene() -> void:
 	_env_node = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#0D1118")
+	env.background_color = Color("#12151C")
 	var hdri_tex: Texture2D = _load_tex(HDRI_PATH)
 	if hdri_tex != null:
 		var sky := Sky.new()
@@ -148,32 +156,39 @@ func _build_3d_scene() -> void:
 		env.sky = sky
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-		env.ambient_light_energy = 0.72
+		env.ambient_light_energy = 0.48
 	else:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.32, 0.36, 0.44, 1.0)
-		env.ambient_light_energy = 0.65
+		env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.92
-	env.tonemap_white = 1.25
+	env.tonemap_exposure = 0.96
+	env.tonemap_white = 1.35
 	_env_node.environment = env
 	_world_root.add_child(_env_node)
 
 	_key_light = DirectionalLight3D.new()
-	_key_light.light_color = Color("#FFF6E8")
-	_key_light.light_energy = 1.35
+	_key_light.light_color = Color("#FFF4E6")
+	_key_light.light_energy = 1.15
 	_key_light.shadow_enabled = true
-	_key_light.shadow_blur = 2.0
+	_key_light.shadow_blur = 2.2
 	_key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_key_light.rotation_degrees = Vector3(-50.0, 32.0, 0.0)
+	_key_light.rotation_degrees = Vector3(-48.0, 38.0, 0.0)
 	_world_root.add_child(_key_light)
 
 	_rim_light = DirectionalLight3D.new()
-	_rim_light.light_color = Color("#B8D4FF")
-	_rim_light.light_energy = 0.55
+	_rim_light.light_color = Color("#C6DDFF")
+	_rim_light.light_energy = 0.48
 	_rim_light.shadow_enabled = false
-	_rim_light.rotation_degrees = Vector3(-32.0, -146.0, 0.0)
+	_rim_light.rotation_degrees = Vector3(-30.0, -142.0, 0.0)
 	_world_root.add_child(_rim_light)
+
+	_fill_light = DirectionalLight3D.new()
+	_fill_light.light_color = Color("#EEF4FF")
+	_fill_light.light_energy = 0.22
+	_fill_light.shadow_enabled = false
+	_fill_light.rotation_degrees = Vector3(-34.0, -42.0, 0.0)
+	_world_root.add_child(_fill_light)
 
 	_camera = Camera3D.new()
 	_camera.fov = CAMERA_FOV_DEG
@@ -185,10 +200,6 @@ func _build_3d_scene() -> void:
 	_board_root = Node3D.new()
 	_board_root.name = "BoardRoot"
 	_world_root.add_child(_board_root)
-
-	_tiles_root = Node3D.new()
-	_tiles_root.name = "TilesRoot"
-	_board_root.add_child(_tiles_root)
 
 	_markers_root = Node3D.new()
 	_markers_root.name = "MarkersRoot"
@@ -202,7 +213,9 @@ func _build_3d_scene() -> void:
 	_fx_root.name = "FxRoot"
 	_board_root.add_child(_fx_root)
 
+	_load_arena_metrics()
 	_build_board_geometry()
+	_build_hover_marker()
 
 	_overlay_2d = Control.new()
 	_overlay_2d.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -211,150 +224,108 @@ func _build_3d_scene() -> void:
 	add_child(_overlay_2d)
 
 
-func _make_pbr_mat(albedo_path: String, normal_path: String, rough_path: String, fallback_col: Color, rough_val: float, metallic_val: float, uv_scale: float = 1.0) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	var alb := _load_tex(albedo_path)
-	if alb != null:
-		mat.albedo_texture = alb
-		mat.albedo_color = Color.WHITE
-	else:
-		mat.albedo_color = fallback_col
-	var nrm := _load_tex(normal_path)
-	if nrm != null:
-		mat.normal_enabled = true
-		mat.normal_texture = nrm
-		mat.normal_scale = 0.75
-	var rgh := _load_tex(rough_path)
-	if rgh != null:
-		mat.roughness_texture = rgh
-		mat.roughness = 1.0
-	else:
-		mat.roughness = rough_val
-	mat.metallic = metallic_val
-	mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
-	return mat
+func _load_arena_metrics() -> void:
+	_arena_metrics.clear()
+	_tile_centers.clear()
+	_arena_metrics_loaded = false
+
+	if not FileAccess.file_exists(ARENA_METRICS_PATH):
+		return
+	var text: String = FileAccess.get_file_as_string(ARENA_METRICS_PATH)
+	if text.is_empty():
+		return
+	var parsed: Variant = JSON.parse_string(text)
+	if not (parsed is Dictionary):
+		return
+
+	_arena_metrics = parsed as Dictionary
+	_tile_size = float(_arena_metrics.get("tile_size", TILE_SIZE))
+	_board_top_y = float(_arena_metrics.get("board_top_y", 0.0))
+	_piece_base_y = float(_arena_metrics.get("piece_base_y", PIECE_BASE_Y))
+	_board_min_x = float(_arena_metrics.get("board_min_x", -4.0))
+	_board_max_x = float(_arena_metrics.get("board_max_x", 4.0))
+	_board_min_z = float(_arena_metrics.get("board_min_z", -5.0))
+	_board_max_z = float(_arena_metrics.get("board_max_z", 5.0))
+	_frame_outer_half_x = float(_arena_metrics.get("frame_outer_half_x", 4.625))
+	_frame_outer_half_z = float(_arena_metrics.get("frame_outer_half_z", 5.625))
+
+	var centers_raw: Variant = _arena_metrics.get("tile_centers", {})
+	if centers_raw is Dictionary:
+		for key_str in (centers_raw as Dictionary).keys():
+			var parts: PackedStringArray = str(key_str).split(",")
+			if parts.size() == 2:
+				var coord := Vector2i(int(parts[0]), int(parts[1]))
+				var arr: Variant = (centers_raw as Dictionary)[key_str]
+				if arr is Array and (arr as Array).size() >= 3:
+					_tile_centers[coord] = Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
+
+	_arena_metrics_loaded = _tile_centers.size() == GameTypes.TOTAL_TILES
+
+
+func is_arena_glb_loaded() -> bool:
+	return _arena_glb_loaded
+
+
+func is_arena_metrics_loaded() -> bool:
+	return _arena_metrics_loaded
+
+
+func get_board_top_y() -> float:
+	return _board_top_y
+
+
+func get_arena_metrics() -> Dictionary:
+	return _arena_metrics.duplicate(true)
 
 
 func _build_board_geometry() -> void:
-	var board_w: float = float(GameTypes.BOARD_WIDTH) * TILE_SIZE
-	var board_d: float = float(GameTypes.BOARD_HEIGHT) * TILE_SIZE
-
-	var walnut_table_mat := _make_pbr_mat(TEX_WALNUT_ALBEDO, TEX_WALNUT_NORMAL, TEX_WALNUT_ROUGH, Color("#2A1D16"), 0.42, 0.06, 6.0)
-	var walnut_frame_mat := _make_pbr_mat(TEX_WALNUT_ALBEDO, TEX_WALNUT_NORMAL, TEX_WALNUT_ROUGH, Color("#241812"), 0.36, 0.08, 2.0)
-
-	# Full-frame luxury dark walnut studio table
-	var table_mesh := PlaneMesh.new()
-	table_mesh.size = Vector2(44.0, 44.0)
-	var table_inst := MeshInstance3D.new()
-	table_inst.mesh = table_mesh
-	table_inst.material_override = walnut_table_mat
-	table_inst.position = Vector3(0.0, -TILE_HEIGHT * 1.45, 0.0)
-	_board_root.add_child(table_inst)
-
-	# Beveled walnut board plinth
-	var frame_mesh := BoxMesh.new()
-	frame_mesh.size = Vector3(board_w + 0.90, TILE_HEIGHT * 1.35, board_d + 0.90)
-	var frame_inst := MeshInstance3D.new()
-	frame_inst.mesh = frame_mesh
-	frame_inst.material_override = walnut_frame_mat
-	frame_inst.position = Vector3(0.0, -TILE_HEIGHT * 0.72, 0.0)
-	_board_root.add_child(frame_inst)
-
-	# Brushed champagne-gold inner inlay trim
-	var gold_trim_mesh := BoxMesh.new()
-	gold_trim_mesh.size = Vector3(board_w + 0.16, TILE_HEIGHT * 1.06, board_d + 0.16)
-	var gold_trim_mat := StandardMaterial3D.new()
-	gold_trim_mat.albedo_color = Color("#E0C06C")
-	gold_trim_mat.metallic = 0.88
-	gold_trim_mat.roughness = 0.22
-	var gold_trim_inst := MeshInstance3D.new()
-	gold_trim_inst.mesh = gold_trim_mesh
-	gold_trim_inst.material_override = gold_trim_mat
-	gold_trim_inst.position = Vector3(0.0, -TILE_HEIGHT * 0.56, 0.0)
-	_board_root.add_child(gold_trim_inst)
-
-	var tile_box := BoxMesh.new()
-	tile_box.size = Vector3(TILE_SIZE * 0.96, TILE_HEIGHT, TILE_SIZE * 0.96)
-
-	var light_marble := _make_pbr_mat(TEX_MARBLE_LIGHT_ALBEDO, TEX_MARBLE_LIGHT_NORMAL, TEX_MARBLE_LIGHT_ROUGH, Color("#CFC4B2"), 0.28, 0.04, 1.0)
-	var dark_obsidian := _make_pbr_mat(TEX_MARBLE_DARK_ALBEDO, TEX_MARBLE_DARK_NORMAL, TEX_MARBLE_DARK_ROUGH, Color("#202631"), 0.24, 0.08, 1.0)
-
-	var alpha_zone_mat := StandardMaterial3D.new()
-	alpha_zone_mat.albedo_color = Color("#1A3A6E")
-	alpha_zone_mat.metallic = 0.22
-	alpha_zone_mat.roughness = 0.28
-
-	var bravo_zone_mat := StandardMaterial3D.new()
-	bravo_zone_mat.albedo_color = Color("#631B29")
-	bravo_zone_mat.metallic = 0.22
-	bravo_zone_mat.roughness = 0.28
-
-	var gold_inlay_mat := StandardMaterial3D.new()
-	gold_inlay_mat.albedo_color = Color(0.94, 0.78, 0.34, 1.0)
-	gold_inlay_mat.metallic = 0.90
-	gold_inlay_mat.roughness = 0.18
-	gold_inlay_mat.emission_enabled = true
-	gold_inlay_mat.emission = Color(0.45, 0.34, 0.08, 1.0)
-	gold_inlay_mat.emission_energy_multiplier = 0.40
-
-	var bronze_inlay_mat := StandardMaterial3D.new()
-	bronze_inlay_mat.albedo_color = Color(0.76, 0.56, 0.30, 1.0)
-	bronze_inlay_mat.metallic = 0.76
-	bronze_inlay_mat.roughness = 0.28
-
-	var star_mesh := ChessMeshFactory.get_star_mesh()
-
-	for y in range(GameTypes.BOARD_HEIGHT):
-		for x in range(GameTypes.BOARD_WIDTH):
-			var coord := Vector2i(x, y)
-			var tile_inst := MeshInstance3D.new()
-			tile_inst.mesh = tile_box
-
-			if coord == GameTypes.ALPHA_KING_START:
-				tile_inst.material_override = alpha_zone_mat
-			elif coord == GameTypes.BRAVO_KING_START:
-				tile_inst.material_override = bravo_zone_mat
-			elif (x + y) % 2 == 0:
-				tile_inst.material_override = light_marble
-			else:
-				tile_inst.material_override = dark_obsidian
-
-			tile_inst.position = grid_to_world(coord, -TILE_HEIGHT * 0.5)
-			_tiles_root.add_child(tile_inst)
-			_tile_meshes[coord] = tile_inst
-
-			if coord in GameTypes.POWER_STAR_COORDS:
-				var star_inst := MeshInstance3D.new()
-				star_inst.mesh = star_mesh
-				star_inst.material_override = gold_inlay_mat
-				star_inst.position = grid_to_world(coord, 0.004)
-				_tiles_root.add_child(star_inst)
-				_add_tile_border_frame(_tiles_root, grid_to_world(coord, 0.005), 0.44, 0.028, 0.012, gold_inlay_mat)
-			elif (x == 1 or x == 6) and (y == 3 or y == 6):
-				_add_tile_border_frame(_tiles_root, grid_to_world(coord, 0.004), 0.42, 0.018, 0.008, bronze_inlay_mat)
+	_arena_glb_loaded = false
+	if ResourceLoader.exists(ARENA_GLB_PATH):
+		var packed := ResourceLoader.load(ARENA_GLB_PATH) as PackedScene
+		if packed != null:
+			var inst := packed.instantiate()
+			if inst is Node3D:
+				_arena_scene_node = inst as Node3D
+				_arena_scene_node.name = "RoyalArenaGLB"
+				_board_root.add_child(_arena_scene_node)
+				_arena_glb_loaded = true
 
 	_spawn_king_node("king_alpha", GameTypes.ALPHA_KING_START, GameTypes.Team.ALPHA)
 	_spawn_king_node("king_bravo", GameTypes.BRAVO_KING_START, GameTypes.Team.BRAVO)
 
 
+func _build_hover_marker() -> void:
+	_hover_marker = Node3D.new()
+	_hover_marker.name = "HoverMarker"
+	_hover_marker.visible = false
+	_markers_root.add_child(_hover_marker)
+
+	_hover_frame_mat = StandardMaterial3D.new()
+	_hover_frame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_hover_frame_mat.albedo_color = Color(0.96, 0.88, 0.62, 0.84)
+	_hover_frame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_hover_frame_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_add_tile_border_frame(_hover_marker, Vector3.ZERO, 0.44, 0.042, 0.012, _hover_frame_mat)
+
+
 func _spawn_king_node(king_key: String, coord: Vector2i, team: int) -> void:
 	var king_root := Node3D.new()
 	king_root.name = "King_%s" % king_key
-	king_root.position = grid_to_world(coord, PIECE_BASE_Y)
+	king_root.position = grid_to_world(coord, _piece_base_y)
 	_board_root.add_child(king_root)
 
 	var shadow_mesh := CylinderMesh.new()
 	shadow_mesh.top_radius = 0.38
 	shadow_mesh.bottom_radius = 0.38
-	shadow_mesh.height = 0.008
+	shadow_mesh.height = 0.006
 	var shadow_mat := StandardMaterial3D.new()
-	shadow_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.52)
+	shadow_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.46)
 	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shadow_mat.roughness = 0.95
 	var shadow_inst := MeshInstance3D.new()
 	shadow_inst.mesh = shadow_mesh
 	shadow_inst.material_override = shadow_mat
-	shadow_inst.position = Vector3(0.0, CONTACT_SHADOW_Y - PIECE_BASE_Y, 0.0)
+	shadow_inst.position = Vector3(0.0, (_board_top_y + CONTACT_SHADOW_Y) - _piece_base_y, 0.0)
 	king_root.add_child(shadow_inst)
 
 	var main_inst := MeshInstance3D.new()
@@ -393,6 +364,26 @@ func _add_tile_border_frame(parent: Node3D, center: Vector3, half_span: float, b
 
 func _on_resized() -> void:
 	_update_camera_transform()
+	if _overlay_2d != null:
+		_overlay_2d.queue_redraw()
+
+
+func _control_to_viewport_pos(control_pos: Vector2) -> Vector2:
+	if _viewport != null and size.x > 1.0 and size.y > 1.0 and _viewport.size.x > 0 and _viewport.size.y > 0:
+		return Vector2(
+			control_pos.x * (float(_viewport.size.x) / size.x),
+			control_pos.y * (float(_viewport.size.y) / size.y)
+		)
+	return control_pos
+
+
+func _viewport_to_control_pos(vp_pos: Vector2) -> Vector2:
+	if _viewport != null and size.x > 1.0 and size.y > 1.0 and _viewport.size.x > 0 and _viewport.size.y > 0:
+		return Vector2(
+			vp_pos.x * (size.x / float(_viewport.size.x)),
+			vp_pos.y * (size.y / float(_viewport.size.y))
+		)
+	return vp_pos
 
 
 func set_camera_orbit(yaw_deg: float, pitch_deg: float) -> void:
@@ -425,8 +416,8 @@ func _update_camera_transform() -> void:
 	var pitch_rad: float = deg_to_rad(_orbit_pitch_deg)
 	var yaw_rad: float = deg_to_rad(_orbit_yaw_deg)
 
-	var half_board_w: float = (float(GameTypes.BOARD_WIDTH) * TILE_SIZE) * 0.5 + 0.55
-	var half_board_d: float = (float(GameTypes.BOARD_HEIGHT) * TILE_SIZE) * 0.5 + 0.55
+	var half_board_w: float = _frame_outer_half_x + 0.12
+	var half_board_d: float = _frame_outer_half_z + 0.12
 	var effective_half_w: float = half_board_w * cos(yaw_rad) + half_board_d * absf(sin(yaw_rad))
 	var near_offset_z: float = half_board_d * cos(pitch_rad)
 
@@ -434,7 +425,7 @@ func _update_camera_transform() -> void:
 	var dist_for_height: float = (half_board_d * sin(pitch_rad) + 1.05) / maxf(0.08, tan_v * 0.88)
 	var dist: float = maxf(dist_for_width, dist_for_height)
 
-	var y_pos: float = dist * sin(pitch_rad)
+	var y_pos: float = _board_top_y + dist * sin(pitch_rad)
 	var horiz_dist: float = dist * cos(pitch_rad)
 	var z_sign: float = -1.0 if _flipped_perspective else 1.0
 
@@ -443,7 +434,7 @@ func _update_camera_transform() -> void:
 
 	_camera_base_pos = Vector3(x_pos, y_pos, z_pos)
 	_camera.position = _camera_base_pos + _camera_shake_offset
-	_camera.look_at(Vector3(0.0, 0.14, 0.0), Vector3.UP)
+	_camera.look_at(Vector3(0.0, _board_top_y + 0.08, 0.10 * z_sign), Vector3.UP)
 	_camera.force_update_transform()
 
 
@@ -486,14 +477,17 @@ func display_to_grid(display_coord: Vector2i) -> Vector2i:
 
 
 func grid_to_world(coord: Vector2i, y_offset: float = 0.0) -> Vector3:
-	var wx: float = (float(coord.x) - float(GameTypes.BOARD_WIDTH - 1) * 0.5) * TILE_SIZE
-	var wz: float = (float(GameTypes.BOARD_HEIGHT - 1) * 0.5 - float(coord.y)) * TILE_SIZE
-	return Vector3(wx, y_offset, wz)
+	if _tile_centers.has(coord):
+		var c: Vector3 = _tile_centers[coord]
+		return Vector3(c.x, c.y + y_offset, c.z)
+	var wx: float = (float(coord.x) - float(GameTypes.BOARD_WIDTH - 1) * 0.5) * _tile_size
+	var wz: float = (float(GameTypes.BOARD_HEIGHT - 1) * 0.5 - float(coord.y)) * _tile_size
+	return Vector3(wx, _board_top_y + y_offset, wz)
 
 
 func world_to_grid(world_pos: Vector3) -> Vector2i:
-	var gx: int = int(floor(world_pos.x / TILE_SIZE + float(GameTypes.BOARD_WIDTH) * 0.5))
-	var gy: int = int(floor(float(GameTypes.BOARD_HEIGHT) * 0.5 - world_pos.z / TILE_SIZE))
+	var gx: int = int(floor((world_pos.x - _board_min_x) / _tile_size))
+	var gy: int = int(floor((_board_max_z - world_pos.z) / _tile_size))
 	var coord := Vector2i(gx, gy)
 	if GameTypes.is_valid_coord(coord):
 		return coord
@@ -507,15 +501,17 @@ func screen_to_grid(screen_pos: Vector2) -> Vector2i:
 func grid_to_screen(coord: Vector2i) -> Vector2:
 	if _camera == null:
 		return Vector2(-1.0, -1.0)
-	return _camera.unproject_position(grid_to_world(coord, 0.0))
+	var vp_pt: Vector2 = _camera.unproject_position(grid_to_world(coord, 0.0))
+	return _viewport_to_control_pos(vp_pt)
 
 
 func screen_point_to_grid(screen_pos: Vector2) -> Vector2i:
 	if _camera == null:
 		return Vector2i(-1, -1)
-	var ray_origin: Vector3 = _camera.project_ray_origin(screen_pos)
-	var ray_dir: Vector3 = _camera.project_ray_normal(screen_pos)
-	var board_plane := Plane(Vector3.UP, 0.0)
+	var vp_pos: Vector2 = _control_to_viewport_pos(screen_pos)
+	var ray_origin: Vector3 = _camera.project_ray_origin(vp_pos)
+	var ray_dir: Vector3 = _camera.project_ray_normal(vp_pos)
+	var board_plane := Plane(Vector3.UP, _board_top_y)
 	var hit = board_plane.intersects_ray(ray_origin, ray_dir)
 	if hit == null:
 		return Vector2i(-1, -1)
@@ -528,12 +524,12 @@ func is_coord_in_view(coord: Vector2i) -> bool:
 	var vp_size: Vector2 = size
 	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
 		return false
-	var world_base := grid_to_world(coord, PIECE_BASE_Y)
-	var world_top := grid_to_world(coord, PIECE_BASE_Y + 0.95)
+	var world_base := grid_to_world(coord, _piece_base_y - _board_top_y)
+	var world_top := grid_to_world(coord, (_piece_base_y - _board_top_y) + 0.95)
 	for pt in [world_base, world_top]:
 		if _camera.is_position_behind(pt):
 			return false
-		var screen_pt: Vector2 = _camera.unproject_position(pt)
+		var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(pt))
 		if screen_pt.x < 0.0 or screen_pt.x > vp_size.x or screen_pt.y < 0.0 or screen_pt.y > vp_size.y:
 			return false
 	return true
@@ -609,7 +605,7 @@ func _rebuild_valid_move_markers() -> void:
 			continue
 		var marker_root := Node3D.new()
 		marker_root.name = "ValidMove_%d_%d" % [coord.x, coord.y]
-		marker_root.position = grid_to_world(coord, 0.035)
+		marker_root.position = grid_to_world(coord, 0.022)
 		marker_root.visible = true
 		_markers_root.add_child(marker_root)
 
@@ -679,7 +675,7 @@ func set_locked_target(coord: Vector2i) -> void:
 		_locked_marker = null
 	if GameTypes.is_valid_coord(coord):
 		_locked_marker = Node3D.new()
-		_locked_marker.position = grid_to_world(coord, 0.038)
+		_locked_marker.position = grid_to_world(coord, 0.026)
 		_markers_root.add_child(_locked_marker)
 		var sel_mat := StandardMaterial3D.new()
 		sel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -692,8 +688,47 @@ func set_interactive(enabled: bool) -> void:
 	_interactive = enabled
 	if not enabled:
 		clear_valid_moves()
+		set_hovered_coord(Vector2i(-1, -1))
 	elif _valid_move_nodes.is_empty() and not _valid_moves.is_empty():
 		_rebuild_valid_move_markers()
+
+
+func set_hovered_coord(coord: Vector2i) -> void:
+	var prev_coord: Vector2i = _hovered_coord
+	_hovered_coord = coord if GameTypes.is_valid_coord(coord) else Vector2i(-1, -1)
+	if _hover_marker != null and is_instance_valid(_hover_marker):
+		if GameTypes.is_valid_coord(_hovered_coord) and _interactive:
+			_hover_marker.position = grid_to_world(_hovered_coord, 0.016)
+			_hover_marker.visible = true
+			if _hover_frame_mat != null:
+				if _show_valid_moves and _hovered_coord in _valid_moves:
+					_hover_frame_mat.albedo_color = Color(0.32, 1.0, 0.68, 0.96)
+				else:
+					_hover_frame_mat.albedo_color = Color(0.96, 0.88, 0.62, 0.84)
+		else:
+			_hover_marker.visible = false
+	if _hovered_coord != prev_coord:
+		var cat_id: String = ""
+		if _board != null and GameTypes.is_valid_coord(_hovered_coord):
+			var tile: BoardTile = _board.get_tile(_hovered_coord)
+			if tile != null:
+				cat_id = tile.category
+		tile_category_hovered.emit(_hovered_coord, cat_id)
+	if _overlay_2d != null:
+		_overlay_2d.queue_redraw()
+
+
+func get_hovered_coord() -> Vector2i:
+	return _hovered_coord
+
+
+func is_hover_marker_visible() -> bool:
+	return _hover_marker != null and is_instance_valid(_hover_marker) and _hover_marker.visible
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_MOUSE_EXIT:
+		set_hovered_coord(Vector2i(-1, -1))
 
 
 func set_resolution_highlights(highlights: Array[Dictionary]) -> void:
@@ -718,19 +753,19 @@ func set_match_act(act: int) -> void:
 		return
 	var env: Environment = _env_node.environment
 	if act >= 3:
-		env.ambient_light_energy = 0.82
+		env.ambient_light_energy = 0.56
 		if _key_light != null:
 			_key_light.light_color = Color(1.0, 0.88, 0.62, 1.0)
-			_key_light.light_energy = 1.45
+			_key_light.light_energy = 1.25
 		if _rim_light != null:
 			_rim_light.light_color = Color(1.0, 0.72, 0.30, 1.0)
 	else:
-		env.ambient_light_energy = 0.72
+		env.ambient_light_energy = 0.48
 		if _key_light != null:
-			_key_light.light_color = Color("#FFF6E8")
-			_key_light.light_energy = 1.35
+			_key_light.light_color = Color("#FFF4E6")
+			_key_light.light_energy = 1.15
 		if _rim_light != null:
-			_rim_light.light_color = Color("#B8D4FF")
+			_rim_light.light_color = Color("#C6DDFF")
 
 
 func is_golden_final_atmosphere_active() -> bool:
@@ -784,21 +819,21 @@ func _sync_pieces_animated() -> void:
 func _spawn_piece_node(piece: BoardState.PieceState) -> void:
 	var piece_root := Node3D.new()
 	piece_root.name = "Piece_%s" % piece.piece_id
-	piece_root.position = grid_to_world(piece.coord, PIECE_BASE_Y)
+	piece_root.position = grid_to_world(piece.coord, _piece_base_y)
 	_pieces_root.add_child(piece_root)
 
 	var shadow_mesh := CylinderMesh.new()
 	shadow_mesh.top_radius = 0.36
 	shadow_mesh.bottom_radius = 0.36
-	shadow_mesh.height = 0.008
+	shadow_mesh.height = 0.006
 	var shadow_mat := StandardMaterial3D.new()
-	shadow_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.50)
+	shadow_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.46)
 	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shadow_mat.roughness = 0.95
 	var shadow_inst := MeshInstance3D.new()
 	shadow_inst.mesh = shadow_mesh
 	shadow_inst.material_override = shadow_mat
-	shadow_inst.position = Vector3(0.0, CONTACT_SHADOW_Y - PIECE_BASE_Y, 0.0)
+	shadow_inst.position = Vector3(0.0, (_board_top_y + CONTACT_SHADOW_Y) - _piece_base_y, 0.0)
 	piece_root.add_child(shadow_inst)
 
 	var body_pivot := Node3D.new()
@@ -835,8 +870,8 @@ func _spawn_piece_node(piece: BoardState.PieceState) -> void:
 
 
 func _animate_piece_move(node: Node3D, from_coord: Vector2i, to_coord: Vector2i, is_knight: bool) -> void:
-	var start_pos: Vector3 = grid_to_world(from_coord, PIECE_BASE_Y)
-	var end_pos: Vector3 = grid_to_world(to_coord, PIECE_BASE_Y)
+	var start_pos: Vector3 = grid_to_world(from_coord, _piece_base_y)
+	var end_pos: Vector3 = grid_to_world(to_coord, _piece_base_y)
 	node.position = start_pos
 
 	var tw := create_tween()
@@ -907,7 +942,7 @@ func _rebuild_shields_and_auras() -> void:
 			if tile != null and tile.shield_turns > 0:
 				var shield_root := Node3D.new()
 				shield_root.name = "Shield_%d_%d" % [coord.x, coord.y]
-				shield_root.position = grid_to_world(coord, 0.025)
+				shield_root.position = grid_to_world(coord, 0.008)
 				_markers_root.add_child(shield_root)
 
 				var dome_mesh := SphereMesh.new()
@@ -953,7 +988,7 @@ func _rebuild_shields_and_auras() -> void:
 			var aura_inst := MeshInstance3D.new()
 			aura_inst.mesh = aura_mesh
 			aura_inst.material_override = aura_mat
-			aura_inst.position = grid_to_world(piece.coord, 0.020)
+			aura_inst.position = grid_to_world(piece.coord, 0.014)
 			_markers_root.add_child(aura_inst)
 			_streak_nodes[piece.piece_id] = aura_inst
 
@@ -1060,7 +1095,7 @@ func trigger_shield_pulse(coord: Vector2i, duration: float = 0.45) -> void:
 	var dome_inst := MeshInstance3D.new()
 	dome_inst.mesh = dome_mesh
 	dome_inst.material_override = dome_mat
-	dome_inst.position = grid_to_world(coord, 0.025)
+	dome_inst.position = grid_to_world(coord, 0.008)
 	_fx_root.add_child(dome_inst)
 
 	var tw := create_tween()
@@ -1091,7 +1126,7 @@ func trigger_shield_break_effect(coord: Vector2i, duration: float = SHIELD_BREAK
 	var dome_inst := MeshInstance3D.new()
 	dome_inst.mesh = dome_mesh
 	dome_inst.material_override = dome_mat
-	dome_inst.position = grid_to_world(coord, 0.025)
+	dome_inst.position = grid_to_world(coord, 0.008)
 	_fx_root.add_child(dome_inst)
 
 	var tw := create_tween()
@@ -1119,13 +1154,7 @@ func _gui_input(event: InputEvent) -> void:
 			return
 		var hover_coord: Vector2i = screen_point_to_grid(mm.position)
 		if hover_coord != _hovered_coord:
-			_hovered_coord = hover_coord
-			var cat_id: String = ""
-			if _board != null and GameTypes.is_valid_coord(hover_coord):
-				var tile: BoardTile = _board.get_tile(hover_coord)
-				if tile != null:
-					cat_id = tile.category
-			tile_category_hovered.emit(hover_coord, cat_id)
+			set_hovered_coord(hover_coord)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
@@ -1183,47 +1212,61 @@ func _on_overlay_draw() -> void:
 	if font == null:
 		return
 
-	# Subtle tile category tags on empty non-king squares
+	# Subtle corner category label only on empty white (light) non-king, non-3-star squares
+	var corner_sign: float = -1.0 if _flipped_perspective else 1.0
 	for y in range(GameTypes.BOARD_HEIGHT):
 		for x in range(GameTypes.BOARD_WIDTH):
 			var coord := Vector2i(x, y)
 			if _board.get_piece_at(coord) != null:
 				continue
+			if coord in _valid_moves:
+				continue
 			var tile: BoardTile = _board.get_tile(coord)
-			if tile == null or tile.is_king_base():
+			if tile == null or tile.is_king_base() or tile.is_power_star():
+				continue
+			if GameTypes.get_base_color_type(coord) != GameTypes.TileType.WHITE:
 				continue
 			var short_code: String = _category_short_code(tile.category)
 			if short_code.is_empty():
 				continue
-			var world_pt := grid_to_world(coord, 0.02)
+			var world_pt := grid_to_world(coord, 0.005) + Vector3(0.28 * corner_sign, 0.0, 0.30 * corner_sign)
 			if _camera.is_position_behind(world_pt):
 				continue
-			var screen_pt: Vector2 = _camera.unproject_position(world_pt)
-			_draw_badge(_overlay_2d, font, screen_pt, short_code, 11, Color(0.86, 0.88, 0.94, 0.72), Color(0.08, 0.10, 0.14, 0.65))
+			var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_pt))
+			var text_sz: Vector2 = font.get_string_size(short_code, HORIZONTAL_ALIGNMENT_LEFT, -1, 9)
+			_overlay_2d.draw_string(
+				font,
+				Vector2(screen_pt.x - text_sz.x * 0.5, screen_pt.y + text_sz.y * 0.25),
+				short_code,
+				HORIZONTAL_ALIGNMENT_LEFT,
+				-1,
+				9,
+				Color(0.22, 0.20, 0.18, 0.44)
+			)
 
-	# King HP badges
+	# King HP badges (4/4)
 	for k_team in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 		var k_coord: Vector2i = _board.get_king_coord(k_team)
 		var k_tile: BoardTile = _board.get_tile(k_coord)
 		var k_hp: int = k_tile.king_hp if k_tile != null else GameTypes.KING_INITIAL_HP
-		var world_top := grid_to_world(k_coord, 1.15)
+		var world_top := grid_to_world(k_coord, 1.28)
 		if not _camera.is_position_behind(world_top):
-			var screen_pt: Vector2 = _camera.unproject_position(world_top)
+			var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_top))
 			var hp_text: String = "%d/%d" % [k_hp, GameTypes.KING_MAX_HP]
-			var hp_bg: Color = Color(0.10, 0.24, 0.52, 0.88) if k_team == GameTypes.Team.ALPHA else Color(0.52, 0.12, 0.18, 0.88)
-			_draw_badge(_overlay_2d, font, screen_pt + Vector2(0.0, -10.0), hp_text, 13, Color.WHITE, hp_bg)
+			var hp_bg: Color = Color(0.10, 0.24, 0.52, 0.90) if k_team == GameTypes.Team.ALPHA else Color(0.52, 0.12, 0.18, 0.90)
+			_draw_badge(_overlay_2d, font, screen_pt + Vector2(0.0, -8.0), hp_text, 13, Color.WHITE, hp_bg)
 
 	# Piece badges: SEN/YOU/ВЫ, x3+ streak
 	for piece in _board._pieces.values():
-		var world_top := grid_to_world(piece.coord, 0.82)
+		var world_top := grid_to_world(piece.coord, (_piece_base_y - _board_top_y) + 0.98)
 		if _camera.is_position_behind(world_top):
 			continue
-		var screen_pt: Vector2 = _camera.unproject_position(world_top)
+		var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_top))
 		if piece.piece_id == _human_piece_id and not _human_piece_id.is_empty():
-			_draw_badge(_overlay_2d, font, screen_pt + Vector2(0.0, -8.0), TranslationServer.translate("BOARD_BADGE_YOU"), 11, Color(0.15, 0.96, 1.0, 1.0), Color(0.06, 0.12, 0.18, 0.85))
+			_draw_badge(_overlay_2d, font, screen_pt + Vector2(0.0, -8.0), TranslationServer.translate("BOARD_BADGE_YOU"), 11, Color(0.15, 0.96, 1.0, 1.0), Color(0.06, 0.12, 0.18, 0.88))
 		var streak: int = int(_player_streaks.get(piece.piece_id, 0))
 		if streak >= GameTypes.HOT_STREAK_THRESHOLD:
-			_draw_badge(_overlay_2d, font, screen_pt + Vector2(0.0, -24.0), "x%d" % streak, 11, Color(1.0, 0.86, 0.24, 1.0), Color(0.18, 0.12, 0.04, 0.88))
+			_draw_badge(_overlay_2d, font, screen_pt + Vector2(0.0, -26.0), "x%d" % streak, 11, Color(1.0, 0.86, 0.24, 1.0), Color(0.18, 0.12, 0.04, 0.90))
 
 	# S1 shield labels
 	for y in range(GameTypes.BOARD_HEIGHT):
@@ -1231,20 +1274,33 @@ func _on_overlay_draw() -> void:
 			var coord := Vector2i(x, y)
 			var tile: BoardTile = _board.get_tile(coord)
 			if tile != null and tile.shield_turns > 0:
-				var world_pt := grid_to_world(coord, 0.65)
+				var world_pt := grid_to_world(coord, 0.78)
 				if not _camera.is_position_behind(world_pt):
-					var screen_pt: Vector2 = _camera.unproject_position(world_pt)
-					_draw_badge(_overlay_2d, font, screen_pt, "S%d" % tile.shield_turns, 11, Color(0.75, 0.98, 1.0, 1.0), Color(0.05, 0.22, 0.30, 0.88))
+					var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_pt))
+					_draw_badge(_overlay_2d, font, screen_pt, "S%d" % tile.shield_turns, 11, Color(0.75, 0.98, 1.0, 1.0), Color(0.05, 0.22, 0.30, 0.90))
 
 	# Team vote pins (+1, +2)
 	var grouped := get_grouped_vote_pins()
 	for entry in grouped:
 		var coord: Vector2i = entry["coord"]
 		var cnt: int = int(entry["count"])
-		var world_pt := grid_to_world(coord, 0.18)
+		var world_pt := grid_to_world(coord, 0.20)
 		if not _camera.is_position_behind(world_pt):
-			var screen_pt: Vector2 = _camera.unproject_position(world_pt)
+			var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_pt))
 			_draw_badge(_overlay_2d, font, screen_pt + Vector2(14.0, -14.0), "+%d" % cnt, 12, Color(0.20, 1.0, 0.62, 1.0), Color(0.05, 0.20, 0.12, 0.90))
+
+	# Sleek single-line top hover info pill
+	if GameTypes.is_valid_coord(_hovered_coord):
+		var h_tile: BoardTile = _board.get_tile(_hovered_coord)
+		if h_tile != null:
+			var coord_lbl: String = "%s%d" % [char(65 + _hovered_coord.x), _hovered_coord.y + 1]
+			var cat_lbl: String = _category_full_name(h_tile.category)
+			var info_text: String = coord_lbl if cat_lbl.is_empty() else "%s • %s" % [coord_lbl, cat_lbl]
+			if h_tile.is_power_star():
+				info_text += "  [3*]"
+			if h_tile.shield_turns > 0:
+				info_text += "  S%d" % h_tile.shield_turns
+			_draw_badge(_overlay_2d, font, Vector2(size.x * 0.5, 22.0), info_text, 12, Color(0.95, 0.92, 0.84, 1.0), Color(0.08, 0.10, 0.14, 0.82))
 
 
 func _draw_badge(canvas: Control, font: Font, center: Vector2, text: String, font_size: int, text_color: Color, bg_color: Color) -> void:
@@ -1257,6 +1313,10 @@ func _draw_badge(canvas: Control, font: Font, center: Vector2, text: String, fon
 
 
 func _category_short_code(cat_id: String) -> String:
+	var key := "CAT_SHORT_%s" % cat_id.to_upper()
+	var tr: String = TranslationServer.translate(key)
+	if not tr.is_empty() and tr != key:
+		return tr
 	match cat_id:
 		"history":
 			return "TAR"
@@ -1270,3 +1330,13 @@ func _category_short_code(cat_id: String) -> String:
 			return "SPR"
 		_:
 			return ""
+
+
+func _category_full_name(cat_id: String) -> String:
+	if cat_id.is_empty():
+		return ""
+	var key := "CAT_%s" % cat_id.to_upper()
+	var tr: String = TranslationServer.translate(key)
+	if not tr.is_empty() and tr != key:
+		return tr
+	return cat_id.capitalize()
