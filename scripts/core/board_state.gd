@@ -68,7 +68,9 @@ func _reset_internal_state() -> void:
 
 func setup_default_board(
 	alpha_roles: Array[int] = [],
-	bravo_roles: Array[int] = []
+	bravo_roles: Array[int] = [],
+	alpha_piece_ids: Array[String] = [],
+	bravo_piece_ids: Array[String] = []
 ) -> void:
 	_reset_internal_state()
 
@@ -109,32 +111,48 @@ func setup_default_board(
 	_configure_king_tile(GameTypes.Team.ALPHA, GameTypes.ALPHA_KING_START)
 	_configure_king_tile(GameTypes.Team.BRAVO, GameTypes.BRAVO_KING_START)
 
-	# Spawn 3 starting pieces per team on their back row.
+	# Spawn starting pieces per team on their back row (1..3 pieces per team).
 	var default_roles: Array[int] = [
 		GameTypes.PieceRole.KNIGHT,
 		GameTypes.PieceRole.ROOK,
 		GameTypes.PieceRole.QUEEN,
 	]
-	var resolved_alpha: Array[int] = alpha_roles if alpha_roles.size() == GameTypes.TEAM_SIZE else default_roles
-	var resolved_bravo: Array[int] = bravo_roles if bravo_roles.size() == GameTypes.TEAM_SIZE else default_roles
+	var resolved_alpha: Array[int] = default_roles if alpha_roles.is_empty() else alpha_roles
+	var resolved_bravo: Array[int] = default_roles if bravo_roles.is_empty() else bravo_roles
 	var spawn_columns: Array[int] = [0, 2, 7]
 
-	for i in range(GameTypes.TEAM_SIZE):
-		var col: int = spawn_columns[i]
+	var alpha_count: int = mini(resolved_alpha.size(), GameTypes.TEAM_SIZE)
+	for i in range(alpha_count):
+		var a_pid: String = alpha_piece_ids[i] if alpha_piece_ids.size() == alpha_count else ("alpha_%d" % i)
+		var slot_a: int = _extract_slot_index(a_pid, i)
+		var col_a: int = spawn_columns[clampi(slot_a, 0, spawn_columns.size() - 1)]
 		add_piece(
-			"alpha_%d" % i,
+			a_pid,
 			GameTypes.Team.ALPHA,
 			resolved_alpha[i],
-			Vector2i(col, GameTypes.ALPHA_BACK_ROW)
+			Vector2i(col_a, GameTypes.ALPHA_BACK_ROW)
 		)
+
+	var bravo_count: int = mini(resolved_bravo.size(), GameTypes.TEAM_SIZE)
+	for i in range(bravo_count):
+		var b_pid: String = bravo_piece_ids[i] if bravo_piece_ids.size() == bravo_count else ("bravo_%d" % i)
+		var slot_b: int = _extract_slot_index(b_pid, i)
+		var col_b: int = spawn_columns[clampi(slot_b, 0, spawn_columns.size() - 1)]
 		add_piece(
-			"bravo_%d" % i,
+			b_pid,
 			GameTypes.Team.BRAVO,
 			resolved_bravo[i],
-			Vector2i(col, GameTypes.BRAVO_BACK_ROW)
+			Vector2i(col_b, GameTypes.BRAVO_BACK_ROW)
 		)
 
 	recalculate_supply_lines()
+
+
+static func _extract_slot_index(piece_id: String, fallback: int) -> int:
+	var parts: PackedStringArray = piece_id.split("_")
+	if parts.size() >= 2 and parts[parts.size() - 1].is_valid_int():
+		return clampi(parts[parts.size() - 1].to_int(), 0, GameTypes.TEAM_SIZE - 1)
+	return fallback
 
 
 func _configure_king_tile(team: int, coord: Vector2i) -> void:
@@ -259,6 +277,22 @@ func get_team_pieces(team: int) -> Array[PieceState]:
 		if piece.team == team:
 			result.append(piece)
 	return result
+
+
+func get_team_piece_ids(team: int) -> Array[String]:
+	var ids: Array[String] = []
+	for piece: PieceState in _pieces.values():
+		if piece.team == team:
+			ids.append(piece.piece_id)
+	ids.sort()
+	return ids
+
+
+func get_all_piece_ids() -> Array[String]:
+	var ids: Array[String] = []
+	ids.append_array(get_team_piece_ids(GameTypes.Team.ALPHA))
+	ids.append_array(get_team_piece_ids(GameTypes.Team.BRAVO))
+	return ids
 
 
 func has_used_castling(team: int) -> bool:

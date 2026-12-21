@@ -63,7 +63,7 @@ var _online_lobby_view: OnlineLobbyView
 var _board_stage: Control
 var _board_view: BoardView
 var _board_view_3d: BoardView3D
-var _is_3d_board_mode: bool = true
+var _is_3d_board_mode: bool = false
 var _question_modal: QuestionModal
 var _turn_reveal_card: TurnRevealCard
 var _golden_final_panel: GoldenFinalPanel
@@ -819,6 +819,8 @@ func _on_online_lobby_back() -> void:
 func _on_online_start_requested() -> void:
 	if _network_manager == null:
 		return
+	if not bool(_network_manager.can_start_match_with_current_roster().get("ok", false)):
+		return
 	if _network_manager.is_host() and not _network_manager.is_dedicated_server():
 		var roster: Dictionary = _network_manager.build_final_match_roster()
 		_online_bridge.host_start_match(roster, _get_active_locale())
@@ -859,7 +861,8 @@ func _on_restart_requested() -> void:
 	_start_new_match(_selected_human_role)
 
 
-func _build_balanced_teams(human_role: int) -> Dictionary:
+func _build_balanced_teams(human_role: int, team_size: int = GameTypes.TEAM_SIZE) -> Dictionary:
+	var clamped_size: int = clampi(team_size, 1, GameTypes.TEAM_SIZE)
 	var alpha_roles: Array[int] = [human_role]
 	var candidate_allies: Array[int] = [
 		GameTypes.PieceRole.BISHOP,
@@ -868,17 +871,20 @@ func _build_balanced_teams(human_role: int) -> Dictionary:
 		GameTypes.PieceRole.KNIGHT,
 	]
 	for role_id: int in candidate_allies:
+		if alpha_roles.size() >= clamped_size:
+			break
 		if role_id == human_role:
 			continue
 		alpha_roles.append(role_id)
-		if alpha_roles.size() == GameTypes.TEAM_SIZE:
-			break
 
-	var bravo_roles: Array[int] = [
+	var bravo_candidates: Array[int] = [
 		GameTypes.PieceRole.QUEEN,
 		GameTypes.PieceRole.BISHOP,
 		GameTypes.PieceRole.ROOK,
 	]
+	var bravo_roles: Array[int] = []
+	for i: int in range(clamped_size):
+		bravo_roles.append(bravo_candidates[i])
 	return {
 		"alpha": alpha_roles,
 		"bravo": bravo_roles,
@@ -918,7 +924,8 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 
 	var locale_code: String = _get_active_locale()
-	var teams: Dictionary = _build_balanced_teams(human_role)
+	var local_team_size: int = clampi(int(_selected_match_settings.get("team_size", GameTypes.TEAM_SIZE)), 1, GameTypes.TEAM_SIZE)
+	var teams: Dictionary = _build_balanced_teams(human_role, local_team_size)
 	var alpha_roles: Array[int] = teams["alpha"]
 	var bravo_roles: Array[int] = teams["bravo"]
 
@@ -1506,7 +1513,15 @@ func _on_board_team_vote_selected(target_piece_id: String, target_coord: Vector2
 	var res: Dictionary = _match_manager.submit_team_move_vote(HUMAN_PIECE_ID, target_piece_id, target_coord)
 	if bool(res.get("accepted", false)):
 		_human_voted_act2 = true
-		_status_key = "BOARD_ACT2_VOTE_READY"
+		var solo_locked: bool = bool(res.get("locked", false)) and _match_manager.get_board().get_team_pieces(_local_team).size() <= 1
+		if solo_locked:
+			_human_acted_this_phase = true
+			_status_key = "BOARD_MOVE_LOCKED"
+			_board_view.set_valid_moves([])
+			if _board_view_3d != null:
+				_board_view_3d.set_valid_moves([])
+		else:
+			_status_key = "BOARD_ACT2_VOTE_READY"
 		_board_view.set_locked_target(target_coord)
 		_board_view.set_team_vote_pins(_match_manager.get_team_move_votes(), _match_manager.get_locked_stage_action())
 		if _board_view_3d != null:
@@ -1924,8 +1939,19 @@ func _render_match_over_stats(stats_dict: Dictionary) -> void:
 	else:
 		_mvp_panel.visible = false
 
+	var alpha_stat_count: int = 0
+	var bravo_stat_count: int = 0
+	for s_id: String in MatchStats.SEAT_IDS:
+		if not seats.has(s_id):
+			continue
+		var s_t: int = int((seats[s_id] as Dictionary).get("team", GameTypes.Team.ALPHA))
+		if s_t == GameTypes.Team.BRAVO:
+			bravo_stat_count += 1
+		else:
+			alpha_stat_count += 1
+	var fmt_lbl: String = str(stats_dict.get("format_label", GameTypes.format_match_roster_label(alpha_stat_count, bravo_stat_count)))
 	var title_lbl := Label.new()
-	title_lbl.text = TranslationServer.translate("STATS_TITLE")
+	title_lbl.text = TranslationServer.translate("STATS_TITLE_FMT") % fmt_lbl
 	title_lbl.add_theme_font_size_override("font_size", 22)
 	title_lbl.add_theme_color_override("font_color", Color(0.85, 0.90, 1.0, 1.0))
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2816,6 +2842,23 @@ func _on_online_action_acknowledged(action_type: String, accepted: bool, _reason
 		_status_key = "BOARD_PASS_LOCKED"
 		_board_view.set_locked_target(Vector2i(-1, -1))
 		_board_view.set_valid_moves([])
+	elif action_type == "team_vote":
+		_human_voted_act2 = true
+		var snap_tv: Dictionary = _online_bridge.get_stage_snapshot()
+		var t_sizes: Dictionary = snap_tv.get("team_sizes", {})
+		var my_sz: int = int(t_sizes.get(_local_team, t_sizes.get(str(_local_team), GameTypes.TEAM_SIZE)))
+		var is_locked_tv: bool = not (snap_tv.get("locked_action", {}) as Dictionary).is_empty()
+		if my_sz <= 1 or is_locked_tv:
+			_status_key = "BOARD_MOVE_LOCKED"
+			_board_view.set_valid_moves([])
+			if _board_view_3d != null:
+				_board_view_3d.set_valid_moves([])
+		else:
+			_human_acted_this_phase = false
+			_status_key = "BOARD_ACT2_VOTE_READY"
+		_board_view.set_locked_target(target_coord)
+		if _board_view_3d != null:
+			_board_view_3d.set_locked_target(target_coord)
 	_play_sfx("play_tile_select")
 	_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
 

@@ -253,6 +253,15 @@ func host_start_match(
 	var bravo_roles: Array[int] = []
 	for r: Variant in roster.get("bravo_roles", []):
 		bravo_roles.append(int(r))
+	if alpha_roles.is_empty() or bravo_roles.is_empty():
+		stop_match()
+		return ERR_INVALID_PARAMETER
+	var alpha_piece_ids: Array[String] = []
+	for pid: Variant in roster.get("alpha_piece_ids", []):
+		alpha_piece_ids.append(str(pid))
+	var bravo_piece_ids: Array[String] = []
+	for pid: Variant in roster.get("bravo_piece_ids", []):
+		bravo_piece_ids.append(str(pid))
 	var human_piece_ids: Array[String] = []
 	for pid: Variant in roster.get("human_piece_ids", []):
 		human_piece_ids.append(str(pid))
@@ -283,7 +292,7 @@ func host_start_match(
 	_match_manager.auction_resolved.connect(_on_host_auction_resolved)
 	_match_manager.piece_promoted.connect(_on_host_piece_promoted)
 
-	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, host_locale, questions_path, match_settings)
+	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, host_locale, questions_path, match_settings, alpha_piece_ids, bravo_piece_ids)
 	if err != OK:
 		stop_match()
 		return err
@@ -565,7 +574,12 @@ func can_local_knight_shield_pierce() -> bool:
 	var m_len: int = int(get_match_settings().get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
 	var act: int = GameTypes.get_match_act(board.current_turn, m_len)
 	if act == GameTypes.MatchAct.ACT_1_OPENING:
-		return GameTypes.get_act1_active_piece_id(board.current_turn, m_len) == _my_piece_id
+		return GameTypes.get_act1_active_piece_id_for_rosters(
+			board.current_turn,
+			board.get_team_piece_ids(GameTypes.Team.ALPHA),
+			board.get_team_piece_ids(GameTypes.Team.BRAVO),
+			m_len
+		) == _my_piece_id
 	if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 		return GameTypes.get_act2_attacking_team(board.current_turn, m_len) == _my_team
 	return false
@@ -603,7 +617,12 @@ func can_local_queen_critical_pressure() -> bool:
 	var m_len: int = int(get_match_settings().get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
 	var act: int = GameTypes.get_match_act(board.current_turn, m_len)
 	if act == GameTypes.MatchAct.ACT_1_OPENING:
-		return GameTypes.get_act1_active_piece_id(board.current_turn, m_len) == _my_piece_id
+		return GameTypes.get_act1_active_piece_id_for_rosters(
+			board.current_turn,
+			board.get_team_piece_ids(GameTypes.Team.ALPHA),
+			board.get_team_piece_ids(GameTypes.Team.BRAVO),
+			m_len
+		) == _my_piece_id
 	if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 		return GameTypes.get_act2_attacking_team(board.current_turn, m_len) == _my_team
 	return act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL

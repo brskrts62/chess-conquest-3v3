@@ -58,9 +58,11 @@ var _settings_title_label: Label
 var _bot_diff_label: Label
 var _match_len_label: Label
 var _timer_preset_label: Label
+var _team_size_label: Label
 var _bot_diff_buttons: Dictionary = {}
 var _match_len_buttons: Dictionary = {}
 var _timer_preset_buttons: Dictionary = {}
+var _team_size_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -375,6 +377,22 @@ func _build_local_settings_card(parent: VBoxContainer) -> void:
 		timer_row.add_child(b)
 		_timer_preset_buttons[t_id] = b
 
+	_team_size_label = Label.new()
+	_team_size_label.add_theme_font_size_override("font_size", 17)
+	vbox.add_child(_team_size_label)
+	var size_row := HBoxContainer.new()
+	size_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(size_row)
+	for sz: int in [1, 2, 3]:
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 42)
+		b.add_theme_font_size_override("font_size", 18)
+		var captured_sz: int = sz
+		b.pressed.connect(func() -> void: _on_local_setting_changed("team_size", captured_sz))
+		size_row.add_child(b)
+		_team_size_buttons[sz] = b
+
 
 func _on_local_setting_changed(key: String, val: int) -> void:
 	var updated: Dictionary = _selected_match_settings.duplicate(true)
@@ -390,6 +408,8 @@ func _refresh_settings_texts() -> void:
 	_bot_diff_label.text = tr("SETTING_BOT_DIFF_LABEL")
 	_match_len_label.text = tr("SETTING_MATCH_LEN_LABEL")
 	_timer_preset_label.text = tr("SETTING_TIMER_LABEL")
+	if _team_size_label != null:
+		_team_size_label.text = tr("SETTING_FORMAT_LABEL")
 
 	var diff_keys: Dictionary = {
 		GameTypes.BotDifficulty.EASY: "SETTING_BOT_EASY",
@@ -414,6 +434,14 @@ func _refresh_settings_texts() -> void:
 	for k: Variant in _timer_preset_buttons.keys():
 		(_timer_preset_buttons[k] as Button).text = tr(str(timer_keys[int(k)]))
 
+	var size_keys: Dictionary = {
+		1: "LOBBY_FORMAT_1V1",
+		2: "LOBBY_FORMAT_2V2",
+		3: "LOBBY_FORMAT_3V3",
+	}
+	for k: Variant in _team_size_buttons.keys():
+		(_team_size_buttons[k] as Button).text = tr(str(size_keys[int(k)]))
+
 
 func _refresh_settings_visuals() -> void:
 	var cur_diff: int = int(_selected_match_settings.get("bot_difficulty", GameTypes.BotDifficulty.MEDIUM))
@@ -425,6 +453,9 @@ func _refresh_settings_visuals() -> void:
 	var cur_timer: int = int(_selected_match_settings.get("question_timer", GameTypes.QuestionTimerPreset.STANDARD))
 	for k: Variant in _timer_preset_buttons.keys():
 		_apply_setting_button_style(_timer_preset_buttons[k] as Button, int(k) == cur_timer)
+	var cur_sz: int = int(_selected_match_settings.get("team_size", GameTypes.TEAM_SIZE))
+	for k: Variant in _team_size_buttons.keys():
+		_apply_setting_button_style(_team_size_buttons[k] as Button, int(k) == cur_sz)
 
 
 func _apply_setting_button_style(btn: Button, is_active: bool) -> void:

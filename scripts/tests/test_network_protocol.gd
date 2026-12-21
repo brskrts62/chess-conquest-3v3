@@ -112,11 +112,12 @@ func _test_team_switch_role_sync_and_bot_fill() -> void:
 
 	# Test 2-human + 4-bot roster fill (localhost 2-window scenario)
 	var two_player_net := NetworkManager.new()
-	two_player_net.init_empty_seats()
+	two_player_net.configure_server_room_for_test("", NetworkManager.TransportMode.ENET, false)
 	two_player_net.server_register_player(1, "Host", "tr")
 	two_player_net.server_register_player(555, "Guest", "en")
 	two_player_net.server_set_player_role(1, GameTypes.PieceRole.KNIGHT)
 	two_player_net.server_set_player_role(555, GameTypes.PieceRole.BISHOP)
+	two_player_net.server_fill_open_seats_with_bots(1)
 
 	var roster: Dictionary = two_player_net.build_final_match_roster()
 	var seats: Dictionary = roster.get("seats", {})
@@ -173,6 +174,7 @@ func _test_authoritative_match_bridge_and_validation() -> void:
 	net.server_register_player(202, "ClientP2", "en")
 	net.server_set_player_role(1, GameTypes.PieceRole.KNIGHT)
 	net.server_set_player_role(202, GameTypes.PieceRole.BISHOP)
+	net.server_fill_open_seats_with_bots(1)
 
 	var roster: Dictionary = net.build_final_match_roster()
 	var bridge := OnlineMatchBridge.new()
@@ -260,6 +262,7 @@ func _test_mid_match_disconnect_bot_takeover() -> void:
 	net.init_empty_seats()
 	net.server_register_player(1, "Host", "en")
 	net.server_register_player(303, "Leaver", "en")
+	net.server_fill_open_seats_with_bots(1)
 	var roster: Dictionary = net.build_final_match_roster()
 
 	var bridge := OnlineMatchBridge.new()

@@ -95,6 +95,7 @@ var _seats: Dictionary = {}
 # session_token (String) -> { piece_id, team, role, name, locale, remaining_sec }
 var _reserved_seats: Dictionary = {}
 var _match_settings: Dictionary = GameTypes.get_default_match_settings()
+var _lobby_format_preset: int = GameTypes.LobbyFormatPreset.FORMAT_3V3
 
 
 func _ready() -> void:
@@ -104,14 +105,21 @@ func _ready() -> void:
 func init_empty_seats() -> void:
 	_players.clear()
 	_seats.clear()
+	_lobby_format_preset = GameTypes.LobbyFormatPreset.FORMAT_3V3
 	for i: int in range(GameTypes.TEAM_SIZE):
 		var a_id: String = "alpha_%d" % i
-		_seats[a_id] = _make_empty_seat(a_id, GameTypes.Team.ALPHA, i)
+		_seats[a_id] = _make_empty_seat(a_id, GameTypes.Team.ALPHA, i, GameTypes.SEAT_MODE_OPEN)
 		var b_id: String = "bravo_%d" % i
-		_seats[b_id] = _make_empty_seat(b_id, GameTypes.Team.BRAVO, i)
+		_seats[b_id] = _make_empty_seat(b_id, GameTypes.Team.BRAVO, i, GameTypes.SEAT_MODE_OPEN)
 
 
-func _make_empty_seat(piece_id: String, team: int, slot_index: int) -> Dictionary:
+func _make_empty_seat(
+	piece_id: String,
+	team: int,
+	slot_index: int,
+	seat_mode: String = GameTypes.SEAT_MODE_OPEN
+) -> Dictionary:
+	var clean_mode: String = seat_mode if (seat_mode in GameTypes.VALID_SEAT_MODES) else GameTypes.SEAT_MODE_OPEN
 	return {
 		"piece_id": piece_id,
 		"team": team,
@@ -120,7 +128,8 @@ func _make_empty_seat(piece_id: String, team: int, slot_index: int) -> Dictionar
 		"name": "",
 		"display_name": "",
 		"role": GameTypes.PieceRole.KNIGHT,
-		"is_bot": true,
+		"seat_mode": clean_mode,
+		"is_bot": (clean_mode == GameTypes.SEAT_MODE_BOT),
 		"is_human": false,
 		"locale": "en",
 	}
@@ -836,7 +845,13 @@ func reset_room_for_rematch() -> void:
 		if peer_id <= 0 or not _players.has(peer_id):
 			var team: int = int(seat.get("team", GameTypes.Team.ALPHA))
 			var slot_idx: int = int(seat.get("slot_index", 0))
-			_seats[seat_id] = _make_empty_seat(seat_id, team, slot_idx)
+			var preserved_mode: String = str(seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN))
+			if not (preserved_mode in GameTypes.VALID_SEAT_MODES):
+				preserved_mode = GameTypes.SEAT_MODE_BOT if bool(seat.get("is_bot", false)) else GameTypes.SEAT_MODE_OPEN
+			var preserved_role: int = int(seat.get("role", GameTypes.PieceRole.KNIGHT))
+			var restored: Dictionary = _make_empty_seat(seat_id, team, slot_idx, preserved_mode)
+			restored["role"] = preserved_role
+			_seats[seat_id] = restored
 	_broadcast_lobby_state()
 
 
@@ -886,6 +901,7 @@ func server_register_player(
 			seat["name"] = r_name
 			seat["display_name"] = r_name
 			seat["role"] = r_role
+			seat["seat_mode"] = GameTypes.SEAT_MODE_OPEN
 			seat["is_bot"] = false
 			seat["is_human"] = true
 			seat["locale"] = r_locale
@@ -938,6 +954,7 @@ func server_register_player(
 	seat["name"] = clean_name
 	seat["display_name"] = clean_name
 	seat["role"] = assigned_role
+	seat["seat_mode"] = GameTypes.SEAT_MODE_OPEN
 	seat["is_bot"] = false
 	seat["is_human"] = true
 	seat["locale"] = clean_locale
@@ -985,6 +1002,7 @@ func server_set_player_team(peer_id: int, target_team: int) -> Dictionary:
 	new_seat["name"] = str(player_entry.get("name", ""))
 	new_seat["display_name"] = str(player_entry.get("name", ""))
 	new_seat["role"] = role
+	new_seat["seat_mode"] = GameTypes.SEAT_MODE_OPEN
 	new_seat["is_bot"] = false
 	new_seat["is_human"] = true
 	new_seat["locale"] = str(player_entry.get("locale", "en"))
@@ -1041,7 +1059,8 @@ func server_handle_peer_disconnected(peer_id: int) -> Dictionary:
 
 	if _seats.has(seat_id):
 		var slot_idx: int = int((_seats[seat_id] as Dictionary).get("slot_index", 0))
-		var bot_seat: Dictionary = _make_empty_seat(seat_id, team, slot_idx)
+		var target_mode: String = GameTypes.SEAT_MODE_BOT if _in_match else GameTypes.SEAT_MODE_OPEN
+		var bot_seat: Dictionary = _make_empty_seat(seat_id, team, slot_idx, target_mode)
 		if _in_match:
 			bot_seat["role"] = preserved_role
 		_seats[seat_id] = bot_seat
@@ -1079,10 +1098,252 @@ func server_set_match_settings(sender_peer_id: int, settings: Dictionary) -> Dic
 	return {"ok": true, "match_settings": _match_settings.duplicate(true)}
 
 
+func get_lobby_format_preset() -> int:
+	return _lobby_format_preset
+
+
+func detect_lobby_format_preset() -> int:
+	var a_locked: Array[bool] = []
+	var b_locked: Array[bool] = []
+	for i: int in range(GameTypes.TEAM_SIZE):
+		var a_seat: Dictionary = _seats.get("alpha_%d" % i, {})
+		var b_seat: Dictionary = _seats.get("bravo_%d" % i, {})
+		a_locked.append(int(a_seat.get("peer_id", 0)) <= 0 and str(a_seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_LOCKED)
+		b_locked.append(int(b_seat.get("peer_id", 0)) <= 0 and str(b_seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_LOCKED)
+	if not a_locked[0] and not a_locked[1] and not a_locked[2] and not b_locked[0] and not b_locked[1] and not b_locked[2]:
+		return GameTypes.LobbyFormatPreset.FORMAT_3V3
+	if not a_locked[0] and not a_locked[1] and a_locked[2] and not b_locked[0] and not b_locked[1] and b_locked[2]:
+		return GameTypes.LobbyFormatPreset.FORMAT_2V2
+	if not a_locked[0] and a_locked[1] and a_locked[2] and not b_locked[0] and b_locked[1] and b_locked[2]:
+		return GameTypes.LobbyFormatPreset.FORMAT_1V1
+	return GameTypes.LobbyFormatPreset.FORMAT_CUSTOM
+
+
+func server_apply_format_preset(sender_peer_id: int, preset: int) -> Dictionary:
+	if not _is_host:
+		return {"ok": false, "reason": "not_host"}
+	if _in_match:
+		return {"ok": false, "reason": "already_in_match"}
+	if not is_room_owner(sender_peer_id):
+		return {"ok": false, "reason": "not_room_owner"}
+	if not (preset in [
+		GameTypes.LobbyFormatPreset.FORMAT_3V3,
+		GameTypes.LobbyFormatPreset.FORMAT_2V2,
+		GameTypes.LobbyFormatPreset.FORMAT_1V1,
+		GameTypes.LobbyFormatPreset.FORMAT_CUSTOM,
+	]):
+		return {"ok": false, "reason": "invalid_preset"}
+
+	if preset == GameTypes.LobbyFormatPreset.FORMAT_CUSTOM:
+		_lobby_format_preset = GameTypes.LobbyFormatPreset.FORMAT_CUSTOM
+		_broadcast_lobby_state()
+		return {"ok": true, "format_preset": _lobby_format_preset}
+
+	var max_slots: int = 3
+	if preset == GameTypes.LobbyFormatPreset.FORMAT_2V2:
+		max_slots = 2
+	elif preset == GameTypes.LobbyFormatPreset.FORMAT_1V1:
+		max_slots = 1
+
+	# Compact human players into lower slots if their current slot would be locked.
+	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+		var prefix: String = "alpha_" if team == GameTypes.Team.ALPHA else "bravo_"
+		for i: int in range(max_slots, GameTypes.TEAM_SIZE):
+			var sid: String = "%s%d" % [prefix, i]
+			var seat: Dictionary = _seats.get(sid, {})
+			var occ_peer: int = int(seat.get("peer_id", 0))
+			if occ_peer > 0:
+				for j: int in range(0, max_slots):
+					var cand_id: String = "%s%d" % [prefix, j]
+					var cand_seat: Dictionary = _seats.get(cand_id, {})
+					if int(cand_seat.get("peer_id", 0)) <= 0:
+						_move_peer_between_seats(occ_peer, sid, cand_id)
+						break
+
+		for i: int in range(GameTypes.TEAM_SIZE):
+			var sid: String = "%s%d" % [prefix, i]
+			var seat: Dictionary = _seats.get(sid, {})
+			if int(seat.get("peer_id", 0)) > 0:
+				continue
+			if i >= max_slots:
+				seat["seat_mode"] = GameTypes.SEAT_MODE_LOCKED
+				seat["is_bot"] = false
+			elif str(seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_LOCKED:
+				seat["seat_mode"] = GameTypes.SEAT_MODE_OPEN
+				seat["is_bot"] = false
+			_seats[sid] = seat
+
+	_lobby_format_preset = detect_lobby_format_preset()
+	if preset == GameTypes.LobbyFormatPreset.FORMAT_1V1 or preset == GameTypes.LobbyFormatPreset.FORMAT_2V2 or preset == GameTypes.LobbyFormatPreset.FORMAT_3V3:
+		if _lobby_format_preset == preset:
+			_lobby_format_preset = preset
+	_broadcast_lobby_state()
+	return {"ok": true, "format_preset": _lobby_format_preset}
+
+
+func server_set_seat_mode(sender_peer_id: int, seat_id: String, mode: String) -> Dictionary:
+	if not _is_host:
+		return {"ok": false, "reason": "not_host"}
+	if _in_match:
+		return {"ok": false, "reason": "already_in_match"}
+	if not is_room_owner(sender_peer_id):
+		return {"ok": false, "reason": "not_room_owner"}
+	if not _seats.has(seat_id):
+		return {"ok": false, "reason": "unknown_seat"}
+	if not (mode in GameTypes.VALID_SEAT_MODES):
+		return {"ok": false, "reason": "invalid_seat_mode"}
+
+	var seat: Dictionary = _seats[seat_id] as Dictionary
+	if int(seat.get("peer_id", 0)) > 0:
+		return {"ok": false, "reason": "seat_occupied"}
+
+	seat["seat_mode"] = mode
+	seat["is_bot"] = (mode == GameTypes.SEAT_MODE_BOT)
+	seat["is_human"] = false
+	_seats[seat_id] = seat
+	_lobby_format_preset = detect_lobby_format_preset()
+	_broadcast_lobby_state()
+	return {"ok": true, "seat_id": seat_id, "seat_mode": mode, "format_preset": _lobby_format_preset}
+
+
+func server_cycle_seat_mode(sender_peer_id: int, seat_id: String) -> Dictionary:
+	if not _seats.has(seat_id):
+		return {"ok": false, "reason": "unknown_seat"}
+	var seat: Dictionary = _seats[seat_id] as Dictionary
+	if int(seat.get("peer_id", 0)) > 0:
+		return {"ok": false, "reason": "seat_occupied"}
+	var cur_mode: String = str(seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN))
+	var next_mode: String = GameTypes.SEAT_MODE_BOT
+	if cur_mode == GameTypes.SEAT_MODE_BOT:
+		next_mode = GameTypes.SEAT_MODE_LOCKED
+	elif cur_mode == GameTypes.SEAT_MODE_LOCKED:
+		next_mode = GameTypes.SEAT_MODE_OPEN
+	return server_set_seat_mode(sender_peer_id, seat_id, next_mode)
+
+
+func server_fill_open_seats_with_bots(sender_peer_id: int) -> Dictionary:
+	if not _is_host:
+		return {"ok": false, "reason": "not_host"}
+	if _in_match:
+		return {"ok": false, "reason": "already_in_match"}
+	if not is_room_owner(sender_peer_id):
+		return {"ok": false, "reason": "not_room_owner"}
+
+	var changed: int = 0
+	for seat_id: String in SEAT_IDS:
+		var seat: Dictionary = _seats.get(seat_id, {})
+		if int(seat.get("peer_id", 0)) <= 0 and str(seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_OPEN:
+			seat["seat_mode"] = GameTypes.SEAT_MODE_BOT
+			seat["is_bot"] = true
+			seat["is_human"] = false
+			_seats[seat_id] = seat
+			changed += 1
+	_broadcast_lobby_state()
+	return {"ok": true, "bots_added": changed}
+
+
+func server_move_player_to_seat(peer_id: int, target_seat_id: String) -> Dictionary:
+	if not _players.has(peer_id):
+		return {"ok": false, "reason": "unknown_peer"}
+	if _in_match:
+		return {"ok": false, "reason": "already_in_match"}
+	if not _seats.has(target_seat_id):
+		return {"ok": false, "reason": "unknown_seat"}
+
+	var target_seat: Dictionary = _seats[target_seat_id] as Dictionary
+	if int(target_seat.get("peer_id", 0)) > 0:
+		return {"ok": false, "reason": "seat_occupied"}
+	var target_mode: String = str(target_seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN))
+	if target_mode == GameTypes.SEAT_MODE_LOCKED:
+		return {"ok": false, "reason": "ERR_SEAT_LOCKED"}
+	if target_mode == GameTypes.SEAT_MODE_BOT:
+		return {"ok": false, "reason": "seat_is_bot"}
+
+	var old_seat_id: String = str((_players[peer_id] as Dictionary).get("piece_id", ""))
+	if old_seat_id == target_seat_id:
+		return {"ok": true, "piece_id": target_seat_id}
+	_move_peer_between_seats(peer_id, old_seat_id, target_seat_id)
+	_broadcast_lobby_state()
+	return {"ok": true, "piece_id": target_seat_id, "team": int(target_seat.get("team", GameTypes.Team.ALPHA))}
+
+
+func _move_peer_between_seats(peer_id: int, old_seat_id: String, new_seat_id: String) -> void:
+	if not _players.has(peer_id) or not _seats.has(new_seat_id):
+		return
+	var player_entry: Dictionary = _players[peer_id]
+	var new_seat: Dictionary = _seats[new_seat_id]
+	var new_team: int = int(new_seat.get("team", GameTypes.Team.ALPHA))
+
+	if _seats.has(old_seat_id):
+		var old_seat: Dictionary = _seats[old_seat_id]
+		var old_team: int = int(old_seat.get("team", GameTypes.Team.ALPHA))
+		var old_slot: int = int(old_seat.get("slot_index", 0))
+		_seats[old_seat_id] = _make_empty_seat(old_seat_id, old_team, old_slot, GameTypes.SEAT_MODE_OPEN)
+
+	player_entry["team"] = new_team
+	player_entry["piece_id"] = new_seat_id
+	_players[peer_id] = player_entry
+
+	new_seat["peer_id"] = peer_id
+	new_seat["name"] = str(player_entry.get("name", ""))
+	new_seat["display_name"] = str(player_entry.get("name", ""))
+	new_seat["role"] = int(player_entry.get("role", GameTypes.PieceRole.KNIGHT))
+	new_seat["seat_mode"] = GameTypes.SEAT_MODE_OPEN
+	new_seat["is_bot"] = false
+	new_seat["is_human"] = true
+	new_seat["locale"] = str(player_entry.get("locale", "en"))
+	_seats[new_seat_id] = new_seat
+
+
+func get_active_participant_counts() -> Dictionary:
+	var alpha_count: int = 0
+	var bravo_count: int = 0
+	var bot_count: int = 0
+	var human_count: int = 0
+	for seat_id: String in SEAT_IDS:
+		var seat: Dictionary = _seats.get(seat_id, {})
+		var peer_id: int = int(seat.get("peer_id", 0))
+		var mode: String = str(seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN))
+		var is_active: bool = (peer_id > 0) or (mode == GameTypes.SEAT_MODE_BOT)
+		if not is_active:
+			continue
+		if peer_id > 0:
+			human_count += 1
+		else:
+			bot_count += 1
+		if int(seat.get("team", GameTypes.Team.NONE)) == GameTypes.Team.ALPHA:
+			alpha_count += 1
+		else:
+			bravo_count += 1
+	return {
+		"alpha": alpha_count,
+		"bravo": bravo_count,
+		"humans": human_count,
+		"bots": bot_count,
+		"format_label": GameTypes.format_match_roster_label(alpha_count, bravo_count),
+	}
+
+
+func can_start_match_with_current_roster() -> Dictionary:
+	var counts: Dictionary = get_active_participant_counts()
+	var alpha_ok: bool = int(counts.get("alpha", 0)) >= 1
+	var bravo_ok: bool = int(counts.get("bravo", 0)) >= 1
+	var ok: bool = alpha_ok and bravo_ok
+	return {
+		"ok": ok,
+		"reason": "" if ok else "ERR_MIN_ONE_PER_TEAM",
+		"alpha": int(counts.get("alpha", 0)),
+		"bravo": int(counts.get("bravo", 0)),
+		"format_label": str(counts.get("format_label", "3v3")),
+	}
+
+
 func build_final_match_roster() -> Dictionary:
 	var final_seats: Dictionary = {}
 	var alpha_roles: Array[int] = []
 	var bravo_roles: Array[int] = []
+	var alpha_piece_ids: Array[String] = []
+	var bravo_piece_ids: Array[String] = []
 	var human_piece_ids: Array[String] = []
 	var peer_to_piece: Dictionary = {}
 	var piece_to_peer: Dictionary = {}
@@ -1100,53 +1361,67 @@ func build_final_match_roster() -> Dictionary:
 				used_alpha_roles.append(r)
 			else:
 				used_bravo_roles.append(r)
-		final_seats[seat_id] = seat
 
 	for i: int in range(GameTypes.TEAM_SIZE):
 		var a_id: String = "alpha_%d" % i
-		var a_seat: Dictionary = final_seats[a_id]
-		if int(a_seat.get("peer_id", 0)) <= 0:
+		var a_raw: Dictionary = (_seats.get(a_id, {}) as Dictionary).duplicate(true)
+		var a_peer: int = int(a_raw.get("peer_id", 0))
+		var a_mode: String = str(a_raw.get("seat_mode", GameTypes.SEAT_MODE_OPEN))
+		if a_peer > 0:
+			a_raw["is_bot"] = false
+			a_raw["is_human"] = true
+			a_raw["display_name"] = str(a_raw.get("name", ""))
+			final_seats[a_id] = a_raw
+			human_piece_ids.append(a_id)
+			peer_to_piece[a_peer] = a_id
+			piece_to_peer[a_id] = a_peer
+			alpha_piece_ids.append(a_id)
+			alpha_roles.append(int(a_raw.get("role", GameTypes.PieceRole.KNIGHT)))
+		elif a_mode == GameTypes.SEAT_MODE_BOT:
 			var bot_role_a: int = _pick_bot_role(used_alpha_roles)
 			used_alpha_roles.append(bot_role_a)
-			a_seat["role"] = bot_role_a
-			a_seat["is_bot"] = true
-			a_seat["is_human"] = false
-			a_seat["display_name"] = ""
-			a_seat["peer_id"] = 0
-		else:
-			var p_a: int = int(a_seat["peer_id"])
-			a_seat["is_bot"] = false
-			a_seat["is_human"] = true
-			a_seat["display_name"] = str(a_seat.get("name", ""))
-			human_piece_ids.append(a_id)
-			peer_to_piece[p_a] = a_id
-			piece_to_peer[a_id] = p_a
-		alpha_roles.append(int(a_seat["role"]))
+			a_raw["role"] = bot_role_a
+			a_raw["is_bot"] = true
+			a_raw["is_human"] = false
+			a_raw["display_name"] = ""
+			a_raw["peer_id"] = 0
+			final_seats[a_id] = a_raw
+			alpha_piece_ids.append(a_id)
+			alpha_roles.append(bot_role_a)
 
 		var b_id: String = "bravo_%d" % i
-		var b_seat: Dictionary = final_seats[b_id]
-		if int(b_seat.get("peer_id", 0)) <= 0:
+		var b_raw: Dictionary = (_seats.get(b_id, {}) as Dictionary).duplicate(true)
+		var b_peer: int = int(b_raw.get("peer_id", 0))
+		var b_mode: String = str(b_raw.get("seat_mode", GameTypes.SEAT_MODE_OPEN))
+		if b_peer > 0:
+			b_raw["is_bot"] = false
+			b_raw["is_human"] = true
+			b_raw["display_name"] = str(b_raw.get("name", ""))
+			final_seats[b_id] = b_raw
+			human_piece_ids.append(b_id)
+			peer_to_piece[b_peer] = b_id
+			piece_to_peer[b_id] = b_peer
+			bravo_piece_ids.append(b_id)
+			bravo_roles.append(int(b_raw.get("role", GameTypes.PieceRole.KNIGHT)))
+		elif b_mode == GameTypes.SEAT_MODE_BOT:
 			var bot_role_b: int = _pick_bot_role(used_bravo_roles)
 			used_bravo_roles.append(bot_role_b)
-			b_seat["role"] = bot_role_b
-			b_seat["is_bot"] = true
-			b_seat["is_human"] = false
-			b_seat["display_name"] = ""
-			b_seat["peer_id"] = 0
-		else:
-			var p_b: int = int(b_seat["peer_id"])
-			b_seat["is_bot"] = false
-			b_seat["is_human"] = true
-			b_seat["display_name"] = str(b_seat.get("name", ""))
-			human_piece_ids.append(b_id)
-			peer_to_piece[p_b] = b_id
-			piece_to_peer[b_id] = p_b
-		bravo_roles.append(int(b_seat["role"]))
+			b_raw["role"] = bot_role_b
+			b_raw["is_bot"] = true
+			b_raw["is_human"] = false
+			b_raw["display_name"] = ""
+			b_raw["peer_id"] = 0
+			final_seats[b_id] = b_raw
+			bravo_piece_ids.append(b_id)
+			bravo_roles.append(bot_role_b)
 
 	return {
 		"seats": final_seats,
 		"alpha_roles": alpha_roles,
 		"bravo_roles": bravo_roles,
+		"alpha_piece_ids": alpha_piece_ids,
+		"bravo_piece_ids": bravo_piece_ids,
+		"format_label": GameTypes.format_match_roster_label(alpha_piece_ids.size(), bravo_piece_ids.size()),
 		"human_piece_ids": human_piece_ids,
 		"peer_to_piece": peer_to_piece,
 		"piece_to_peer": piece_to_peer,
@@ -1166,6 +1441,7 @@ func get_lobby_snapshot() -> Dictionary:
 		"is_dedicated_server": _is_dedicated_server,
 		"room_owner_peer_id": _room_owner_peer_id,
 		"match_settings": _match_settings.duplicate(true),
+		"format_preset": _lobby_format_preset,
 	}
 
 
@@ -1185,6 +1461,7 @@ func apply_lobby_snapshot(snapshot: Dictionary) -> void:
 	_room_owner_peer_id = int(snapshot.get("room_owner_peer_id", 1))
 	if snapshot.has("match_settings") and typeof(snapshot["match_settings"]) == TYPE_DICTIONARY:
 		_match_settings = GameTypes.sanitize_match_settings(snapshot["match_settings"] as Dictionary)
+	_lobby_format_preset = int(snapshot.get("format_preset", GameTypes.LobbyFormatPreset.FORMAT_3V3))
 
 	_seats.clear()
 	var raw_seats: Dictionary = snapshot.get("seats", {})
@@ -1220,11 +1497,45 @@ func request_select_role(role: int) -> void:
 
 
 func request_start_match() -> void:
+	if not bool(can_start_match_with_current_roster().get("ok", false)):
+		return
 	if _is_host and not _is_dedicated_server:
 		match_start_requested_by_client.emit(1)
 		return
 	if _can_send_rpc():
 		_rpc_request_start_match.rpc_id(1)
+
+
+func request_apply_format_preset(preset: int) -> void:
+	if _is_host and not _is_dedicated_server:
+		server_apply_format_preset(1, preset)
+		return
+	if _can_send_rpc():
+		_rpc_request_apply_format_preset.rpc_id(1, preset)
+
+
+func request_cycle_seat_mode(seat_id: String) -> void:
+	if _is_host and not _is_dedicated_server:
+		server_cycle_seat_mode(1, seat_id)
+		return
+	if _can_send_rpc():
+		_rpc_request_cycle_seat_mode.rpc_id(1, seat_id)
+
+
+func request_fill_open_seats_with_bots() -> void:
+	if _is_host and not _is_dedicated_server:
+		server_fill_open_seats_with_bots(1)
+		return
+	if _can_send_rpc():
+		_rpc_request_fill_open_seats_with_bots.rpc_id(1)
+
+
+func request_move_to_seat(seat_id: String) -> void:
+	if _is_host and not _is_dedicated_server:
+		server_move_player_to_seat(1, seat_id)
+		return
+	if _can_send_rpc():
+		_rpc_request_move_to_seat.rpc_id(1, seat_id)
 
 
 func request_update_match_settings(settings: Dictionary) -> void:
@@ -1276,8 +1587,48 @@ func _rpc_request_start_match() -> void:
 	var sender_id: int = multiplayer.get_remote_sender_id()
 	if sender_id <= 0:
 		sender_id = 1
-	if sender_id == _room_owner_peer_id:
+	if sender_id == _room_owner_peer_id and bool(can_start_match_with_current_roster().get("ok", false)):
 		match_start_requested_by_client.emit(sender_id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_apply_format_preset(preset: int) -> void:
+	if not _is_host:
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		sender_id = 1
+	server_apply_format_preset(sender_id, preset)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_cycle_seat_mode(seat_id: String) -> void:
+	if not _is_host:
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		sender_id = 1
+	server_cycle_seat_mode(sender_id, seat_id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_fill_open_seats_with_bots() -> void:
+	if not _is_host:
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		sender_id = 1
+	server_fill_open_seats_with_bots(sender_id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_move_to_seat(seat_id: String) -> void:
+	if not _is_host:
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		sender_id = 1
+	server_move_player_to_seat(sender_id, seat_id)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -1409,7 +1760,7 @@ func _find_open_seat_id(team: int) -> String:
 	for i: int in range(GameTypes.TEAM_SIZE):
 		var sid: String = "%s%d" % [prefix, i]
 		var seat: Dictionary = _seats.get(sid, {})
-		if int(seat.get("peer_id", 0)) <= 0:
+		if int(seat.get("peer_id", 0)) <= 0 and str(seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_OPEN:
 			return sid
 	return ""
 

@@ -114,7 +114,9 @@ func start_match(
 	bravo_roles: Array[int] = [],
 	locale: String = "",
 	questions_path: String = QuestionBank.DEFAULT_QUESTIONS_PATH,
-	settings: Dictionary = {}
+	settings: Dictionary = {},
+	alpha_piece_ids: Array[String] = [],
+	bravo_piece_ids: Array[String] = []
 ) -> Error:
 	if not settings.is_empty():
 		apply_match_settings(settings)
@@ -123,7 +125,7 @@ func start_match(
 		return load_err
 
 	active_locale = question_bank.resolve_locale(locale)
-	board.setup_default_board(alpha_roles, bravo_roles)
+	board.setup_default_board(alpha_roles, bravo_roles, alpha_piece_ids, bravo_piece_ids)
 	match_stats.reset(board)
 	winner_team = GameTypes.Team.NONE
 
@@ -134,7 +136,7 @@ func start_match(
 	individual_scores.clear()
 	black_tile_correct.clear()
 	player_streaks.clear()
-	for seat_id: String in MatchStats.SEAT_IDS:
+	for seat_id: String in board.get_all_piece_ids():
 		individual_scores[seat_id] = 0
 		black_tile_correct[seat_id] = 0
 		player_streaks[seat_id] = 0
@@ -208,7 +210,12 @@ func get_current_act() -> int:
 
 func get_active_piece_id() -> String:
 	if get_current_act() == GameTypes.MatchAct.ACT_1_OPENING:
-		return GameTypes.get_act1_active_piece_id(board.current_turn, get_match_length())
+		return GameTypes.get_act1_active_piece_id_for_rosters(
+			board.current_turn,
+			board.get_team_piece_ids(GameTypes.Team.ALPHA),
+			board.get_team_piece_ids(GameTypes.Team.BRAVO),
+			get_match_length()
+		)
 	return ""
 
 
@@ -265,6 +272,8 @@ func get_team_risk_multiplier(team: int) -> int:
 
 func get_stage_snapshot() -> Dictionary:
 	var len_cfg: Dictionary = GameTypes.get_match_length_config(get_match_length())
+	var alpha_sz: int = board.get_team_pieces(GameTypes.Team.ALPHA).size()
+	var bravo_sz: int = board.get_team_pieces(GameTypes.Team.BRAVO).size()
 	return {
 		"turn": board.current_turn,
 		"act": get_current_act(),
@@ -273,6 +282,11 @@ func get_stage_snapshot() -> Dictionary:
 		"attacking_team": get_active_attacking_team(),
 		"team_scores": team_scores.duplicate(),
 		"team_captains": team_captains.duplicate(),
+		"team_sizes": {
+			GameTypes.Team.ALPHA: alpha_sz,
+			GameTypes.Team.BRAVO: bravo_sz,
+		},
+		"format_label": GameTypes.format_match_roster_label(alpha_sz, bravo_sz),
 		"center_counts": board.get_center_control_counts(),
 		"center_owner": board.get_center_control_owner(),
 		"locked_action": _locked_stage_action.duplicate(true),
@@ -302,7 +316,7 @@ func set_human_pieces(piece_ids: Array[String]) -> void:
 func set_roster_metadata(roster_seats: Dictionary) -> void:
 	match_stats.apply_roster_metadata(roster_seats)
 	var detected_humans: Array[String] = []
-	for seat_id: String in MatchStats.SEAT_IDS:
+	for seat_id: String in board.get_all_piece_ids():
 		if not roster_seats.has(seat_id):
 			continue
 		var seat: Dictionary = roster_seats[seat_id] as Dictionary
@@ -370,15 +384,16 @@ func submit_team_move_vote(voter_piece_id: String, target_piece_id: String, targ
 
 	var majority: Dictionary = _find_majority_team_vote()
 	if not majority.is_empty():
+		var lock_reason: String = "solo_player" if board.get_team_pieces(atk_team).size() <= 1 else "majority_2_of_3"
 		_locked_stage_action = majority.duplicate(true)
-		_locked_stage_action["locked_by"] = "majority_2_of_3"
+		_locked_stage_action["locked_by"] = lock_reason
 		return {
 			"accepted": true,
 			"type": "move",
 			"piece_id": target_piece_id,
 			"target_coord": target_coord,
 			"locked": true,
-			"locked_by": "majority_2_of_3",
+			"locked_by": lock_reason,
 		}
 
 	return {
@@ -423,9 +438,10 @@ func submit_castle(piece_id: String) -> Dictionary:
 		_pending_actions[piece_id] = vote
 		var majority: Dictionary = _find_majority_team_vote()
 		if not majority.is_empty():
+			var lock_reason_c: String = "solo_player" if board.get_team_pieces(piece.team).size() <= 1 else "majority_2_of_3"
 			_locked_stage_action = majority.duplicate(true)
-			_locked_stage_action["locked_by"] = "majority_2_of_3"
-			return {"accepted": true, "type": "castle", "locked": true, "locked_by": "majority_2_of_3"}
+			_locked_stage_action["locked_by"] = lock_reason_c
+			return {"accepted": true, "type": "castle", "locked": true, "locked_by": lock_reason_c}
 		return {"accepted": true, "type": "castle", "locked": false}
 
 	return {"accepted": false, "reason": "no_move_in_act"}
@@ -456,9 +472,10 @@ func submit_pass(piece_id: String) -> Dictionary:
 		_pending_actions[piece_id] = vote
 		var majority: Dictionary = _find_majority_team_vote()
 		if not majority.is_empty():
+			var lock_reason_p: String = "solo_player" if board.get_team_pieces(piece.team).size() <= 1 else "majority_2_of_3"
 			_locked_stage_action = majority.duplicate(true)
-			_locked_stage_action["locked_by"] = "majority_2_of_3"
-			return {"accepted": true, "type": "pass", "locked": true, "locked_by": "majority_2_of_3"}
+			_locked_stage_action["locked_by"] = lock_reason_p
+			return {"accepted": true, "type": "pass", "locked": true, "locked_by": lock_reason_p}
 		return {"accepted": true, "type": "pass", "locked": false}
 
 	return {"accepted": true, "type": "pass"}
@@ -499,6 +516,8 @@ func request_captain_transfer(voter_piece_id: String) -> Dictionary:
 	if piece == null:
 		return {"ok": false, "reason": "unknown_piece"}
 	var team: int = piece.team
+	if board.get_team_pieces(team).size() <= 1:
+		return {"ok": false, "reason": "solo_team"}
 	var current_cap: String = get_team_captain(team)
 	if current_cap.is_empty():
 		_elect_initial_captains_for_act2()
@@ -554,6 +573,8 @@ func vote_captain_transfer(voter_piece_id: String, agree: bool) -> Dictionary:
 	if piece == null:
 		return {"ok": false, "reason": "unknown_piece"}
 	var team: int = piece.team
+	if board.get_team_pieces(team).size() <= 1:
+		return {"ok": false, "reason": "solo_team"}
 	if not _active_captain_votes.has(team):
 		return {"ok": false, "reason": "no_active_vote"}
 
@@ -576,6 +597,7 @@ func vote_captain_transfer(voter_piece_id: String, agree: bool) -> Dictionary:
 	_captain_transfer_requests[team] = votes.duplicate()
 
 	var initiator: String = str(vote_state.get("initiator", ""))
+	var team_sz: int = maxi(1, board.get_team_pieces(team).size())
 	if votes.size() >= 2:
 		var preferred: String = initiator if (not _is_human_piece(current_cap) and _is_human_piece(initiator)) else ""
 		var new_cap: String = _transfer_captain(team, current_cap, "transfer_vote", preferred)
@@ -587,7 +609,7 @@ func vote_captain_transfer(voter_piece_id: String, agree: bool) -> Dictionary:
 			"votes": votes.duplicate(true),
 			"declines": declines.duplicate(true),
 			"vote_count": votes.size(),
-			"total_members": GameTypes.TEAM_SIZE,
+			"total_members": team_sz,
 			"status": "approved",
 			"new_captain_id": new_cap,
 			"time_remaining": 0.0,
@@ -600,7 +622,7 @@ func vote_captain_transfer(voter_piece_id: String, agree: bool) -> Dictionary:
 			"vote_count": votes.size(),
 		}
 
-	if GameTypes.TEAM_SIZE - 1 - declines.size() < 2:
+	if team_sz - 1 - declines.size() < 2:
 		_active_captain_votes.erase(team)
 		_captain_transfer_requests[team] = {}
 		captain_transfer_vote_updated.emit(team, {
@@ -610,7 +632,7 @@ func vote_captain_transfer(voter_piece_id: String, agree: bool) -> Dictionary:
 			"votes": votes.duplicate(true),
 			"declines": declines.duplicate(true),
 			"vote_count": votes.size(),
-			"total_members": GameTypes.TEAM_SIZE,
+			"total_members": team_sz,
 			"status": "rejected",
 			"rejected_by": voter_piece_id,
 			"new_captain_id": "",
@@ -643,14 +665,16 @@ func get_active_captain_vote(team: int) -> Dictionary:
 func _make_public_captain_vote_state(vote_state: Dictionary) -> Dictionary:
 	var votes: Dictionary = vote_state.get("votes", {})
 	var declines: Dictionary = vote_state.get("declines", {})
+	var v_team: int = int(vote_state.get("team", GameTypes.Team.NONE))
+	var team_sz: int = maxi(1, board.get_team_pieces(v_team).size())
 	return {
-		"team": int(vote_state.get("team", GameTypes.Team.NONE)),
+		"team": v_team,
 		"initiator": str(vote_state.get("initiator", "")),
 		"current_captain": str(vote_state.get("current_captain", "")),
 		"votes": votes.duplicate(true),
 		"declines": declines.duplicate(true),
 		"vote_count": votes.size(),
-		"total_members": GameTypes.TEAM_SIZE,
+		"total_members": team_sz,
 		"status": str(vote_state.get("status", "active")),
 		"new_captain_id": str(vote_state.get("new_captain_id", "")),
 		"time_remaining": float(vote_state.get("time_remaining", 0.0)),
@@ -670,7 +694,7 @@ func _cancel_active_captain_votes() -> void:
 			"status": "cancelled",
 			"cancelled": true,
 			"vote_count": 0,
-			"total_members": GameTypes.TEAM_SIZE,
+			"total_members": maxi(1, board.get_team_pieces(team).size()),
 		})
 
 
@@ -717,7 +741,7 @@ func tick_captain_votes(delta: float) -> void:
 					"status": "expired",
 					"cancelled": true,
 					"vote_count": votes.size(),
-					"total_members": GameTypes.TEAM_SIZE,
+					"total_members": maxi(1, board.get_team_pieces(team).size()),
 				})
 
 
@@ -805,6 +829,8 @@ func vote_surrender(voter_piece_id: String, agree: bool) -> Dictionary:
 		return {"ok": false, "reason": "unknown_piece"}
 
 	var team: int = piece.team
+	if board.get_team_pieces(team).size() <= 1:
+		return {"ok": false, "reason": "solo_team"}
 	if not _active_surrender_votes.has(team):
 		return {"ok": false, "reason": "no_active_vote"}
 
@@ -1676,10 +1702,11 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 	var atk_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, atk_team, _submitted_answers, get_question_timer_preset())
 	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers, get_question_timer_preset())
 	var atk_correct: int = int(atk_stats.get("correct_count", 0))
-	var def_correct: int = int(def_stats.get("correct_count", 0))
+	var atk_ratio: float = float(atk_stats.get("correct_ratio", 0.0))
+	var def_ratio: float = float(def_stats.get("correct_ratio", 0.0))
 	var cmp: int = turn_resolver.compare_team_answers(question_bank, q_id, atk_stats, def_stats)
 	var speed_tiebreaker: Dictionary = {}
-	if atk_correct == def_correct:
+	if is_equal_approx(atk_ratio, def_ratio):
 		if _auction_advantage_team != GameTypes.Team.NONE:
 			cmp = 1 if _auction_advantage_team == atk_team else -1
 		elif atk_correct > 0:
@@ -1804,7 +1831,8 @@ func _resolve_act3_golden_final(q_id: String) -> Dictionary:
 		team_stats_map[team] = stats
 		var mult: int = clampi(int(_team_risk_multipliers.get(team, GameTypes.RiskMultiplier.SAFE)), 1, 3)
 		var correct_cnt: int = int(stats.get("correct_count", 0))
-		var delta: int = (GameTypes.GOLDEN_FINAL_BASE_POINTS * mult) if correct_cnt >= 2 else -(GameTypes.GOLDEN_FINAL_BASE_POINTS * mult)
+		var correct_ratio: float = float(stats.get("correct_ratio", 0.0))
+		var delta: int = (GameTypes.GOLDEN_FINAL_BASE_POINTS * mult) if correct_ratio >= 0.5 else -(GameTypes.GOLDEN_FINAL_BASE_POINTS * mult)
 		var before_score: int = get_team_score(team)
 		var after_score: int = add_team_score(team, delta)
 		score_changes[team] = {
@@ -1820,6 +1848,8 @@ func _resolve_act3_golden_final(q_id: String) -> Dictionary:
 	var cmp: int = turn_resolver.compare_team_answers(question_bank, q_id, alpha_stats, bravo_stats)
 	var alpha_corr: int = int(alpha_stats.get("correct_count", 0))
 	var bravo_corr: int = int(bravo_stats.get("correct_count", 0))
+	var alpha_ratio: float = float(alpha_stats.get("correct_ratio", 0.0))
+	var bravo_ratio: float = float(bravo_stats.get("correct_ratio", 0.0))
 	var gf_winner_team: int = GameTypes.Team.NONE
 	if cmp > 0 and alpha_corr > 0:
 		gf_winner_team = GameTypes.Team.ALPHA
@@ -1827,7 +1857,7 @@ func _resolve_act3_golden_final(q_id: String) -> Dictionary:
 		gf_winner_team = GameTypes.Team.BRAVO
 
 	var speed_tiebreaker: Dictionary = {}
-	if alpha_corr == bravo_corr and alpha_corr > 0 and cmp != 0:
+	if is_equal_approx(alpha_ratio, bravo_ratio) and alpha_corr > 0 and cmp != 0:
 		var a_ms: int = int(alpha_stats.get("correct_avg_time_ms", alpha_stats.get("avg_time_ms", 0)))
 		var b_ms: int = int(bravo_stats.get("correct_avg_time_ms", bravo_stats.get("avg_time_ms", 0)))
 		if a_ms != b_ms:
@@ -1921,7 +1951,7 @@ func _record_all_seat_question_scores(q_id: String, active_pid: String = "", atk
 	var is_black_tile: bool = str(raw_q.get("tile_color", "white")) == "black"
 	var act: int = get_current_act()
 	var def_team: int = GameTypes.get_enemy_team(atk_team)
-	for seat_id: String in MatchStats.SEAT_IDS:
+	for seat_id: String in board.get_all_piece_ids():
 		var seat_team: int = GameTypes.Team.BRAVO if seat_id.begins_with("bravo") else GameTypes.Team.ALPHA
 		var participated: bool = true
 		if act == GameTypes.MatchAct.ACT_1_OPENING and not active_pid.is_empty():
@@ -1945,6 +1975,9 @@ func _record_all_seat_question_scores(q_id: String, active_pid: String = "", atk
 # --- Dynamic Captaincy & 2/3 Majority Helpers ---
 
 func _find_majority_team_vote() -> Dictionary:
+	var atk_team: int = get_active_attacking_team()
+	var team_count: int = maxi(1, board.get_team_pieces(atk_team).size())
+	var needed: int = 1 if team_count <= 1 else 2
 	var counts: Dictionary = {}
 	var actions_by_key: Dictionary = {}
 	for voter_id: Variant in _team_move_votes.keys():
@@ -1952,7 +1985,7 @@ func _find_majority_team_vote() -> Dictionary:
 		var key: String = _vote_key(vote)
 		counts[key] = int(counts.get(key, 0)) + 1
 		actions_by_key[key] = vote
-		if int(counts[key]) >= 2:
+		if int(counts[key]) >= needed:
 			return vote
 	return {}
 
@@ -1981,10 +2014,8 @@ func _elect_initial_captains_for_act2() -> void:
 
 
 func _rank_team_seats(team: int, exclude_seat: String = "") -> Array[String]:
-	var prefix: String = "alpha_" if team == GameTypes.Team.ALPHA else "bravo_"
 	var seats: Array[String] = []
-	for i: int in range(GameTypes.TEAM_SIZE):
-		var sid: String = prefix + str(i)
+	for sid: String in board.get_team_piece_ids(team):
 		if sid != exclude_seat:
 			seats.append(sid)
 
@@ -2083,8 +2114,7 @@ func _get_active_human_teammates(team: int) -> Array[String]:
 	if result.is_empty():
 		var stats_dict: Dictionary = match_stats.to_dict()
 		var seats: Dictionary = stats_dict.get("seats", {})
-		for i: int in range(GameTypes.TEAM_SIZE):
-			var sid: String = prefix + str(i)
+		for sid: String in board.get_team_piece_ids(team):
 			var entry: Dictionary = seats.get(sid, {})
 			if entry.has("is_bot") and not bool(entry.get("is_bot", true)):
 				result.append(sid)
@@ -2119,7 +2149,7 @@ func _execute_surrender(team: int) -> void:
 func _assign_shared_question_to_all(q_payload: Dictionary) -> void:
 	if q_payload.is_empty():
 		return
-	for seat_id: String in MatchStats.SEAT_IDS:
+	for seat_id: String in board.get_all_piece_ids():
 		_assigned_questions[seat_id] = q_payload.duplicate(true)
 
 
@@ -2225,7 +2255,7 @@ func _build_reveal_data(
 
 	var def_team: int = GameTypes.get_enemy_team(atk_team)
 	var seats_out: Dictionary = {}
-	for seat_id: String in MatchStats.SEAT_IDS:
+	for seat_id: String in board.get_all_piece_ids():
 		var piece: BoardState.PieceState = board.get_piece(seat_id)
 		var seat_team: int = piece.team if piece != null else (GameTypes.Team.BRAVO if seat_id.begins_with("bravo") else GameTypes.Team.ALPHA)
 		var seat_role: int = piece.role if piece != null else GameTypes.PieceRole.KNIGHT

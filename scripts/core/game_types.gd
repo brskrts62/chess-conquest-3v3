@@ -56,6 +56,18 @@ const BOARD_HEIGHT: int = 10
 const TOTAL_TILES: int = 80
 const TEAM_SIZE: int = 3
 
+const SEAT_MODE_OPEN: String = "open"
+const SEAT_MODE_BOT: String = "bot"
+const SEAT_MODE_LOCKED: String = "locked"
+const VALID_SEAT_MODES: Array[String] = [SEAT_MODE_OPEN, SEAT_MODE_BOT, SEAT_MODE_LOCKED]
+
+enum LobbyFormatPreset {
+	FORMAT_3V3 = 0,
+	FORMAT_2V2 = 1,
+	FORMAT_1V1 = 2,
+	FORMAT_CUSTOM = 3,
+}
+
 const ACT_1_END_TURN: int = 6
 const ACT_2_START_TURN: int = 7
 const ACT_2_END_TURN: int = 18
@@ -243,6 +255,7 @@ static func get_default_match_settings() -> Dictionary:
 		"bot_difficulty": BotDifficulty.MEDIUM,
 		"match_length": MatchLengthPreset.STANDARD_19,
 		"question_timer": QuestionTimerPreset.STANDARD,
+		"team_size": TEAM_SIZE,
 	}
 
 
@@ -257,11 +270,17 @@ static func sanitize_match_settings(raw: Dictionary) -> Dictionary:
 	var q_timer: int = int(raw.get("question_timer", defaults["question_timer"]))
 	if not (q_timer in [QuestionTimerPreset.FAST, QuestionTimerPreset.STANDARD, QuestionTimerPreset.RELAXED]):
 		q_timer = int(defaults["question_timer"])
+	var t_size: int = clampi(int(raw.get("team_size", defaults["team_size"])), 1, TEAM_SIZE)
 	return {
 		"bot_difficulty": diff,
 		"match_length": m_len,
 		"question_timer": q_timer,
+		"team_size": t_size,
 	}
+
+
+static func format_match_roster_label(alpha_count: int, bravo_count: int) -> String:
+	return "%dv%d" % [maxi(1, alpha_count), maxi(1, bravo_count)]
 
 
 static func get_bot_accuracy_for_difficulty(diff: int) -> float:
@@ -312,6 +331,27 @@ static func get_act1_active_piece_id(turn: int, match_length: int = MatchLengthP
 	if turn >= 1 and turn <= act1_end and turn <= ACT_1_TURN_ORDER.size():
 		return ACT_1_TURN_ORDER[turn - 1]
 	return ""
+
+
+static func get_act1_active_piece_id_for_rosters(
+	turn: int,
+	alpha_piece_ids: Array[String],
+	bravo_piece_ids: Array[String],
+	match_length: int = MatchLengthPreset.STANDARD_19
+) -> String:
+	var cfg: Dictionary = get_match_length_config(match_length)
+	var act1_end: int = int(cfg["act1_end"])
+	if turn < 1 or turn > act1_end:
+		return ""
+	if turn % 2 == 1:
+		if alpha_piece_ids.is_empty():
+			return ""
+		var idx_a: int = int((turn - 1) / 2)
+		return alpha_piece_ids[idx_a % alpha_piece_ids.size()]
+	if bravo_piece_ids.is_empty():
+		return ""
+	var idx_b: int = int((turn - 2) / 2)
+	return bravo_piece_ids[idx_b % bravo_piece_ids.size()]
 
 
 static func get_act2_attacking_team(turn: int, match_length: int = MatchLengthPreset.STANDARD_19) -> int:

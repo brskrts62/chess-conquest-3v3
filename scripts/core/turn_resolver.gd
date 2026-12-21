@@ -257,9 +257,11 @@ func resolve_final_question(
 		board, question_bank, final_question_id, defending_team, team_answers
 	)
 
+	var atk_ratio: float = float(attack_stats.get("correct_ratio", float(attack_stats.get("correct_count", 0)) / float(maxi(1, int(attack_stats.get("team_size", GameTypes.TEAM_SIZE))))))
+	var def_ratio: float = float(defend_stats.get("correct_ratio", float(defend_stats.get("correct_count", 0)) / float(maxi(1, int(defend_stats.get("team_size", GameTypes.TEAM_SIZE))))))
 	var attackers_win: bool = false
-	if int(attack_stats["correct_count"]) != int(defend_stats["correct_count"]):
-		attackers_win = int(attack_stats["correct_count"]) > int(defend_stats["correct_count"])
+	if not is_equal_approx(atk_ratio, def_ratio):
+		attackers_win = atk_ratio > def_ratio
 	elif not is_equal_approx(float(attack_stats["avg_error"]), float(defend_stats["avg_error"])):
 		attackers_win = float(attack_stats["avg_error"]) < float(defend_stats["avg_error"])
 	elif int(attack_stats["avg_time_ms"]) != int(defend_stats["avg_time_ms"]):
@@ -323,7 +325,9 @@ func _score_team_final_answers(
 	var team_size: int = maxi(1, board.get_team_pieces(team).size())
 	return {
 		"team": team,
+		"team_size": team_size,
 		"correct_count": correct_count,
+		"correct_ratio": float(correct_count) / float(team_size),
 		"answered_count": answered_count,
 		"avg_time_ms": int(total_time_ms / team_size),
 		"avg_error": total_error / float(team_size),
@@ -393,7 +397,9 @@ func score_team_answers(
 	var correct_avg_time_ms: int = int(roundf(float(correct_time_ms_sum) / float(correct_count))) if correct_count > 0 else max_q_ms
 	return {
 		"team": team,
+		"team_size": team_size,
 		"correct_count": correct_count,
+		"correct_ratio": float(correct_count) / float(team_size),
 		"answered_count": answered_count,
 		"avg_time_ms": int(total_time_ms / team_size),
 		"correct_avg_time_ms": correct_avg_time_ms,
@@ -413,8 +419,12 @@ func compare_team_answers(
 ) -> int:
 	var atk_correct: int = int(attack_stats.get("correct_count", 0))
 	var def_correct: int = int(defend_stats.get("correct_count", 0))
-	if atk_correct != def_correct:
-		return 1 if atk_correct > def_correct else -1
+	var atk_size: int = maxi(1, int(attack_stats.get("team_size", GameTypes.TEAM_SIZE)))
+	var def_size: int = maxi(1, int(defend_stats.get("team_size", GameTypes.TEAM_SIZE)))
+	var atk_ratio: float = float(attack_stats.get("correct_ratio", float(atk_correct) / float(atk_size)))
+	var def_ratio: float = float(defend_stats.get("correct_ratio", float(def_correct) / float(def_size)))
+	if not is_equal_approx(atk_ratio, def_ratio):
+		return 1 if atk_ratio > def_ratio else -1
 
 	var raw_q: Dictionary = question_bank.get_question_raw(question_id)
 	var q_type: String = str(raw_q.get("type", "multiple_choice"))

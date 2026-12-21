@@ -27,7 +27,8 @@ func reset(board: BoardState = null, roster_seats: Dictionary = {}) -> void:
 	_turning_point_events.clear()
 	_turning_point.clear()
 	_player_titles.clear()
-	for seat_id: String in SEAT_IDS:
+	var active_ids: Array[String] = board.get_all_piece_ids() if board != null else SEAT_IDS
+	for seat_id: String in active_ids:
 		var team: int = GameTypes.Team.BRAVO if seat_id.begins_with("bravo") else GameTypes.Team.ALPHA
 		_seats[seat_id] = {
 			"piece_id": seat_id,
@@ -466,7 +467,7 @@ func record_final_question_answers(
 	var raw_q: Dictionary = question_bank.get_question_raw(final_q_id)
 	var q_type: String = str(raw_q.get("type", ""))
 	var correct_ans: Variant = _extract_correct_answer(raw_q)
-	for seat_id: String in SEAT_IDS:
+	for seat_id: String in _seats.keys():
 		var sub: Dictionary = submitted_answers.get(seat_id, {})
 		if sub.is_empty():
 			record_question_result(seat_id, false)
@@ -724,6 +725,20 @@ func get_player_titles() -> Dictionary:
 	return _player_titles.duplicate(true)
 
 
+func get_format_label() -> String:
+	var alpha_count: int = 0
+	var bravo_count: int = 0
+	for seat_id: String in SEAT_IDS:
+		if not _seats.has(seat_id):
+			continue
+		var t: int = int((_seats[seat_id] as Dictionary).get("team", GameTypes.Team.ALPHA))
+		if t == GameTypes.Team.BRAVO:
+			bravo_count += 1
+		else:
+			alpha_count += 1
+	return GameTypes.format_match_roster_label(alpha_count, bravo_count)
+
+
 func to_dict() -> Dictionary:
 	var seats_copy: Dictionary = {}
 	for seat_id: String in SEAT_IDS:
@@ -736,6 +751,8 @@ func to_dict() -> Dictionary:
 		"seats": seats_copy,
 		"turning_point": tp,
 		"player_titles": titles,
+		"format_label": get_format_label(),
+		"active_seat_count": seats_copy.size(),
 	}
 
 
@@ -751,25 +768,33 @@ func from_dict(data: Dictionary) -> void:
 	if typeof(raw_seats) != TYPE_DICTIONARY:
 		return
 	var seats_dict: Dictionary = raw_seats as Dictionary
+	if not seats_dict.is_empty():
+		_seats.clear()
 	for seat_id: String in SEAT_IDS:
 		if not seats_dict.has(seat_id):
 			continue
 		var src: Dictionary = seats_dict[seat_id] as Dictionary
-		var entry: Dictionary = _seats[seat_id]
-		entry["team"] = int(src.get("team", entry["team"]))
-		entry["role"] = int(src.get("role", entry["role"]))
-		entry["display_name"] = str(src.get("display_name", ""))
-		entry["is_bot"] = bool(src.get("is_bot", true))
-		entry["is_human"] = not entry["is_bot"]
-		entry["tiles_captured"] = int(src.get("tiles_captured", 0))
-		entry["questions_answered"] = int(src.get("questions_answered", 0))
-		entry["questions_correct"] = int(src.get("questions_correct", 0))
-		entry["king_fort_damage"] = int(src.get("king_fort_damage", 0))
-		entry["king_damage"] = int(src.get("king_damage", 0))
-		entry["duels_won"] = int(src.get("duels_won", 0))
-		entry["defenses_won"] = int(src.get("defenses_won", 0))
-		entry["promotions_count"] = int(src.get("promotions_count", 0))
-		entry["auctions_won"] = int(src.get("auctions_won", 0))
+		var default_team: int = GameTypes.Team.BRAVO if seat_id.begins_with("bravo") else GameTypes.Team.ALPHA
+		var entry: Dictionary = {
+			"piece_id": seat_id,
+			"team": int(src.get("team", default_team)),
+			"role": int(src.get("role", GameTypes.PieceRole.KNIGHT)),
+			"display_name": str(src.get("display_name", "")),
+			"is_bot": bool(src.get("is_bot", true)),
+			"is_human": not bool(src.get("is_bot", true)),
+			"tiles_captured": int(src.get("tiles_captured", 0)),
+			"questions_answered": int(src.get("questions_answered", 0)),
+			"questions_correct": int(src.get("questions_correct", 0)),
+			"king_fort_damage": int(src.get("king_fort_damage", 0)),
+			"king_damage": int(src.get("king_damage", 0)),
+			"duels_won": int(src.get("duels_won", 0)),
+			"defenses_won": int(src.get("defenses_won", 0)),
+			"promotions_count": int(src.get("promotions_count", 0)),
+			"auctions_won": int(src.get("auctions_won", 0)),
+			"mvp_score": 0,
+			"accuracy_pct": 0,
+			"answer_history": [],
+		}
 		var hist_out: Array = []
 		var raw_hist: Variant = src.get("answer_history", [])
 		if typeof(raw_hist) == TYPE_ARRAY:

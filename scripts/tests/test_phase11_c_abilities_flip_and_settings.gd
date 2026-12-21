@@ -272,6 +272,7 @@ func _test_host_room_settings_sync_and_match_engine() -> void:
 		"bot_difficulty": GameTypes.BotDifficulty.MASTER,
 		"match_length": GameTypes.MatchLengthPreset.FAST_11,
 		"question_timer": GameTypes.QuestionTimerPreset.RELAXED,
+		"team_size": GameTypes.TEAM_SIZE,
 	}
 	var host_res: Dictionary = net.server_set_match_settings(1, custom_settings)
 	_assert_true(bool(host_res.get("ok", false)), "Host updates room match settings cleanly")

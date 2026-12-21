@@ -342,3 +342,17 @@ SHARE_SCORE_LINE_FMT,"Skor: Alfa %d - %d Bravo (Şah HP: %d - %d)","Score: Alpha
 SHARE_PLAY_LINK_FMT,Oyna: %s,Play: %s,Играть: %s
 HUD_VIEW_3D,3D,3D,3D
 HUD_VIEW_2D,2D,2D,2D
+LOBBY_FORMAT_LABEL,Oda Formatı,Room Format,Формат комнаты
+LOBBY_FORMAT_3V3,3v3,3v3,3v3
+LOBBY_FORMAT_2V2,2v2,2v2,2v2
+LOBBY_FORMAT_1V1,1v1,1v1,1v1
+LOBBY_FORMAT_CUSTOM,Özel,Custom,Свой
+LOBBY_SEAT_OPEN,Açık (Oyuncu Bekleniyor),Open (Waiting for Player),Открыто (ожидание игрока)
+LOBBY_SEAT_BOT,Bot (Yapay Zekâ),Bot (AI),Бот (ИИ)
+LOBBY_SEAT_LOCKED,Kilitli (Kapalı),Locked (Closed),Закрыто (заблокировано)
+LOBBY_BTN_FILL_BOTS,Boşlara Bot Ekle,Add Bots to Open Seats,Добавить ботов на пустые места
+LOBBY_BTN_START_MATCH_FMT,Maçı Başlat (%s),Start Match (%s),Начать матч (%s)
+LOBBY_ROOM_INFO_FLEX,%d Oyuncu • %d Bot • Format: %s,%d Human • %d Bot • Format: %s,%d игр. • %d бот. • Формат: %s
+LOBBY_ERR_MIN_ONE_PER_TEAM,Başlatmak için iki takımda da en az 1 aktif oyuncu veya bot olmalı.,Both teams need at least 1 active player or bot to start.,В обеих командах должен быть хотя бы 1 игрок или бот.
+STATS_TITLE_FMT,%s Maç İstatistikleri,%s Match Statistics,Статистика матча %s
+SETTING_FORMAT_LABEL,Maç Formatı,Match Format,Формат матча

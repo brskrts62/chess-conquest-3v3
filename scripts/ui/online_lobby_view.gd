@@ -71,6 +71,11 @@ var _leave_button: Button
 var _alpha_header_label: Label
 var _bravo_header_label: Label
 var _seat_labels: Dictionary = {}
+var _seat_buttons: Dictionary = {}
+var _format_label: Label
+var _format_buttons: Dictionary = {}
+var _fill_bots_button: Button
+var _start_validation_label: Label
 var _switch_team_button: Button
 var _role_pick_label: Label
 var _role_buttons: Dictionary = {}
@@ -345,6 +350,20 @@ func refresh_texts() -> void:
 	_role_pick_label.text = tr("LOBBY_ROLE_PICK_LABEL")
 	_start_match_button.text = tr("LOBBY_BTN_START_MATCH")
 	_waiting_host_label.text = tr("LOBBY_WAITING_FOR_HOST")
+	if _format_label != null:
+		_format_label.text = tr("LOBBY_FORMAT_LABEL")
+	var fmt_keys: Dictionary = {
+		GameTypes.LobbyFormatPreset.FORMAT_3V3: "LOBBY_FORMAT_3V3",
+		GameTypes.LobbyFormatPreset.FORMAT_2V2: "LOBBY_FORMAT_2V2",
+		GameTypes.LobbyFormatPreset.FORMAT_1V1: "LOBBY_FORMAT_1V1",
+		GameTypes.LobbyFormatPreset.FORMAT_CUSTOM: "LOBBY_FORMAT_CUSTOM",
+	}
+	for k: Variant in _format_buttons.keys():
+		(_format_buttons[k] as Button).text = tr(str(fmt_keys[int(k)]))
+	if _fill_bots_button != null:
+		_fill_bots_button.text = tr("LOBBY_BTN_FILL_BOTS")
+	if _start_validation_label != null:
+		_start_validation_label.text = tr("LOBBY_ERR_MIN_ONE_PER_TEAM")
 
 	for def: Dictionary in ROLE_DEFS:
 		var role_id: int = int(def["role"])
@@ -674,6 +693,14 @@ func _build_ui() -> void:
 	_start_match_button.pressed.connect(func() -> void: start_online_match_requested.emit())
 	_room_vbox.add_child(_start_match_button)
 
+	_start_validation_label = Label.new()
+	_start_validation_label.add_theme_font_size_override("font_size", 20)
+	_start_validation_label.add_theme_color_override("font_color", Color(1.0, 0.52, 0.45, 1.0))
+	_start_validation_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_start_validation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_start_validation_label.visible = false
+	_room_vbox.add_child(_start_validation_label)
+
 	_waiting_host_label = Label.new()
 	_waiting_host_label.add_theme_font_size_override("font_size", 26)
 	_waiting_host_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28, 1.0))
@@ -706,19 +733,18 @@ func _build_team_card(parent: VBoxContainer, team: int, accent: Color) -> Label:
 	var prefix: String = "alpha_" if team == GameTypes.Team.ALPHA else "bravo_"
 	for i: int in range(GameTypes.TEAM_SIZE):
 		var seat_id: String = "%s%d" % [prefix, i]
-		var seat_panel := PanelContainer.new()
-		var s_style := StyleBoxFlat.new()
-		s_style.bg_color = Color(0.15, 0.18, 0.24, 1.0)
-		s_style.set_corner_radius_all(10)
-		s_style.set_content_margin_all(12)
-		seat_panel.add_theme_stylebox_override("panel", s_style)
-		vbox.add_child(seat_panel)
-
-		var lbl := Label.new()
-		lbl.add_theme_font_size_override("font_size", 24)
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		seat_panel.add_child(lbl)
-		_seat_labels[seat_id] = lbl
+		var seat_btn := Button.new()
+		seat_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		seat_btn.custom_minimum_size = Vector2(0, 56)
+		seat_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		seat_btn.add_theme_font_size_override("font_size", 22)
+		seat_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var captured_seat_id: String = seat_id
+		seat_btn.pressed.connect(func() -> void: _on_seat_pressed(captured_seat_id))
+		_apply_button_style(seat_btn, Color(0.15, 0.18, 0.24, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+		vbox.add_child(seat_btn)
+		_seat_buttons[seat_id] = seat_btn
+		_seat_labels[seat_id] = seat_btn
 
 	return header
 
@@ -911,12 +937,17 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 		return
 
 	var seats: Dictionary = snapshot.get("seats", {})
-	var players: Dictionary = snapshot.get("players", {})
 	var local_peer_id: int = _network_manager.get_local_peer_id() if _network_manager != null else 0
 	var local_role: int = _network_manager.get_local_role() if _network_manager != null else GameTypes.PieceRole.KNIGHT
+	var is_owner: bool = are_settings_editable()
+	var counts: Dictionary = _network_manager.get_active_participant_counts() if _network_manager != null else {"humans": 0, "bots": 0, "format_label": "3v3"}
 
 	if _room_info_label != null:
-		_room_info_label.text = tr("LOBBY_ROOM_INFO") % players.size()
+		_room_info_label.text = tr("LOBBY_ROOM_INFO_FLEX") % [
+			int(counts.get("humans", 0)),
+			int(counts.get("bots", 0)),
+			str(counts.get("format_label", "3v3")),
+		]
 
 	var code: String = str(snapshot.get("room_code", ""))
 	if _room_code_bar != null:
@@ -926,14 +957,30 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 	_update_view_mode()
 
 	for seat_id: String in NetworkManager.SEAT_IDS:
-		var lbl: Label = _seat_labels.get(seat_id, null)
-		if lbl == null:
+		var seat_btn: Button = _seat_buttons.get(seat_id, null)
+		if seat_btn == null:
 			continue
 		var seat: Dictionary = seats.get(seat_id, {})
 		var peer_id: int = int(seat.get("peer_id", 0))
+		var seat_mode: String = str(seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN))
 		if peer_id <= 0:
-			lbl.text = "• %s" % tr("LOBBY_SEAT_BOT_AUTO")
-			lbl.add_theme_color_override("font_color", Color(0.58, 0.64, 0.74, 1.0))
+			if seat_mode == GameTypes.SEAT_MODE_LOCKED:
+				seat_btn.text = "• %s" % tr("LOBBY_SEAT_LOCKED")
+				_apply_button_style(seat_btn, Color(0.10, 0.11, 0.14, 0.85), Color(0.24, 0.26, 0.32, 0.7))
+				seat_btn.add_theme_color_override("font_color", Color(0.50, 0.54, 0.62, 0.85))
+				seat_btn.add_theme_color_override("font_disabled_color", Color(0.50, 0.54, 0.62, 0.85))
+				seat_btn.disabled = not is_owner
+			elif seat_mode == GameTypes.SEAT_MODE_BOT:
+				seat_btn.text = "• %s" % tr("LOBBY_SEAT_BOT")
+				_apply_button_style(seat_btn, Color(0.18, 0.22, 0.30, 1.0), Color(0.42, 0.68, 0.96, 0.9))
+				seat_btn.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0, 1.0))
+				seat_btn.add_theme_color_override("font_disabled_color", Color(0.75, 0.88, 1.0, 1.0))
+				seat_btn.disabled = not is_owner
+			else:
+				seat_btn.text = "• %s" % tr("LOBBY_SEAT_OPEN")
+				_apply_button_style(seat_btn, Color(0.13, 0.22, 0.18, 1.0), Color(0.32, 0.72, 0.52, 0.85))
+				seat_btn.add_theme_color_override("font_color", Color(0.68, 0.92, 0.78, 1.0))
+				seat_btn.disabled = false
 		else:
 			var p_name: String = str(seat.get("name", "Player"))
 			var role_name: String = _get_role_name(int(seat.get("role", GameTypes.PieceRole.KNIGHT)))
@@ -944,8 +991,23 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 			if peer_id == local_peer_id:
 				tags.append(tr("LOBBY_BADGE_YOU"))
 			var tag_str: String = (" [%s]" % ", ".join(tags)) if not tags.is_empty() else ""
-			lbl.text = "• %s%s — %s" % [p_name, tag_str, role_name]
-			lbl.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
+			seat_btn.text = "• %s%s — %s" % [p_name, tag_str, role_name]
+			_apply_button_style(seat_btn, Color(0.17, 0.21, 0.30, 1.0), Color(0.48, 0.72, 1.0, 1.0))
+			seat_btn.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
+			seat_btn.add_theme_color_override("font_disabled_color", Color(0.95, 0.97, 1.0, 1.0))
+			seat_btn.disabled = true
+
+	var cur_fmt: int = int(snapshot.get("format_preset", _network_manager.get_lobby_format_preset() if _network_manager != null else GameTypes.LobbyFormatPreset.FORMAT_3V3))
+	for k: Variant in _format_buttons.keys():
+		var f_btn: Button = _format_buttons[k] as Button
+		f_btn.disabled = not is_owner
+		if int(k) == cur_fmt:
+			_apply_button_style(f_btn, Color(0.20, 0.42, 0.76, 1.0), Color(1.0, 0.84, 0.25, 1.0))
+		else:
+			_apply_button_style(f_btn, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+	if _fill_bots_button != null:
+		_fill_bots_button.visible = is_owner
+		_fill_bots_button.disabled = not is_owner
 
 	for r_id: int in _role_buttons.keys():
 		var btn: Button = _role_buttons[r_id]
@@ -996,10 +1058,16 @@ func _update_view_mode() -> void:
 			_apply_button_style(_enet_mode_button, Color(0.18, 0.42, 0.78, 1.0), Color(1.0, 0.84, 0.25, 1.0))
 			_apply_button_style(_ws_mode_button, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
 
-	var can_start: bool = _network_manager != null and _network_manager.can_local_start_match()
-	_start_match_button.visible = can_start
-	_start_match_button.disabled = not can_start
-	_waiting_host_label.visible = _is_connected_view and not can_start
+	var is_owner: bool = _network_manager != null and _network_manager.can_local_start_match()
+	var roster_check: Dictionary = _network_manager.can_start_match_with_current_roster() if _network_manager != null else {"ok": false, "format_label": "3v3"}
+	var roster_valid: bool = bool(roster_check.get("ok", false))
+	_start_match_button.visible = is_owner
+	_start_match_button.disabled = not (is_owner and roster_valid)
+	if is_owner:
+		_start_match_button.text = tr("LOBBY_BTN_START_MATCH_FMT") % str(roster_check.get("format_label", "3v3"))
+	if _start_validation_label != null:
+		_start_validation_label.visible = _is_connected_view and is_owner and not roster_valid
+	_waiting_host_label.visible = _is_connected_view and not is_owner
 	_refresh_settings_visuals()
 
 
@@ -1041,6 +1109,35 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 	_settings_readonly_label.add_theme_font_size_override("font_size", 17)
 	_settings_readonly_label.add_theme_color_override("font_color", Color(0.68, 0.78, 0.90, 1.0))
 	hdr.add_child(_settings_readonly_label)
+
+	_format_label = Label.new()
+	_format_label.add_theme_font_size_override("font_size", 18)
+	vbox.add_child(_format_label)
+	var fmt_row := HBoxContainer.new()
+	fmt_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(fmt_row)
+	for fmt_id: int in [
+		GameTypes.LobbyFormatPreset.FORMAT_3V3,
+		GameTypes.LobbyFormatPreset.FORMAT_2V2,
+		GameTypes.LobbyFormatPreset.FORMAT_1V1,
+		GameTypes.LobbyFormatPreset.FORMAT_CUSTOM,
+	]:
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 44)
+		b.add_theme_font_size_override("font_size", 18)
+		var captured_fmt: int = fmt_id
+		b.pressed.connect(func() -> void: _on_format_preset_pressed(captured_fmt))
+		fmt_row.add_child(b)
+		_format_buttons[fmt_id] = b
+
+	_fill_bots_button = Button.new()
+	_fill_bots_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fill_bots_button.custom_minimum_size = Vector2(0, 44)
+	_fill_bots_button.add_theme_font_size_override("font_size", 18)
+	_apply_button_style(_fill_bots_button, Color(0.18, 0.34, 0.56, 1.0), Color(0.45, 0.72, 1.0, 1.0))
+	_fill_bots_button.pressed.connect(_on_fill_bots_pressed)
+	vbox.add_child(_fill_bots_button)
 
 	_bot_diff_label = Label.new()
 	_bot_diff_label.add_theme_font_size_override("font_size", 18)
@@ -1086,6 +1183,27 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 		b.pressed.connect(func() -> void: _on_setting_changed("question_timer", t_id))
 		timer_row.add_child(b)
 		_timer_preset_buttons[t_id] = b
+
+
+func _on_format_preset_pressed(preset: int) -> void:
+	if not are_settings_editable() or _network_manager == null:
+		return
+	_network_manager.request_apply_format_preset(preset)
+
+
+func _on_fill_bots_pressed() -> void:
+	if not are_settings_editable() or _network_manager == null:
+		return
+	_network_manager.request_fill_open_seats_with_bots()
+
+
+func _on_seat_pressed(seat_id: String) -> void:
+	if _network_manager == null:
+		return
+	if are_settings_editable():
+		_network_manager.request_cycle_seat_mode(seat_id)
+	else:
+		_network_manager.request_move_to_seat(seat_id)
 
 
 func _on_setting_changed(key: String, val: int) -> void:

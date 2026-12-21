@@ -39,7 +39,7 @@ var _lang_button: Button
 var _restart_button: Button
 var _rules_button: Button
 var _view_mode_button: Button
-var _is_3d_view: bool = true
+var _is_3d_view: bool = false
 var _menu_button: Button
 var _phase_label: Label
 var _timer_label: Label
@@ -1043,13 +1043,21 @@ func _refresh_stage_hud_texts() -> void:
 	var atk_team: int = int(_stage_info.get("attacking_team", GameTypes.Team.NONE))
 	var atk_cap: String = str(captains.get(atk_team, captains.get(str(atk_team), "")))
 
+	var team_sizes: Dictionary = _stage_info.get("team_sizes", {})
+	var my_team_size: int = int(team_sizes.get(local_team, team_sizes.get(str(local_team), GameTypes.TEAM_SIZE)))
+	var atk_team_size: int = int(team_sizes.get(atk_team, team_sizes.get(str(atk_team), GameTypes.TEAM_SIZE)))
+	var is_solo_team: bool = (my_team_size <= 1)
+
 	if _stage_actor_label != null:
 		if act == GameTypes.MatchAct.ACT_1_OPENING and not active_pid.is_empty():
 			_stage_actor_label.text = TranslationServer.translate("HUD_ACTIVE_PLAYER_LABEL") % format_seat_label(active_pid, _stage_info)
 		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 			var atk_str: String = _get_team_short(atk_team)
-			var cap_str: String = TranslationServer.translate("HUD_CAPTAIN_LABEL") % format_seat_label(atk_cap, _stage_info)
-			_stage_actor_label.text = "%s  •  [K] %s" % [atk_str, cap_str]
+			if atk_team_size <= 1:
+				_stage_actor_label.text = "%s  •  %s" % [atk_str, format_seat_label(atk_cap, _stage_info)]
+			else:
+				var cap_str: String = TranslationServer.translate("HUD_CAPTAIN_LABEL") % format_seat_label(atk_cap, _stage_info)
+				_stage_actor_label.text = "%s  •  [K] %s" % [atk_str, cap_str]
 		else:
 			_stage_actor_label.text = TranslationServer.translate(act_key)
 
@@ -1060,7 +1068,7 @@ func _refresh_stage_hud_texts() -> void:
 			and act == GameTypes.MatchAct.ACT_2_TEAM_WAR
 			and atk_team == local_team
 		)
-		_captain_transfer_button.visible = (is_act2_my_turn and not my_cap.is_empty() and local_pid != my_cap)
+		_captain_transfer_button.visible = (not is_solo_team and is_act2_my_turn and not my_cap.is_empty() and local_pid != my_cap)
 		_captain_transfer_button.disabled = not _captain_transfer_button.visible
 
 	var can_local_act_selection: bool = false
@@ -1086,11 +1094,11 @@ func _refresh_stage_hud_texts() -> void:
 			_surrender_button.tooltip_text = TranslationServer.translate("SURRENDER_TOO_EARLY") if turn_num < min_surr_turn else ""
 
 	if _signal_row != null:
-		_signal_row.visible = (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _last_phase == TurnResolver.TurnPhase.SELECTION)
+		_signal_row.visible = (not is_solo_team and act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _last_phase == TurnResolver.TurnPhase.SELECTION)
 		_refresh_signal_buttons_state()
 
 	if _lock_move_button != null:
-		var show_lock: bool = (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _last_phase == TurnResolver.TurnPhase.SELECTION and atk_team == local_team)
+		var show_lock: bool = (not is_solo_team and act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _last_phase == TurnResolver.TurnPhase.SELECTION and atk_team == local_team)
 		_lock_move_button.visible = show_lock
 		_lock_move_button.text = TranslationServer.translate("UI_BTN_LOCK_MOVE")
 		var voted: bool = bool(_stage_info.get("human_has_voted", false))

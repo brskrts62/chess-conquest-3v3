@@ -89,8 +89,8 @@ func _test_rules_modal_and_mobile_portrait() -> void:
 	host.add_child(menu)
 	menu._open_howto_modal()
 	_assert_true(
-		menu.get_version_text() == "v1.1" and menu.is_howto_open(),
-		"MainMenuView displays v1.1 version label and opens RulesModal"
+		menu.get_version_text() == "v1.3" and menu.is_howto_open(),
+		"MainMenuView displays v1.3 version label and opens RulesModal"
 	)
 
 	host.remove_child(menu)

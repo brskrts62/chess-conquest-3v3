@@ -486,6 +486,7 @@ func _test_phase8c_surrender_confirm_and_majority() -> void:
 	net.server_register_player(101, "Alice", "tr", "SURR", "tok_a")
 	net.server_register_player(102, "Bob", "tr", "SURR", "tok_b")
 	net.server_set_player_team(102, GameTypes.Team.ALPHA)
+	net.server_fill_open_seats_with_bots(101)
 	var roster: Dictionary = net.build_final_match_roster()
 
 	var bridge := OnlineMatchBridge.new()
@@ -573,6 +574,7 @@ func _test_phase8c_change_leader_rpc_and_bot_support() -> void:
 	var net := NetworkManager.new()
 	net.configure_server_room_for_test("LEAD", NetworkManager.TransportMode.WEBSOCKET, true)
 	net.server_register_player(101, "HumanAlpha", "tr", "LEAD", "tok_h1")
+	net.server_fill_open_seats_with_bots(101)
 	var roster: Dictionary = net.build_final_match_roster()
 
 	var bridge := OnlineMatchBridge.new()
@@ -1135,6 +1137,7 @@ func _test_phase8e_act2_turn7_and_leader_change_highlights_and_pass_lock() -> vo
 	var net := NetworkManager.new()
 	net.configure_server_room_for_test("ACT2", NetworkManager.TransportMode.WEBSOCKET, true)
 	net.server_register_player(101, "AlphaPlayer", "tr", "ACT2", "tok_101")
+	net.server_fill_open_seats_with_bots(101)
 	var roster: Dictionary = net.build_final_match_roster()
 
 	var bridge := OnlineMatchBridge.new()

@@ -234,6 +234,8 @@ func _start_match() -> void:
 		return
 	if _online_bridge.is_match_active():
 		return
+	if not bool(_network_manager.can_start_match_with_current_roster().get("ok", false)):
+		return
 	var roster: Dictionary = _network_manager.build_final_match_roster()
 	var err: Error = _online_bridge.host_start_match(roster, _locale, QuestionBank.DEFAULT_QUESTIONS_PATH)
 	if err == OK:

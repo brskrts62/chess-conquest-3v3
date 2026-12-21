@@ -223,7 +223,7 @@ func _build_ui() -> void:
 	vbox.add_child(_footer_label)
 
 	_version_label = Label.new()
-	_version_label.text = "v1.1"
+	_version_label.text = "v1.3"
 	_version_label.add_theme_font_size_override("font_size", 18)
 	_version_label.add_theme_color_override("font_color", Color(0.55, 0.62, 0.72, 0.55))
 	_version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE

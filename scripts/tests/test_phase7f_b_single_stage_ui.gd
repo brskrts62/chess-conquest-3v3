@@ -497,6 +497,7 @@ func _test_online_bridge_phase7fb_protocol() -> void:
 	net.server_register_player(1, "HostA1", "en")
 	net.server_register_player(202, "ClientA2", "en")
 	net.server_set_player_team(202, GameTypes.Team.ALPHA)
+	net.server_fill_open_seats_with_bots(1)
 	var roster: Dictionary = net.build_final_match_roster()
 
 	var bridge := OnlineMatchBridge.new()
