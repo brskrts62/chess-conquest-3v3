@@ -57,7 +57,7 @@ jobs:
           custom_features=""
           export_filter="all_resources"
           include_filter="*.json,*.csv,*.translation"
-          exclude_filter="scripts/tests/*,build/*,DEPLOYMENT.md,GDD.md"
+          exclude_filter="scripts/tests/*,build/*,tools/*,DEPLOYMENT.md,GDD.md"
           export_path="build/web/index.html"
           patches=PackedStringArray()
           encryption_include_filters=""
@@ -100,11 +100,20 @@ jobs:
           test -s data/localization.tr.translation
           test -s data/localization.en.translation
           test -s data/localization.ru.translation
+          ls -1 .godot/imported/royal_arena_board.glb-*.scn >/dev/null
+          test -s assets/3d/arena/arena_metrics.json
 
       - name: Export Web build
         run: |
           mkdir -p build/web
           godot --headless --path . --export-release "Web" build/web/index.html
+          test -s build/web/index.pck
+          python3 -c '
+          data = open("build/web/index.pck", "rb").read()
+          for needle in [b"data/localization.csv", b"data/localization.tr.translation", b"data/localization.en.translation", b"data/localization.ru.translation", b"royal_arena_board.glb", b"assets/3d/arena/arena_metrics.json"]:
+              assert needle in data, f"Missing from index.pck: {needle}"
+          print("index.pck verified: localization + royal_arena_board.glb + arena_metrics.json present")
+          '
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

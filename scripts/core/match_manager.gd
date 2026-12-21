@@ -32,7 +32,7 @@ var question_bank: QuestionBank = QuestionBank.new()
 var turn_resolver: TurnResolver = TurnResolver.new()
 var match_stats: MatchStats = MatchStats.new()
 
-var active_locale: String = "en"
+var active_locale: String = "tr"
 var winner_team: int = GameTypes.Team.NONE
 
 var team_scores: Dictionary = {

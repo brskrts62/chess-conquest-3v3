@@ -5,9 +5,9 @@ extends Node
 signal locale_changed(new_locale: String)
 
 const SUPPORTED_LOCALES: PackedStringArray = ["tr", "en", "ru"]
-const DEFAULT_LOCALE: String = "en"
+const DEFAULT_LOCALE: String = "tr"
 const LOCALIZATION_CSV_PATH: String = "res://data/localization.csv"
-const PROBE_KEYS: PackedStringArray = ["LOBBY_TITLE", "LOBBY_SEAT_OPEN", "BOARD_BADGE_YOU"]
+const PROBE_KEYS: PackedStringArray = ["GAME_TITLE", "MENU_BTN_ONLINE_3V3", "QUIZ_WHITE_TITLE", "LOBBY_TITLE", "LOBBY_SEAT_OPEN", "BOARD_BADGE_YOU"]
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SETTINGS_SECTION: String = "localization"
 const SETTINGS_KEY: String = "locale"
@@ -27,8 +27,7 @@ func _ready() -> void:
 	if not saved_locale.is_empty():
 		set_locale(saved_locale, false)
 	else:
-		var detected_locale: String = detect_device_locale()
-		set_locale(detected_locale, false)
+		set_locale(DEFAULT_LOCALE, false)
 
 
 ## Returns the currently active two-letter locale code ("tr", "en", or "ru").

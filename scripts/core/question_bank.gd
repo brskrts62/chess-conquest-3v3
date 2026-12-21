@@ -6,7 +6,7 @@ extends RefCounted
 const GameTypes = preload("res://scripts/core/game_types.gd")
 
 const SUPPORTED_LOCALES: PackedStringArray = ["tr", "en", "ru"]
-const DEFAULT_LOCALE: String = "en"
+const DEFAULT_LOCALE: String = "tr"
 const DEFAULT_QUESTIONS_PATH: String = "res://data/questions_sample.json"
 const DEFAULT_SEEN_HISTORY_PATH: String = "user://seen_questions.json"
 const VALID_CATEGORIES: PackedStringArray = ["history", "geography", "science", "culture", "sports", "chess"]

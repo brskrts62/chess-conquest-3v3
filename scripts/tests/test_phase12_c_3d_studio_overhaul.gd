@@ -59,6 +59,9 @@ func _test_3d_valid_moves_shields_and_orbit_raycast() -> void:
 	await process_frame
 
 	_assert(bv3d.is_arena_glb_loaded(), "Expected royal_arena_board.glb to be loaded in BoardView3D")
+	_assert(bv3d.get_arena_mesh_count() >= 10, "Expected >= 10 visible arena meshes in BoardView3D, got %d" % bv3d.get_arena_mesh_count())
+	for part_name: String in ["Tabletop_Anthracite", "Board_Walnut_Frame", "Board_Tiles_Light", "Board_Tiles_Dark"]:
+		_assert(bv3d.has_arena_part(part_name), "Expected visible arena part '%s' in BoardView3D" % part_name)
 	_assert(bv3d.is_arena_metrics_loaded(), "Expected arena_metrics.json to be loaded in BoardView3D")
 	var metrics: Dictionary = bv3d.get_arena_metrics()
 	_assert(metrics.get("tile_centers", {}).size() == 80, "Expected 80 tile_centers in arena_metrics.json")

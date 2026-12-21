@@ -76,8 +76,11 @@ func _ensure_question_bank() -> void:
 func _get_active_locale() -> String:
 	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
 	if locale_mgr != null and locale_mgr.has_method("get_locale"):
-		return str(locale_mgr.call("get_locale"))
-	return ""
+		var loc: String = str(locale_mgr.call("get_locale"))
+		if not loc.is_empty():
+			return loc
+	var ts_loc: String = TranslationServer.get_locale()
+	return ts_loc if not ts_loc.is_empty() else "tr"
 
 
 func _localize_payload_for_locale(payload: Dictionary, target_locale: String) -> Dictionary:

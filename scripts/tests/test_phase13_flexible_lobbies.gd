@@ -484,7 +484,14 @@ func _test_v13b_desync_fix_presets_invite_and_mobile_layout() -> void:
 
 func _test_web_localization_fallback_and_key_resolution() -> void:
 	var prev_loc: String = TranslationServer.get_locale()
-	var probe_keys: Array[String] = ["LOBBY_TITLE", "LOBBY_SEAT_OPEN", "BOARD_BADGE_YOU"]
+	var probe_keys: Array[String] = [
+		"GAME_TITLE",
+		"MENU_BTN_ONLINE_3V3",
+		"QUIZ_WHITE_TITLE",
+		"LOBBY_TITLE",
+		"LOBBY_SEAT_OPEN",
+		"BOARD_BADGE_YOU",
+	]
 	var direct_ok: bool = true
 	for loc: String in ["tr", "en", "ru"]:
 		TranslationServer.set_locale(loc)
@@ -493,7 +500,19 @@ func _test_web_localization_fallback_and_key_resolution() -> void:
 			if val.is_empty() or val == key:
 				direct_ok = false
 				break
-	_assert_true(direct_ok, "LOBBY_TITLE, LOBBY_SEAT_OPEN, and BOARD_BADGE_YOU translate in tr/en/ru (no raw keys)")
+	_assert_true(direct_ok, "Core UI and lobby keys translate in tr/en/ru (no raw keys)")
+
+	_assert_true(LocaleManagerScript.DEFAULT_LOCALE == "tr", "LocaleManager.DEFAULT_LOCALE is 'tr'")
+
+	var bank := QuestionBank.new()
+	var load_err: Error = bank.load_from_file()
+	_assert_true(load_err == OK, "QuestionBank loads default questions_sample.json")
+	var q_tr: Dictionary = bank.get_localized_question("mc_01", "tr")
+	var q_ru: Dictionary = bank.get_localized_question("mc_01", "ru")
+	_assert_true(
+		str(q_tr.get("locale", "")) == "tr" and not str(q_tr.get("prompt", "")).is_empty() and str(q_tr.get("prompt", "")) != str(q_ru.get("prompt", "")),
+		"QuestionBank returns Turkish prompt for 'tr' distinct from 'ru'"
+	)
 
 	# Simulate Web binary .translation load failure by clearing TranslationServer
 	TranslationServer.clear()

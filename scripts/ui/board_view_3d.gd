@@ -24,6 +24,7 @@ const SHIELD_BREAK_DURATION: float = 0.45
 
 const HDRI_PATH: String = "res://assets/3d/env/studio_small_09_1k.hdr"
 const ARENA_GLB_PATH: String = "res://assets/3d/arena/royal_arena_board.glb"
+const ARENA_GLB_SCENE: PackedScene = preload("res://assets/3d/arena/royal_arena_board.glb")
 const ARENA_METRICS_PATH: String = "res://assets/3d/arena/arena_metrics.json"
 
 var _board: BoardState = null
@@ -278,17 +279,46 @@ func get_arena_metrics() -> Dictionary:
 	return _arena_metrics.duplicate(true)
 
 
+func get_arena_mesh_count() -> int:
+	if _arena_scene_node == null:
+		return 0
+	var count: int = 0
+	var stack: Array[Node] = [_arena_scene_node]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			if mi.visible and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+				count += 1
+		for c: Node in n.get_children():
+			stack.append(c)
+	return count
+
+
+func has_arena_part(node_name: String) -> bool:
+	if _arena_scene_node == null:
+		return false
+	var found: Node = _arena_scene_node.find_child(node_name, true, false)
+	if found is MeshInstance3D:
+		var mi := found as MeshInstance3D
+		return mi.visible and mi.mesh != null and mi.mesh.get_surface_count() > 0
+	return false
+
+
 func _build_board_geometry() -> void:
 	_arena_glb_loaded = false
-	if ResourceLoader.exists(ARENA_GLB_PATH):
-		var packed := ResourceLoader.load(ARENA_GLB_PATH) as PackedScene
-		if packed != null:
-			var inst := packed.instantiate()
-			if inst is Node3D:
-				_arena_scene_node = inst as Node3D
-				_arena_scene_node.name = "RoyalArenaGLB"
-				_board_root.add_child(_arena_scene_node)
-				_arena_glb_loaded = true
+	var packed: PackedScene = ARENA_GLB_SCENE
+	if packed == null and ResourceLoader.exists(ARENA_GLB_PATH):
+		packed = ResourceLoader.load(ARENA_GLB_PATH) as PackedScene
+	if packed != null:
+		var inst := packed.instantiate()
+		if inst is Node3D:
+			_arena_scene_node = inst as Node3D
+			_arena_scene_node.name = "RoyalArenaGLB"
+			_arena_scene_node.visible = true
+			_arena_scene_node.scale = Vector3.ONE
+			_board_root.add_child(_arena_scene_node)
+			_arena_glb_loaded = true
 
 	_spawn_king_node("king_alpha", GameTypes.ALPHA_KING_START, GameTypes.Team.ALPHA)
 	_spawn_king_node("king_bravo", GameTypes.BRAVO_KING_START, GameTypes.Team.BRAVO)
