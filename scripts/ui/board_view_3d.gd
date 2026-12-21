@@ -12,13 +12,27 @@ const TILE_SIZE: float = 1.0
 const TILE_HEIGHT: float = 0.14
 const PIECE_BASE_Y: float = 0.025
 const CONTACT_SHADOW_Y: float = 0.006
-const CAMERA_FOV_DEG: float = 30.0
-const CAMERA_PITCH_DEG: float = 54.0
+const CAMERA_FOV_DEG: float = 32.0
+const DEFAULT_CAMERA_PITCH_DEG: float = 44.0
+const MIN_ORBIT_PITCH_DEG: float = 34.0
+const MAX_ORBIT_PITCH_DEG: float = 62.0
+const MAX_ORBIT_YAW_DEG: float = 22.0
 const MOVE_ANIM_DURATION: float = 0.38
 const KNIGHT_JUMP_HEIGHT: float = 1.15
 const KING_HIT_SHAKE_DURATION: float = 0.25
 const PROMOTION_PILLAR_DURATION: float = 0.60
 const SHIELD_BREAK_DURATION: float = 0.45
+
+const HDRI_PATH: String = "res://assets/3d/env/studio_small_09_1k.hdr"
+const TEX_MARBLE_LIGHT_ALBEDO: String = "res://assets/3d/textures/marble_light_albedo.png"
+const TEX_MARBLE_LIGHT_NORMAL: String = "res://assets/3d/textures/marble_light_normal.png"
+const TEX_MARBLE_LIGHT_ROUGH: String = "res://assets/3d/textures/marble_light_roughness.png"
+const TEX_MARBLE_DARK_ALBEDO: String = "res://assets/3d/textures/marble_dark_albedo.png"
+const TEX_MARBLE_DARK_NORMAL: String = "res://assets/3d/textures/marble_dark_normal.png"
+const TEX_MARBLE_DARK_ROUGH: String = "res://assets/3d/textures/marble_dark_roughness.png"
+const TEX_WALNUT_ALBEDO: String = "res://assets/3d/textures/walnut_albedo.png"
+const TEX_WALNUT_NORMAL: String = "res://assets/3d/textures/walnut_normal.png"
+const TEX_WALNUT_ROUGH: String = "res://assets/3d/textures/walnut_roughness.png"
 
 var _board: BoardState = null
 var _human_piece_id: String = "alpha_0"
@@ -36,6 +50,11 @@ var _team_vote_pins: Dictionary = {}
 var _resolution_highlights: Array[Dictionary] = []
 var _match_act: int = 1
 
+var _orbit_yaw_deg: float = 0.0
+var _orbit_pitch_deg: float = DEFAULT_CAMERA_PITCH_DEG
+var _is_orbit_dragging: bool = false
+var _last_orbit_mouse: Vector2 = Vector2.ZERO
+
 var _viewport_container: SubViewportContainer = null
 var _viewport: SubViewport = null
 var _world_root: Node3D = null
@@ -43,7 +62,6 @@ var _camera: Camera3D = null
 var _env_node: WorldEnvironment = null
 var _key_light: DirectionalLight3D = null
 var _rim_light: DirectionalLight3D = null
-var _fill_light: DirectionalLight3D = null
 var _board_root: Node3D = null
 var _tiles_root: Node3D = null
 var _pieces_root: Node3D = null
@@ -79,7 +97,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_pulse_time += delta
 	if not _valid_move_nodes.is_empty():
-		var pulse_alpha: float = 0.62 + 0.28 * sin(_pulse_time * 4.5)
+		var pulse_alpha: float = 0.72 + 0.24 * sin(_pulse_time * 4.5)
 		for coord in _valid_move_nodes.keys():
 			var marker: Node3D = _valid_move_nodes[coord]
 			if is_instance_valid(marker):
@@ -87,9 +105,16 @@ func _process(delta: float) -> void:
 					if child is MeshInstance3D:
 						var mat := (child as MeshInstance3D).material_override as StandardMaterial3D
 						if mat != null:
-							mat.albedo_color.a = pulse_alpha
+							var base_a: float = 0.34 if child.name == "Fill" else pulse_alpha
+							mat.albedo_color.a = base_a
 	if _overlay_2d != null:
 		_overlay_2d.queue_redraw()
+
+
+func _load_tex(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		return ResourceLoader.load(path) as Texture2D
+	return null
 
 
 func _build_3d_scene() -> void:
@@ -113,41 +138,47 @@ func _build_3d_scene() -> void:
 	_env_node = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.055, 0.068, 0.095, 1.0)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.28, 0.32, 0.40, 1.0)
-	env.ambient_light_energy = 0.55
+	env.background_color = Color("#0D1118")
+	var hdri_tex: Texture2D = _load_tex(HDRI_PATH)
+	if hdri_tex != null:
+		var sky := Sky.new()
+		var sky_mat := PanoramaSkyMaterial.new()
+		sky_mat.panorama = hdri_tex
+		sky.sky_material = sky_mat
+		env.sky = sky
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+		env.ambient_light_energy = 0.72
+	else:
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.32, 0.36, 0.44, 1.0)
+		env.ambient_light_energy = 0.65
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.0
+	env.tonemap_exposure = 0.92
 	env.tonemap_white = 1.25
 	_env_node.environment = env
 	_world_root.add_child(_env_node)
 
 	_key_light = DirectionalLight3D.new()
-	_key_light.light_color = Color(1.0, 0.96, 0.88, 1.0)
-	_key_light.light_energy = 1.05
+	_key_light.light_color = Color("#FFF6E8")
+	_key_light.light_energy = 1.35
 	_key_light.shadow_enabled = true
-	_key_light.rotation_degrees = Vector3(-52.0, 28.0, 0.0)
+	_key_light.shadow_blur = 2.0
+	_key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_key_light.rotation_degrees = Vector3(-50.0, 32.0, 0.0)
 	_world_root.add_child(_key_light)
 
 	_rim_light = DirectionalLight3D.new()
-	_rim_light.light_color = Color(0.58, 0.76, 1.0, 1.0)
-	_rim_light.light_energy = 0.42
+	_rim_light.light_color = Color("#B8D4FF")
+	_rim_light.light_energy = 0.55
 	_rim_light.shadow_enabled = false
-	_rim_light.rotation_degrees = Vector3(-35.0, -148.0, 0.0)
+	_rim_light.rotation_degrees = Vector3(-32.0, -146.0, 0.0)
 	_world_root.add_child(_rim_light)
-
-	_fill_light = DirectionalLight3D.new()
-	_fill_light.light_color = Color(0.86, 0.90, 0.98, 1.0)
-	_fill_light.light_energy = 0.35
-	_fill_light.shadow_enabled = false
-	_fill_light.rotation_degrees = Vector3(-68.0, -65.0, 0.0)
-	_world_root.add_child(_fill_light)
 
 	_camera = Camera3D.new()
 	_camera.fov = CAMERA_FOV_DEG
 	_camera.near = 0.2
-	_camera.far = 120.0
+	_camera.far = 140.0
 	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	_world_root.add_child(_camera)
 
@@ -180,69 +211,96 @@ func _build_3d_scene() -> void:
 	add_child(_overlay_2d)
 
 
+func _make_pbr_mat(albedo_path: String, normal_path: String, rough_path: String, fallback_col: Color, rough_val: float, metallic_val: float, uv_scale: float = 1.0) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	var alb := _load_tex(albedo_path)
+	if alb != null:
+		mat.albedo_texture = alb
+		mat.albedo_color = Color.WHITE
+	else:
+		mat.albedo_color = fallback_col
+	var nrm := _load_tex(normal_path)
+	if nrm != null:
+		mat.normal_enabled = true
+		mat.normal_texture = nrm
+		mat.normal_scale = 0.75
+	var rgh := _load_tex(rough_path)
+	if rgh != null:
+		mat.roughness_texture = rgh
+		mat.roughness = 1.0
+	else:
+		mat.roughness = rough_val
+	mat.metallic = metallic_val
+	mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
+	return mat
+
+
 func _build_board_geometry() -> void:
 	var board_w: float = float(GameTypes.BOARD_WIDTH) * TILE_SIZE
 	var board_d: float = float(GameTypes.BOARD_HEIGHT) * TILE_SIZE
 
+	var walnut_table_mat := _make_pbr_mat(TEX_WALNUT_ALBEDO, TEX_WALNUT_NORMAL, TEX_WALNUT_ROUGH, Color("#2A1D16"), 0.42, 0.06, 6.0)
+	var walnut_frame_mat := _make_pbr_mat(TEX_WALNUT_ALBEDO, TEX_WALNUT_NORMAL, TEX_WALNUT_ROUGH, Color("#241812"), 0.36, 0.08, 2.0)
+
+	# Full-frame luxury dark walnut studio table
+	var table_mesh := PlaneMesh.new()
+	table_mesh.size = Vector2(44.0, 44.0)
+	var table_inst := MeshInstance3D.new()
+	table_inst.mesh = table_mesh
+	table_inst.material_override = walnut_table_mat
+	table_inst.position = Vector3(0.0, -TILE_HEIGHT * 1.45, 0.0)
+	_board_root.add_child(table_inst)
+
+	# Beveled walnut board plinth
 	var frame_mesh := BoxMesh.new()
-	frame_mesh.size = Vector3(board_w + 0.86, TILE_HEIGHT * 1.15, board_d + 0.86)
-	var frame_mat := StandardMaterial3D.new()
-	frame_mat.albedo_color = Color(0.11, 0.10, 0.12, 1.0)
-	frame_mat.metallic = 0.25
-	frame_mat.roughness = 0.48
+	frame_mesh.size = Vector3(board_w + 0.90, TILE_HEIGHT * 1.35, board_d + 0.90)
 	var frame_inst := MeshInstance3D.new()
 	frame_inst.mesh = frame_mesh
-	frame_inst.material_override = frame_mat
-	frame_inst.position = Vector3(0.0, -TILE_HEIGHT * 0.62, 0.0)
+	frame_inst.material_override = walnut_frame_mat
+	frame_inst.position = Vector3(0.0, -TILE_HEIGHT * 0.72, 0.0)
 	_board_root.add_child(frame_inst)
 
+	# Brushed champagne-gold inner inlay trim
 	var gold_trim_mesh := BoxMesh.new()
-	gold_trim_mesh.size = Vector3(board_w + 0.18, TILE_HEIGHT * 1.04, board_d + 0.18)
+	gold_trim_mesh.size = Vector3(board_w + 0.16, TILE_HEIGHT * 1.06, board_d + 0.16)
 	var gold_trim_mat := StandardMaterial3D.new()
-	gold_trim_mat.albedo_color = Color(0.82, 0.68, 0.34, 1.0)
-	gold_trim_mat.metallic = 0.85
-	gold_trim_mat.roughness = 0.24
+	gold_trim_mat.albedo_color = Color("#E0C06C")
+	gold_trim_mat.metallic = 0.88
+	gold_trim_mat.roughness = 0.22
 	var gold_trim_inst := MeshInstance3D.new()
 	gold_trim_inst.mesh = gold_trim_mesh
 	gold_trim_inst.material_override = gold_trim_mat
-	gold_trim_inst.position = Vector3(0.0, -TILE_HEIGHT * 0.55, 0.0)
+	gold_trim_inst.position = Vector3(0.0, -TILE_HEIGHT * 0.56, 0.0)
 	_board_root.add_child(gold_trim_inst)
 
 	var tile_box := BoxMesh.new()
 	tile_box.size = Vector3(TILE_SIZE * 0.96, TILE_HEIGHT, TILE_SIZE * 0.96)
 
-	var light_marble := StandardMaterial3D.new()
-	light_marble.albedo_color = Color("#DDD5C7")
-	light_marble.metallic = 0.05
-	light_marble.roughness = 0.42
-
-	var dark_obsidian := StandardMaterial3D.new()
-	dark_obsidian.albedo_color = Color("#232B38")
-	dark_obsidian.metallic = 0.12
-	dark_obsidian.roughness = 0.35
+	var light_marble := _make_pbr_mat(TEX_MARBLE_LIGHT_ALBEDO, TEX_MARBLE_LIGHT_NORMAL, TEX_MARBLE_LIGHT_ROUGH, Color("#CFC4B2"), 0.28, 0.04, 1.0)
+	var dark_obsidian := _make_pbr_mat(TEX_MARBLE_DARK_ALBEDO, TEX_MARBLE_DARK_NORMAL, TEX_MARBLE_DARK_ROUGH, Color("#202631"), 0.24, 0.08, 1.0)
 
 	var alpha_zone_mat := StandardMaterial3D.new()
-	alpha_zone_mat.albedo_color = Color("#1A355E")
-	alpha_zone_mat.metallic = 0.18
-	alpha_zone_mat.roughness = 0.36
+	alpha_zone_mat.albedo_color = Color("#1A3A6E")
+	alpha_zone_mat.metallic = 0.22
+	alpha_zone_mat.roughness = 0.28
 
 	var bravo_zone_mat := StandardMaterial3D.new()
-	bravo_zone_mat.albedo_color = Color("#5A1B27")
-	bravo_zone_mat.metallic = 0.18
-	bravo_zone_mat.roughness = 0.36
+	bravo_zone_mat.albedo_color = Color("#631B29")
+	bravo_zone_mat.metallic = 0.22
+	bravo_zone_mat.roughness = 0.28
 
 	var gold_inlay_mat := StandardMaterial3D.new()
-	gold_inlay_mat.albedo_color = Color(0.94, 0.78, 0.32, 1.0)
-	gold_inlay_mat.metallic = 0.88
-	gold_inlay_mat.roughness = 0.20
+	gold_inlay_mat.albedo_color = Color(0.94, 0.78, 0.34, 1.0)
+	gold_inlay_mat.metallic = 0.90
+	gold_inlay_mat.roughness = 0.18
 	gold_inlay_mat.emission_enabled = true
 	gold_inlay_mat.emission = Color(0.45, 0.34, 0.08, 1.0)
-	gold_inlay_mat.emission_energy_multiplier = 0.45
+	gold_inlay_mat.emission_energy_multiplier = 0.40
 
 	var bronze_inlay_mat := StandardMaterial3D.new()
 	bronze_inlay_mat.albedo_color = Color(0.76, 0.56, 0.30, 1.0)
-	bronze_inlay_mat.metallic = 0.72
-	bronze_inlay_mat.roughness = 0.32
+	bronze_inlay_mat.metallic = 0.76
+	bronze_inlay_mat.roughness = 0.28
 
 	var star_mesh := ChessMeshFactory.get_star_mesh()
 
@@ -275,7 +333,6 @@ func _build_board_geometry() -> void:
 			elif (x == 1 or x == 6) and (y == 3 or y == 6):
 				_add_tile_border_frame(_tiles_root, grid_to_world(coord, 0.004), 0.42, 0.018, 0.008, bronze_inlay_mat)
 
-	# Spawn Alpha & Bravo Kings on their King bases
 	_spawn_king_node("king_alpha", GameTypes.ALPHA_KING_START, GameTypes.Team.ALPHA)
 	_spawn_king_node("king_bravo", GameTypes.BRAVO_KING_START, GameTypes.Team.BRAVO)
 
@@ -291,7 +348,7 @@ func _spawn_king_node(king_key: String, coord: Vector2i, team: int) -> void:
 	shadow_mesh.bottom_radius = 0.38
 	shadow_mesh.height = 0.008
 	var shadow_mat := StandardMaterial3D.new()
-	shadow_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.58)
+	shadow_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.52)
 	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shadow_mat.roughness = 0.95
 	var shadow_inst := MeshInstance3D.new()
@@ -338,6 +395,22 @@ func _on_resized() -> void:
 	_update_camera_transform()
 
 
+func set_camera_orbit(yaw_deg: float, pitch_deg: float) -> void:
+	_orbit_yaw_deg = clampf(yaw_deg, -MAX_ORBIT_YAW_DEG, MAX_ORBIT_YAW_DEG)
+	_orbit_pitch_deg = clampf(pitch_deg, MIN_ORBIT_PITCH_DEG, MAX_ORBIT_PITCH_DEG)
+	_update_camera_transform()
+	if _overlay_2d != null:
+		_overlay_2d.queue_redraw()
+
+
+func reset_camera_orbit() -> void:
+	_orbit_yaw_deg = 0.0
+	_orbit_pitch_deg = DEFAULT_CAMERA_PITCH_DEG
+	_update_camera_transform()
+	if _overlay_2d != null:
+		_overlay_2d.queue_redraw()
+
+
 func _update_camera_transform() -> void:
 	if _camera == null:
 		return
@@ -349,23 +422,28 @@ func _update_camera_transform() -> void:
 	var half_fov_v: float = deg_to_rad(CAMERA_FOV_DEG * 0.5)
 	var tan_v: float = tan(half_fov_v)
 	var tan_h: float = tan_v * aspect
-	var pitch_rad: float = deg_to_rad(CAMERA_PITCH_DEG)
+	var pitch_rad: float = deg_to_rad(_orbit_pitch_deg)
+	var yaw_rad: float = deg_to_rad(_orbit_yaw_deg)
 
-	var half_board_w: float = (float(GameTypes.BOARD_WIDTH) * TILE_SIZE) * 0.5 + 0.65
-	var half_board_d: float = (float(GameTypes.BOARD_HEIGHT) * TILE_SIZE) * 0.5 + 0.65
+	var half_board_w: float = (float(GameTypes.BOARD_WIDTH) * TILE_SIZE) * 0.5 + 0.55
+	var half_board_d: float = (float(GameTypes.BOARD_HEIGHT) * TILE_SIZE) * 0.5 + 0.55
+	var effective_half_w: float = half_board_w * cos(yaw_rad) + half_board_d * absf(sin(yaw_rad))
 	var near_offset_z: float = half_board_d * cos(pitch_rad)
 
-	var dist_for_width: float = (half_board_w / maxf(0.08, tan_h * 0.92)) + near_offset_z
-	var dist_for_height: float = (half_board_d * sin(pitch_rad) + 0.95) / maxf(0.08, tan_v * 0.90)
+	var dist_for_width: float = (effective_half_w / maxf(0.08, tan_h * 0.90)) + near_offset_z
+	var dist_for_height: float = (half_board_d * sin(pitch_rad) + 1.05) / maxf(0.08, tan_v * 0.88)
 	var dist: float = maxf(dist_for_width, dist_for_height)
 
 	var y_pos: float = dist * sin(pitch_rad)
-	var z_dist: float = dist * cos(pitch_rad)
+	var horiz_dist: float = dist * cos(pitch_rad)
 	var z_sign: float = -1.0 if _flipped_perspective else 1.0
 
-	_camera_base_pos = Vector3(0.0, y_pos, z_sign * z_dist)
+	var x_pos: float = horiz_dist * sin(yaw_rad) * z_sign
+	var z_pos: float = horiz_dist * cos(yaw_rad) * z_sign
+
+	_camera_base_pos = Vector3(x_pos, y_pos, z_pos)
 	_camera.position = _camera_base_pos + _camera_shake_offset
-	_camera.look_at(Vector3(0.0, 0.12, 0.0), Vector3.UP)
+	_camera.look_at(Vector3(0.0, 0.14, 0.0), Vector3.UP)
 	_camera.force_update_transform()
 
 
@@ -521,34 +599,36 @@ func set_valid_moves(moves: Array[Vector2i]) -> void:
 	clear_valid_moves()
 	_valid_moves = moves.duplicate()
 	_show_valid_moves = true
-	if not _interactive or _valid_moves.is_empty():
-		return
+	if not _valid_moves.is_empty():
+		_rebuild_valid_move_markers()
 
+
+func _rebuild_valid_move_markers() -> void:
 	for coord in _valid_moves:
 		if not GameTypes.is_valid_coord(coord):
 			continue
 		var marker_root := Node3D.new()
 		marker_root.name = "ValidMove_%d_%d" % [coord.x, coord.y]
-		marker_root.position = grid_to_world(coord, 0.014)
+		marker_root.position = grid_to_world(coord, 0.035)
+		marker_root.visible = true
 		_markers_root.add_child(marker_root)
 
 		var frame_mat := StandardMaterial3D.new()
-		frame_mat.albedo_color = Color(0.18, 0.94, 0.56, 0.85)
+		frame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		frame_mat.albedo_color = Color(0.14, 1.0, 0.56, 0.96)
 		frame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		frame_mat.emission_enabled = true
-		frame_mat.emission = Color(0.14, 0.86, 0.48, 1.0)
-		frame_mat.emission_energy_multiplier = 0.85
-		_add_tile_border_frame(marker_root, Vector3.ZERO, 0.41, 0.045, 0.014, frame_mat)
+		frame_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_add_tile_border_frame(marker_root, Vector3.ZERO, 0.42, 0.055, 0.018, frame_mat)
 
 		var center_mat := StandardMaterial3D.new()
-		center_mat.albedo_color = Color(0.18, 0.94, 0.56, 0.22)
+		center_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		center_mat.albedo_color = Color(0.12, 0.96, 0.52, 0.34)
 		center_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		center_mat.emission_enabled = true
-		center_mat.emission = Color(0.14, 0.86, 0.48, 1.0)
-		center_mat.emission_energy_multiplier = 0.4
+		center_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		var center_mesh := BoxMesh.new()
-		center_mesh.size = Vector3(0.74, 0.006, 0.74)
+		center_mesh.size = Vector3(0.74, 0.008, 0.74)
 		var center_inst := MeshInstance3D.new()
+		center_inst.name = "Fill"
 		center_inst.mesh = center_mesh
 		center_inst.material_override = center_mat
 		marker_root.add_child(center_inst)
@@ -571,7 +651,7 @@ func get_valid_moves() -> Array[Vector2i]:
 
 
 func has_visible_valid_moves() -> bool:
-	return _valid_move_nodes.size() > 0
+	return get_active_valid_move_marker_count() > 0
 
 
 func get_active_valid_move_marker_count() -> int:
@@ -583,6 +663,15 @@ func get_active_valid_move_marker_count() -> int:
 	return count
 
 
+func get_active_shield_count() -> int:
+	var count: int = 0
+	for coord in _shield_nodes.keys():
+		var s: Node3D = _shield_nodes[coord]
+		if is_instance_valid(s) and s.visible:
+			count += 1
+	return count
+
+
 func set_locked_target(coord: Vector2i) -> void:
 	_locked_target = coord
 	if _locked_marker != null and is_instance_valid(_locked_marker):
@@ -590,21 +679,21 @@ func set_locked_target(coord: Vector2i) -> void:
 		_locked_marker = null
 	if GameTypes.is_valid_coord(coord):
 		_locked_marker = Node3D.new()
-		_locked_marker.position = grid_to_world(coord, 0.018)
+		_locked_marker.position = grid_to_world(coord, 0.038)
 		_markers_root.add_child(_locked_marker)
 		var sel_mat := StandardMaterial3D.new()
-		sel_mat.albedo_color = Color(1.0, 0.85, 0.24, 0.95)
+		sel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sel_mat.albedo_color = Color(1.0, 0.85, 0.24, 0.96)
 		sel_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		sel_mat.emission_enabled = true
-		sel_mat.emission = Color(1.0, 0.80, 0.16, 1.0)
-		sel_mat.emission_energy_multiplier = 0.9
-		_add_tile_border_frame(_locked_marker, Vector3.ZERO, 0.45, 0.04, 0.016, sel_mat)
+		_add_tile_border_frame(_locked_marker, Vector3.ZERO, 0.45, 0.045, 0.018, sel_mat)
 
 
 func set_interactive(enabled: bool) -> void:
 	_interactive = enabled
 	if not enabled:
 		clear_valid_moves()
+	elif _valid_move_nodes.is_empty() and not _valid_moves.is_empty():
+		_rebuild_valid_move_markers()
 
 
 func set_resolution_highlights(highlights: Array[Dictionary]) -> void:
@@ -629,21 +718,19 @@ func set_match_act(act: int) -> void:
 		return
 	var env: Environment = _env_node.environment
 	if act >= 3:
-		env.ambient_light_color = Color(0.42, 0.34, 0.20, 1.0)
-		env.ambient_light_energy = 0.65
+		env.ambient_light_energy = 0.82
 		if _key_light != null:
 			_key_light.light_color = Color(1.0, 0.88, 0.62, 1.0)
-			_key_light.light_energy = 1.15
+			_key_light.light_energy = 1.45
 		if _rim_light != null:
 			_rim_light.light_color = Color(1.0, 0.72, 0.30, 1.0)
 	else:
-		env.ambient_light_color = Color(0.28, 0.32, 0.40, 1.0)
-		env.ambient_light_energy = 0.55
+		env.ambient_light_energy = 0.72
 		if _key_light != null:
-			_key_light.light_color = Color(1.0, 0.96, 0.88, 1.0)
-			_key_light.light_energy = 1.05
+			_key_light.light_color = Color("#FFF6E8")
+			_key_light.light_energy = 1.35
 		if _rim_light != null:
-			_rim_light.light_color = Color(0.58, 0.76, 1.0, 1.0)
+			_rim_light.light_color = Color("#B8D4FF")
 
 
 func is_golden_final_atmosphere_active() -> bool:
@@ -705,7 +792,7 @@ func _spawn_piece_node(piece: BoardState.PieceState) -> void:
 	shadow_mesh.bottom_radius = 0.36
 	shadow_mesh.height = 0.008
 	var shadow_mat := StandardMaterial3D.new()
-	shadow_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.55)
+	shadow_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.50)
 	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shadow_mat.roughness = 0.95
 	var shadow_inst := MeshInstance3D.new()
@@ -732,13 +819,11 @@ func _spawn_piece_node(piece: BoardState.PieceState) -> void:
 
 	if piece.piece_id == _human_piece_id and not _human_piece_id.is_empty():
 		var ring_mesh := TorusMesh.new()
-		ring_mesh.inner_radius = 0.34
-		ring_mesh.outer_radius = 0.41
+		ring_mesh.inner_radius = 0.35
+		ring_mesh.outer_radius = 0.42
 		var ring_mat := StandardMaterial3D.new()
+		ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		ring_mat.albedo_color = Color(0.32, 0.94, 0.98, 1.0)
-		ring_mat.emission_enabled = true
-		ring_mat.emission = Color(0.24, 0.85, 0.95, 1.0)
-		ring_mat.emission_energy_multiplier = 0.9
 		var ring_inst := MeshInstance3D.new()
 		ring_inst.mesh = ring_mesh
 		ring_inst.material_override = ring_mat
@@ -820,21 +905,41 @@ func _rebuild_shields_and_auras() -> void:
 			var coord := Vector2i(x, y)
 			var tile: BoardTile = _board.get_tile(coord)
 			if tile != null and tile.shield_turns > 0:
+				var shield_root := Node3D.new()
+				shield_root.name = "Shield_%d_%d" % [coord.x, coord.y]
+				shield_root.position = grid_to_world(coord, 0.025)
+				_markers_root.add_child(shield_root)
+
 				var dome_mesh := SphereMesh.new()
-				dome_mesh.radius = 0.44
-				dome_mesh.height = 0.88
+				dome_mesh.is_hemisphere = true
+				dome_mesh.radius = 0.46
+				dome_mesh.height = 0.46
 				var dome_mat := StandardMaterial3D.new()
-				dome_mat.albedo_color = Color(0.20, 0.84, 1.0, 0.24)
+				dome_mat.albedo_color = Color(0.18, 0.88, 1.0, 0.34)
 				dome_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				dome_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 				dome_mat.emission_enabled = true
-				dome_mat.emission = Color(0.18, 0.78, 1.0, 1.0)
-				dome_mat.emission_energy_multiplier = 0.55
+				dome_mat.emission = Color(0.15, 0.84, 1.0, 1.0)
+				dome_mat.emission_energy_multiplier = 0.95
 				var dome_inst := MeshInstance3D.new()
 				dome_inst.mesh = dome_mesh
 				dome_inst.material_override = dome_mat
-				dome_inst.position = grid_to_world(coord, 0.36)
-				_markers_root.add_child(dome_inst)
-				_shield_nodes[coord] = dome_inst
+				shield_root.add_child(dome_inst)
+
+				var ring_mesh := TorusMesh.new()
+				ring_mesh.inner_radius = 0.41
+				ring_mesh.outer_radius = 0.47
+				var ring_mat := StandardMaterial3D.new()
+				ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				ring_mat.albedo_color = Color(0.28, 0.96, 1.0, 0.95)
+				ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				var ring_inst := MeshInstance3D.new()
+				ring_inst.mesh = ring_mesh
+				ring_inst.material_override = ring_mat
+				ring_inst.position = Vector3(0.0, 0.01, 0.0)
+				shield_root.add_child(ring_inst)
+
+				_shield_nodes[coord] = shield_root
 
 	for piece in _board._pieces.values():
 		var streak: int = int(_player_streaks.get(piece.piece_id, 0))
@@ -843,14 +948,12 @@ func _rebuild_shields_and_auras() -> void:
 			aura_mesh.inner_radius = 0.38
 			aura_mesh.outer_radius = 0.45
 			var aura_mat := StandardMaterial3D.new()
+			aura_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			aura_mat.albedo_color = Color(1.0, 0.78, 0.18, 1.0)
-			aura_mat.emission_enabled = true
-			aura_mat.emission = Color(1.0, 0.74, 0.14, 1.0)
-			aura_mat.emission_energy_multiplier = 1.1
 			var aura_inst := MeshInstance3D.new()
 			aura_inst.mesh = aura_mesh
 			aura_inst.material_override = aura_mat
-			aura_inst.position = grid_to_world(piece.coord, 0.018)
+			aura_inst.position = grid_to_world(piece.coord, 0.020)
 			_markers_root.add_child(aura_inst)
 			_streak_nodes[piece.piece_id] = aura_inst
 
@@ -945,8 +1048,9 @@ func trigger_shield_pulse(coord: Vector2i, duration: float = 0.45) -> void:
 	if not GameTypes.is_valid_coord(coord) or _fx_root == null:
 		return
 	var dome_mesh := SphereMesh.new()
+	dome_mesh.is_hemisphere = true
 	dome_mesh.radius = 0.48
-	dome_mesh.height = 0.96
+	dome_mesh.height = 0.48
 	var dome_mat := StandardMaterial3D.new()
 	dome_mat.albedo_color = Color(0.24, 0.90, 1.0, 0.55)
 	dome_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -956,7 +1060,7 @@ func trigger_shield_pulse(coord: Vector2i, duration: float = 0.45) -> void:
 	var dome_inst := MeshInstance3D.new()
 	dome_inst.mesh = dome_mesh
 	dome_inst.material_override = dome_mat
-	dome_inst.position = grid_to_world(coord, 0.36)
+	dome_inst.position = grid_to_world(coord, 0.025)
 	_fx_root.add_child(dome_inst)
 
 	var tw := create_tween()
@@ -974,8 +1078,9 @@ func trigger_shield_break_effect(coord: Vector2i, duration: float = SHIELD_BREAK
 		return
 	_active_shield_breaks += 1
 	var dome_mesh := SphereMesh.new()
+	dome_mesh.is_hemisphere = true
 	dome_mesh.radius = 0.46
-	dome_mesh.height = 0.92
+	dome_mesh.height = 0.46
 	var dome_mat := StandardMaterial3D.new()
 	dome_mat.albedo_color = Color(0.32, 0.92, 1.0, 0.70)
 	dome_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -986,7 +1091,7 @@ func trigger_shield_break_effect(coord: Vector2i, duration: float = SHIELD_BREAK
 	var dome_inst := MeshInstance3D.new()
 	dome_inst.mesh = dome_mesh
 	dome_inst.material_override = dome_mat
-	dome_inst.position = grid_to_world(coord, 0.36)
+	dome_inst.position = grid_to_world(coord, 0.025)
 	_fx_root.add_child(dome_inst)
 
 	var tw := create_tween()
@@ -1006,7 +1111,13 @@ func is_shield_break_active() -> bool:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		var hover_coord: Vector2i = screen_point_to_grid((event as InputEventMouseMotion).position)
+		var mm := event as InputEventMouseMotion
+		if _is_orbit_dragging:
+			var delta_m: Vector2 = mm.position - _last_orbit_mouse
+			_last_orbit_mouse = mm.position
+			set_camera_orbit(_orbit_yaw_deg - delta_m.x * 0.18, _orbit_pitch_deg + delta_m.y * 0.16)
+			return
+		var hover_coord: Vector2i = screen_point_to_grid(mm.position)
 		if hover_coord != _hovered_coord:
 			_hovered_coord = hover_coord
 			var cat_id: String = ""
@@ -1017,6 +1128,13 @@ func _gui_input(event: InputEvent) -> void:
 			tile_category_hovered.emit(hover_coord, cat_id)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
+			if mb.double_click and mb.pressed:
+				reset_camera_orbit()
+				return
+			_is_orbit_dragging = mb.pressed
+			_last_orbit_mouse = mb.position
+			return
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			var clicked: Vector2i = screen_point_to_grid(mb.position)
 			if GameTypes.is_valid_coord(clicked):
@@ -1095,7 +1213,7 @@ func _on_overlay_draw() -> void:
 			var hp_bg: Color = Color(0.10, 0.24, 0.52, 0.88) if k_team == GameTypes.Team.ALPHA else Color(0.52, 0.12, 0.18, 0.88)
 			_draw_badge(_overlay_2d, font, screen_pt + Vector2(0.0, -10.0), hp_text, 13, Color.WHITE, hp_bg)
 
-	# Piece badges: SEN, x3+ streak
+	# Piece badges: SEN/YOU/ВЫ, x3+ streak
 	for piece in _board._pieces.values():
 		var world_top := grid_to_world(piece.coord, 0.82)
 		if _camera.is_position_behind(world_top):
@@ -1119,21 +1237,14 @@ func _on_overlay_draw() -> void:
 					_draw_badge(_overlay_2d, font, screen_pt, "S%d" % tile.shield_turns, 11, Color(0.75, 0.98, 1.0, 1.0), Color(0.05, 0.22, 0.30, 0.88))
 
 	# Team vote pins (+1, +2)
-	var suggestion_counts: Dictionary = {}
-	for voter_id in _team_vote_pins.keys():
-		var vote_data = _team_vote_pins[voter_id]
-		var coord := Vector2i(-1, -1)
-		if vote_data is Vector2i:
-			coord = vote_data
-		elif vote_data is Dictionary:
-			coord = vote_data.get("target_coord", Vector2i(-1, -1))
-		if GameTypes.is_valid_coord(coord):
-			suggestion_counts[coord] = int(suggestion_counts.get(coord, 0)) + 1
-	for coord in suggestion_counts.keys():
+	var grouped := get_grouped_vote_pins()
+	for entry in grouped:
+		var coord: Vector2i = entry["coord"]
+		var cnt: int = int(entry["count"])
 		var world_pt := grid_to_world(coord, 0.18)
 		if not _camera.is_position_behind(world_pt):
 			var screen_pt: Vector2 = _camera.unproject_position(world_pt)
-			_draw_badge(_overlay_2d, font, screen_pt + Vector2(14.0, -14.0), "+%d" % int(suggestion_counts[coord]), 12, Color(0.20, 1.0, 0.62, 1.0), Color(0.05, 0.20, 0.12, 0.90))
+			_draw_badge(_overlay_2d, font, screen_pt + Vector2(14.0, -14.0), "+%d" % cnt, 12, Color(0.20, 1.0, 0.62, 1.0), Color(0.05, 0.20, 0.12, 0.90))
 
 
 func _draw_badge(canvas: Control, font: Font, center: Vector2, text: String, font_size: int, text_color: Color, bg_color: Color) -> void:

@@ -1099,8 +1099,8 @@ func _enter_visual_phase(phase: int) -> void:
 			_board_view.set_valid_moves(vm)
 			_board_view.set_interactive(true)
 			if _board_view_3d != null:
-				_board_view_3d.set_valid_moves(vm)
 				_board_view_3d.set_interactive(true)
+				_board_view_3d.set_valid_moves(vm)
 		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 			_human_acted_this_phase = false
 			_status_key = "ACT_3_GOLDEN_FINAL"
@@ -2688,8 +2688,8 @@ func _enter_online_visual_phase(phase: int) -> void:
 			_board_view.set_valid_moves(vm_on)
 			_board_view.set_interactive(true)
 			if _board_view_3d != null:
-				_board_view_3d.set_valid_moves(vm_on)
 				_board_view_3d.set_interactive(true)
+				_board_view_3d.set_valid_moves(vm_on)
 		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 			_human_acted_this_phase = false
 			_status_key = "ACT_3_GOLDEN_FINAL"
