@@ -57,6 +57,10 @@ var _online_last_visual_act: int = -1
 var _online_final_turn: int = 1
 
 var _match_container: MarginContainer
+var _main_vbox: VBoxContainer
+var _content_hbox: HBoxContainer
+var _side_panel: PanelContainer
+var _portrait_resolution_slot: VBoxContainer
 var _main_menu_view: MainMenuView
 var _role_select_view: RoleSelectView
 var _online_lobby_view: OnlineLobbyView
@@ -153,7 +157,8 @@ func _ready() -> void:
 	_connect_signals()
 	_hud.bind_locale_manager(self)
 	_hud.bind_sfx_manager(self)
-	resized.connect(_update_match_over_card_width)
+	resized.connect(apply_responsive_layout)
+	apply_responsive_layout()
 	_show_screen(ScreenState.MAIN_MENU)
 	if OnlineLobbyView.is_web_platform():
 		var raw_search: Variant = JavaScriptBridge.eval("window.location.search", true)
@@ -295,22 +300,33 @@ func _build_scene_tree() -> void:
 	add_child(_match_container)
 	_apply_full_rect(_match_container)
 
-	var main_vbox := VBoxContainer.new()
-	main_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	main_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	main_vbox.add_theme_constant_override("separation", 12)
-	_match_container.add_child(main_vbox)
+	_main_vbox = VBoxContainer.new()
+	_main_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_main_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_main_vbox.add_theme_constant_override("separation", 10)
+	_match_container.add_child(_main_vbox)
 
-	# 1. Top HUD + Resolution Summary Banner
-	main_vbox.add_child(_hud.create_top_panel())
-	main_vbox.add_child(_hud.create_resolution_banner())
+	# 1. Top HUD + Portrait Resolution Summary Slot
+	_main_vbox.add_child(_hud.create_top_panel())
+	_portrait_resolution_slot = VBoxContainer.new()
+	_portrait_resolution_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_main_vbox.add_child(_portrait_resolution_slot)
+	var res_banner := _hud.create_resolution_banner()
+	_portrait_resolution_slot.add_child(res_banner)
 
-	# 2. Middle Expandable Board Stage (3D Arena default + 2D fallback toggle)
+	# 2. Middle Content Row: Board Stage (~70% width) + Right Command Panel (~30% width in landscape)
+	_content_hbox = HBoxContainer.new()
+	_content_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_content_hbox.add_theme_constant_override("separation", 12)
+	_main_vbox.add_child(_content_hbox)
+
 	_board_stage = Control.new()
 	_board_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_board_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_board_stage.size_flags_stretch_ratio = 0.70
 	_board_stage.clip_contents = true
-	main_vbox.add_child(_board_stage)
+	_content_hbox.add_child(_board_stage)
 
 	_board_view = BoardView.new()
 	_board_stage.add_child(_board_view)
@@ -322,8 +338,14 @@ func _build_scene_tree() -> void:
 
 	set_board_3d_mode(_is_3d_board_mode)
 
-	# 3. Bottom HUD
-	main_vbox.add_child(_hud.create_bottom_panel())
+	_side_panel = _hud.create_side_command_panel()
+	_side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_side_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_side_panel.size_flags_stretch_ratio = 0.30
+	_content_hbox.add_child(_side_panel)
+
+	# 3. Bottom HUD (Portrait mode only)
+	_main_vbox.add_child(_hud.create_bottom_panel())
 
 	# 4. Question Modal, Turn Reveal Card & Golden Final Panel
 	_question_modal = QuestionModal.new()
@@ -672,6 +694,43 @@ func _build_match_over_overlay() -> void:
 	_main_menu_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_main_menu_button.pressed.connect(_on_menu_requested)
 	vbox.add_child(_main_menu_button)
+
+	_update_match_over_card_width()
+
+
+func is_landscape_layout() -> bool:
+	var vp_size: Vector2 = size if (size.x > 0.0 and size.y > 0.0) else Vector2(1280.0, 720.0)
+	return vp_size.x >= vp_size.y
+
+
+func apply_responsive_layout() -> void:
+	var vp_size: Vector2 = size if (size.x > 0.0 and size.y > 0.0) else Vector2(1280.0, 720.0)
+	var is_landscape: bool = vp_size.x >= vp_size.y
+
+	if _match_container != null:
+		var m_val: int = 10 if is_landscape else (12 if vp_size.x <= 460.0 else 20)
+		_match_container.add_theme_constant_override("margin_left", m_val)
+		_match_container.add_theme_constant_override("margin_right", m_val)
+		_match_container.add_theme_constant_override("margin_top", m_val)
+		_match_container.add_theme_constant_override("margin_bottom", m_val)
+
+	if _hud != null:
+		_hud.set_layout_mode(is_landscape)
+		if _hud._resolution_banner != null:
+			var target_res_parent: Node = _hud._side_resolution_slot if (is_landscape and _hud._side_resolution_slot != null) else _portrait_resolution_slot
+			if target_res_parent != null and _hud._resolution_banner.get_parent() != target_res_parent:
+				if _hud._resolution_banner.get_parent() != null:
+					_hud._resolution_banner.get_parent().remove_child(_hud._resolution_banner)
+				target_res_parent.add_child(_hud._resolution_banner)
+		if _portrait_resolution_slot != null:
+			_portrait_resolution_slot.visible = not is_landscape
+
+	if _side_panel != null:
+		_side_panel.visible = is_landscape
+		if is_landscape:
+			_side_panel.custom_minimum_size = Vector2(clampf(floorf(vp_size.x * 0.30), 290.0, 410.0), 0.0)
+		else:
+			_side_panel.custom_minimum_size = Vector2.ZERO
 
 	_update_match_over_card_width()
 

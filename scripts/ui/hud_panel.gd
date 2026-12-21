@@ -1,7 +1,7 @@
 class_name HudPanel
 extends RefCounted
-## Pure GDScript HUD builder and updater for Chess Conquest 3v3 (1080x1920 portrait).
-## Builds separate Top HUD and Bottom HUD PanelContainers for clean 3-zone layout.
+## Pure GDScript HUD builder and updater for LoreConquest (Responsive Widescreen Desktop & Portrait Mobile).
+## Supports slim single-row top bar + right command panel in landscape, and classic top+bottom in portrait.
 
 signal castle_requested
 signal bishop_support_requested
@@ -30,6 +30,27 @@ const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
 
 var _top_panel: PanelContainer
 var _bottom_panel: PanelContainer
+var _side_panel: PanelContainer
+var _is_landscape: bool = true
+
+var _top_vbox: VBoxContainer
+var _top_landscape_row: HBoxContainer
+var _top_portrait_vbox: VBoxContainer
+var _header_row: HBoxContainer
+var _util_btn_row: HBoxContainer
+var _timer_row: HBoxContainer
+var _hp_container: BoxContainer
+var _stage_info_section: VBoxContainer
+var _toast_slot: VBoxContainer
+var _side_vbox: VBoxContainer
+var _side_hp_slot: VBoxContainer
+var _side_stage_slot: VBoxContainer
+var _side_toast_slot: VBoxContainer
+var _side_resolution_slot: VBoxContainer
+var _side_actions_slot: VBoxContainer
+var _bottom_vbox: VBoxContainer
+var _role_status_box: BoxContainer
+var _actions_grid: GridContainer
 
 var _turn_label: Label
 var _sudden_death_label: Label
@@ -59,7 +80,7 @@ var _series_badge_label: Label
 var _captain_transfer_button: Button
 var _surrender_button: Button
 
-var _signal_row: HBoxContainer
+var _signal_row: GridContainer
 var _signal_buttons: Dictionary = {}
 var _signal_toast_panel: PanelContainer
 var _signal_toast_label: Label
@@ -148,56 +169,71 @@ func set_muted_visual(muted: bool) -> void:
 		_mute_button.tooltip_text = TranslationServer.translate("UI_BTN_SOUND_OFF" if muted else "UI_BTN_SOUND_ON")
 
 
+func _make_studio_panel_style(corner_radius: int = 12, pad_h: int = 14, pad_v: int = 10) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.10, 0.14, 0.96)
+	sb.border_color = Color(0.76, 0.62, 0.30, 0.72)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(corner_radius)
+	sb.content_margin_left = pad_h
+	sb.content_margin_right = pad_h
+	sb.content_margin_top = pad_v
+	sb.content_margin_bottom = pad_v
+	return sb
+
+
 func create_top_panel() -> PanelContainer:
 	_top_panel = PanelContainer.new()
 	_top_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_top_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_top_panel.add_theme_stylebox_override("panel", _make_studio_panel_style(12, 14, 8))
 
-	var top_style := StyleBoxFlat.new()
-	top_style.bg_color = Color(0.11, 0.13, 0.17, 0.96)
-	top_style.border_color = Color(0.24, 0.28, 0.36, 1.0)
-	top_style.set_border_width_all(2)
-	top_style.set_corner_radius_all(14)
-	top_style.content_margin_left = 12
-	top_style.content_margin_right = 12
-	top_style.content_margin_top = 12
-	top_style.content_margin_bottom = 12
-	_top_panel.add_theme_stylebox_override("panel", top_style)
+	_top_vbox = VBoxContainer.new()
+	_top_vbox.add_theme_constant_override("separation", 6)
+	_top_panel.add_child(_top_vbox)
 
-	var top_vbox := VBoxContainer.new()
-	top_vbox.add_theme_constant_override("separation", 8)
-	_top_panel.add_child(top_vbox)
+	_top_landscape_row = HBoxContainer.new()
+	_top_landscape_row.add_theme_constant_override("separation", 14)
+	_top_landscape_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_top_vbox.add_child(_top_landscape_row)
 
-	# Row 1: Turn + Sudden Death (clip-safe so 360px mobile never overflows horizontally)
-	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 8)
-	top_vbox.add_child(header_row)
+	_top_portrait_vbox = VBoxContainer.new()
+	_top_portrait_vbox.add_theme_constant_override("separation", 8)
+	_top_portrait_vbox.visible = false
+	_top_vbox.add_child(_top_portrait_vbox)
+
+	# Turn + Sudden Death
+	_header_row = HBoxContainer.new()
+	_header_row.add_theme_constant_override("separation", 8)
+	_header_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_top_portrait_vbox.add_child(_header_row)
 
 	_turn_label = Label.new()
-	_turn_label.add_theme_font_size_override("font_size", 26)
+	_turn_label.add_theme_font_size_override("font_size", 22)
+	_turn_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.68, 1.0))
 	_turn_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_turn_label.custom_minimum_size = Vector2(0, 0)
 	_turn_label.clip_text = true
 	_turn_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	header_row.add_child(_turn_label)
+	_header_row.add_child(_turn_label)
 
 	_sudden_death_label = Label.new()
-	_sudden_death_label.add_theme_font_size_override("font_size", 20)
+	_sudden_death_label.add_theme_font_size_override("font_size", 16)
 	_sudden_death_label.add_theme_color_override("font_color", Color(1.0, 0.40, 0.25, 1.0))
 	_sudden_death_label.visible = false
-	header_row.add_child(_sudden_death_label)
+	_header_row.add_child(_sudden_death_label)
 
-	# Row 1b: Compact utility buttons row (fits 360px width with 0px horizontal overflow)
-	var util_btn_row := HBoxContainer.new()
-	util_btn_row.add_theme_constant_override("separation", 6)
-	util_btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_vbox.add_child(util_btn_row)
+	# Compact utility buttons
+	_util_btn_row = HBoxContainer.new()
+	_util_btn_row.add_theme_constant_override("separation", 6)
+	_util_btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_top_portrait_vbox.add_child(_util_btn_row)
 
 	_mute_button = Button.new()
 	_mute_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_mute_button.custom_minimum_size = Vector2(0, 46)
+	_mute_button.custom_minimum_size = Vector2(38, 36)
 	_mute_button.pressed.connect(func() -> void: mute_toggle_requested.emit())
-	util_btn_row.add_child(_mute_button)
+	_util_btn_row.add_child(_mute_button)
 
 	_mute_icon = ChessPieceIcons.SpeakerIconControl.new()
 	_mute_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -206,88 +242,90 @@ func create_top_panel() -> PanelContainer:
 
 	_lang_button = Button.new()
 	_lang_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lang_button.custom_minimum_size = Vector2(0, 46)
+	_lang_button.custom_minimum_size = Vector2(48, 36)
 	_lang_button.clip_text = true
-	_lang_button.add_theme_font_size_override("font_size", 18)
+	_lang_button.add_theme_font_size_override("font_size", 15)
 	_lang_button.pressed.connect(func() -> void: language_cycle_requested.emit())
-	util_btn_row.add_child(_lang_button)
-
-	_restart_button = Button.new()
-	_restart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_restart_button.custom_minimum_size = Vector2(0, 46)
-	_restart_button.clip_text = true
-	_restart_button.add_theme_font_size_override("font_size", 18)
-	_restart_button.pressed.connect(func() -> void: restart_requested.emit())
-	util_btn_row.add_child(_restart_button)
-
-	_menu_button = Button.new()
-	_menu_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_menu_button.custom_minimum_size = Vector2(0, 46)
-	_menu_button.clip_text = true
-	_menu_button.add_theme_font_size_override("font_size", 18)
-	_menu_button.pressed.connect(func() -> void: menu_requested.emit())
-	util_btn_row.add_child(_menu_button)
-
-	_rules_button = Button.new()
-	_rules_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rules_button.custom_minimum_size = Vector2(0, 46)
-	_rules_button.clip_text = true
-	_rules_button.add_theme_font_size_override("font_size", 20)
-	_rules_button.pressed.connect(func() -> void: rules_requested.emit())
-	util_btn_row.add_child(_rules_button)
-
-	_view_mode_button = Button.new()
-	_view_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_view_mode_button.custom_minimum_size = Vector2(0, 46)
-	_view_mode_button.clip_text = true
-	_view_mode_button.add_theme_font_size_override("font_size", 18)
-	_view_mode_button.pressed.connect(func() -> void: view_mode_toggle_requested.emit())
-	util_btn_row.add_child(_view_mode_button)
+	_util_btn_row.add_child(_lang_button)
 
 	_theme_button = Button.new()
 	_theme_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_theme_button.custom_minimum_size = Vector2(0, 46)
+	_theme_button.custom_minimum_size = Vector2(64, 36)
 	_theme_button.clip_text = true
-	_theme_button.add_theme_font_size_override("font_size", 16)
+	_theme_button.add_theme_font_size_override("font_size", 15)
 	_theme_button.pressed.connect(func() -> void: theme_cycle_requested.emit())
-	util_btn_row.add_child(_theme_button)
+	_util_btn_row.add_child(_theme_button)
 
-	# Row 2: Phase + Countdown Timer
-	var timer_row := HBoxContainer.new()
-	timer_row.add_theme_constant_override("separation", 10)
-	top_vbox.add_child(timer_row)
+	_view_mode_button = Button.new()
+	_view_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_view_mode_button.custom_minimum_size = Vector2(48, 36)
+	_view_mode_button.clip_text = true
+	_view_mode_button.add_theme_font_size_override("font_size", 15)
+	_view_mode_button.pressed.connect(func() -> void: view_mode_toggle_requested.emit())
+	_util_btn_row.add_child(_view_mode_button)
+
+	_rules_button = Button.new()
+	_rules_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rules_button.custom_minimum_size = Vector2(48, 36)
+	_rules_button.clip_text = true
+	_rules_button.add_theme_font_size_override("font_size", 16)
+	_rules_button.pressed.connect(func() -> void: rules_requested.emit())
+	_util_btn_row.add_child(_rules_button)
+
+	_restart_button = Button.new()
+	_restart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_restart_button.custom_minimum_size = Vector2(64, 36)
+	_restart_button.clip_text = true
+	_restart_button.add_theme_font_size_override("font_size", 15)
+	_restart_button.pressed.connect(func() -> void: restart_requested.emit())
+	_util_btn_row.add_child(_restart_button)
+
+	_menu_button = Button.new()
+	_menu_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_menu_button.custom_minimum_size = Vector2(64, 36)
+	_menu_button.clip_text = true
+	_menu_button.add_theme_font_size_override("font_size", 15)
+	_menu_button.pressed.connect(func() -> void: menu_requested.emit())
+	_util_btn_row.add_child(_menu_button)
+
+	# Phase + Countdown Timer
+	_timer_row = HBoxContainer.new()
+	_timer_row.add_theme_constant_override("separation", 10)
+	_top_portrait_vbox.add_child(_timer_row)
 
 	_phase_label = Label.new()
-	_phase_label.add_theme_font_size_override("font_size", 24)
+	_phase_label.add_theme_font_size_override("font_size", 20)
 	_phase_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_phase_label.clip_text = true
 	_phase_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	timer_row.add_child(_phase_label)
+	_timer_row.add_child(_phase_label)
 
 	_timer_label = Label.new()
-	_timer_label.add_theme_font_size_override("font_size", 28)
+	_timer_label.add_theme_font_size_override("font_size", 22)
+	_timer_label.add_theme_color_override("font_color", Color(0.75, 0.90, 1.0, 1.0))
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	timer_row.add_child(_timer_label)
+	_timer_row.add_child(_timer_label)
 
-	_timer_bar = _make_progress_bar(22, 100.0, Color(0.24, 0.72, 0.96, 1.0))
-	top_vbox.add_child(_timer_bar)
+	_timer_bar = _make_progress_bar(14, 100.0, Color(0.24, 0.72, 0.96, 1.0))
+	_top_portrait_vbox.add_child(_timer_bar)
 
-	# Row 3: Alpha vs Bravo King HP Bars + Live Team Scores
-	var hp_row := HBoxContainer.new()
-	hp_row.add_theme_constant_override("separation", 18)
-	top_vbox.add_child(hp_row)
+	# Alpha vs Bravo King HP Bars + Live Team Scores
+	_hp_container = BoxContainer.new()
+	_hp_container.vertical = false
+	_hp_container.add_theme_constant_override("separation", 12)
+	_top_portrait_vbox.add_child(_hp_container)
 
 	var alpha_box := VBoxContainer.new()
 	alpha_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	alpha_box.add_theme_constant_override("separation", 6)
-	hp_row.add_child(alpha_box)
+	alpha_box.add_theme_constant_override("separation", 4)
+	_hp_container.add_child(alpha_box)
 
 	var alpha_hdr := HBoxContainer.new()
 	alpha_hdr.add_theme_constant_override("separation", 8)
 	alpha_box.add_child(alpha_hdr)
 
 	_alpha_hp_label = Label.new()
-	_alpha_hp_label.add_theme_font_size_override("font_size", 22)
+	_alpha_hp_label.add_theme_font_size_override("font_size", 18)
 	_alpha_hp_label.add_theme_color_override("font_color", Color(0.45, 0.75, 1.0, 1.0))
 	_alpha_hp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_alpha_hp_label.clip_text = true
@@ -295,47 +333,51 @@ func create_top_panel() -> PanelContainer:
 	alpha_hdr.add_child(_alpha_hp_label)
 
 	_alpha_score_label = Label.new()
-	_alpha_score_label.add_theme_font_size_override("font_size", 24)
+	_alpha_score_label.add_theme_font_size_override("font_size", 18)
 	_alpha_score_label.add_theme_color_override("font_color", Color(0.76, 0.90, 1.0, 1.0))
 	_alpha_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	alpha_hdr.add_child(_alpha_score_label)
 
-	_alpha_hp_bar = _make_progress_bar(20, float(GameTypes.KING_INITIAL_HP), Color(0.22, 0.58, 0.96, 1.0))
+	_alpha_hp_bar = _make_progress_bar(14, float(GameTypes.KING_INITIAL_HP), Color(0.22, 0.58, 0.96, 1.0))
 	alpha_box.add_child(_alpha_hp_bar)
 
 	var bravo_box := VBoxContainer.new()
 	bravo_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bravo_box.add_theme_constant_override("separation", 6)
-	hp_row.add_child(bravo_box)
+	bravo_box.add_theme_constant_override("separation", 4)
+	_hp_container.add_child(bravo_box)
 
 	var bravo_hdr := HBoxContainer.new()
 	bravo_hdr.add_theme_constant_override("separation", 8)
 	bravo_box.add_child(bravo_hdr)
 
-	_bravo_score_label = Label.new()
-	_bravo_score_label.add_theme_font_size_override("font_size", 24)
-	_bravo_score_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.78, 1.0))
-	bravo_hdr.add_child(_bravo_score_label)
-
 	_bravo_hp_label = Label.new()
-	_bravo_hp_label.add_theme_font_size_override("font_size", 22)
+	_bravo_hp_label.add_theme_font_size_override("font_size", 18)
 	_bravo_hp_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45, 1.0))
-	_bravo_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_bravo_hp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bravo_hp_label.clip_text = true
 	_bravo_hp_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	bravo_hdr.add_child(_bravo_hp_label)
 
-	_bravo_hp_bar = _make_progress_bar(20, float(GameTypes.KING_INITIAL_HP), Color(0.92, 0.28, 0.28, 1.0))
+	_bravo_score_label = Label.new()
+	_bravo_score_label.add_theme_font_size_override("font_size", 18)
+	_bravo_score_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.78, 1.0))
+	_bravo_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bravo_hdr.add_child(_bravo_score_label)
+
+	_bravo_hp_bar = _make_progress_bar(14, float(GameTypes.KING_INITIAL_HP), Color(0.92, 0.28, 0.28, 1.0))
 	bravo_box.add_child(_bravo_hp_bar)
 
-	# Row 4: Stage Actor / Captain + Quiet Corner Controls (Captain Transfer & Surrender)
+	# Stage Actor / Captain + Quiet Corner Controls (Captain Transfer & Surrender)
+	_stage_info_section = VBoxContainer.new()
+	_stage_info_section.add_theme_constant_override("separation", 6)
+	_top_portrait_vbox.add_child(_stage_info_section)
+
 	_stage_info_row = HBoxContainer.new()
-	_stage_info_row.add_theme_constant_override("separation", 10)
-	top_vbox.add_child(_stage_info_row)
+	_stage_info_row.add_theme_constant_override("separation", 8)
+	_stage_info_section.add_child(_stage_info_row)
 
 	_stage_actor_label = Label.new()
-	_stage_actor_label.add_theme_font_size_override("font_size", 20)
+	_stage_actor_label.add_theme_font_size_override("font_size", 18)
 	_stage_actor_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.56, 1.0))
 	_stage_actor_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stage_actor_label.clip_text = true
@@ -343,199 +385,245 @@ func create_top_panel() -> PanelContainer:
 	_stage_info_row.add_child(_stage_actor_label)
 
 	_series_badge_label = Label.new()
-	_series_badge_label.add_theme_font_size_override("font_size", 19)
+	_series_badge_label.add_theme_font_size_override("font_size", 16)
 	_series_badge_label.add_theme_color_override("font_color", Color(0.76, 0.90, 1.0, 1.0))
 	_series_badge_label.visible = false
 	_stage_info_row.add_child(_series_badge_label)
 
 	_captain_transfer_button = Button.new()
-	_captain_transfer_button.custom_minimum_size = Vector2(140, 44)
-	_captain_transfer_button.add_theme_font_size_override("font_size", 18)
+	_captain_transfer_button.custom_minimum_size = Vector2(110, 36)
+	_captain_transfer_button.add_theme_font_size_override("font_size", 15)
 	_captain_transfer_button.visible = false
 	_captain_transfer_button.pressed.connect(func() -> void: captain_transfer_requested.emit())
 	_stage_info_row.add_child(_captain_transfer_button)
 
 	_surrender_button = Button.new()
-	_surrender_button.custom_minimum_size = Vector2(130, 44)
-	_surrender_button.add_theme_font_size_override("font_size", 18)
+	_surrender_button.custom_minimum_size = Vector2(100, 36)
+	_surrender_button.add_theme_font_size_override("font_size", 15)
 	_surrender_button.pressed.connect(func() -> void: surrender_requested.emit())
 	_stage_info_row.add_child(_surrender_button)
 
-	# Quiet Toast, Surrender Vote Bar, and Onboarding Mini-Tip Strip
+	# Unified Toast / Notification Slot (mutually exclusive banners, never stacking over board)
+	_toast_slot = VBoxContainer.new()
+	_toast_slot.add_theme_constant_override("separation", 4)
+	_top_portrait_vbox.add_child(_toast_slot)
+
 	_signal_toast_panel = _make_compact_banner(Color(0.14, 0.22, 0.34, 0.96), Color(0.45, 0.78, 1.0, 0.90))
 	_signal_toast_base_style = (_signal_toast_panel.get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat
 	_signal_toast_label = Label.new()
-	_signal_toast_label.add_theme_font_size_override("font_size", 20)
+	_signal_toast_label.add_theme_font_size_override("font_size", 16)
 	_signal_toast_label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0, 1.0))
-	_signal_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_signal_toast_label.clip_text = true
+	_signal_toast_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_signal_toast_panel.add_child(_signal_toast_label)
-	top_vbox.add_child(_signal_toast_panel)
+	_toast_slot.add_child(_signal_toast_panel)
 
 	_surrender_vote_bar = _make_compact_banner(Color(0.24, 0.12, 0.12, 0.96), Color(0.94, 0.42, 0.42, 0.95))
 	var sv_row := HBoxContainer.new()
-	sv_row.add_theme_constant_override("separation", 8)
+	sv_row.add_theme_constant_override("separation", 6)
 	_surrender_vote_bar.add_child(sv_row)
 	_surrender_vote_label = Label.new()
-	_surrender_vote_label.add_theme_font_size_override("font_size", 19)
+	_surrender_vote_label.add_theme_font_size_override("font_size", 15)
 	_surrender_vote_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_surrender_vote_label.clip_text = true
+	_surrender_vote_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	sv_row.add_child(_surrender_vote_label)
 	_surrender_agree_btn = Button.new()
-	_surrender_agree_btn.custom_minimum_size = Vector2(96, 40)
-	_surrender_agree_btn.add_theme_font_size_override("font_size", 18)
+	_surrender_agree_btn.custom_minimum_size = Vector2(72, 34)
+	_surrender_agree_btn.add_theme_font_size_override("font_size", 14)
 	_surrender_agree_btn.pressed.connect(func() -> void: surrender_vote_submitted.emit(true))
 	sv_row.add_child(_surrender_agree_btn)
 	_surrender_decline_btn = Button.new()
-	_surrender_decline_btn.custom_minimum_size = Vector2(96, 40)
-	_surrender_decline_btn.add_theme_font_size_override("font_size", 18)
+	_surrender_decline_btn.custom_minimum_size = Vector2(72, 34)
+	_surrender_decline_btn.add_theme_font_size_override("font_size", 14)
 	_surrender_decline_btn.pressed.connect(func() -> void: surrender_vote_submitted.emit(false))
 	sv_row.add_child(_surrender_decline_btn)
-	top_vbox.add_child(_surrender_vote_bar)
+	_toast_slot.add_child(_surrender_vote_bar)
 
 	_leader_vote_bar = _make_compact_banner(Color(0.14, 0.19, 0.28, 0.96), Color(0.95, 0.78, 0.30, 0.95))
 	var lv_row := HBoxContainer.new()
-	lv_row.add_theme_constant_override("separation", 8)
+	lv_row.add_theme_constant_override("separation", 6)
 	_leader_vote_bar.add_child(lv_row)
 	_leader_vote_label = Label.new()
-	_leader_vote_label.add_theme_font_size_override("font_size", 19)
+	_leader_vote_label.add_theme_font_size_override("font_size", 15)
 	_leader_vote_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65, 1.0))
 	_leader_vote_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_leader_vote_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_leader_vote_label.clip_text = true
+	_leader_vote_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	lv_row.add_child(_leader_vote_label)
 	_leader_vote_yes_btn = Button.new()
-	_leader_vote_yes_btn.custom_minimum_size = Vector2(96, 40)
-	_leader_vote_yes_btn.add_theme_font_size_override("font_size", 18)
+	_leader_vote_yes_btn.custom_minimum_size = Vector2(72, 34)
+	_leader_vote_yes_btn.add_theme_font_size_override("font_size", 14)
 	_leader_vote_yes_btn.visible = false
 	_leader_vote_yes_btn.pressed.connect(func() -> void: captain_transfer_vote_submitted.emit(true))
 	lv_row.add_child(_leader_vote_yes_btn)
 	_leader_vote_no_btn = Button.new()
-	_leader_vote_no_btn.custom_minimum_size = Vector2(96, 40)
-	_leader_vote_no_btn.add_theme_font_size_override("font_size", 18)
+	_leader_vote_no_btn.custom_minimum_size = Vector2(72, 34)
+	_leader_vote_no_btn.add_theme_font_size_override("font_size", 14)
 	_leader_vote_no_btn.visible = false
 	_leader_vote_no_btn.pressed.connect(func() -> void: captain_transfer_vote_submitted.emit(false))
 	lv_row.add_child(_leader_vote_no_btn)
-	top_vbox.add_child(_leader_vote_bar)
+	_toast_slot.add_child(_leader_vote_bar)
 
 	_tip_panel = _make_compact_banner(Color(0.16, 0.19, 0.12, 0.96), Color(0.84, 0.78, 0.34, 0.90))
 	var tip_row := HBoxContainer.new()
-	tip_row.add_theme_constant_override("separation", 8)
+	tip_row.add_theme_constant_override("separation", 6)
 	_tip_panel.add_child(tip_row)
 	_tip_label = Label.new()
-	_tip_label.add_theme_font_size_override("font_size", 19)
+	_tip_label.add_theme_font_size_override("font_size", 15)
 	_tip_label.add_theme_color_override("font_color", Color(0.98, 0.96, 0.84, 1.0))
 	_tip_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip_label.clip_text = true
+	_tip_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	tip_row.add_child(_tip_label)
 	_tip_close_btn = Button.new()
 	_tip_close_btn.text = "OK"
-	_tip_close_btn.custom_minimum_size = Vector2(56, 36)
+	_tip_close_btn.custom_minimum_size = Vector2(44, 30)
+	_tip_close_btn.add_theme_font_size_override("font_size", 13)
 	_tip_close_btn.pressed.connect(func() -> void:
 		hide_onboarding_tip()
 		onboarding_tip_dismissed.emit()
 	)
 	tip_row.add_child(_tip_close_btn)
-	top_vbox.add_child(_tip_panel)
+	_toast_slot.add_child(_tip_panel)
 
 	return _top_panel
+
+
+func create_side_command_panel() -> PanelContainer:
+	_side_panel = PanelContainer.new()
+	_side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_side_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_side_panel.add_theme_stylebox_override("panel", _make_studio_panel_style(14, 14, 12))
+
+	_side_vbox = VBoxContainer.new()
+	_side_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_side_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_side_vbox.add_theme_constant_override("separation", 10)
+	_side_panel.add_child(_side_vbox)
+
+	_side_hp_slot = VBoxContainer.new()
+	_side_hp_slot.add_theme_constant_override("separation", 6)
+	_side_vbox.add_child(_side_hp_slot)
+
+	_side_stage_slot = VBoxContainer.new()
+	_side_stage_slot.add_theme_constant_override("separation", 6)
+	_side_vbox.add_child(_side_stage_slot)
+
+	_side_toast_slot = VBoxContainer.new()
+	_side_toast_slot.add_theme_constant_override("separation", 4)
+	_side_vbox.add_child(_side_toast_slot)
+
+	_side_resolution_slot = VBoxContainer.new()
+	_side_resolution_slot.add_theme_constant_override("separation", 4)
+	_side_vbox.add_child(_side_resolution_slot)
+
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_side_vbox.add_child(spacer)
+
+	_side_actions_slot = VBoxContainer.new()
+	_side_actions_slot.add_theme_constant_override("separation", 8)
+	_side_vbox.add_child(_side_actions_slot)
+
+	return _side_panel
 
 
 func create_bottom_panel() -> PanelContainer:
 	_bottom_panel = PanelContainer.new()
 	_bottom_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bottom_panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	_bottom_panel.add_theme_stylebox_override("panel", _make_studio_panel_style(14, 16, 12))
 
-	var bottom_style := StyleBoxFlat.new()
-	bottom_style.bg_color = Color(0.11, 0.13, 0.17, 0.96)
-	bottom_style.border_color = Color(0.24, 0.28, 0.36, 1.0)
-	bottom_style.set_border_width_all(2)
-	bottom_style.set_corner_radius_all(14)
-	bottom_style.content_margin_left = 20
-	bottom_style.content_margin_right = 20
-	bottom_style.content_margin_top = 16
-	bottom_style.content_margin_bottom = 16
-	_bottom_panel.add_theme_stylebox_override("panel", bottom_style)
+	_bottom_vbox = VBoxContainer.new()
+	_bottom_vbox.add_theme_constant_override("separation", 10)
+	_bottom_panel.add_child(_bottom_vbox)
 
-	var bottom_vbox := VBoxContainer.new()
-	bottom_vbox.add_theme_constant_override("separation", 12)
-	_bottom_panel.add_child(bottom_vbox)
-
-	var info_row := HBoxContainer.new()
-	info_row.add_theme_constant_override("separation", 12)
-	bottom_vbox.add_child(info_row)
+	_role_status_box = BoxContainer.new()
+	_role_status_box.vertical = false
+	_role_status_box.add_theme_constant_override("separation", 8)
+	_bottom_vbox.add_child(_role_status_box)
 
 	_role_label = Label.new()
-	_role_label.add_theme_font_size_override("font_size", 26)
+	_role_label.add_theme_font_size_override("font_size", 20)
+	_role_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.68, 1.0))
 	_role_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_role_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info_row.add_child(_role_label)
+	_role_label.clip_text = true
+	_role_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_role_status_box.add_child(_role_label)
 
 	_status_label = Label.new()
-	_status_label.add_theme_font_size_override("font_size", 26)
+	_status_label.add_theme_font_size_override("font_size", 18)
 	_status_label.add_theme_color_override("font_color", Color(0.85, 0.92, 0.98, 1.0))
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_row.add_child(_status_label)
+	_role_status_box.add_child(_status_label)
 
-	var btn_row := HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 12)
-	bottom_vbox.add_child(btn_row)
+	_actions_grid = GridContainer.new()
+	_actions_grid.columns = 5
+	_actions_grid.add_theme_constant_override("h_separation", 8)
+	_actions_grid.add_theme_constant_override("v_separation", 8)
+	_bottom_vbox.add_child(_actions_grid)
 
 	_castle_button = Button.new()
 	_castle_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_castle_button.custom_minimum_size = Vector2(0, 76)
-	_castle_button.add_theme_font_size_override("font_size", 26)
+	_castle_button.custom_minimum_size = Vector2(0, 56)
+	_castle_button.add_theme_font_size_override("font_size", 20)
 	_castle_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_castle_button.pressed.connect(func() -> void: castle_requested.emit())
-	btn_row.add_child(_castle_button)
+	_actions_grid.add_child(_castle_button)
 
 	_bishop_button = Button.new()
 	_bishop_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bishop_button.custom_minimum_size = Vector2(0, 76)
-	_bishop_button.add_theme_font_size_override("font_size", 26)
+	_bishop_button.custom_minimum_size = Vector2(0, 56)
+	_bishop_button.add_theme_font_size_override("font_size", 20)
 	_bishop_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bishop_button.pressed.connect(func() -> void: bishop_support_requested.emit())
-	btn_row.add_child(_bishop_button)
+	_actions_grid.add_child(_bishop_button)
 
 	_knight_button = Button.new()
 	_knight_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_knight_button.custom_minimum_size = Vector2(0, 76)
-	_knight_button.add_theme_font_size_override("font_size", 24)
+	_knight_button.custom_minimum_size = Vector2(0, 56)
+	_knight_button.add_theme_font_size_override("font_size", 19)
 	_knight_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_knight_button.visible = false
 	_knight_button.pressed.connect(func() -> void: knight_shield_pierce_requested.emit())
-	btn_row.add_child(_knight_button)
+	_actions_grid.add_child(_knight_button)
 
 	_queen_button = Button.new()
 	_queen_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_queen_button.custom_minimum_size = Vector2(0, 76)
-	_queen_button.add_theme_font_size_override("font_size", 24)
+	_queen_button.custom_minimum_size = Vector2(0, 56)
+	_queen_button.add_theme_font_size_override("font_size", 19)
 	_queen_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_queen_button.visible = false
 	_queen_button.pressed.connect(func() -> void: queen_critical_pressure_requested.emit())
-	btn_row.add_child(_queen_button)
+	_actions_grid.add_child(_queen_button)
 
 	_pass_button = Button.new()
 	_pass_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_pass_button.custom_minimum_size = Vector2(0, 76)
-	_pass_button.add_theme_font_size_override("font_size", 26)
+	_pass_button.custom_minimum_size = Vector2(0, 56)
+	_pass_button.add_theme_font_size_override("font_size", 20)
 	_pass_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_pass_button.pressed.connect(func() -> void: pass_requested.emit())
-	btn_row.add_child(_pass_button)
+	_actions_grid.add_child(_pass_button)
 
 	_lock_move_button = Button.new()
 	_lock_move_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lock_move_button.custom_minimum_size = Vector2(0, 76)
-	_lock_move_button.add_theme_font_size_override("font_size", 24)
+	_lock_move_button.custom_minimum_size = Vector2(0, 56)
+	_lock_move_button.add_theme_font_size_override("font_size", 19)
 	_lock_move_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lock_move_button.visible = false
 	_lock_move_button.pressed.connect(func() -> void: lock_move_requested.emit())
-	btn_row.add_child(_lock_move_button)
+	_actions_grid.add_child(_lock_move_button)
 
 	# 4 Noble Tactical Team Signals (Act 2 Selection)
-	_signal_row = HBoxContainer.new()
-	_signal_row.add_theme_constant_override("separation", 8)
+	_signal_row = GridContainer.new()
+	_signal_row.columns = 4
+	_signal_row.add_theme_constant_override("h_separation", 8)
+	_signal_row.add_theme_constant_override("v_separation", 6)
 	_signal_row.visible = false
-	bottom_vbox.add_child(_signal_row)
+	_bottom_vbox.add_child(_signal_row)
 
 	for sig_id: int in [
 		GameTypes.TeamSignal.GOT_THIS,
@@ -546,8 +634,8 @@ func create_bottom_panel() -> PanelContainer:
 		var captured_sig_id: int = sig_id
 		var sig_btn := Button.new()
 		sig_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sig_btn.custom_minimum_size = Vector2(0, 52)
-		sig_btn.add_theme_font_size_override("font_size", 19)
+		sig_btn.custom_minimum_size = Vector2(0, 44)
+		sig_btn.add_theme_font_size_override("font_size", 16)
 		sig_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sig_btn.pressed.connect(func() -> void:
 			trigger_signal_feedback(captured_sig_id)
@@ -557,6 +645,163 @@ func create_bottom_panel() -> PanelContainer:
 		_signal_buttons[captured_sig_id] = sig_btn
 
 	return _bottom_panel
+
+
+func _reparent_node(node: Node, target_parent: Node) -> void:
+	if node == null or target_parent == null:
+		return
+	var cur := node.get_parent()
+	if cur == target_parent:
+		return
+	if cur != null:
+		cur.remove_child(node)
+	target_parent.add_child(node)
+
+
+func is_landscape_mode() -> bool:
+	return _is_landscape
+
+
+func get_side_panel() -> PanelContainer:
+	return _side_panel
+
+
+func get_action_buttons_parent() -> Node:
+	return _actions_grid.get_parent() if _actions_grid != null else null
+
+
+func set_layout_mode(is_landscape: bool) -> void:
+	_is_landscape = is_landscape
+	var has_side: bool = (_side_panel != null and _side_hp_slot != null and _side_actions_slot != null)
+	var use_landscape: bool = is_landscape and has_side
+
+	if _top_landscape_row != null:
+		_top_landscape_row.visible = use_landscape
+	if _top_portrait_vbox != null:
+		_top_portrait_vbox.visible = not use_landscape
+	if _side_panel != null:
+		_side_panel.visible = use_landscape
+	if _bottom_panel != null:
+		_bottom_panel.visible = not use_landscape
+
+	if use_landscape:
+		# Single slim top row: Turn | Phase + Timer + Bar | Utility Buttons
+		_reparent_node(_header_row, _top_landscape_row)
+		_reparent_node(_timer_row, _top_landscape_row)
+		_reparent_node(_timer_bar, _top_landscape_row)
+		_reparent_node(_util_btn_row, _top_landscape_row)
+		if _header_row != null:
+			_header_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		if _turn_label != null:
+			_turn_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			_turn_label.add_theme_font_size_override("font_size", 18)
+		if _timer_row != null:
+			_timer_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		if _phase_label != null:
+			_phase_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			_phase_label.add_theme_font_size_override("font_size", 16)
+		if _timer_label != null:
+			_timer_label.add_theme_font_size_override("font_size", 18)
+		if _timer_bar != null:
+			_timer_bar.custom_minimum_size = Vector2(120, 12)
+			_timer_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			_timer_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if _util_btn_row != null:
+			_util_btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_util_btn_row.alignment = BoxContainer.ALIGNMENT_END
+		for ub: Button in [_mute_button, _lang_button, _theme_button, _view_mode_button, _rules_button, _restart_button, _menu_button]:
+			if ub != null:
+				ub.size_flags_horizontal = Control.SIZE_SHRINK_END
+				ub.custom_minimum_size = Vector2(36 if ub == _mute_button else 56, 34)
+				ub.add_theme_font_size_override("font_size", 14)
+
+		# Right command panel sections
+		_reparent_node(_hp_container, _side_hp_slot)
+		_reparent_node(_stage_info_section, _side_stage_slot)
+		_reparent_node(_toast_slot, _side_toast_slot)
+		_reparent_node(_role_status_box, _side_actions_slot)
+		_reparent_node(_actions_grid, _side_actions_slot)
+		_reparent_node(_signal_row, _side_actions_slot)
+		if _hp_container != null:
+			_hp_container.vertical = true
+			_hp_container.add_theme_constant_override("separation", 8)
+		if _role_status_box != null:
+			_role_status_box.vertical = true
+		if _status_label != null:
+			_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			_status_label.add_theme_font_size_override("font_size", 15)
+		if _role_label != null:
+			_role_label.add_theme_font_size_override("font_size", 17)
+		if _actions_grid != null:
+			_actions_grid.columns = 2
+		for ab: Button in [_castle_button, _bishop_button, _knight_button, _queen_button, _pass_button, _lock_move_button]:
+			if ab != null:
+				ab.custom_minimum_size = Vector2(0, 48)
+				ab.add_theme_font_size_override("font_size", 15)
+		if _signal_row != null:
+			_signal_row.columns = 2
+		if _resolution_title_label != null:
+			_resolution_title_label.add_theme_font_size_override("font_size", 16)
+		if _resolution_summary_label != null:
+			_resolution_summary_label.add_theme_font_size_override("font_size", 14)
+	else:
+		# Portrait layout
+		_reparent_node(_header_row, _top_portrait_vbox)
+		_reparent_node(_util_btn_row, _top_portrait_vbox)
+		_reparent_node(_timer_row, _top_portrait_vbox)
+		_reparent_node(_timer_bar, _top_portrait_vbox)
+		_reparent_node(_hp_container, _top_portrait_vbox)
+		_reparent_node(_stage_info_section, _top_portrait_vbox)
+		_reparent_node(_toast_slot, _top_portrait_vbox)
+		if _header_row != null:
+			_header_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if _turn_label != null:
+			_turn_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_turn_label.add_theme_font_size_override("font_size", 24)
+		if _timer_row != null:
+			_timer_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if _phase_label != null:
+			_phase_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_phase_label.add_theme_font_size_override("font_size", 22)
+		if _timer_label != null:
+			_timer_label.add_theme_font_size_override("font_size", 24)
+		if _timer_bar != null:
+			_timer_bar.custom_minimum_size = Vector2(0, 18)
+			_timer_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if _util_btn_row != null:
+			_util_btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_util_btn_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+		for ub: Button in [_mute_button, _lang_button, _theme_button, _view_mode_button, _rules_button, _restart_button, _menu_button]:
+			if ub != null:
+				ub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				ub.custom_minimum_size = Vector2(0, 44)
+				ub.add_theme_font_size_override("font_size", 16)
+		if _hp_container != null:
+			_hp_container.vertical = false
+			_hp_container.add_theme_constant_override("separation", 14)
+
+		_reparent_node(_role_status_box, _bottom_vbox)
+		_reparent_node(_actions_grid, _bottom_vbox)
+		_reparent_node(_signal_row, _bottom_vbox)
+		if _role_status_box != null:
+			_role_status_box.vertical = false
+		if _status_label != null:
+			_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			_status_label.add_theme_font_size_override("font_size", 22)
+		if _role_label != null:
+			_role_label.add_theme_font_size_override("font_size", 22)
+		if _actions_grid != null:
+			_actions_grid.columns = 5
+		for ab: Button in [_castle_button, _bishop_button, _knight_button, _queen_button, _pass_button, _lock_move_button]:
+			if ab != null:
+				ab.custom_minimum_size = Vector2(0, 68)
+				ab.add_theme_font_size_override("font_size", 22)
+		if _signal_row != null:
+			_signal_row.columns = 4
+		if _resolution_title_label != null:
+			_resolution_title_label.add_theme_font_size_override("font_size", 22)
+		if _resolution_summary_label != null:
+			_resolution_summary_label.add_theme_font_size_override("font_size", 20)
 
 
 func create_resolution_banner() -> PanelContainer:
@@ -644,6 +889,7 @@ func update_stage_hud(stage_info: Dictionary) -> void:
 func show_team_signal_toast(sender_label: String, signal_id: int) -> void:
 	if _signal_toast_panel == null or _signal_toast_label == null:
 		return
+	hide_onboarding_tip()
 	if _leader_vote_bar != null and _leader_vote_bar.visible and _leader_vote_auto_hide_remaining > 0.0:
 		hide_leader_vote_bar()
 	var sig_text: String = TranslationServer.translate(GameTypes.get_team_signal_key(signal_id))
@@ -656,6 +902,7 @@ func show_team_signal_toast(sender_label: String, signal_id: int) -> void:
 func show_info_toast(message: String) -> void:
 	if _signal_toast_panel == null or _signal_toast_label == null or message.strip_edges().is_empty():
 		return
+	hide_onboarding_tip()
 	_signal_toast_label.text = message
 	_signal_toast_panel.visible = true
 
@@ -764,6 +1011,9 @@ func _refresh_signal_buttons_state() -> void:
 func show_surrender_vote_bar(initiator_label: String, can_vote: bool = true) -> void:
 	if _surrender_vote_bar == null or _surrender_vote_label == null:
 		return
+	hide_onboarding_tip()
+	if _signal_toast_panel != null:
+		_signal_toast_panel.visible = false
 	_surrender_vote_label.text = TranslationServer.translate("SURRENDER_VOTE_BANNER") % initiator_label
 	if _surrender_agree_btn != null:
 		_surrender_agree_btn.text = TranslationServer.translate("UI_BTN_AGREE")
@@ -782,6 +1032,9 @@ func hide_surrender_vote_bar() -> void:
 func show_leader_vote_bar(message: String, can_vote: bool = false, auto_hide_sec: float = 0.0) -> void:
 	if _leader_vote_bar == null or _leader_vote_label == null:
 		return
+	hide_onboarding_tip()
+	if _signal_toast_panel != null:
+		_signal_toast_panel.visible = false
 	_leader_vote_label.text = message
 	_leader_vote_auto_hide_remaining = maxf(0.0, auto_hide_sec)
 	if _leader_vote_yes_btn != null:
@@ -816,6 +1069,8 @@ func are_leader_vote_buttons_visible() -> bool:
 func show_onboarding_tip(tip_key: String) -> void:
 	if _tip_panel == null or _tip_label == null or tip_key.is_empty():
 		return
+	if _signal_toast_panel != null:
+		_signal_toast_panel.visible = false
 	_tip_label.text = TranslationServer.translate(tip_key)
 	_tip_panel.visible = true
 

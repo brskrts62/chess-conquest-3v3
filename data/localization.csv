@@ -1,5 +1,6 @@
 keys,tr,en,ru
-GAME_TITLE,Şah ve Bil,Chess & Conquer,Шах и Знание
+GAME_TITLE,LoreConquest,LoreConquest,LoreConquest
+MENU_SLOGAN,Kareleri Bilginle Fethet,Conquer Every Square with Knowledge,Покоряй клетки знаниями
 UI_BTN_PLAY,Oyna,Play,Играть
 UI_BTN_ATTACK,Saldır,Attack,Атаковать
 UI_BTN_DEFEND,Savun,Defend,Защищать
@@ -368,7 +369,7 @@ LOBBY_FORMAT_CUSTOM_HINT,Her koltuğu serbestçe Açık / Bot / Kilitli yap (ör
 LOBBY_BTN_START_IDLE,Maçı Başlat,Start Match,Начать матч
 LOBBY_ERR_PRESET_INCOMPLETE,Eksik koltuklar var — Boşlara Bot Ekle veya Özel'e geç.,Seats incomplete — Add Bots to Open Seats or switch to Custom.,Места не заполнены — добавьте ботов или выберите «Свой».
 LOBBY_BTN_COPY_INVITE_MSG,Davet Mesajı,Invite Msg,Приглашение
-LOBBY_INVITE_MSG_FMT,Chess Conquest 3v3 özel odama katıl! Oda Kodu: %s • Link: %s,Join my Chess Conquest 3v3 room! Room Code: %s • Link: %s,Заходи в мою комнату Chess Conquest 3v3! Код: %s • Ссылка: %s
+LOBBY_INVITE_MSG_FMT,LoreConquest özel odama katıl! Oda Kodu: %s • Link: %s,Join my LoreConquest room! Room Code: %s • Link: %s,Заходи в мою комнату LoreConquest! Код: %s • Ссылка: %s
 LOBBY_STATUS_INVITE_MSG_COPIED,Davet mesajı panoya kopyalandı.,Invite message copied to clipboard.,Текст приглашения скопирован в буфер обмена.
 LOBBY_SEAT_BTN_INVITE,+ Davet,+ Invite,+ Пригл.
 LOBBY_SEAT_BTN_BOT,Bot,Bot,Бот

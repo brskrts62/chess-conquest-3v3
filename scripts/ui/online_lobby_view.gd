@@ -38,6 +38,8 @@ var _status_key: String = "LOBBY_STATUS_IDLE"
 var _status_args: Array = []
 
 var _root_margin: MarginContainer
+var _studio_center: CenterContainer
+var _studio_shell: VBoxContainer
 var _back_button: Button
 var _title_label: Label
 var _theme_button: Button
@@ -478,23 +480,36 @@ func refresh_texts() -> void:
 
 func _build_ui() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0.07, 0.08, 0.11, 1.0)
+	bg.color = Color(0.06, 0.07, 0.09, 1.0)
 	add_child(bg)
 	_apply_full_rect(bg)
 
+	var outer_scroll := ScrollContainer.new()
+	outer_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	add_child(outer_scroll)
+	_apply_full_rect(outer_scroll)
+
 	_root_margin = MarginContainer.new()
-	_root_margin.add_theme_constant_override("margin_left", 28)
-	_root_margin.add_theme_constant_override("margin_right", 28)
-	_root_margin.add_theme_constant_override("margin_top", 28)
-	_root_margin.add_theme_constant_override("margin_bottom", 28)
-	add_child(_root_margin)
-	_apply_full_rect(_root_margin)
+	_root_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_root_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_root_margin.add_theme_constant_override("margin_left", 24)
+	_root_margin.add_theme_constant_override("margin_right", 24)
+	_root_margin.add_theme_constant_override("margin_top", 20)
+	_root_margin.add_theme_constant_override("margin_bottom", 20)
+	outer_scroll.add_child(_root_margin)
+
+	_studio_center = CenterContainer.new()
+	_studio_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_studio_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_root_margin.add_child(_studio_center)
 
 	var root_vbox := VBoxContainer.new()
 	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_vbox.add_theme_constant_override("separation", 16)
-	_root_margin.add_child(root_vbox)
+	root_vbox.add_theme_constant_override("separation", 14)
+	_studio_shell = root_vbox
+	_studio_center.add_child(root_vbox)
 
 	# Header Row
 	var header_row := HBoxContainer.new()
@@ -558,11 +573,11 @@ func _build_ui() -> void:
 	_connect_card = PanelContainer.new()
 	_connect_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var c_style := StyleBoxFlat.new()
-	c_style.bg_color = Color(0.11, 0.13, 0.18, 0.98)
-	c_style.border_color = Color(0.26, 0.34, 0.48, 1.0)
+	c_style.bg_color = Color(0.10, 0.11, 0.15, 0.98)
+	c_style.border_color = Color(0.76, 0.62, 0.30, 0.85)
 	c_style.set_border_width_all(2)
 	c_style.set_corner_radius_all(18)
-	c_style.set_content_margin_all(28)
+	c_style.set_content_margin_all(24)
 	_connect_card.add_theme_stylebox_override("panel", c_style)
 	root_vbox.add_child(_connect_card)
 
@@ -1787,12 +1802,18 @@ func _apply_responsive_layout() -> void:
 	if _root_margin == null:
 		return
 	var compact: bool = (size.x > 0.0 and size.x <= 460.0)
-	var h_margin: int = 10 if compact else 28
-	var v_margin: int = 12 if compact else 28
+	var is_wide: bool = (size.x <= 0.0 or (size.x >= size.y and size.x >= 720.0))
+	var h_margin: int = 10 if compact else 24
+	var v_margin: int = 12 if compact else 20
 	_root_margin.add_theme_constant_override("margin_left", h_margin)
 	_root_margin.add_theme_constant_override("margin_right", h_margin)
 	_root_margin.add_theme_constant_override("margin_top", v_margin)
 	_root_margin.add_theme_constant_override("margin_bottom", v_margin)
+	if _studio_shell != null:
+		var shell_w: float = 980.0
+		if size.x > 0.0:
+			shell_w = minf(1020.0 if is_wide else 900.0, maxf(260.0, floorf(size.x - float(h_margin * 2))))
+		_studio_shell.custom_minimum_size = Vector2(shell_w, 0.0)
 
 	if _back_button != null:
 		_back_button.custom_minimum_size = Vector2(72 if compact else 110, 44 if compact else 56)

@@ -128,7 +128,7 @@ func _test_main_menu_free_theme_selector_and_version() -> void:
 	var menu := MainMenuView.new()
 	menu.size = Vector2(1080, 1920)
 	root.add_child(menu)
-	_assert(menu.get_version_text() == "v1.6", "Expected MainMenuView version 'v1.6', got '%s'" % menu.get_version_text())
+	_assert(menu.get_version_text() == "v1.7", "Expected MainMenuView version 'v1.7', got '%s'" % menu.get_version_text())
 	var btns: Dictionary = menu.get_theme_buttons()
 	_assert(btns.size() == 5, "Expected 5 free theme buttons in MainMenuView, got %d" % btns.size())
 	for t_id in btns.keys():

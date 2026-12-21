@@ -116,23 +116,46 @@ func refresh_texts() -> void:
 
 func _build_ui() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0.07, 0.08, 0.11, 1.0)
+	bg.color = Color(0.06, 0.07, 0.09, 1.0)
 	add_child(bg)
 	_apply_full_rect(bg)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 28)
-	margin.add_theme_constant_override("margin_right", 28)
-	margin.add_theme_constant_override("margin_top", 28)
-	margin.add_theme_constant_override("margin_bottom", 28)
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
 	add_child(margin)
 	_apply_full_rect(margin)
+
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_child(center)
+
+	var studio_card := PanelContainer.new()
+	studio_card.custom_minimum_size = Vector2(960, 0)
+	studio_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	studio_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var sc_style := StyleBoxFlat.new()
+	sc_style.bg_color = Color(0.10, 0.11, 0.15, 0.98)
+	sc_style.border_color = Color(0.76, 0.62, 0.30, 0.80)
+	sc_style.set_border_width_all(2)
+	sc_style.set_corner_radius_all(18)
+	sc_style.set_content_margin_all(22)
+	studio_card.add_theme_stylebox_override("panel", sc_style)
+	center.add_child(studio_card)
+	resized.connect(func() -> void:
+		var target_w: float = minf(1020.0, maxf(280.0, floorf(size.x - 48.0))) if size.x > 0.0 else 960.0
+		var target_h: float = maxf(300.0, floorf(size.y - 40.0)) if size.y > 0.0 else 640.0
+		studio_card.custom_minimum_size = Vector2(target_w, target_h)
+	)
 
 	var root_vbox := VBoxContainer.new()
 	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_vbox.add_theme_constant_override("separation", 18)
-	margin.add_child(root_vbox)
+	root_vbox.add_theme_constant_override("separation", 14)
+	studio_card.add_child(root_vbox)
 
 	# Header Row
 	var header_row := HBoxContainer.new()

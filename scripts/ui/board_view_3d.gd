@@ -655,13 +655,14 @@ func _update_camera_transform() -> void:
 		return
 	var vp_size: Vector2 = size
 	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
-		vp_size = Vector2(1080.0, 1200.0)
+		vp_size = Vector2(880.0, 640.0)
 	var aspect: float = vp_size.x / maxf(1.0, vp_size.y)
 
 	var half_fov_v: float = deg_to_rad(CAMERA_FOV_DEG * 0.5)
 	var tan_v: float = tan(half_fov_v)
 	var tan_h: float = tan_v * aspect
-	var pitch_rad: float = deg_to_rad(_orbit_pitch_deg)
+	var effective_pitch_deg: float = clampf(_orbit_pitch_deg + (7.0 if aspect >= 1.0 else 0.0), MIN_ORBIT_PITCH_DEG, MAX_ORBIT_PITCH_DEG)
+	var pitch_rad: float = deg_to_rad(effective_pitch_deg)
 	var yaw_rad: float = deg_to_rad(_orbit_yaw_deg)
 
 	var half_board_w: float = _frame_outer_half_x + 0.12
@@ -670,8 +671,9 @@ func _update_camera_transform() -> void:
 	var near_offset_z: float = half_board_d * cos(pitch_rad)
 
 	var dist_for_width: float = (effective_half_w / maxf(0.08, tan_h * 0.90)) + near_offset_z
-	var dist_for_height: float = (half_board_d * sin(pitch_rad) + 1.05) / maxf(0.08, tan_v * 0.88)
-	var dist: float = maxf(dist_for_width, dist_for_height)
+	var dist_near_v: float = half_board_d * (sin(pitch_rad) / maxf(0.08, tan_v * 0.90) + cos(pitch_rad))
+	var dist_far_v: float = (half_board_d * sin(pitch_rad) + 1.05 * cos(pitch_rad)) / maxf(0.08, tan_v * 0.90) - near_offset_z
+	var dist: float = maxf(dist_for_width, maxf(dist_near_v, dist_far_v))
 
 	var y_pos: float = _board_top_y + dist * sin(pitch_rad)
 	var horiz_dist: float = dist * cos(pitch_rad)
@@ -682,7 +684,7 @@ func _update_camera_transform() -> void:
 
 	_camera_base_pos = Vector3(x_pos, y_pos, z_pos)
 	_camera.position = _camera_base_pos + _camera_shake_offset
-	_camera.look_at(Vector3(0.0, _board_top_y + 0.08, 0.10 * z_sign), Vector3.UP)
+	_camera.look_at(Vector3(0.0, _board_top_y + 0.08, 0.12 * z_sign), Vector3.UP)
 	_camera.force_update_transform()
 
 

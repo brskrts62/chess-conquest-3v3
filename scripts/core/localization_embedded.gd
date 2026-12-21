@@ -5,7 +5,8 @@ extends RefCounted
 
 const TRANSLATIONS: Dictionary = {
 	"tr": {
-		"GAME_TITLE": "Şah ve Bil",
+		"GAME_TITLE": "LoreConquest",
+		"MENU_SLOGAN": "Kareleri Bilginle Fethet",
 		"UI_BTN_PLAY": "Oyna",
 		"UI_BTN_ATTACK": "Saldır",
 		"UI_BTN_DEFEND": "Savun",
@@ -374,7 +375,7 @@ const TRANSLATIONS: Dictionary = {
 		"LOBBY_BTN_START_IDLE": "Maçı Başlat",
 		"LOBBY_ERR_PRESET_INCOMPLETE": "Eksik koltuklar var — Boşlara Bot Ekle veya Özel'e geç.",
 		"LOBBY_BTN_COPY_INVITE_MSG": "Davet Mesajı",
-		"LOBBY_INVITE_MSG_FMT": "Chess Conquest 3v3 özel odama katıl! Oda Kodu: %s • Link: %s",
+		"LOBBY_INVITE_MSG_FMT": "LoreConquest özel odama katıl! Oda Kodu: %s • Link: %s",
 		"LOBBY_STATUS_INVITE_MSG_COPIED": "Davet mesajı panoya kopyalandı.",
 		"LOBBY_SEAT_BTN_INVITE": "+ Davet",
 		"LOBBY_SEAT_BTN_BOT": "Bot",
@@ -399,7 +400,8 @@ const TRANSLATIONS: Dictionary = {
 		"HUD_BTN_THEME_FMT": "Tema: %s",
 	},
 	"en": {
-		"GAME_TITLE": "Chess & Conquer",
+		"GAME_TITLE": "LoreConquest",
+		"MENU_SLOGAN": "Conquer Every Square with Knowledge",
 		"UI_BTN_PLAY": "Play",
 		"UI_BTN_ATTACK": "Attack",
 		"UI_BTN_DEFEND": "Defend",
@@ -768,7 +770,7 @@ const TRANSLATIONS: Dictionary = {
 		"LOBBY_BTN_START_IDLE": "Start Match",
 		"LOBBY_ERR_PRESET_INCOMPLETE": "Seats incomplete — Add Bots to Open Seats or switch to Custom.",
 		"LOBBY_BTN_COPY_INVITE_MSG": "Invite Msg",
-		"LOBBY_INVITE_MSG_FMT": "Join my Chess Conquest 3v3 room! Room Code: %s • Link: %s",
+		"LOBBY_INVITE_MSG_FMT": "Join my LoreConquest room! Room Code: %s • Link: %s",
 		"LOBBY_STATUS_INVITE_MSG_COPIED": "Invite message copied to clipboard.",
 		"LOBBY_SEAT_BTN_INVITE": "+ Invite",
 		"LOBBY_SEAT_BTN_BOT": "Bot",
@@ -793,7 +795,8 @@ const TRANSLATIONS: Dictionary = {
 		"HUD_BTN_THEME_FMT": "Theme: %s",
 	},
 	"ru": {
-		"GAME_TITLE": "Шах и Знание",
+		"GAME_TITLE": "LoreConquest",
+		"MENU_SLOGAN": "Покоряй клетки знаниями",
 		"UI_BTN_PLAY": "Играть",
 		"UI_BTN_ATTACK": "Атаковать",
 		"UI_BTN_DEFEND": "Защищать",
@@ -1162,7 +1165,7 @@ const TRANSLATIONS: Dictionary = {
 		"LOBBY_BTN_START_IDLE": "Начать матч",
 		"LOBBY_ERR_PRESET_INCOMPLETE": "Места не заполнены — добавьте ботов или выберите «Свой».",
 		"LOBBY_BTN_COPY_INVITE_MSG": "Приглашение",
-		"LOBBY_INVITE_MSG_FMT": "Заходи в мою комнату Chess Conquest 3v3! Код: %s • Ссылка: %s",
+		"LOBBY_INVITE_MSG_FMT": "Заходи в мою комнату LoreConquest! Код: %s • Ссылка: %s",
 		"LOBBY_STATUS_INVITE_MSG_COPIED": "Текст приглашения скопирован в буфер обмена.",
 		"LOBBY_SEAT_BTN_INVITE": "+ Пригл.",
 		"LOBBY_SEAT_BTN_BOT": "Бот",
