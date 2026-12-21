@@ -100,7 +100,7 @@ LOBBY_PLAYER_DEFAULT,Oyuncu,Player,Игрок
 LOBBY_IP_LABEL,Sunucu IP,Server IP,IP сервера
 LOBBY_PORT_LABEL,Port,Port,Порт
 LOBBY_BTN_HOST,Oda Kur (Host),Host Room,Создать комнату
-LOBBY_BTN_JOIN,Odaya Katıl (Join),Join Room,Войти в комнату
+LOBBY_BTN_JOIN,Odaya Katıl,Join Room,Войти в комнату
 LOBBY_BTN_LEAVE,Odadan Ayrıl,Leave Room,Покинуть комнату
 LOBBY_BTN_SWITCH_TEAM,Takım Değiştir,Switch Team,Сменить команду
 LOBBY_BTN_START_MATCH,Maçı Başlat (Boş Koltuklar Botla Dolar),Start Match (Bots Fill Empty Seats),Начать матч (пустые места займут боты)
@@ -375,3 +375,11 @@ LOBBY_SEAT_BTN_BOT,Bot,Bot,Бот
 LOBBY_SEAT_BTN_OPEN,Aç,Open,Откр.
 LOBBY_SEAT_BTN_OPEN_PLUS,Aç +,Open +,Откр. +
 LOBBY_SEAT_BTN_LOCK,Kilitle,Lock,Закр.
+ERR_ROOM_FULL,"Bu oda şu an dolu (6/6 oyuncu). Hemen yeni bir özel oda açabilirsin.","This room is currently full (6/6 players). You can open a new private room right away.","Комната сейчас заполнена (6/6 игроков). Вы можете сразу открыть новую приватную комнату."
+ERR_MATCH_IN_PROGRESS,"Bu odada aktif bir maç oynanıyor. Hemen yeni bir özel oda açabilirsin.","A match is currently in progress in this room. You can open a new private room right away.","В этой комнате уже идёт матч. Вы можете сразу открыть новую приватную комнату."
+ERR_INVALID_ROOM,Geçersiz veya bulunamayan oda kodu.,Invalid or unavailable room code.,Неверный или недоступный код комнаты.
+ERR_SEAT_LOCKED,Bu koltuk oda sahibi tarafından kilitlendi.,This seat is locked by the room host.,Это место заблокировано создателем комнаты.
+ERR_PRESET_INCOMPLETE,Eksik koltuklar var — Boşlara Bot Ekle veya Özel'e geç.,Seats incomplete — Add Bots to Open Seats or switch to Custom.,Места не заполнены — добавьте ботов или выберите «Свой».
+ERR_MIN_ONE_PER_TEAM,Başlatmak için iki takımda da en az 1 aktif oyuncu veya bot olmalı.,Both teams need at least 1 active player or bot to start.,В обеих командах должен быть хотя бы 1 игрок или бот.
+LOBBY_BTN_OPEN_PRIVATE_ROOM,Yeni Boş Özel Oda Aç,Open New Empty Private Room,Открыть новую приватную комнату
+LOBBY_STATUS_PRIVATE_ROOM_READY,Yeni özel oda kodu hazır (%s). Bağlanıp arkadaşlarını davet edebilirsin.,New private room code ready (%s). Join and invite your friends.,Новый код приватной комнаты готов (%s). Войдите и пригласите друзей.

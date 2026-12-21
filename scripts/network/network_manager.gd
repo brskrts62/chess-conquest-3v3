@@ -15,6 +15,7 @@ signal player_reconnected_mid_match(new_peer_id: int, piece_id: String, player_n
 signal connection_state_changed(new_state: int, state_key: String)
 signal heartbeat_updated(rtt_ms: int)
 signal cold_start_waiting(elapsed_sec: int, attempt: int)
+signal human_peer_left(peer_id: int, remaining_humans: int)
 
 enum TransportMode {
 	ENET = 0,
@@ -868,6 +869,16 @@ func reset_room_for_rematch() -> void:
 	_broadcast_lobby_state()
 
 
+func reset_room_to_clean_default() -> void:
+	_in_match = false
+	_reserved_seats.clear()
+	_room_owner_peer_id = 0 if _is_dedicated_server else 1
+	_room_owner_session_token = ""
+	_match_settings = GameTypes.get_default_match_settings()
+	init_empty_seats()
+	_broadcast_lobby_state()
+
+
 # --- Server-Authoritative Lobby Mutations (also directly testable headless) ---
 
 func server_register_player(
@@ -945,7 +956,7 @@ func server_register_player(
 		assigned_team = GameTypes.get_enemy_team(assigned_team)
 		seat_id = _find_open_seat_id(assigned_team)
 	if seat_id.is_empty():
-		return {"ok": false, "reason": "ERR_ROOM_FULL"}
+		return {"ok": false, "reason": "ERR_MATCH_IN_PROGRESS" if _in_match else "ERR_ROOM_FULL"}
 
 	var clean_name: String = _sanitize_name(player_name, "Player %d" % peer_id)
 	var clean_locale: String = locale if not locale.is_empty() else "en"
@@ -1087,6 +1098,7 @@ func server_handle_peer_disconnected(peer_id: int) -> Dictionary:
 		player_disconnected_mid_match.emit(peer_id, seat_id, player_name)
 
 	_broadcast_lobby_state()
+	human_peer_left.emit(peer_id, _players.size())
 	return {
 		"ok": true,
 		"piece_id": seat_id,

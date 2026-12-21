@@ -43,6 +43,7 @@ var _title_label: Label
 var _lang_button: Button
 var _howto_button: Button
 var _status_label: Label
+var _open_private_room_button: Button
 
 # Connection Section
 var _connect_card: PanelContainer
@@ -204,6 +205,8 @@ func reset_to_idle(entry_mode: int = LobbyEntryMode.PUBLIC) -> void:
 	_seat_invite_copied_remaining.clear()
 	if _join_button != null:
 		_join_button.disabled = false
+	if _open_private_room_button != null:
+		_open_private_room_button.visible = false
 	_status_key = "LOBBY_STATUS_IDLE_WEB" if _is_web_mode() else "LOBBY_STATUS_IDLE"
 	_status_args = []
 	_apply_platform_constraints()
@@ -222,6 +225,8 @@ func show_connected_room() -> void:
 	_is_connecting = false
 	if _join_button != null:
 		_join_button.disabled = false
+	if _open_private_room_button != null:
+		_open_private_room_button.visible = false
 	_update_view_mode()
 	refresh_texts()
 
@@ -444,6 +449,8 @@ func refresh_texts() -> void:
 		_fill_bots_button.text = tr("LOBBY_BTN_FILL_BOTS")
 	if _start_validation_label != null:
 		_start_validation_label.text = tr("LOBBY_ERR_MIN_ONE_PER_TEAM")
+	if _open_private_room_button != null:
+		_open_private_room_button.text = tr("LOBBY_BTN_OPEN_PRIVATE_ROOM")
 
 	for def: Dictionary in ROLE_DEFS:
 		var role_id: int = int(def["role"])
@@ -508,12 +515,26 @@ func _build_ui() -> void:
 	_howto_button.pressed.connect(func() -> void: rules_requested.emit())
 	header_row.add_child(_howto_button)
 
-	# Status Banner
+	# Status Banner + Private Room Fallback Button
+	var status_row := HBoxContainer.new()
+	status_row.add_theme_constant_override("separation", 12)
+	root_vbox.add_child(status_row)
+
 	_status_label = Label.new()
+	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status_label.add_theme_font_size_override("font_size", 24)
 	_status_label.add_theme_color_override("font_color", Color(0.78, 0.88, 1.0, 1.0))
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root_vbox.add_child(_status_label)
+	status_row.add_child(_status_label)
+
+	_open_private_room_button = Button.new()
+	_open_private_room_button.custom_minimum_size = Vector2(260, 52)
+	_open_private_room_button.add_theme_font_size_override("font_size", 19)
+	_open_private_room_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_apply_button_style(_open_private_room_button, Color(0.28, 0.24, 0.58, 1.0), Color(1.0, 0.84, 0.25, 1.0), 12)
+	_open_private_room_button.pressed.connect(_on_open_private_room_fallback_pressed)
+	_open_private_room_button.visible = false
+	status_row.add_child(_open_private_room_button)
 
 	# Connection Card (Visible when disconnected)
 	_connect_card = PanelContainer.new()
@@ -1134,6 +1155,8 @@ func _on_connection_succeeded(is_host_flag: bool) -> void:
 	_is_connecting = false
 	if _join_button != null:
 		_join_button.disabled = false
+	if _open_private_room_button != null:
+		_open_private_room_button.visible = false
 	if _network_manager != null and _network_manager.get_transport_mode() == NetworkManager.TransportMode.WEBSOCKET:
 		_save_lobby_inputs(_name_input.text.strip_edges(), _network_manager.get_ws_url(), _network_manager.get_room_code())
 		if is_host_flag:
@@ -1154,6 +1177,8 @@ func _on_connection_failed(reason_key: String) -> void:
 	_is_connecting = false
 	if _join_button != null:
 		_join_button.disabled = false
+	if _open_private_room_button != null:
+		_open_private_room_button.visible = false
 	_set_status(reason_key, [])
 	_update_view_mode()
 
@@ -1163,6 +1188,8 @@ func _on_connection_lost(reason_key: String) -> void:
 	_is_connecting = false
 	if _join_button != null:
 		_join_button.disabled = false
+	if _open_private_room_button != null:
+		_open_private_room_button.visible = false
 	_set_status(reason_key, [])
 	_update_view_mode()
 
@@ -1620,15 +1647,32 @@ func _refresh_status_label() -> void:
 	if _status_label == null:
 		return
 	var is_cold_start: bool = (_status_key == "LOBBY_STATUS_COLD_START" or _status_key == "LOBBY_STATUS_COLD_START_RETRY")
+	var is_room_blocked: bool = (not _is_connected_view) and (_status_key == "ERR_ROOM_FULL" or _status_key == "ERR_MATCH_IN_PROGRESS")
 	_status_label.add_theme_color_override(
 		"font_color",
-		Color(1.0, 0.84, 0.35, 1.0) if is_cold_start else Color(0.78, 0.88, 1.0, 1.0)
+		Color(1.0, 0.84, 0.35, 1.0) if (is_cold_start or is_room_blocked) else Color(0.78, 0.88, 1.0, 1.0)
 	)
 	var raw: String = tr(_status_key)
 	if _status_args.is_empty():
 		_status_label.text = raw
 	else:
 		_status_label.text = raw % _status_args
+	if _open_private_room_button != null:
+		_open_private_room_button.visible = is_room_blocked
+
+
+func is_private_room_redirect_visible() -> bool:
+	return _open_private_room_button != null and _open_private_room_button.visible
+
+
+func _on_open_private_room_fallback_pressed() -> void:
+	var new_code: String = NetworkManager.generate_private_room_code()
+	_room_entry_mode = LobbyEntryMode.PRIVATE
+	if _room_code_input != null:
+		_room_code_input.text = new_code
+	_set_status("LOBBY_STATUS_PRIVATE_ROOM_READY", [new_code])
+	_update_view_mode()
+	refresh_texts()
 
 
 func _parse_port(raw_text: String) -> int:

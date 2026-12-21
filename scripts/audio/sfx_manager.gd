@@ -9,7 +9,7 @@ const SAMPLE_RATE: int = 22050
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SETTINGS_SECTION: String = "audio"
 const SETTINGS_KEY_MUTED: String = "muted"
-const PLAYER_POOL_SIZE: int = 4
+const PLAYER_POOL_SIZE: int = 6
 
 var _muted: bool = false
 var _streams: Dictionary = {}
@@ -43,6 +43,11 @@ func _input(event: InputEvent) -> void:
 
 func unlock_web_audio() -> void:
 	_web_audio_unlocked = true
+	if _is_web_env and OS.has_feature("web"):
+		JavaScriptBridge.eval(
+			"try{if(window.AudioContext||window.webkitAudioContext){var Ctx=window.AudioContext||window.webkitAudioContext;if(!window._cc3v3AudioCtx){window._cc3v3AudioCtx=new Ctx();}if(window._cc3v3AudioCtx.state==='suspended'){window._cc3v3AudioCtx.resume();}}}catch(e){}",
+			true
+		)
 
 
 func is_web_audio_unlocked() -> bool:
@@ -86,6 +91,14 @@ func get_stream(sfx_name: String) -> AudioStreamWAV:
 
 func play_tile_select() -> void:
 	_play("tile_select")
+
+
+func play_piece_place() -> void:
+	_play("piece_place")
+
+
+func play_shield_break() -> void:
+	_play("shield_break")
 
 
 func play_question_open() -> void:
@@ -162,60 +175,50 @@ func _play(sfx_name: String) -> void:
 
 func _build_all_streams() -> void:
 	_streams["tile_select"] = _build_tone_wav([
-		{"freq_start": 680.0, "freq_end": 520.0, "duration": 0.055, "gain": 0.28, "wave": "sine"},
+		{"freq_start": 760.0, "freq_end": 580.0, "duration": 0.042, "gain": 0.22, "wave": "sine"},
 	])
+	_streams["piece_place"] = _build_marble_place_wav()
+	_streams["shield_break"] = _build_shield_break_wav()
 	_streams["question_open"] = _build_tone_wav([
-		{"freq_start": 523.25, "freq_end": 523.25, "duration": 0.08, "gain": 0.22, "wave": "sine"},
-		{"freq_start": 783.99, "freq_end": 783.99, "duration": 0.09, "gain": 0.24, "wave": "sine"},
+		{"freq_start": 523.25, "freq_end": 523.25, "duration": 0.075, "gain": 0.21, "wave": "sine"},
+		{"freq_start": 783.99, "freq_end": 783.99, "duration": 0.095, "gain": 0.23, "wave": "sine"},
 	])
 	_streams["answer_correct"] = _build_tone_wav([
-		{"freq_start": 523.25, "freq_end": 523.25, "duration": 0.075, "gain": 0.24, "wave": "sine"},
-		{"freq_start": 659.25, "freq_end": 659.25, "duration": 0.075, "gain": 0.26, "wave": "sine"},
-		{"freq_start": 783.99, "freq_end": 783.99, "duration": 0.11, "gain": 0.28, "wave": "sine"},
+		{"freq_start": 523.25, "freq_end": 523.25, "duration": 0.07, "gain": 0.23, "wave": "sine"},
+		{"freq_start": 659.25, "freq_end": 659.25, "duration": 0.07, "gain": 0.25, "wave": "sine"},
+		{"freq_start": 783.99, "freq_end": 783.99, "duration": 0.12, "gain": 0.27, "wave": "sine"},
 	])
 	_streams["answer_wrong"] = _build_tone_wav([
-		{"freq_start": 196.0, "freq_end": 164.81, "duration": 0.11, "gain": 0.24, "wave": "triangle"},
-		{"freq_start": 155.56, "freq_end": 130.81, "duration": 0.13, "gain": 0.24, "wave": "triangle"},
+		{"freq_start": 185.0, "freq_end": 152.0, "duration": 0.10, "gain": 0.20, "wave": "sine"},
+		{"freq_start": 146.83, "freq_end": 123.47, "duration": 0.12, "gain": 0.18, "wave": "sine"},
 	])
-	_streams["damage"] = _build_impact_wav(180.0, 58.0, 0.20, 0.34)
-	_streams["victory"] = _build_tone_wav([
-		{"freq_start": 523.25, "freq_end": 523.25, "duration": 0.10, "gain": 0.24, "wave": "sine"},
-		{"freq_start": 659.25, "freq_end": 659.25, "duration": 0.10, "gain": 0.25, "wave": "sine"},
-		{"freq_start": 783.99, "freq_end": 783.99, "duration": 0.11, "gain": 0.26, "wave": "sine"},
-		{"freq_start": 1046.50, "freq_end": 1046.50, "duration": 0.21, "gain": 0.28, "wave": "sine"},
-	])
-	_streams["defeat"] = _build_tone_wav([
-		{"freq_start": 392.00, "freq_end": 392.00, "duration": 0.13, "gain": 0.22, "wave": "triangle"},
-		{"freq_start": 311.13, "freq_end": 311.13, "duration": 0.14, "gain": 0.22, "wave": "triangle"},
-		{"freq_start": 261.63, "freq_end": 233.08, "duration": 0.19, "gain": 0.24, "wave": "triangle"},
-	])
+	_streams["damage"] = _build_impact_wav(168.0, 52.0, 0.21, 0.34)
+	_streams["victory"] = _build_chord_wav([523.25, 659.25, 783.99, 1046.50], 0.48, 0.30)
+	_streams["defeat"] = _build_chord_wav([392.00, 311.13, 261.63], 0.46, 0.26)
 	_streams["auction_start"] = _build_tone_wav([
-		{"freq_start": 587.33, "freq_end": 587.33, "duration": 0.08, "gain": 0.22, "wave": "sine"},
-		{"freq_start": 880.00, "freq_end": 880.00, "duration": 0.09, "gain": 0.24, "wave": "sine"},
+		{"freq_start": 587.33, "freq_end": 587.33, "duration": 0.075, "gain": 0.21, "wave": "sine"},
+		{"freq_start": 880.00, "freq_end": 880.00, "duration": 0.095, "gain": 0.23, "wave": "sine"},
 	])
 	_streams["auction_win"] = _build_tone_wav([
-		{"freq_start": 659.25, "freq_end": 659.25, "duration": 0.075, "gain": 0.23, "wave": "sine"},
-		{"freq_start": 830.61, "freq_end": 830.61, "duration": 0.075, "gain": 0.24, "wave": "sine"},
-		{"freq_start": 987.77, "freq_end": 987.77, "duration": 0.09, "gain": 0.26, "wave": "sine"},
+		{"freq_start": 659.25, "freq_end": 659.25, "duration": 0.07, "gain": 0.22, "wave": "sine"},
+		{"freq_start": 830.61, "freq_end": 830.61, "duration": 0.07, "gain": 0.24, "wave": "sine"},
+		{"freq_start": 987.77, "freq_end": 987.77, "duration": 0.10, "gain": 0.26, "wave": "sine"},
 	])
 	_streams["shield_gain"] = _build_tone_wav([
 		{"freq_start": 587.33, "freq_end": 587.33, "duration": 0.06, "gain": 0.20, "wave": "sine"},
 		{"freq_start": 880.00, "freq_end": 880.00, "duration": 0.06, "gain": 0.22, "wave": "sine"},
-		{"freq_start": 1174.66, "freq_end": 1174.66, "duration": 0.07, "gain": 0.24, "wave": "sine"},
+		{"freq_start": 1174.66, "freq_end": 1174.66, "duration": 0.08, "gain": 0.24, "wave": "sine"},
 	])
 	_streams["promotion"] = _build_tone_wav([
 		{"freq_start": 523.25, "freq_end": 523.25, "duration": 0.06, "gain": 0.22, "wave": "sine"},
 		{"freq_start": 659.25, "freq_end": 659.25, "duration": 0.06, "gain": 0.23, "wave": "sine"},
 		{"freq_start": 783.99, "freq_end": 783.99, "duration": 0.06, "gain": 0.24, "wave": "sine"},
-		{"freq_start": 1046.50, "freq_end": 1046.50, "duration": 0.09, "gain": 0.26, "wave": "sine"},
+		{"freq_start": 1046.50, "freq_end": 1046.50, "duration": 0.11, "gain": 0.26, "wave": "sine"},
 	])
-	_streams["king_damage"] = _build_impact_wav(150.0, 44.0, 0.24, 0.36)
-	_streams["tile_capture"] = _build_tone_wav([
-		{"freq_start": 440.00, "freq_end": 440.00, "duration": 0.06, "gain": 0.20, "wave": "sine"},
-		{"freq_start": 659.25, "freq_end": 659.25, "duration": 0.07, "gain": 0.22, "wave": "sine"},
-	])
+	_streams["king_damage"] = _build_impact_wav(135.0, 42.0, 0.26, 0.38)
+	_streams["tile_capture"] = _build_impact_wav(210.0, 74.0, 0.15, 0.30)
 	_streams["defense_block"] = _build_tone_wav([
-		{"freq_start": 320.00, "freq_end": 220.00, "duration": 0.09, "gain": 0.24, "wave": "triangle"},
+		{"freq_start": 320.00, "freq_end": 220.00, "duration": 0.08, "gain": 0.22, "wave": "triangle"},
 		{"freq_start": 440.00, "freq_end": 440.00, "duration": 0.06, "gain": 0.18, "wave": "sine"},
 	])
 	_streams["team_signal"] = _build_tone_wav([
@@ -291,6 +294,69 @@ func _build_impact_wav(freq_start: float, freq_end: float, duration: float, gain
 		var sample_val: int = clampi(int((tone + noise) * env * gain * 32767.0), -32767, 32767)
 		pcm.encode_s16(i * 2, sample_val)
 
+	return _wrap_pcm_wav(pcm)
+
+
+func _build_marble_place_wav() -> AudioStreamWAV:
+	var duration: float = 0.095
+	var count: int = maxi(1, int(duration * float(SAMPLE_RATE)))
+	var pcm := PackedByteArray()
+	pcm.resize(count * 2)
+	var phase_low: float = 0.0
+	var phase_tap: float = 0.0
+	for i: int in range(count):
+		var t: float = float(i) / float(maxi(1, count - 1))
+		var freq_low: float = lerpf(145.0, 62.0, pow(t, 0.55))
+		var freq_tap: float = lerpf(920.0, 380.0, pow(t, 0.4))
+		phase_low += TAU * freq_low / float(SAMPLE_RATE)
+		phase_tap += TAU * freq_tap / float(SAMPLE_RATE)
+		var thud: float = sin(phase_low) * exp(-t * 14.0) * 0.72
+		var tap: float = sin(phase_tap) * exp(-t * 36.0) * 0.28
+		var sample_val: int = clampi(int((thud + tap) * 0.34 * 32767.0), -32767, 32767)
+		pcm.encode_s16(i * 2, sample_val)
+	return _wrap_pcm_wav(pcm)
+
+
+func _build_shield_break_wav() -> AudioStreamWAV:
+	var duration: float = 0.24
+	var count: int = maxi(1, int(duration * float(SAMPLE_RATE)))
+	var pcm := PackedByteArray()
+	pcm.resize(count * 2)
+	var p1: float = 0.0
+	var p2: float = 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91823
+	for i: int in range(count):
+		var t: float = float(i) / float(maxi(1, count - 1))
+		var f1: float = lerpf(1480.0, 420.0, pow(t, 0.65))
+		var f2: float = lerpf(2120.0, 660.0, pow(t, 0.8))
+		p1 += TAU * f1 / float(SAMPLE_RATE)
+		p2 += TAU * f2 / float(SAMPLE_RATE)
+		var chime: float = (sin(p1) * 0.52 + sin(p2) * 0.30) * exp(-t * 7.5)
+		var sparkle: float = rng.randf_range(-1.0, 1.0) * 0.18 * exp(-t * 14.0)
+		var sample_val: int = clampi(int((chime + sparkle) * 0.28 * 32767.0), -32767, 32767)
+		pcm.encode_s16(i * 2, sample_val)
+	return _wrap_pcm_wav(pcm)
+
+
+func _build_chord_wav(freqs: Array[float], duration: float, gain: float) -> AudioStreamWAV:
+	var count: int = maxi(1, int(duration * float(SAMPLE_RATE)))
+	var pcm := PackedByteArray()
+	pcm.resize(count * 2)
+	var phases: Array[float] = []
+	phases.resize(freqs.size())
+	var attack_samples: int = mini(count / 6, int(0.015 * float(SAMPLE_RATE)))
+	for i: int in range(count):
+		var t: float = float(i) / float(maxi(1, count - 1))
+		var mix: float = 0.0
+		for fi: int in range(freqs.size()):
+			phases[fi] = fmod(phases[fi] + TAU * freqs[fi] / float(SAMPLE_RATE), TAU)
+			mix += sin(phases[fi])
+		if not freqs.is_empty():
+			mix /= float(freqs.size())
+		var env: float = float(i) / float(attack_samples) if (i < attack_samples and attack_samples > 0) else pow(maxf(0.0, 1.0 - t), 1.35)
+		var sample_val: int = clampi(int(mix * env * gain * 32767.0), -32767, 32767)
+		pcm.encode_s16(i * 2, sample_val)
 	return _wrap_pcm_wav(pcm)
 
 

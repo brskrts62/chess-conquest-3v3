@@ -1362,6 +1362,7 @@ func _play_resolution_sfx(summary: Dictionary) -> void:
 	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
 	var events: Array = summary.get("events", [])
 	var has_king_damage: bool = false
+	var has_shield_break: bool = false
 	var has_heavy_damage: bool = false
 	var has_shield_gain: bool = false
 	var has_defense_block: bool = false
@@ -1399,6 +1400,7 @@ func _play_resolution_sfx(summary: Dictionary) -> void:
 			if _board_view_3d != null:
 				_board_view_3d.trigger_shield_pulse(sc)
 		elif ev_type == "knight_shield_pierced":
+			has_shield_break = true
 			var pc: Vector2i = ev.get("coord", Vector2i(-1, -1))
 			if _board_view_3d != null:
 				_board_view_3d.trigger_shield_break_effect(pc)
@@ -1418,6 +1420,8 @@ func _play_resolution_sfx(summary: Dictionary) -> void:
 
 	if has_king_damage:
 		_play_sfx("play_king_damage")
+	elif has_shield_break:
+		_play_sfx("play_shield_break")
 	elif has_shield_gain:
 		_play_sfx("play_shield_gain")
 	elif has_heavy_damage:

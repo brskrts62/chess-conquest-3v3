@@ -17,10 +17,18 @@ const MIN_ORBIT_PITCH_DEG: float = 34.0
 const MAX_ORBIT_PITCH_DEG: float = 62.0
 const MAX_ORBIT_YAW_DEG: float = 22.0
 const MOVE_ANIM_DURATION: float = 0.38
-const KNIGHT_JUMP_HEIGHT: float = 1.15
+const KNIGHT_JUMP_HEIGHT: float = 1.25
 const KING_HIT_SHAKE_DURATION: float = 0.25
 const PROMOTION_PILLAR_DURATION: float = 0.60
 const SHIELD_BREAK_DURATION: float = 0.45
+const SELECTED_HOVER_LIFT: float = 0.04
+const ENV_EXPOSURE_DEFAULT: float = 0.86
+const ENV_TONEMAP_WHITE: float = 1.60
+const AMBIENT_ENERGY_WEB: float = 0.42
+const AMBIENT_ENERGY_HDRI: float = 0.45
+const KEY_LIGHT_ENERGY: float = 0.92
+const RIM_LIGHT_ENERGY: float = 0.44
+const FILL_LIGHT_ENERGY: float = 0.24
 
 const HDRI_PATH: String = "res://assets/3d/env/studio_small_09_1k.hdr"
 const ARENA_GLB_PATH: String = "res://assets/3d/arena/royal_arena_board.glb"
@@ -84,6 +92,7 @@ var _valid_move_nodes: Dictionary = {}
 var _locked_marker: Node3D = null
 var _hover_marker: Node3D = null
 var _hover_frame_mat: StandardMaterial3D = null
+var _hover_target_pos: Vector3 = Vector3.ZERO
 var _shield_nodes: Dictionary = {}
 var _streak_nodes: Dictionary = {}
 var _active_move_tweens: Array[Tween] = []
@@ -125,6 +134,24 @@ func _process(delta: float) -> void:
 						if mat != null:
 							var base_a: float = 0.34 if child.name == "Fill" else pulse_alpha
 							mat.albedo_color.a = base_a
+	if _hover_marker != null and is_instance_valid(_hover_marker) and _hover_marker.visible:
+		var lerp_w: float = clampf(delta * 20.0, 0.0, 1.0)
+		_hover_marker.position = _hover_marker.position.lerp(_hover_target_pos, lerp_w)
+	for pid: String in _streak_nodes.keys():
+		var aura_node: Node3D = _streak_nodes[pid]
+		if is_instance_valid(aura_node):
+			aura_node.rotation.y += delta * 1.6
+	var moving_now: bool = has_active_move_animations()
+	var can_lift: bool = _interactive and _show_valid_moves and not moving_now and not _selected_piece_id.is_empty()
+	for pid: String in _piece_nodes.keys():
+		var p_node: Node3D = _piece_nodes[pid]
+		if not is_instance_valid(p_node):
+			continue
+		var body := p_node.get_node_or_null("PieceBody") as Node3D
+		if body == null:
+			continue
+		var target_y: float = (SELECTED_HOVER_LIFT + 0.014 * sin(_pulse_time * 4.2)) if (can_lift and pid == _selected_piece_id) else 0.0
+		body.position.y = lerpf(body.position.y, target_y, clampf(delta * 14.0, 0.0, 1.0))
 	if _overlay_2d != null:
 		_overlay_2d.queue_redraw()
 
@@ -166,41 +193,41 @@ func _build_3d_scene() -> void:
 		env.sky = sky
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-		env.ambient_light_sky_contribution = 0.45
-		env.ambient_light_color = Color(0.55, 0.60, 0.68, 1.0)
-		env.ambient_light_energy = 0.72
+		env.ambient_light_sky_contribution = 0.35
+		env.ambient_light_color = Color("#8D95A5")
+		env.ambient_light_energy = AMBIENT_ENERGY_HDRI
 	else:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-		env.ambient_light_color = Color(0.58, 0.62, 0.70, 1.0)
-		env.ambient_light_energy = 0.85
+		env.ambient_light_color = Color("#8D95A5")
+		env.ambient_light_energy = AMBIENT_ENERGY_WEB
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.08
-	env.tonemap_white = 1.40
+	env.tonemap_exposure = ENV_EXPOSURE_DEFAULT
+	env.tonemap_white = ENV_TONEMAP_WHITE
 	_env_node.environment = env
 	_world_root.add_child(_env_node)
 
 	_key_light = DirectionalLight3D.new()
-	_key_light.light_color = Color("#FFF4E6")
-	_key_light.light_energy = 1.35
+	_key_light.light_color = Color("#FFF2DF")
+	_key_light.light_energy = KEY_LIGHT_ENERGY
 	_key_light.light_cull_mask = 0xFFFFF
 	_key_light.shadow_enabled = true
-	_key_light.shadow_blur = 2.2
+	_key_light.shadow_blur = 2.4
 	_key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_key_light.rotation_degrees = Vector3(-48.0, 38.0, 0.0)
+	_key_light.rotation_degrees = Vector3(-46.0, 36.0, 0.0)
 	_world_root.add_child(_key_light)
 
 	_rim_light = DirectionalLight3D.new()
-	_rim_light.light_color = Color("#C6DDFF")
-	_rim_light.light_energy = 0.60
+	_rim_light.light_color = Color("#BFD8FF")
+	_rim_light.light_energy = RIM_LIGHT_ENERGY
 	_rim_light.light_cull_mask = 0xFFFFF
 	_rim_light.shadow_enabled = false
-	_rim_light.rotation_degrees = Vector3(-30.0, -142.0, 0.0)
+	_rim_light.rotation_degrees = Vector3(-26.0, -144.0, 0.0)
 	_world_root.add_child(_rim_light)
 
 	_fill_light = DirectionalLight3D.new()
-	_fill_light.light_color = Color("#EEF4FF")
-	_fill_light.light_energy = 0.48
+	_fill_light.light_color = Color("#DDE7F5")
+	_fill_light.light_energy = FILL_LIGHT_ENERGY
 	_fill_light.light_cull_mask = 0xFFFFF
 	_fill_light.shadow_enabled = false
 	_fill_light.rotation_degrees = Vector3(-34.0, -42.0, 0.0)
@@ -380,11 +407,31 @@ func _sanitize_arena_materials(root_node: Node3D) -> void:
 							bmat.clearcoat_enabled = false
 							bmat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 							bmat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-							if bmat.metallic > 0.62:
-								bmat.metallic = 0.58
-							bmat.roughness = clampf(bmat.roughness, 0.26, 0.86)
-							if bmat.albedo_texture != null and bmat.albedo_color.get_luminance() < 0.05:
-								bmat.albedo_color = Color.WHITE
+							var n_name: String = mi.name
+							var is_brass_inlay: bool = (
+								n_name.contains("Star") or n_name.contains("Inlay")
+								or n_name.contains("Brass") or n_name.contains("Trim")
+								or bmat.metallic > 0.50
+							)
+							if n_name.contains("Tiles_Light"):
+								bmat.albedo_color = Color("#CEC2AE")
+								bmat.metallic = 0.0
+								bmat.roughness = clampf(bmat.roughness, 0.54, 0.72)
+								bmat.metallic_specular = 0.26
+							elif n_name.contains("Tiles_Dark"):
+								bmat.albedo_color = Color("#CBD4E0")
+								bmat.metallic = 0.0
+								bmat.roughness = clampf(bmat.roughness, 0.44, 0.64)
+								bmat.metallic_specular = 0.32
+							elif is_brass_inlay:
+								bmat.metallic = 0.56
+								bmat.roughness = clampf(bmat.roughness, 0.30, 0.44)
+								bmat.metallic_specular = 0.42
+							else:
+								bmat.metallic = minf(bmat.metallic, 0.58)
+								bmat.roughness = clampf(bmat.roughness, 0.52, 0.86)
+								if bmat.albedo_texture != null and bmat.albedo_color.get_luminance() < 0.05:
+									bmat.albedo_color = Color.WHITE
 						mi.set_surface_override_material(i, dup_mat)
 		for c: Node in n.get_children():
 			stack.append(c)
@@ -404,25 +451,45 @@ func _build_hover_marker() -> void:
 	_add_tile_border_frame(_hover_marker, Vector3.ZERO, 0.44, 0.042, 0.012, _hover_frame_mat)
 
 
+func _add_piece_contact_shadow(parent: Node3D, base_radius: float) -> void:
+	var shadow_y: float = (_board_top_y + CONTACT_SHADOW_Y) - _piece_base_y
+
+	var outer_mesh := CylinderMesh.new()
+	outer_mesh.top_radius = base_radius * 1.22
+	outer_mesh.bottom_radius = base_radius * 1.22
+	outer_mesh.height = 0.004
+	var outer_mat := StandardMaterial3D.new()
+	outer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	outer_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.20)
+	outer_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var outer_inst := MeshInstance3D.new()
+	outer_inst.mesh = outer_mesh
+	outer_inst.material_override = outer_mat
+	outer_inst.position = Vector3(0.0, shadow_y - 0.001, 0.0)
+	parent.add_child(outer_inst)
+
+	var inner_mesh := CylinderMesh.new()
+	inner_mesh.top_radius = base_radius * 0.92
+	inner_mesh.bottom_radius = base_radius * 0.92
+	inner_mesh.height = 0.005
+	var inner_mat := StandardMaterial3D.new()
+	inner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	inner_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.48)
+	inner_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var inner_inst := MeshInstance3D.new()
+	inner_inst.mesh = inner_mesh
+	inner_inst.material_override = inner_mat
+	inner_inst.position = Vector3(0.0, shadow_y, 0.0)
+	parent.add_child(inner_inst)
+
+
 func _spawn_king_node(king_key: String, coord: Vector2i, team: int) -> void:
 	var king_root := Node3D.new()
 	king_root.name = "King_%s" % king_key
 	king_root.position = grid_to_world(coord, _piece_base_y)
 	_board_root.add_child(king_root)
 
-	var shadow_mesh := CylinderMesh.new()
-	shadow_mesh.top_radius = 0.38
-	shadow_mesh.bottom_radius = 0.38
-	shadow_mesh.height = 0.006
-	var shadow_mat := StandardMaterial3D.new()
-	shadow_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.46)
-	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shadow_mat.roughness = 0.95
-	var shadow_inst := MeshInstance3D.new()
-	shadow_inst.mesh = shadow_mesh
-	shadow_inst.material_override = shadow_mat
-	shadow_inst.position = Vector3(0.0, (_board_top_y + CONTACT_SHADOW_Y) - _piece_base_y, 0.0)
-	king_root.add_child(shadow_inst)
+	_add_piece_contact_shadow(king_root, 0.38)
 
 	var main_inst := MeshInstance3D.new()
 	main_inst.mesh = ChessMeshFactory.get_piece_mesh(ChessMeshFactory.PieceKind.KING)
@@ -794,7 +861,10 @@ func set_hovered_coord(coord: Vector2i) -> void:
 	_hovered_coord = coord if GameTypes.is_valid_coord(coord) else Vector2i(-1, -1)
 	if _hover_marker != null and is_instance_valid(_hover_marker):
 		if GameTypes.is_valid_coord(_hovered_coord) and _interactive:
-			_hover_marker.position = grid_to_world(_hovered_coord, 0.016)
+			var was_hidden: bool = not _hover_marker.visible
+			_hover_target_pos = grid_to_world(_hovered_coord, 0.016)
+			if was_hidden or not is_inside_tree():
+				_hover_marker.position = _hover_target_pos
 			_hover_marker.visible = true
 			if _hover_frame_mat != null:
 				if _show_valid_moves and _hovered_coord in _valid_moves:
@@ -848,21 +918,43 @@ func set_match_act(act: int) -> void:
 	if _env_node == null or _env_node.environment == null:
 		return
 	var env: Environment = _env_node.environment
-	var base_ambient: float = 0.85 if env.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR else 0.72
-	if act >= 3:
-		env.ambient_light_energy = base_ambient + 0.10
+	var base_ambient: float = AMBIENT_ENERGY_WEB if env.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR else AMBIENT_ENERGY_HDRI
+	var target_amb_color: Color = Color("#9B917E") if act >= 3 else Color("#8D95A5")
+	var target_amb_energy: float = (base_ambient + 0.04) if act >= 3 else base_ambient
+	var target_key_color: Color = Color("#FFE2A8") if act >= 3 else Color("#FFF2DF")
+	var target_key_energy: float = 0.98 if act >= 3 else KEY_LIGHT_ENERGY
+	var target_rim_color: Color = Color("#FFBD5C") if act >= 3 else Color("#BFD8FF")
+	var target_rim_energy: float = 0.52 if act >= 3 else RIM_LIGHT_ENERGY
+	var target_fill_color: Color = Color("#F2DFC0") if act >= 3 else Color("#DDE7F5")
+	var target_fill_energy: float = 0.26 if act >= 3 else FILL_LIGHT_ENERGY
+
+	if not is_inside_tree():
+		env.ambient_light_color = target_amb_color
+		env.ambient_light_energy = target_amb_energy
 		if _key_light != null:
-			_key_light.light_color = Color(1.0, 0.88, 0.62, 1.0)
-			_key_light.light_energy = 1.45
+			_key_light.light_color = target_key_color
+			_key_light.light_energy = target_key_energy
 		if _rim_light != null:
-			_rim_light.light_color = Color(1.0, 0.72, 0.30, 1.0)
-	else:
-		env.ambient_light_energy = base_ambient
-		if _key_light != null:
-			_key_light.light_color = Color("#FFF4E6")
-			_key_light.light_energy = 1.35
-		if _rim_light != null:
-			_rim_light.light_color = Color("#C6DDFF")
+			_rim_light.light_color = target_rim_color
+			_rim_light.light_energy = target_rim_energy
+		if _fill_light != null:
+			_fill_light.light_color = target_fill_color
+			_fill_light.light_energy = target_fill_energy
+		return
+
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(env, "ambient_light_color", target_amb_color, 0.75)
+	tw.tween_property(env, "ambient_light_energy", target_amb_energy, 0.75)
+	if _key_light != null:
+		tw.tween_property(_key_light, "light_color", target_key_color, 0.75)
+		tw.tween_property(_key_light, "light_energy", target_key_energy, 0.75)
+	if _rim_light != null:
+		tw.tween_property(_rim_light, "light_color", target_rim_color, 0.75)
+		tw.tween_property(_rim_light, "light_energy", target_rim_energy, 0.75)
+	if _fill_light != null:
+		tw.tween_property(_fill_light, "light_color", target_fill_color, 0.75)
+		tw.tween_property(_fill_light, "light_energy", target_fill_energy, 0.75)
 
 
 func is_golden_final_atmosphere_active() -> bool:
@@ -919,19 +1011,7 @@ func _spawn_piece_node(piece: BoardState.PieceState) -> void:
 	piece_root.position = grid_to_world(piece.coord, _piece_base_y)
 	_pieces_root.add_child(piece_root)
 
-	var shadow_mesh := CylinderMesh.new()
-	shadow_mesh.top_radius = 0.36
-	shadow_mesh.bottom_radius = 0.36
-	shadow_mesh.height = 0.006
-	var shadow_mat := StandardMaterial3D.new()
-	shadow_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.46)
-	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shadow_mat.roughness = 0.95
-	var shadow_inst := MeshInstance3D.new()
-	shadow_inst.mesh = shadow_mesh
-	shadow_inst.material_override = shadow_mat
-	shadow_inst.position = Vector3(0.0, (_board_top_y + CONTACT_SHADOW_Y) - _piece_base_y, 0.0)
-	piece_root.add_child(shadow_inst)
+	_add_piece_contact_shadow(piece_root, 0.36)
 
 	var body_pivot := Node3D.new()
 	body_pivot.name = "PieceBody"
@@ -970,6 +1050,12 @@ func _animate_piece_move(node: Node3D, from_coord: Vector2i, to_coord: Vector2i,
 	var start_pos: Vector3 = grid_to_world(from_coord, _piece_base_y)
 	var end_pos: Vector3 = grid_to_world(to_coord, _piece_base_y)
 	node.position = start_pos
+	var body := node.get_node_or_null("PieceBody") as Node3D
+	var move_dir: Vector3 = end_pos - start_pos
+	move_dir.y = 0.0
+	var lean_axis: Vector3 = Vector3.RIGHT
+	if move_dir.length_squared() > 0.001:
+		lean_axis = Vector3.UP.cross(move_dir.normalized()).normalized()
 
 	var tw := create_tween()
 	_active_move_tweens.append(tw)
@@ -978,17 +1064,29 @@ func _animate_piece_move(node: Node3D, from_coord: Vector2i, to_coord: Vector2i,
 			if not is_instance_valid(node):
 				return
 			var pos: Vector3 = start_pos.lerp(end_pos, t)
+			var arc_sin: float = sin(t * PI)
 			if is_knight:
-				pos.y += sin(t * PI) * KNIGHT_JUMP_HEIGHT
+				pos.y += 4.0 * t * (1.0 - t) * KNIGHT_JUMP_HEIGHT
 			else:
-				pos.y += sin(t * PI) * 0.14
-			node.position = pos,
+				pos.y += arc_sin * 0.10
+			node.position = pos
+			if is_instance_valid(body):
+				var tilt_angle: float = deg_to_rad(10.0 if is_knight else 6.0) * arc_sin
+				body.transform.basis = Basis(lean_axis, tilt_angle) * Basis(Vector3.UP, body.rotation.y),
 		0.0,
 		1.0,
 		MOVE_ANIM_DURATION
-	).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN_OUT)
 
-	tw.tween_property(node, "scale", Vector3(1.06, 0.94, 1.06), 0.06)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(body):
+			var base_yaw: float = PI if node.name.contains("bravo") else 0.0
+			body.rotation = Vector3(0.0, base_yaw, 0.0)
+		var sfx: Node = get_node_or_null("/root/SfxManager")
+		if sfx != null and sfx.has_method("play_piece_place"):
+			sfx.call("play_piece_place")
+	)
+	tw.tween_property(node, "scale", Vector3(1.06, 0.93, 1.06), 0.06)
 	tw.tween_property(node, "scale", Vector3.ONE, 0.08)
 	tw.finished.connect(func() -> void:
 		_active_move_tweens.erase(tw)
@@ -1076,6 +1174,11 @@ func _rebuild_shields_and_auras() -> void:
 	for piece in _board._pieces.values():
 		var streak: int = int(_player_streaks.get(piece.piece_id, 0))
 		if streak >= GameTypes.HOT_STREAK_THRESHOLD:
+			var aura_root := Node3D.new()
+			aura_root.name = "StreakAura_%s" % piece.piece_id
+			aura_root.position = grid_to_world(piece.coord, 0.014)
+			_markers_root.add_child(aura_root)
+
 			var aura_mesh := TorusMesh.new()
 			aura_mesh.inner_radius = 0.38
 			aura_mesh.outer_radius = 0.45
@@ -1085,9 +1188,23 @@ func _rebuild_shields_and_auras() -> void:
 			var aura_inst := MeshInstance3D.new()
 			aura_inst.mesh = aura_mesh
 			aura_inst.material_override = aura_mat
-			aura_inst.position = grid_to_world(piece.coord, 0.014)
-			_markers_root.add_child(aura_inst)
-			_streak_nodes[piece.piece_id] = aura_inst
+			aura_root.add_child(aura_inst)
+
+			var spark_mesh := BoxMesh.new()
+			spark_mesh.size = Vector3(0.055, 0.055, 0.055)
+			var spark_mat := StandardMaterial3D.new()
+			spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			spark_mat.albedo_color = Color(1.0, 0.92, 0.42, 1.0)
+			for si: int in range(3):
+				var ang: float = float(si) * TAU / 3.0
+				var spark_inst := MeshInstance3D.new()
+				spark_inst.mesh = spark_mesh
+				spark_inst.material_override = spark_mat
+				spark_inst.position = Vector3(cos(ang) * 0.42, 0.04, sin(ang) * 0.42)
+				spark_inst.rotation = Vector3(0.5, ang, 0.5)
+				aura_root.add_child(spark_inst)
+
+			_streak_nodes[piece.piece_id] = aura_root
 
 
 func trigger_king_hit_effect(king_coord: Vector2i, duration: float = KING_HIT_SHAKE_DURATION) -> void:
@@ -1097,7 +1214,7 @@ func trigger_king_hit_effect(king_coord: Vector2i, duration: float = KING_HIT_SH
 	ring_mesh.inner_radius = 0.30
 	ring_mesh.outer_radius = 0.42
 	var ring_mat := StandardMaterial3D.new()
-	ring_mat.albedo_color = Color(1.0, 0.28, 0.20, 0.95)
+	ring_mat.albedo_color = Color(1.0, 0.24, 0.16, 0.95)
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring_mat.emission_enabled = true
 	ring_mat.emission = Color(1.0, 0.22, 0.12, 1.0)
@@ -1109,16 +1226,35 @@ func trigger_king_hit_effect(king_coord: Vector2i, duration: float = KING_HIT_SH
 	ring_inst.position = grid_to_world(king_coord, 0.12)
 	_fx_root.add_child(ring_inst)
 
+	var gold_mesh := TorusMesh.new()
+	gold_mesh.inner_radius = 0.22
+	gold_mesh.outer_radius = 0.30
+	var gold_mat := StandardMaterial3D.new()
+	gold_mat.albedo_color = Color(1.0, 0.80, 0.24, 0.90)
+	gold_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gold_mat.emission_enabled = true
+	gold_mat.emission = Color(1.0, 0.78, 0.22, 1.0)
+	gold_mat.emission_energy_multiplier = 1.2
+	var gold_inst := MeshInstance3D.new()
+	gold_inst.mesh = gold_mesh
+	gold_inst.material_override = gold_mat
+	gold_inst.position = grid_to_world(king_coord, 0.16)
+	_fx_root.add_child(gold_inst)
+
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(ring_inst, "scale", Vector3(2.8, 1.0, 2.8), duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(ring_mat, "albedo_color:a", 0.0, duration)
+	tw.tween_property(gold_inst, "scale", Vector3(2.2, 1.0, 2.2), duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(gold_mat, "albedo_color:a", 0.0, duration)
 	tw.finished.connect(func() -> void:
 		if is_instance_valid(ring_inst):
 			ring_inst.queue_free()
+		if is_instance_valid(gold_inst):
+			gold_inst.queue_free()
 	)
 
-	_trigger_camera_shake(duration, 0.22)
+	_trigger_camera_shake(duration, 0.24)
 
 
 func _trigger_camera_shake(duration: float, intensity: float) -> void:
@@ -1166,13 +1302,32 @@ func trigger_promotion_glow(coord: Vector2i, duration: float = PROMOTION_PILLAR_
 	pillar_inst.position = grid_to_world(coord, 0.6)
 	_fx_root.add_child(pillar_inst)
 
+	var base_ring_mesh := TorusMesh.new()
+	base_ring_mesh.inner_radius = 0.34
+	base_ring_mesh.outer_radius = 0.44
+	var base_ring_mat := StandardMaterial3D.new()
+	base_ring_mat.albedo_color = Color(1.0, 0.88, 0.32, 0.92)
+	base_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	base_ring_mat.emission_enabled = true
+	base_ring_mat.emission = Color(1.0, 0.84, 0.28, 1.0)
+	base_ring_mat.emission_energy_multiplier = 1.2
+	var base_ring_inst := MeshInstance3D.new()
+	base_ring_inst.mesh = base_ring_mesh
+	base_ring_inst.material_override = base_ring_mat
+	base_ring_inst.position = grid_to_world(coord, 0.04)
+	_fx_root.add_child(base_ring_inst)
+
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(pillar_inst, "position:y", 1.8, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(pillar_mat, "albedo_color:a", 0.0, duration)
+	tw.tween_property(base_ring_inst, "scale", Vector3(1.9, 1.0, 1.9), duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(base_ring_mat, "albedo_color:a", 0.0, duration)
 	tw.finished.connect(func() -> void:
 		if is_instance_valid(pillar_inst):
 			pillar_inst.queue_free()
+		if is_instance_valid(base_ring_inst):
+			base_ring_inst.queue_free()
 	)
 
 
@@ -1209,6 +1364,7 @@ func trigger_shield_break_effect(coord: Vector2i, duration: float = SHIELD_BREAK
 	if not GameTypes.is_valid_coord(coord) or _fx_root == null:
 		return
 	_active_shield_breaks += 1
+	var center_pos: Vector3 = grid_to_world(coord, 0.008)
 	var dome_mesh := SphereMesh.new()
 	dome_mesh.is_hemisphere = true
 	dome_mesh.radius = 0.46
@@ -1223,17 +1379,49 @@ func trigger_shield_break_effect(coord: Vector2i, duration: float = SHIELD_BREAK
 	var dome_inst := MeshInstance3D.new()
 	dome_inst.mesh = dome_mesh
 	dome_inst.material_override = dome_mat
-	dome_inst.position = grid_to_world(coord, 0.008)
+	dome_inst.position = center_pos
 	_fx_root.add_child(dome_inst)
+
+	var shard_mesh := BoxMesh.new()
+	shard_mesh.size = Vector3(0.09, 0.12, 0.03)
+	var shard_nodes: Array[MeshInstance3D] = []
+	var shard_mats: Array[StandardMaterial3D] = []
+	for si: int in range(8):
+		var ang: float = float(si) * TAU / 8.0
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = Color(0.45, 0.96, 1.0, 0.92)
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.emission_enabled = true
+		smat.emission = Color(0.35, 0.94, 1.0, 1.0)
+		smat.emission_energy_multiplier = 1.3
+		var sinst := MeshInstance3D.new()
+		sinst.mesh = shard_mesh
+		sinst.material_override = smat
+		sinst.position = center_pos + Vector3(cos(ang) * 0.25, 0.22, sin(ang) * 0.25)
+		sinst.rotation = Vector3(0.3, -ang, 0.4)
+		_fx_root.add_child(sinst)
+		shard_nodes.append(sinst)
+		shard_mats.append(smat)
 
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(dome_inst, "scale", Vector3(2.1, 1.8, 2.1), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_property(dome_mat, "albedo_color:a", 0.0, duration)
+	for si: int in range(shard_nodes.size()):
+		var ang: float = float(si) * TAU / 8.0
+		var sinst: MeshInstance3D = shard_nodes[si]
+		var smat: StandardMaterial3D = shard_mats[si]
+		var target_pos: Vector3 = center_pos + Vector3(cos(ang) * 0.95, 0.04, sin(ang) * 0.95)
+		tw.tween_property(sinst, "position", target_pos, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(sinst, "rotation", Vector3(ang * 2.0, ang + 1.5, ang), duration)
+		tw.tween_property(smat, "albedo_color:a", 0.0, duration)
 	tw.finished.connect(func() -> void:
 		_active_shield_breaks = maxi(0, _active_shield_breaks - 1)
 		if is_instance_valid(dome_inst):
 			dome_inst.queue_free()
+		for sinst: MeshInstance3D in shard_nodes:
+			if is_instance_valid(sinst):
+				sinst.queue_free()
 	)
 
 

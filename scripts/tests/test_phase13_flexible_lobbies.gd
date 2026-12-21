@@ -331,7 +331,7 @@ func _test_2d_default_v13_label_and_local_quick_match_formats() -> void:
 	root.add_child(menu)
 	if menu._version_label == null:
 		menu._ready()
-	var ver_ok: bool = (menu.get_version_text() == "v1.4")
+	var ver_ok: bool = (menu.get_version_text() == "v1.5")
 	root.remove_child(menu)
 	menu.free()
 

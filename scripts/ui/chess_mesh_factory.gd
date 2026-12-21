@@ -185,14 +185,17 @@ static func get_star_mesh(outer_radius: float = 0.24, inner_radius: float = 0.10
 static func create_team_material(team: int, is_king: bool = false) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	if team == GameTypes.Team.ALPHA:
-		mat.albedo_color = Color("#2F6AC4") if is_king else Color("#2558A8")
+		mat.albedo_color = Color("#3476D4") if is_king else Color("#2A64BD")
 	else:
-		mat.albedo_color = Color("#B63046") if is_king else Color("#9C2639")
+		mat.albedo_color = Color("#C0344C") if is_king else Color("#A6293E")
 	mat.metallic = 0.14
-	mat.roughness = 0.25
+	mat.roughness = 0.28
 	mat.clearcoat_enabled = true
-	mat.clearcoat = 0.55
-	mat.clearcoat_roughness = 0.16
+	mat.clearcoat = 0.45
+	mat.clearcoat_roughness = 0.18
+	mat.rim_enabled = true
+	mat.rim = 0.40
+	mat.rim_tint = 0.35
 	mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	return mat
 

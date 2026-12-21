@@ -109,6 +109,7 @@ static func resolve_cloud_port(args: PackedStringArray, env_port: String = "") -
 func attach_network(net_mgr: NetworkManager, bridge: OnlineMatchBridge) -> void:
 	_network_manager = net_mgr
 	_online_bridge = bridge
+	_bind_server_signals()
 
 
 func start_from_cli() -> Error:
@@ -187,13 +188,19 @@ func tick_idle_room_gc(delta: float) -> bool:
 	_idle_seconds += maxf(0.0, delta)
 	if _idle_seconds < _idle_timeout_seconds:
 		return false
+	_reset_empty_room_immediately()
+	return true
+
+
+func _reset_empty_room_immediately() -> void:
+	if _network_manager == null:
+		return
 	_idle_seconds = 0.0
 	_post_match_reset_timer = -1.0
 	if _online_bridge != null and _online_bridge.is_match_active():
 		_online_bridge.stop_match()
-	_network_manager.reset_room_for_rematch()
+	_network_manager.reset_room_to_clean_default()
 	idle_room_cleaned.emit(_network_manager.get_room_code())
-	return true
 
 
 func _process(delta: float) -> void:
@@ -210,6 +217,8 @@ func _bind_server_signals() -> void:
 			_network_manager.lobby_state_changed.connect(_on_lobby_state_changed)
 		if not _network_manager.match_start_requested_by_client.is_connected(_on_match_start_requested_by_client):
 			_network_manager.match_start_requested_by_client.connect(_on_match_start_requested_by_client)
+		if not _network_manager.human_peer_left.is_connected(_on_human_peer_left):
+			_network_manager.human_peer_left.connect(_on_human_peer_left)
 	if _online_bridge != null:
 		if not _online_bridge.online_match_ended.is_connected(_on_online_match_ended):
 			_online_bridge.online_match_ended.connect(_on_online_match_ended)
@@ -244,6 +253,11 @@ func _start_match() -> void:
 		printerr("[DedicatedServer] Failed to start match (err=%d)" % err)
 
 
+func _on_human_peer_left(_peer_id: int, remaining_humans: int) -> void:
+	if _network_manager != null and remaining_humans <= 0:
+		_reset_empty_room_immediately()
+
+
 func _on_online_match_ended(winner_team: int, reason: String, final_turn: int) -> void:
 	_post_match_reset_timer = -1.0
 	print("[DedicatedServer] Match ended (winner=%d, reason=%s, turn=%d). Awaiting room owner Rematch / Return to Lobby." % [
@@ -251,3 +265,5 @@ func _on_online_match_ended(winner_team: int, reason: String, final_turn: int) -
 		reason,
 		final_turn,
 	])
+	if _network_manager != null and _network_manager.get_human_player_count() <= 0:
+		_reset_empty_room_immediately()
