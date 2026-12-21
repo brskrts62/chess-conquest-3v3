@@ -31,9 +31,12 @@ const RIM_LIGHT_ENERGY: float = 0.44
 const FILL_LIGHT_ENERGY: float = 0.24
 
 const HDRI_PATH: String = "res://assets/3d/env/studio_small_09_1k.hdr"
-const ARENA_GLB_PATH: String = "res://assets/3d/arena/royal_arena_board.glb"
-const ARENA_GLB_SCENE: PackedScene = preload("res://assets/3d/arena/royal_arena_board.glb")
+const ARENA_GLB_PATH: String = "res://assets/3d/themes/royal_gold_board.glb"
+const ARENA_GLB_SCENE: PackedScene = preload("res://assets/3d/themes/royal_gold_board.glb")
 const ARENA_METRICS_PATH: String = "res://assets/3d/arena/arena_metrics.json"
+const ThemeManagerScript = preload("res://scripts/core/theme_manager.gd")
+
+var _current_theme_id: String = ThemeManagerScript.DEFAULT_THEME
 
 var _board: BoardState = null
 var _human_piece_id: String = "alpha_0"
@@ -107,6 +110,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+	if theme_mgr != null:
+		if theme_mgr.has_method("get_theme"):
+			_current_theme_id = str(theme_mgr.call("get_theme"))
+		if theme_mgr.has_signal("theme_changed") and not theme_mgr.is_connected("theme_changed", Callable(self, "_on_theme_manager_changed")):
+			theme_mgr.connect("theme_changed", Callable(self, "_on_theme_manager_changed"))
 	_build_3d_scene()
 	resized.connect(_on_resized)
 	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
@@ -114,6 +123,27 @@ func _ready() -> void:
 		if not locale_mgr.is_connected("locale_changed", Callable(self, "_on_locale_changed")):
 			locale_mgr.connect("locale_changed", Callable(self, "_on_locale_changed"))
 	_update_camera_transform()
+
+
+func _on_theme_manager_changed(new_theme_id: String) -> void:
+	set_board_theme(new_theme_id)
+
+
+func get_board_theme() -> String:
+	return _current_theme_id
+
+
+func set_board_theme(theme_id: String) -> void:
+	var target: String = theme_id.strip_edges().to_lower()
+	if not (target in ThemeManagerScript.SUPPORTED_THEMES):
+		target = ThemeManagerScript.DEFAULT_THEME
+	_current_theme_id = target
+	if _board_root != null:
+		_load_arena_theme_scene(target)
+	_apply_theme_lighting(target, false)
+	_refresh_all_piece_theme_materials()
+	if _overlay_2d != null:
+		_overlay_2d.queue_redraw()
 
 
 func _on_locale_changed(_new_locale: String) -> void:
@@ -260,6 +290,7 @@ func _build_3d_scene() -> void:
 
 	_load_arena_metrics()
 	_build_board_geometry()
+	_apply_theme_lighting(_current_theme_id, false)
 	_build_hover_marker()
 
 	_overlay_2d = Control.new()
@@ -361,9 +392,26 @@ func has_arena_part(node_name: String) -> bool:
 	return false
 
 
-func _build_board_geometry() -> void:
+func _get_theme_board_scene(theme_id: String) -> PackedScene:
+	var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+	if theme_mgr != null and theme_mgr.has_method("get_board_scene"):
+		var s := theme_mgr.call("get_board_scene", theme_id) as PackedScene
+		if s != null:
+			return s
+	if ThemeManagerScript.THEME_BOARD_SCENES.has(theme_id):
+		return ThemeManagerScript.THEME_BOARD_SCENES[theme_id] as PackedScene
+	return ARENA_GLB_SCENE
+
+
+func _load_arena_theme_scene(theme_id: String) -> void:
 	_arena_glb_loaded = false
-	var packed: PackedScene = ARENA_GLB_SCENE
+	if _arena_scene_node != null and is_instance_valid(_arena_scene_node):
+		if _arena_scene_node.get_parent() == _board_root:
+			_board_root.remove_child(_arena_scene_node)
+		_arena_scene_node.queue_free()
+		_arena_scene_node = null
+
+	var packed: PackedScene = _get_theme_board_scene(theme_id)
 	if packed == null and ResourceLoader.exists(ARENA_GLB_PATH):
 		packed = ResourceLoader.load(ARENA_GLB_PATH) as PackedScene
 	if packed != null:
@@ -376,14 +424,17 @@ func _build_board_geometry() -> void:
 			_arena_scene_node.position = Vector3.ZERO
 			_arena_scene_node.rotation = Vector3.ZERO
 			_board_root.add_child(_arena_scene_node)
-			_sanitize_arena_materials(_arena_scene_node)
+			_sanitize_arena_materials(_arena_scene_node, theme_id)
 			_arena_glb_loaded = true
 
+
+func _build_board_geometry() -> void:
+	_load_arena_theme_scene(_current_theme_id)
 	_spawn_king_node("king_alpha", GameTypes.ALPHA_KING_START, GameTypes.Team.ALPHA)
 	_spawn_king_node("king_bravo", GameTypes.BRAVO_KING_START, GameTypes.Team.BRAVO)
 
 
-func _sanitize_arena_materials(root_node: Node3D) -> void:
+func _sanitize_arena_materials(root_node: Node3D, theme_id: String = ThemeManagerScript.DEFAULT_THEME) -> void:
 	if root_node == null:
 		return
 	var stack: Array[Node] = [root_node]
@@ -414,22 +465,44 @@ func _sanitize_arena_materials(root_node: Node3D) -> void:
 								or bmat.metallic > 0.50
 							)
 							if n_name.contains("Tiles_Light"):
-								bmat.albedo_color = Color("#CEC2AE")
-								bmat.metallic = 0.0
-								bmat.roughness = clampf(bmat.roughness, 0.54, 0.72)
-								bmat.metallic_specular = 0.26
+								if theme_id == ThemeManagerScript.THEME_ROYAL_GOLD:
+									bmat.albedo_color = Color("#CEC2AE")
+									bmat.metallic = 0.0
+									bmat.roughness = clampf(bmat.roughness, 0.54, 0.72)
+									bmat.metallic_specular = 0.26
+								elif theme_id == ThemeManagerScript.THEME_CRYSTAL_GLASS:
+									bmat.albedo_color = Color("#C8DBEE")
+									bmat.metallic = 0.05
+									bmat.roughness = clampf(bmat.roughness, 0.22, 0.34)
+									bmat.metallic_specular = 0.62
+								else:
+									bmat.albedo_color = Color("#ECE8E2")
+									bmat.metallic = 0.0
+									bmat.roughness = clampf(bmat.roughness, 0.34, 0.62)
+									bmat.metallic_specular = 0.36
 							elif n_name.contains("Tiles_Dark"):
-								bmat.albedo_color = Color("#CBD4E0")
-								bmat.metallic = 0.0
-								bmat.roughness = clampf(bmat.roughness, 0.44, 0.64)
-								bmat.metallic_specular = 0.32
+								if theme_id == ThemeManagerScript.THEME_ROYAL_GOLD:
+									bmat.albedo_color = Color("#CBD4E0")
+									bmat.metallic = 0.0
+									bmat.roughness = clampf(bmat.roughness, 0.44, 0.64)
+									bmat.metallic_specular = 0.32
+								elif theme_id == ThemeManagerScript.THEME_CRYSTAL_GLASS:
+									bmat.albedo_color = Color("#B8CCE4")
+									bmat.metallic = 0.08
+									bmat.roughness = clampf(bmat.roughness, 0.18, 0.30)
+									bmat.metallic_specular = 0.68
+								else:
+									bmat.albedo_color = Color("#E4E4E8")
+									bmat.metallic = 0.0
+									bmat.roughness = clampf(bmat.roughness, 0.30, 0.56)
+									bmat.metallic_specular = 0.38
 							elif is_brass_inlay:
-								bmat.metallic = 0.56
-								bmat.roughness = clampf(bmat.roughness, 0.30, 0.44)
-								bmat.metallic_specular = 0.42
+								bmat.metallic = 0.58
+								bmat.roughness = clampf(bmat.roughness, 0.26, 0.42)
+								bmat.metallic_specular = 0.46
 							else:
 								bmat.metallic = minf(bmat.metallic, 0.58)
-								bmat.roughness = clampf(bmat.roughness, 0.52, 0.86)
+								bmat.roughness = clampf(bmat.roughness, 0.34, 0.86)
 								if bmat.albedo_texture != null and bmat.albedo_color.get_luminance() < 0.05:
 									bmat.albedo_color = Color.WHITE
 						mi.set_surface_override_material(i, dup_mat)
@@ -487,19 +560,31 @@ func _spawn_king_node(king_key: String, coord: Vector2i, team: int) -> void:
 	var king_root := Node3D.new()
 	king_root.name = "King_%s" % king_key
 	king_root.position = grid_to_world(coord, _piece_base_y)
+	king_root.set_meta("piece_team", team)
+	king_root.set_meta("piece_kind", ChessMeshFactory.PieceKind.KING)
+	king_root.set_meta("is_king", true)
 	_board_root.add_child(king_root)
 
 	_add_piece_contact_shadow(king_root, 0.38)
 
 	var main_inst := MeshInstance3D.new()
+	main_inst.name = "MainMesh"
 	main_inst.mesh = ChessMeshFactory.get_piece_mesh(ChessMeshFactory.PieceKind.KING)
-	main_inst.material_override = ChessMeshFactory.create_team_material(team, true)
+	main_inst.material_override = ChessMeshFactory.create_team_material(team, true, _current_theme_id)
 	king_root.add_child(main_inst)
 
 	var accent_inst := MeshInstance3D.new()
+	accent_inst.name = "AccentMesh"
 	accent_inst.mesh = ChessMeshFactory.get_piece_accent_mesh(ChessMeshFactory.PieceKind.KING)
-	accent_inst.material_override = ChessMeshFactory.create_accent_material(team)
+	accent_inst.material_override = ChessMeshFactory.create_accent_material(team, _current_theme_id)
 	king_root.add_child(accent_inst)
+
+	var crown_inst := MeshInstance3D.new()
+	crown_inst.name = "CrownRingMesh"
+	crown_inst.mesh = ChessMeshFactory.get_piece_crown_ring_mesh(ChessMeshFactory.PieceKind.KING)
+	crown_inst.material_override = ChessMeshFactory.create_crown_ring_material(team, _current_theme_id)
+	crown_inst.visible = (_current_theme_id == ThemeManagerScript.THEME_ROYAL_GOLD)
+	king_root.add_child(crown_inst)
 
 	_king_nodes[king_key] = king_root
 
@@ -913,22 +998,37 @@ func trigger_local_piece_attention(_duration: float = 0.6) -> void:
 	pass
 
 
-func set_match_act(act: int) -> void:
-	_match_act = act
+func _get_theme_lighting_profile(theme_id: String) -> Dictionary:
+	var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+	if theme_mgr != null and theme_mgr.has_method("get_lighting_profile"):
+		return theme_mgr.call("get_lighting_profile", theme_id) as Dictionary
+	var prof: Dictionary = ThemeManagerScript.LIGHTING_PROFILES.get(theme_id, ThemeManagerScript.LIGHTING_PROFILES[ThemeManagerScript.DEFAULT_THEME])
+	return prof.duplicate()
+
+
+func _apply_theme_lighting(theme_id: String, animate: bool = false) -> void:
 	if _env_node == null or _env_node.environment == null:
 		return
 	var env: Environment = _env_node.environment
-	var base_ambient: float = AMBIENT_ENERGY_WEB if env.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR else AMBIENT_ENERGY_HDRI
-	var target_amb_color: Color = Color("#9B917E") if act >= 3 else Color("#8D95A5")
-	var target_amb_energy: float = (base_ambient + 0.04) if act >= 3 else base_ambient
-	var target_key_color: Color = Color("#FFE2A8") if act >= 3 else Color("#FFF2DF")
-	var target_key_energy: float = 0.98 if act >= 3 else KEY_LIGHT_ENERGY
-	var target_rim_color: Color = Color("#FFBD5C") if act >= 3 else Color("#BFD8FF")
-	var target_rim_energy: float = 0.52 if act >= 3 else RIM_LIGHT_ENERGY
-	var target_fill_color: Color = Color("#F2DFC0") if act >= 3 else Color("#DDE7F5")
-	var target_fill_energy: float = 0.26 if act >= 3 else FILL_LIGHT_ENERGY
+	var prof: Dictionary = _get_theme_lighting_profile(theme_id)
+	var is_act3: bool = _match_act >= 3
 
-	if not is_inside_tree():
+	var bg_col: Color = prof.get("bg_color", Color("#12151C"))
+	var base_amb_energy: float = float(prof.get("ambient_energy_web", AMBIENT_ENERGY_WEB)) if env.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR else float(prof.get("ambient_energy_hdri", AMBIENT_ENERGY_HDRI))
+	var target_amb_color: Color = prof.get("act3_ambient_color", Color("#9B917E")) if is_act3 else prof.get("ambient_color", Color("#8D95A5"))
+	var target_amb_energy: float = (base_amb_energy + 0.04) if is_act3 else base_amb_energy
+	var target_key_color: Color = prof.get("act3_key_color", Color("#FFE2A8")) if is_act3 else prof.get("key_color", Color("#FFF2DF"))
+	var target_key_energy: float = float(prof.get("act3_key_energy", 0.98)) if is_act3 else float(prof.get("key_energy", KEY_LIGHT_ENERGY))
+	var target_rim_color: Color = prof.get("act3_rim_color", Color("#FFBD5C")) if is_act3 else prof.get("rim_color", Color("#BFD8FF"))
+	var target_rim_energy: float = float(prof.get("act3_rim_energy", 0.52)) if is_act3 else float(prof.get("rim_energy", RIM_LIGHT_ENERGY))
+	var target_fill_color: Color = prof.get("act3_fill_color", Color("#F2DFC0")) if is_act3 else prof.get("fill_color", Color("#DDE7F5"))
+	var target_fill_energy: float = float(prof.get("act3_fill_energy", 0.26)) if is_act3 else float(prof.get("fill_energy", FILL_LIGHT_ENERGY))
+
+	env.background_color = bg_col
+	env.tonemap_exposure = float(prof.get("exposure", ENV_EXPOSURE_DEFAULT))
+	env.tonemap_white = float(prof.get("tonemap_white", ENV_TONEMAP_WHITE))
+
+	if not animate or not is_inside_tree():
 		env.ambient_light_color = target_amb_color
 		env.ambient_light_energy = target_amb_energy
 		if _key_light != null:
@@ -955,6 +1055,11 @@ func set_match_act(act: int) -> void:
 	if _fill_light != null:
 		tw.tween_property(_fill_light, "light_color", target_fill_color, 0.75)
 		tw.tween_property(_fill_light, "light_energy", target_fill_energy, 0.75)
+
+
+func set_match_act(act: int) -> void:
+	_match_act = act
+	_apply_theme_lighting(_current_theme_id, true)
 
 
 func is_golden_final_atmosphere_active() -> bool:
@@ -1019,15 +1124,28 @@ func _spawn_piece_node(piece: BoardState.PieceState) -> void:
 	piece_root.add_child(body_pivot)
 
 	var kind: int = _role_to_mesh_kind(piece.role)
+	piece_root.set_meta("piece_team", piece.team)
+	piece_root.set_meta("piece_kind", kind)
+	piece_root.set_meta("is_king", false)
+
 	var main_inst := MeshInstance3D.new()
+	main_inst.name = "MainMesh"
 	main_inst.mesh = ChessMeshFactory.get_piece_mesh(kind)
-	main_inst.material_override = ChessMeshFactory.create_team_material(piece.team, false)
+	main_inst.material_override = ChessMeshFactory.create_team_material(piece.team, false, _current_theme_id)
 	body_pivot.add_child(main_inst)
 
 	var accent_inst := MeshInstance3D.new()
+	accent_inst.name = "AccentMesh"
 	accent_inst.mesh = ChessMeshFactory.get_piece_accent_mesh(kind)
-	accent_inst.material_override = ChessMeshFactory.create_accent_material(piece.team)
+	accent_inst.material_override = ChessMeshFactory.create_accent_material(piece.team, _current_theme_id)
 	body_pivot.add_child(accent_inst)
+
+	var crown_inst := MeshInstance3D.new()
+	crown_inst.name = "CrownRingMesh"
+	crown_inst.mesh = ChessMeshFactory.get_piece_crown_ring_mesh(kind)
+	crown_inst.material_override = ChessMeshFactory.create_crown_ring_material(piece.team, _current_theme_id)
+	crown_inst.visible = (_current_theme_id == ThemeManagerScript.THEME_ROYAL_GOLD)
+	body_pivot.add_child(crown_inst)
 
 	if piece.piece_id == _human_piece_id and not _human_piece_id.is_empty():
 		var ring_mesh := TorusMesh.new()
@@ -1044,6 +1162,34 @@ func _spawn_piece_node(piece: BoardState.PieceState) -> void:
 
 	_piece_nodes[piece.piece_id] = piece_root
 	_piece_coords[piece.piece_id] = piece.coord
+
+
+func _refresh_all_piece_theme_materials() -> void:
+	for k_key in _king_nodes.keys():
+		var k_node: Node3D = _king_nodes[k_key]
+		if is_instance_valid(k_node):
+			_apply_theme_to_piece_root(k_node, k_node)
+	for pid in _piece_nodes.keys():
+		var p_node: Node3D = _piece_nodes[pid]
+		if is_instance_valid(p_node):
+			var body: Node3D = p_node.get_node_or_null("PieceBody") as Node3D
+			if body != null:
+				_apply_theme_to_piece_root(p_node, body)
+
+
+func _apply_theme_to_piece_root(meta_node: Node3D, mesh_parent: Node3D) -> void:
+	var team: int = int(meta_node.get_meta("piece_team", GameTypes.Team.ALPHA))
+	var is_king: bool = bool(meta_node.get_meta("is_king", false))
+	var main_inst := mesh_parent.get_node_or_null("MainMesh") as MeshInstance3D
+	if main_inst != null:
+		main_inst.material_override = ChessMeshFactory.create_team_material(team, is_king, _current_theme_id)
+	var accent_inst := mesh_parent.get_node_or_null("AccentMesh") as MeshInstance3D
+	if accent_inst != null:
+		accent_inst.material_override = ChessMeshFactory.create_accent_material(team, _current_theme_id)
+	var crown_inst := mesh_parent.get_node_or_null("CrownRingMesh") as MeshInstance3D
+	if crown_inst != null:
+		crown_inst.material_override = ChessMeshFactory.create_crown_ring_material(team, _current_theme_id)
+		crown_inst.visible = (_current_theme_id == ThemeManagerScript.THEME_ROYAL_GOLD)
 
 
 func _animate_piece_move(node: Node3D, from_coord: Vector2i, to_coord: Vector2i, is_knight: bool) -> void:

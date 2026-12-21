@@ -247,8 +247,8 @@ func _test_mobile_portrait_overlays_and_version_label() -> void:
 		menu._update_card_widths()
 		_assert_true(
 			menu._menu_card.custom_minimum_size.x <= vp.x
-			and menu.get_version_text() == "v1.5",
-			"MainMenuView fits %dx%d portrait and shows v1.5 label" % [int(vp.x), int(vp.y)]
+			and menu.get_version_text() == "v1.6",
+			"MainMenuView fits %dx%d portrait and shows v1.6 label" % [int(vp.x), int(vp.y)]
 		)
 		host.remove_child(menu)
 		menu.free()

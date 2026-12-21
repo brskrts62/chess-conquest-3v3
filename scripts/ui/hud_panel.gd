@@ -21,6 +21,7 @@ signal onboarding_tip_dismissed
 signal lock_move_requested
 signal rules_requested
 signal view_mode_toggle_requested
+signal theme_cycle_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
@@ -39,6 +40,7 @@ var _lang_button: Button
 var _restart_button: Button
 var _rules_button: Button
 var _view_mode_button: Button
+var _theme_button: Button
 var _is_3d_view: bool = false
 var _menu_button: Button
 var _phase_label: Label
@@ -122,6 +124,10 @@ func bind_locale_manager(owner_node: Node) -> void:
 	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
 		if not locale_mgr.is_connected("locale_changed", Callable(self, "_on_locale_changed")):
 			locale_mgr.connect("locale_changed", Callable(self, "_on_locale_changed"))
+	var theme_mgr: Node = owner_node.get_node_or_null("/root/ThemeManager")
+	if theme_mgr != null and theme_mgr.has_signal("theme_changed"):
+		if not theme_mgr.is_connected("theme_changed", Callable(self, "_on_theme_changed")):
+			theme_mgr.connect("theme_changed", Callable(self, "_on_theme_changed"))
 	_refresh_localized_texts()
 
 
@@ -237,6 +243,14 @@ func create_top_panel() -> PanelContainer:
 	_view_mode_button.add_theme_font_size_override("font_size", 18)
 	_view_mode_button.pressed.connect(func() -> void: view_mode_toggle_requested.emit())
 	util_btn_row.add_child(_view_mode_button)
+
+	_theme_button = Button.new()
+	_theme_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_theme_button.custom_minimum_size = Vector2(0, 46)
+	_theme_button.clip_text = true
+	_theme_button.add_theme_font_size_override("font_size", 16)
+	_theme_button.pressed.connect(func() -> void: theme_cycle_requested.emit())
+	util_btn_row.add_child(_theme_button)
 
 	# Row 2: Phase + Countdown Timer
 	var timer_row := HBoxContainer.new()
@@ -928,6 +942,13 @@ func set_view_3d_visual(is_3d: bool) -> void:
 	_is_3d_view = is_3d
 	if _view_mode_button != null:
 		_view_mode_button.text = TranslationServer.translate("HUD_VIEW_3D" if _is_3d_view else "HUD_VIEW_2D")
+	if _theme_button != null:
+		_theme_button.text = TranslationServer.translate("HUD_BTN_THEME_SHORT")
+		var theme_mgr: Node = _top_panel.get_node_or_null("/root/ThemeManager") if _top_panel != null else null
+		if theme_mgr != null and theme_mgr.has_method("get_theme_display_name"):
+			_theme_button.tooltip_text = TranslationServer.translate("HUD_BTN_THEME_FMT") % str(theme_mgr.call("get_theme_display_name"))
+		else:
+			_theme_button.tooltip_text = TranslationServer.translate("HUD_BTN_THEME_SHORT")
 
 
 func get_view_mode_button_text() -> String:
@@ -1197,6 +1218,10 @@ func _on_locale_changed(_new_locale: String) -> void:
 	_refresh_localized_texts()
 
 
+func _on_theme_changed(_new_theme_id: String) -> void:
+	_refresh_localized_texts()
+
+
 func _refresh_localized_texts() -> void:
 	if _turn_label == null or _castle_button == null:
 		return
@@ -1216,6 +1241,13 @@ func _refresh_localized_texts() -> void:
 		_rules_button.tooltip_text = TranslationServer.translate("MENU_BTN_HOW_TO_PLAY")
 	if _view_mode_button != null:
 		_view_mode_button.text = TranslationServer.translate("HUD_VIEW_3D" if _is_3d_view else "HUD_VIEW_2D")
+	if _theme_button != null:
+		_theme_button.text = TranslationServer.translate("HUD_BTN_THEME_SHORT")
+		var theme_mgr: Node = _top_panel.get_node_or_null("/root/ThemeManager") if _top_panel != null else null
+		if theme_mgr != null and theme_mgr.has_method("get_theme_display_name"):
+			_theme_button.tooltip_text = TranslationServer.translate("HUD_BTN_THEME_FMT") % str(theme_mgr.call("get_theme_display_name"))
+		else:
+			_theme_button.tooltip_text = TranslationServer.translate("HUD_BTN_THEME_SHORT")
 	if _resolution_banner != null and _resolution_banner.visible:
 		_refresh_resolution_banner_texts()
 

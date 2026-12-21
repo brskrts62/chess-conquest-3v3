@@ -19,9 +19,19 @@ const PIECE_GLB_PATHS: Dictionary = {
 	PieceKind.KING: "res://assets/3d/pieces/king.glb",
 }
 
+const PRELOADED_PIECE_SCENES: Dictionary = {
+	PieceKind.PAWN: preload("res://assets/3d/pieces/pawn.glb"),
+	PieceKind.ROOK: preload("res://assets/3d/pieces/rook.glb"),
+	PieceKind.KNIGHT: preload("res://assets/3d/pieces/knight.glb"),
+	PieceKind.BISHOP: preload("res://assets/3d/pieces/bishop.glb"),
+	PieceKind.QUEEN: preload("res://assets/3d/pieces/queen.glb"),
+	PieceKind.KING: preload("res://assets/3d/pieces/king.glb"),
+}
+
 static var _mesh_cache: Dictionary = {}
 static var _imported_flags: Dictionary = {}
 static var _accent_mesh_cache: Dictionary = {}
+static var _crown_ring_mesh_cache: Dictionary = {}
 static var _star_mesh: ArrayMesh = null
 
 
@@ -29,6 +39,7 @@ static func clear_cache() -> void:
 	_mesh_cache.clear()
 	_imported_flags.clear()
 	_accent_mesh_cache.clear()
+	_crown_ring_mesh_cache.clear()
 	_star_mesh = null
 
 
@@ -73,10 +84,12 @@ static func get_piece_vertex_count(kind: int) -> int:
 
 
 static func _load_glb_piece_mesh(kind: int) -> ArrayMesh:
-	var path: String = str(PIECE_GLB_PATHS.get(kind, ""))
-	if path.is_empty() or not ResourceLoader.exists(path):
-		return null
-	var packed: PackedScene = ResourceLoader.load(path) as PackedScene
+	var packed: PackedScene = PRELOADED_PIECE_SCENES.get(kind, null) as PackedScene
+	if packed == null:
+		var path: String = str(PIECE_GLB_PATHS.get(kind, ""))
+		if path.is_empty() or not ResourceLoader.exists(path):
+			return null
+		packed = ResourceLoader.load(path) as PackedScene
 	if packed == null:
 		return null
 	var root_node: Node = packed.instantiate()
@@ -135,6 +148,48 @@ static func get_piece_accent_mesh(kind: int) -> ArrayMesh:
 	return mesh
 
 
+static func get_piece_crown_ring_mesh(kind: int) -> ArrayMesh:
+	if _crown_ring_mesh_cache.has(kind):
+		return _crown_ring_mesh_cache[kind]
+
+	# Upper neck/collar gold ring for the Royal Gold theme
+	var r: float = 0.145
+	var y_mid: float = 0.48
+	match kind:
+		PieceKind.PAWN:
+			r = 0.120
+			y_mid = 0.36
+		PieceKind.ROOK:
+			r = 0.150
+			y_mid = 0.46
+		PieceKind.KNIGHT:
+			r = 0.145
+			y_mid = 0.44
+		PieceKind.BISHOP:
+			r = 0.135
+			y_mid = 0.50
+		PieceKind.QUEEN:
+			r = 0.160
+			y_mid = 0.58
+		PieceKind.KING:
+			r = 0.170
+			y_mid = 0.64
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_lathe_profile(st, [
+		Vector2(0.0, y_mid - 0.016),
+		Vector2(r, y_mid - 0.016),
+		Vector2(r + 0.014, y_mid),
+		Vector2(r, y_mid + 0.016),
+		Vector2(0.0, y_mid + 0.016),
+	], 24)
+	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
+	_crown_ring_mesh_cache[kind] = mesh
+	return mesh
+
+
 static func get_star_mesh(outer_radius: float = 0.24, inner_radius: float = 0.105, thickness: float = 0.028) -> ArrayMesh:
 	if _star_mesh != null:
 		return _star_mesh
@@ -182,34 +237,106 @@ static func get_star_mesh(outer_radius: float = 0.24, inner_radius: float = 0.10
 	return _star_mesh
 
 
-static func create_team_material(team: int, is_king: bool = false) -> StandardMaterial3D:
+static func create_team_material(team: int, is_king: bool = false, theme_id: String = "royal_gold") -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
-	if team == GameTypes.Team.ALPHA:
-		mat.albedo_color = Color("#3476D4") if is_king else Color("#2A64BD")
-	else:
-		mat.albedo_color = Color("#C0344C") if is_king else Color("#A6293E")
-	mat.metallic = 0.14
-	mat.roughness = 0.28
-	mat.clearcoat_enabled = true
-	mat.clearcoat = 0.45
-	mat.clearcoat_roughness = 0.18
-	mat.rim_enabled = true
-	mat.rim = 0.40
-	mat.rim_tint = 0.35
 	mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	var is_alpha: bool = (team == GameTypes.Team.ALPHA)
+
+	match theme_id:
+		"veined_marble":
+			if is_alpha:
+				mat.albedo_color = Color("#DDE6F2") if is_king else Color("#CED9E8")
+			else:
+				mat.albedo_color = Color("#4B3640") if is_king else Color("#3E2C34")
+			mat.metallic = 0.06
+			mat.roughness = 0.30
+			mat.clearcoat_enabled = true
+			mat.clearcoat = 0.35
+			mat.clearcoat_roughness = 0.22
+			mat.rim_enabled = true
+			mat.rim = 0.38
+			mat.rim_tint = 0.35
+		"classic_walnut":
+			if is_alpha:
+				mat.albedo_color = Color("#E8C892") if is_king else Color("#DFBA82")
+			else:
+				mat.albedo_color = Color("#44271D") if is_king else Color("#382017")
+			mat.metallic = 0.04
+			mat.roughness = 0.24
+			mat.clearcoat_enabled = true
+			mat.clearcoat = 0.58
+			mat.clearcoat_roughness = 0.14
+			mat.rim_enabled = true
+			mat.rim = 0.34
+			mat.rim_tint = 0.30
+		"crystal_glass":
+			if is_alpha:
+				mat.albedo_color = Color(0.48, 0.78, 1.0, 0.78) if is_king else Color(0.42, 0.74, 0.98, 0.76)
+				mat.emission_enabled = true
+				mat.emission = Color("#3A88E8")
+				mat.emission_energy_multiplier = 0.24
+			else:
+				mat.albedo_color = Color(0.72, 0.22, 0.34, 0.84) if is_king else Color(0.62, 0.18, 0.30, 0.82)
+				mat.emission_enabled = true
+				mat.emission = Color("#A8223C")
+				mat.emission_energy_multiplier = 0.22
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+			mat.metallic = 0.12
+			mat.roughness = 0.10
+			mat.metallic_specular = 0.85
+			mat.rim_enabled = true
+			mat.rim = 0.88
+			mat.rim_tint = 0.75
+		_:
+			# royal_gold (default): Matte Ivory (Alpha) & Matte Obsidian (Bravo)
+			if is_alpha:
+				mat.albedo_color = Color("#EAE2D3") if is_king else Color("#E2D8C6")
+			else:
+				mat.albedo_color = Color("#282C36") if is_king else Color("#20232B")
+			mat.metallic = 0.06
+			mat.roughness = 0.36
+			mat.clearcoat_enabled = false
+			mat.rim_enabled = true
+			mat.rim = 0.44
+			mat.rim_tint = 0.38
 	return mat
 
 
-static func create_accent_material(team: int) -> StandardMaterial3D:
+static func create_accent_material(team: int, theme_id: String = "royal_gold") -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
-	if team == GameTypes.Team.ALPHA:
-		mat.albedo_color = Color("#DCE4F0")
-		mat.metallic = 0.92
-		mat.roughness = 0.20
-	else:
-		mat.albedo_color = Color("#E6C472")
-		mat.metallic = 0.90
-		mat.roughness = 0.22
+	var is_alpha: bool = (team == GameTypes.Team.ALPHA)
+	match theme_id:
+		"royal_gold":
+			# Distinct sapphire / burgundy team ring at base for instant 3v3 readability
+			mat.albedo_color = Color("#2E78E6") if is_alpha else Color("#C4304B")
+			mat.metallic = 0.65
+			mat.roughness = 0.24
+		"crystal_glass":
+			mat.albedo_color = Color("#BCE0FF") if is_alpha else Color("#F0B866")
+			mat.metallic = 0.88
+			mat.roughness = 0.16
+		"classic_walnut":
+			mat.albedo_color = Color("#3476D4") if is_alpha else Color("#B83248")
+			mat.metallic = 0.74
+			mat.roughness = 0.24
+		_:
+			if is_alpha:
+				mat.albedo_color = Color("#3476D4")
+				mat.metallic = 0.82
+				mat.roughness = 0.22
+			else:
+				mat.albedo_color = Color("#C4364C")
+				mat.metallic = 0.82
+				mat.roughness = 0.22
+	return mat
+
+
+static func create_crown_ring_material(_team: int, _theme_id: String = "royal_gold") -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("#E5C166")
+	mat.metallic = 0.90
+	mat.roughness = 0.22
 	return mat
 
 

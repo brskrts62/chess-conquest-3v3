@@ -383,3 +383,10 @@ ERR_PRESET_INCOMPLETE,Eksik koltuklar var — Boşlara Bot Ekle veya Özel'e ge�
 ERR_MIN_ONE_PER_TEAM,Başlatmak için iki takımda da en az 1 aktif oyuncu veya bot olmalı.,Both teams need at least 1 active player or bot to start.,В обеих командах должен быть хотя бы 1 игрок или бот.
 LOBBY_BTN_OPEN_PRIVATE_ROOM,Yeni Boş Özel Oda Aç,Open New Empty Private Room,Открыть новую приватную комнату
 LOBBY_STATUS_PRIVATE_ROOM_READY,Yeni özel oda kodu hazır (%s). Bağlanıp arkadaşlarını davet edebilirsin.,New private room code ready (%s). Join and invite your friends.,Новый код приватной комнаты готов (%s). Войдите и пригласите друзей.
+MENU_THEME_LABEL,3D Tema (Ücretsiz),3D Theme (Free),3D Тема (Бесплатно)
+THEME_NAME_ROYAL_GOLD,Kraliyet Altın Halka,Royal Gold Ring,Королевское Золото
+THEME_NAME_VEINED_MARBLE,Damarlı Mermer Stüdyo,Veined Marble Studio,Мраморная Студия
+THEME_NAME_CLASSIC_WALNUT,Klasik Vernikli Ceviz,Classic Varnished Walnut,Классический Орех
+THEME_NAME_CRYSTAL_GLASS,Kristal & Füme Cam,Crystal & Smoked Glass,Хрусталь и Дымчатое Стекло
+HUD_BTN_THEME_SHORT,Tema,Theme,Тема
+HUD_BTN_THEME_FMT,Tema: %s,Theme: %s,Тема: %s

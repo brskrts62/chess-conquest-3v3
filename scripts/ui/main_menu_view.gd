@@ -11,6 +11,7 @@ signal locale_selected(locale_code: String)
 
 const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
 const RulesModal = preload("res://scripts/ui/rules_modal.gd")
+const ThemeManagerScript = preload("res://scripts/core/theme_manager.gd")
 
 var _menu_card: PanelContainer
 var _mute_button: Button
@@ -20,6 +21,8 @@ var _title_label: Label
 var _subtitle_label: Label
 var _lang_header_label: Label
 var _lang_buttons: Dictionary = {}
+var _theme_header_label: Label
+var _theme_buttons: Dictionary = {}
 var _local_match_button: Button
 var _online_button: Button
 var _private_room_button: Button
@@ -53,6 +56,11 @@ func _ready() -> void:
 		if sfx_mgr.has_signal("mute_changed") and not sfx_mgr.is_connected("mute_changed", Callable(self, "_on_mute_changed")):
 			sfx_mgr.connect("mute_changed", Callable(self, "_on_mute_changed"))
 
+	var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+	if theme_mgr != null and theme_mgr.has_signal("theme_changed"):
+		if not theme_mgr.is_connected("theme_changed", Callable(self, "_on_theme_changed")):
+			theme_mgr.connect("theme_changed", Callable(self, "_on_theme_changed"))
+
 	refresh_texts()
 
 
@@ -84,6 +92,15 @@ func refresh_texts() -> void:
 		var btn: Button = _lang_buttons.get(code, null)
 		if btn != null:
 			_apply_lang_button_style(btn, code == active_locale)
+
+	if _theme_header_label != null:
+		_theme_header_label.text = tr("MENU_THEME_LABEL")
+	var active_theme: String = _get_active_theme()
+	for t_id: String in ThemeManagerScript.SUPPORTED_THEMES:
+		var t_btn: Button = _theme_buttons.get(t_id, null)
+		if t_btn != null:
+			t_btn.text = tr(str(ThemeManagerScript.THEME_NAME_KEYS.get(t_id, t_id)))
+			_apply_theme_button_style(t_btn, t_id, t_id == active_theme)
 
 	if _rules_modal != null:
 		_rules_modal.refresh_texts()
@@ -120,7 +137,7 @@ func _build_ui() -> void:
 	center.add_child(_menu_card)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 24)
+	vbox.add_theme_constant_override("separation", 18)
 	_menu_card.add_child(vbox)
 
 	# Top utility row (Mute Toggle)
@@ -192,6 +209,34 @@ func _build_ui() -> void:
 		lang_row.add_child(btn)
 		_lang_buttons[code] = btn
 
+	# 3D Theme Selector (100% Free & Open)
+	var theme_box := VBoxContainer.new()
+	theme_box.add_theme_constant_override("separation", 8)
+	vbox.add_child(theme_box)
+
+	_theme_header_label = Label.new()
+	_theme_header_label.add_theme_font_size_override("font_size", 22)
+	_theme_header_label.add_theme_color_override("font_color", Color(0.84, 0.78, 0.62, 1.0))
+	_theme_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	theme_box.add_child(_theme_header_label)
+
+	var theme_grid := GridContainer.new()
+	theme_grid.columns = 2
+	theme_grid.add_theme_constant_override("h_separation", 12)
+	theme_grid.add_theme_constant_override("v_separation", 10)
+	theme_box.add_child(theme_grid)
+
+	for t_id: String in ThemeManagerScript.SUPPORTED_THEMES:
+		var t_btn := Button.new()
+		t_btn.custom_minimum_size = Vector2(0, 58)
+		t_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t_btn.add_theme_font_size_override("font_size", 22)
+		t_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var target_theme: String = t_id
+		t_btn.pressed.connect(func() -> void: _on_theme_button_pressed(target_theme))
+		theme_grid.add_child(t_btn)
+		_theme_buttons[t_id] = t_btn
+
 	# Primary Play Button (Local Match)
 	_local_match_button = Button.new()
 	_local_match_button.custom_minimum_size = Vector2(0, 96)
@@ -236,7 +281,7 @@ func _build_ui() -> void:
 	vbox.add_child(_footer_label)
 
 	_version_label = Label.new()
-	_version_label.text = "v1.5"
+	_version_label.text = "v1.6"
 	_version_label.add_theme_font_size_override("font_size", 18)
 	_version_label.add_theme_color_override("font_color", Color(0.55, 0.62, 0.72, 0.55))
 	_version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -254,6 +299,51 @@ func _build_ui() -> void:
 
 func get_version_text() -> String:
 	return _version_label.text if _version_label != null else ""
+
+
+func get_theme_buttons() -> Dictionary:
+	return _theme_buttons.duplicate()
+
+
+func _on_theme_button_pressed(theme_id: String) -> void:
+	var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+	if theme_mgr != null and theme_mgr.has_method("set_theme"):
+		theme_mgr.call("set_theme", theme_id, true)
+	var sfx_mgr: Node = get_node_or_null("/root/SfxManager")
+	if sfx_mgr != null and sfx_mgr.has_method("play_tile_select"):
+		sfx_mgr.call("play_tile_select")
+	refresh_texts()
+
+
+func _on_theme_changed(_new_theme_id: String) -> void:
+	refresh_texts()
+
+
+func _get_active_theme() -> String:
+	var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+	if theme_mgr != null and theme_mgr.has_method("get_theme"):
+		return str(theme_mgr.call("get_theme"))
+	return ThemeManagerScript.DEFAULT_THEME
+
+
+func _apply_theme_button_style(btn: Button, theme_id: String, is_active: bool) -> void:
+	var swatches: Array = ThemeManagerScript.THEME_SWATCHES.get(theme_id, [Color("#3B1C16"), Color("#E0D5C2"), Color("#D8B35E")])
+	var accent: Color = swatches[2] if swatches.size() >= 3 else Color(0.85, 0.72, 0.35, 1.0)
+	var base_bg: Color = swatches[0] if swatches.size() >= 1 else Color(0.14, 0.16, 0.22, 1.0)
+
+	var style := StyleBoxFlat.new()
+	style.set_corner_radius_all(12)
+	style.set_border_width_all(3 if is_active else 2)
+	if is_active:
+		style.bg_color = base_bg.lerp(Color(0.20, 0.28, 0.42, 1.0), 0.35)
+		style.border_color = accent
+	else:
+		style.bg_color = Color(0.14, 0.16, 0.22, 1.0)
+		style.border_color = accent.darkened(0.45)
+	btn.add_theme_stylebox_override("normal", style)
+	btn.add_theme_stylebox_override("hover", style)
+	btn.add_theme_stylebox_override("pressed", style)
+	btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.86, 1.0) if is_active else Color(0.82, 0.86, 0.92, 1.0))
 
 
 func _build_howto_overlay() -> void:

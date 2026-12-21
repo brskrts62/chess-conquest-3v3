@@ -40,6 +40,7 @@ var _status_args: Array = []
 var _root_margin: MarginContainer
 var _back_button: Button
 var _title_label: Label
+var _theme_button: Button
 var _lang_button: Button
 var _howto_button: Button
 var _status_label: Label
@@ -127,6 +128,10 @@ func _ready() -> void:
 	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
 		if not locale_mgr.is_connected("locale_changed", Callable(self, "_on_locale_changed")):
 			locale_mgr.connect("locale_changed", Callable(self, "_on_locale_changed"))
+	var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+	if theme_mgr != null and theme_mgr.has_signal("theme_changed"):
+		if not theme_mgr.is_connected("theme_changed", Callable(self, "_on_theme_changed")):
+			theme_mgr.connect("theme_changed", Callable(self, "_on_theme_changed"))
 
 	refresh_texts()
 	_update_view_mode()
@@ -392,6 +397,13 @@ func refresh_texts() -> void:
 
 	_back_button.text = tr("UI_BTN_BACK")
 	_update_dynamic_title()
+	if _theme_button != null:
+		var theme_name: String = ""
+		var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+		if theme_mgr != null and theme_mgr.has_method("get_theme_display_name"):
+			theme_name = str(theme_mgr.call("get_theme_display_name"))
+		_theme_button.text = tr("HUD_BTN_THEME_SHORT")
+		_theme_button.tooltip_text = tr("HUD_BTN_THEME_FMT") % theme_name if not theme_name.is_empty() else tr("HUD_BTN_THEME_SHORT")
 	if _lang_button != null:
 		_lang_button.text = tr("UI_BTN_LANG")
 	if _howto_button != null:
@@ -501,6 +513,12 @@ func _build_ui() -> void:
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	header_row.add_child(_title_label)
+
+	_theme_button = Button.new()
+	_theme_button.custom_minimum_size = Vector2(96, 56)
+	_theme_button.add_theme_font_size_override("font_size", 18)
+	_theme_button.pressed.connect(_on_theme_cycle_pressed)
+	header_row.add_child(_theme_button)
 
 	_lang_button = Button.new()
 	_lang_button.custom_minimum_size = Vector2(96, 56)
@@ -1703,6 +1721,20 @@ func _on_locale_changed(_new_locale: String) -> void:
 	refresh_texts()
 
 
+func _on_theme_changed(_new_theme_id: String) -> void:
+	refresh_texts()
+
+
+func _on_theme_cycle_pressed() -> void:
+	var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+	if theme_mgr != null and theme_mgr.has_method("cycle_theme"):
+		theme_mgr.call("cycle_theme")
+	var sfx_mgr: Node = get_node_or_null("/root/SfxManager")
+	if sfx_mgr != null and sfx_mgr.has_method("play_tile_select"):
+		sfx_mgr.call("play_tile_select")
+	refresh_texts()
+
+
 func _on_lang_cycle_pressed() -> void:
 	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
 	if locale_mgr != null and locale_mgr.has_method("cycle_locale"):
@@ -1767,6 +1799,9 @@ func _apply_responsive_layout() -> void:
 		_back_button.add_theme_font_size_override("font_size", 18 if compact else 26)
 	if _title_label != null:
 		_title_label.add_theme_font_size_override("font_size", 24 if compact else 38)
+	if _theme_button != null:
+		_theme_button.custom_minimum_size = Vector2(70 if compact else 96, 44 if compact else 56)
+		_theme_button.add_theme_font_size_override("font_size", 14 if compact else 18)
 	if _howto_button != null:
 		_howto_button.custom_minimum_size = Vector2(88 if compact else 150, 44 if compact else 56)
 		_howto_button.add_theme_font_size_override("font_size", 14 if compact else 20)

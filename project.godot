@@ -18,6 +18,7 @@ config/features=PackedStringArray("4.7")
 
 LocaleManager="*res://scripts/localization/locale_manager.gd"
 SfxManager="*res://scripts/audio/sfx_manager.gd"
+ThemeManager="*res://scripts/core/theme_manager.gd"
 
 [display]
 

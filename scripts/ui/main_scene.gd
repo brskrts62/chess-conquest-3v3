@@ -725,6 +725,7 @@ func _connect_signals() -> void:
 	_hud.mute_toggle_requested.connect(_on_mute_toggle_requested)
 	_hud.rules_requested.connect(_open_rules_modal)
 	_hud.view_mode_toggle_requested.connect(_on_view_mode_toggle_requested)
+	_hud.theme_cycle_requested.connect(_on_theme_cycle_requested)
 
 	_turn_reveal_card.continue_requested.connect(_on_reveal_continue_requested)
 	_golden_final_panel.risk_selected.connect(_on_golden_risk_selected)
@@ -3054,6 +3055,13 @@ func _open_rules_modal() -> void:
 
 func _on_view_mode_toggle_requested() -> void:
 	set_board_3d_mode(not _is_3d_board_mode)
+	_play_sfx("play_tile_select")
+
+
+func _on_theme_cycle_requested() -> void:
+	var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+	if theme_mgr != null and theme_mgr.has_method("cycle_theme"):
+		theme_mgr.call("cycle_theme")
 	_play_sfx("play_tile_select")
 
 
