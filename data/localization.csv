@@ -339,3 +339,5 @@ HUD_SERIES_SHORT_FMT,Seri %d-%d,Series %d-%d,Серия %d-%d
 UI_BTN_SHARE_RESULT,Skoru Paylaş,Share Result,Поделиться
 SHARE_SCORE_LINE_FMT,"Skor: Alfa %d - %d Bravo (Şah HP: %d - %d)","Score: Alpha %d - %d Bravo (King HP: %d - %d)","Счёт: Альфа %d - %d Браво (HP Королей: %d - %d)"
 SHARE_PLAY_LINK_FMT,Oyna: %s,Play: %s,Играть: %s
+HUD_VIEW_3D,3D,3D,3D
+HUD_VIEW_2D,2D,2D,2D

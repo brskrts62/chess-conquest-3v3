@@ -13,6 +13,7 @@ const MatchManager = preload("res://scripts/core/match_manager.gd")
 const MatchStats = preload("res://scripts/core/match_stats.gd")
 const LocalBotAI = preload("res://scripts/core/local_bot_ai.gd")
 const BoardView = preload("res://scripts/ui/board_view.gd")
+const BoardView3D = preload("res://scripts/ui/board_view_3d.gd")
 const HudPanel = preload("res://scripts/ui/hud_panel.gd")
 const QuestionModal = preload("res://scripts/ui/question_modal.gd")
 const TurnRevealCard = preload("res://scripts/ui/turn_reveal_card.gd")
@@ -59,7 +60,10 @@ var _match_container: MarginContainer
 var _main_menu_view: MainMenuView
 var _role_select_view: RoleSelectView
 var _online_lobby_view: OnlineLobbyView
+var _board_stage: Control
 var _board_view: BoardView
+var _board_view_3d: BoardView3D
+var _is_3d_board_mode: bool = true
 var _question_modal: QuestionModal
 var _turn_reveal_card: TurnRevealCard
 var _golden_final_panel: GoldenFinalPanel
@@ -207,6 +211,8 @@ func _process(delta: float) -> void:
 		if _visual_resolution_remaining <= 0.0:
 			_turn_reveal_card.close_reveal()
 			_board_view.clear_resolution_highlights()
+			if _board_view_3d != null:
+				_board_view_3d.clear_resolution_highlights()
 			_hud.hide_resolution_summary()
 			_enter_visual_phase(_post_resolution_phase)
 		return
@@ -221,6 +227,8 @@ func _process(delta: float) -> void:
 			_status_key = "BOARD_BISHOP_APPLIED"
 		elif ev_type == "bot_selection" and _match_manager.get_current_act() == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 			_board_view.set_team_vote_pins(_match_manager.get_team_move_votes(), _match_manager.get_locked_stage_action())
+			if _board_view_3d != null:
+				_board_view_3d.set_team_vote_pins(_match_manager.get_team_move_votes(), _match_manager.get_locked_stage_action())
 		elif ev_type == "bot_signal" and int(ev.get("team", GameTypes.Team.NONE)) == _local_team:
 			_hud.show_team_signal_toast(_format_display_name_for_seat(str(ev.get("piece_id", ""))), int(ev.get("signal_id", 1)))
 
@@ -297,12 +305,22 @@ func _build_scene_tree() -> void:
 	main_vbox.add_child(_hud.create_top_panel())
 	main_vbox.add_child(_hud.create_resolution_banner())
 
-	# 2. Middle Expandable BoardView
+	# 2. Middle Expandable Board Stage (3D Arena default + 2D fallback toggle)
+	_board_stage = Control.new()
+	_board_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_board_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_board_stage.clip_contents = true
+	main_vbox.add_child(_board_stage)
+
 	_board_view = BoardView.new()
-	_board_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_board_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_board_view.clip_contents = true
-	main_vbox.add_child(_board_view)
+	_board_stage.add_child(_board_view)
+	_apply_full_rect(_board_view)
+
+	_board_view_3d = BoardView3D.new()
+	_board_stage.add_child(_board_view_3d)
+	_apply_full_rect(_board_view_3d)
+
+	set_board_3d_mode(_is_3d_board_mode)
 
 	# 3. Bottom HUD
 	main_vbox.add_child(_hud.create_bottom_panel())
@@ -685,6 +703,11 @@ func _connect_signals() -> void:
 	_board_view.team_vote_selected.connect(_on_board_team_vote_selected)
 	_board_view.ally_piece_selected.connect(_on_board_ally_piece_selected)
 	_board_view.invalid_piece_tapped.connect(_on_board_invalid_piece_tapped)
+	if _board_view_3d != null:
+		_board_view_3d.move_selected.connect(_on_board_move_selected)
+		_board_view_3d.team_vote_selected.connect(_on_board_team_vote_selected)
+		_board_view_3d.ally_piece_selected.connect(_on_board_ally_piece_selected)
+		_board_view_3d.invalid_piece_tapped.connect(_on_board_invalid_piece_tapped)
 	_hud.castle_requested.connect(_on_castle_requested)
 	_hud.bishop_support_requested.connect(_on_bishop_support_requested)
 	_hud.knight_shield_pierce_requested.connect(_on_knight_shield_pierce_requested)
@@ -701,6 +724,7 @@ func _connect_signals() -> void:
 	_hud.restart_requested.connect(_on_restart_requested)
 	_hud.mute_toggle_requested.connect(_on_mute_toggle_requested)
 	_hud.rules_requested.connect(_open_rules_modal)
+	_hud.view_mode_toggle_requested.connect(_on_view_mode_toggle_requested)
 
 	_turn_reveal_card.continue_requested.connect(_on_reveal_continue_requested)
 	_golden_final_panel.risk_selected.connect(_on_golden_risk_selected)
@@ -918,6 +942,10 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	_board_view.set_board_state(_match_manager.get_board(), HUMAN_PIECE_ID)
 	_board_view.set_perspective_for_team(_local_team)
 	_board_view.set_player_streaks(_match_manager.get_player_streaks())
+	if _board_view_3d != null:
+		_board_view_3d.set_board_state(_match_manager.get_board(), HUMAN_PIECE_ID)
+		_board_view_3d.set_perspective_for_team(_local_team)
+		_board_view_3d.set_player_streaks(_match_manager.get_player_streaks())
 	_enter_visual_phase(TurnResolver.TurnPhase.SELECTION)
 
 
@@ -937,6 +965,12 @@ func _clear_selection_board_overlays(next_status_key: String = "") -> void:
 		_board_view.set_locked_target(Vector2i(-1, -1))
 		_board_view.clear_valid_moves()
 		_board_view.set_interactive(false)
+	if _board_view_3d != null:
+		_board_view_3d.clear_team_vote_pins()
+		_board_view_3d.set_act2_team_selection(GameTypes.Team.NONE)
+		_board_view_3d.set_locked_target(Vector2i(-1, -1))
+		_board_view_3d.clear_valid_moves()
+		_board_view_3d.set_interactive(false)
 	if not next_status_key.is_empty():
 		_status_key = next_status_key
 	elif _status_key in [
@@ -956,6 +990,9 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
 	_board_view.set_player_streaks(_match_manager.get_player_streaks())
+	if _board_view_3d != null:
+		_board_view_3d.set_resolution_highlights(feedback["highlights"])
+		_board_view_3d.set_player_streaks(_match_manager.get_player_streaks())
 	_hud.show_resolution_summary(feedback["summary_items"])
 	if int(summary.get("bid_seized", 0)) > 0:
 		var seize_team: int = int(summary.get("bid_seized_by_team", GameTypes.Team.NONE))
@@ -1007,6 +1044,9 @@ func _enter_visual_phase(phase: int) -> void:
 	var board: BoardState = _match_manager.get_board()
 	_board_view.set_board_state(board, HUMAN_PIECE_ID)
 	_board_view.set_player_streaks(_match_manager.get_player_streaks())
+	if _board_view_3d != null:
+		_board_view_3d.set_board_state(board, HUMAN_PIECE_ID)
+		_board_view_3d.set_player_streaks(_match_manager.get_player_streaks())
 
 	if phase == TurnResolver.TurnPhase.SELECTION:
 		_record_turn_start_snapshot(board)
@@ -1054,18 +1094,28 @@ func _enter_visual_phase(phase: int) -> void:
 			_human_acted_this_phase = false
 			_human_voted_act2 = false
 			_status_key = "BOARD_ACT2_TEAM_VOTE" if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else "BOARD_SELECT_TARGET"
-			_board_view.set_valid_moves(MoveRules.get_valid_moves(board, HUMAN_PIECE_ID))
+			var vm: Array[Vector2i] = MoveRules.get_valid_moves(board, HUMAN_PIECE_ID)
+			_board_view.set_valid_moves(vm)
 			_board_view.set_interactive(true)
+			if _board_view_3d != null:
+				_board_view_3d.set_valid_moves(vm)
+				_board_view_3d.set_interactive(true)
 		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 			_human_acted_this_phase = false
 			_status_key = "ACT_3_GOLDEN_FINAL"
 			_board_view.set_valid_moves([])
 			_board_view.set_interactive(false)
+			if _board_view_3d != null:
+				_board_view_3d.set_valid_moves([])
+				_board_view_3d.set_interactive(false)
 		else:
 			_human_acted_this_phase = true
 			_status_key = "STAGE_WAIT_OPPONENT_TEAM" if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else "STAGE_WAIT_TURN"
 			_board_view.set_valid_moves([])
 			_board_view.set_interactive(false)
+			if _board_view_3d != null:
+				_board_view_3d.set_valid_moves([])
+				_board_view_3d.set_interactive(false)
 		_bot_ai.on_phase_started(phase, _match_manager)
 
 	elif phase == TurnResolver.TurnPhase.AUCTION:
@@ -1158,6 +1208,9 @@ func _on_board_move_selected(piece_id: String, target_coord: Vector2i) -> void:
 		_status_key = "BOARD_MOVE_LOCKED"
 		_board_view.set_locked_target(target_coord)
 		_board_view.set_valid_moves([])
+		if _board_view_3d != null:
+			_board_view_3d.set_locked_target(target_coord)
+			_board_view_3d.set_valid_moves([])
 		_play_sfx("play_tile_select")
 		_refresh_hud(
 			_match_manager.get_phase(),
@@ -1233,8 +1286,12 @@ func _on_knight_shield_pierce_requested() -> void:
 		_play_sfx("play_tile_select")
 		_hud.show_info_toast(TranslationServer.translate("ABILITY_SHIELD_PIERCE_TOAST"))
 		var board: BoardState = _match_manager.get_board()
-		if _board_view != null and not _human_acted_this_phase:
-			_board_view.set_valid_moves(MoveRules.get_valid_moves(board, HUMAN_PIECE_ID))
+		if not _human_acted_this_phase:
+			var vm_sp: Array[Vector2i] = MoveRules.get_valid_moves(board, HUMAN_PIECE_ID)
+			if _board_view != null:
+				_board_view.set_valid_moves(vm_sp)
+			if _board_view_3d != null:
+				_board_view_3d.set_valid_moves(vm_sp)
 		_refresh_hud(
 			_match_manager.get_phase(),
 			_match_manager.turn_resolver.phase_time_remaining,
@@ -1443,6 +1500,9 @@ func _on_board_team_vote_selected(target_piece_id: String, target_coord: Vector2
 		_status_key = "BOARD_ACT2_VOTE_READY"
 		_board_view.set_locked_target(target_coord)
 		_board_view.set_team_vote_pins(_match_manager.get_team_move_votes(), _match_manager.get_locked_stage_action())
+		if _board_view_3d != null:
+			_board_view_3d.set_locked_target(target_coord)
+			_board_view_3d.set_team_vote_pins(_match_manager.get_team_move_votes(), _match_manager.get_locked_stage_action())
 		_play_sfx("play_tile_select")
 		_refresh_hud(_match_manager.get_phase(), _match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(_match_manager.get_phase()))
 
@@ -1453,7 +1513,10 @@ func _on_board_ally_piece_selected(piece_id: String) -> void:
 		return
 	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
 	if board != null:
-		_board_view.set_valid_moves(MoveRules.get_valid_moves(board, piece_id))
+		var vm_ally: Array[Vector2i] = MoveRules.get_valid_moves(board, piece_id)
+		_board_view.set_valid_moves(vm_ally)
+		if _board_view_3d != null:
+			_board_view_3d.set_valid_moves(vm_ally)
 		if not _human_acted_this_phase:
 			_status_key = "BOARD_ACT2_ALLY_PIN" if piece_id != _local_piece_id else "BOARD_ACT2_TEAM_VOTE"
 			if _is_online_match:
@@ -2491,6 +2554,10 @@ func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team:
 	_board_view.set_perspective_for_team(_local_team)
 	_board_view.clear_resolution_highlights()
 	_board_view.clear_team_vote_pins()
+	if _board_view_3d != null:
+		_board_view_3d.set_perspective_for_team(_local_team)
+		_board_view_3d.clear_resolution_highlights()
+		_board_view_3d.clear_team_vote_pins()
 
 	_show_screen(ScreenState.IN_MATCH)
 	var initial_phase: int = _online_bridge.get_current_phase()
@@ -2533,6 +2600,9 @@ func _enter_online_visual_phase(phase: int) -> void:
 	_online_last_visual_turn = board.current_turn if board != null else -1
 	_board_view.set_board_state(board, _local_piece_id)
 	_board_view.set_player_streaks(_online_bridge.get_player_streaks())
+	if _board_view_3d != null:
+		_board_view_3d.set_board_state(board, _local_piece_id)
+		_board_view_3d.set_player_streaks(_online_bridge.get_player_streaks())
 
 	if phase == TurnResolver.TurnPhase.MATCH_OVER:
 		_force_close_all_match_popups()
@@ -2599,18 +2669,28 @@ func _enter_online_visual_phase(phase: int) -> void:
 			_human_acted_this_phase = false
 			_human_voted_act2 = false
 			_status_key = "BOARD_ACT2_TEAM_VOTE" if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else "BOARD_SELECT_TARGET"
-			_board_view.set_valid_moves(MoveRules.get_valid_moves(board, _local_piece_id))
+			var vm_on: Array[Vector2i] = MoveRules.get_valid_moves(board, _local_piece_id)
+			_board_view.set_valid_moves(vm_on)
 			_board_view.set_interactive(true)
+			if _board_view_3d != null:
+				_board_view_3d.set_valid_moves(vm_on)
+				_board_view_3d.set_interactive(true)
 		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 			_human_acted_this_phase = false
 			_status_key = "ACT_3_GOLDEN_FINAL"
 			_board_view.set_valid_moves([])
 			_board_view.set_interactive(false)
+			if _board_view_3d != null:
+				_board_view_3d.set_valid_moves([])
+				_board_view_3d.set_interactive(false)
 		else:
 			_human_acted_this_phase = true
 			_status_key = "STAGE_WAIT_OPPONENT_TEAM" if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else "STAGE_WAIT_TURN"
 			_board_view.set_valid_moves([])
 			_board_view.set_interactive(false)
+			if _board_view_3d != null:
+				_board_view_3d.set_valid_moves([])
+				_board_view_3d.set_interactive(false)
 	elif phase == TurnResolver.TurnPhase.AUCTION:
 		if _golden_final_panel != null:
 			_golden_final_panel.close_panel()
@@ -2710,6 +2790,9 @@ func _on_online_action_acknowledged(action_type: String, accepted: bool, _reason
 		_status_key = "BOARD_MOVE_LOCKED"
 		_board_view.set_locked_target(target_coord)
 		_board_view.set_valid_moves([])
+		if _board_view_3d != null:
+			_board_view_3d.set_locked_target(target_coord)
+			_board_view_3d.set_valid_moves([])
 	elif action_type == "castle":
 		_status_key = "BOARD_CASTLE_LOCKED"
 		_board_view.set_locked_target(Vector2i(-1, -1))
@@ -2735,6 +2818,10 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
 	_board_view.set_player_streaks(_match_manager.get_player_streaks())
+	if _board_view_3d != null:
+		_board_view_3d.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
+		_board_view_3d.set_player_streaks(_online_bridge.get_player_streaks())
+		_board_view_3d.set_resolution_highlights(feedback["highlights"])
 	_hud.show_resolution_summary(feedback["summary_items"])
 	if int(summary.get("bid_seized", 0)) > 0:
 		var seize_team: int = int(summary.get("bid_seized_by_team", GameTypes.Team.NONE))
@@ -2893,6 +2980,42 @@ func _refresh_online_hud(phase: int, time_remaining: float, phase_duration: floa
 func _open_rules_modal() -> void:
 	if _rules_modal != null:
 		_rules_modal.open_modal(0)
+
+
+func _on_view_mode_toggle_requested() -> void:
+	set_board_3d_mode(not _is_3d_board_mode)
+	_play_sfx("play_tile_select")
+
+
+func set_board_3d_mode(enabled: bool) -> void:
+	_is_3d_board_mode = enabled
+	if _board_view_3d != null:
+		_board_view_3d.visible = enabled
+	if _board_view != null:
+		_board_view.visible = not enabled
+	if _hud != null:
+		_hud.set_view_3d_visual(enabled)
+	if enabled and _board_view_3d != null and _board_view != null:
+		_sync_board_3d_state()
+
+
+func is_board_3d_mode() -> bool:
+	return _is_3d_board_mode
+
+
+func _sync_board_3d_state() -> void:
+	if _board_view_3d == null or _board_view == null:
+		return
+	if _board_view._board != null:
+		_board_view_3d.set_board_state(_board_view._board, _board_view._human_piece_id)
+	_board_view_3d.set_perspective_flipped(_board_view.is_perspective_flipped())
+	_board_view_3d.set_player_streaks(_board_view._player_streaks)
+	_board_view_3d.set_active_stage_piece(_board_view._active_stage_piece_id)
+	_board_view_3d.set_act2_team_selection(_board_view._selectable_team, _board_view._selected_piece_id)
+	_board_view_3d.set_locked_target(_board_view._locked_target)
+	_board_view_3d.set_interactive(_board_view._interactive)
+	_board_view_3d.set_valid_moves(_board_view.get_valid_moves())
+	_board_view_3d.set_resolution_highlights(_board_view._resolution_highlights)
 
 
 func _get_active_series_wins(stats_dict: Dictionary = {}) -> Dictionary:

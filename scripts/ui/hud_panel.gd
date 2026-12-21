@@ -20,6 +20,7 @@ signal captain_transfer_vote_submitted(agree: bool)
 signal onboarding_tip_dismissed
 signal lock_move_requested
 signal rules_requested
+signal view_mode_toggle_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
@@ -37,6 +38,8 @@ var _is_muted: bool = false
 var _lang_button: Button
 var _restart_button: Button
 var _rules_button: Button
+var _view_mode_button: Button
+var _is_3d_view: bool = true
 var _menu_button: Button
 var _phase_label: Label
 var _timer_label: Label
@@ -208,6 +211,12 @@ func create_top_panel() -> PanelContainer:
 	_rules_button.add_theme_font_size_override("font_size", 26)
 	_rules_button.pressed.connect(func() -> void: rules_requested.emit())
 	header_row.add_child(_rules_button)
+
+	_view_mode_button = Button.new()
+	_view_mode_button.custom_minimum_size = Vector2(72, 64)
+	_view_mode_button.add_theme_font_size_override("font_size", 22)
+	_view_mode_button.pressed.connect(func() -> void: view_mode_toggle_requested.emit())
+	header_row.add_child(_view_mode_button)
 
 	# Row 2: Phase + Countdown Timer
 	var timer_row := HBoxContainer.new()
@@ -879,6 +888,16 @@ func is_series_badge_visible() -> bool:
 	return _series_badge_label != null and _series_badge_label.visible
 
 
+func set_view_3d_visual(is_3d: bool) -> void:
+	_is_3d_view = is_3d
+	if _view_mode_button != null:
+		_view_mode_button.text = TranslationServer.translate("HUD_VIEW_3D" if _is_3d_view else "HUD_VIEW_2D")
+
+
+func get_view_mode_button_text() -> String:
+	return _view_mode_button.text if _view_mode_button != null else ""
+
+
 func get_queen_button_text() -> String:
 	return _queen_button.text if _queen_button != null else ""
 
@@ -1151,6 +1170,8 @@ func _refresh_localized_texts() -> void:
 	if _rules_button != null:
 		_rules_button.text = TranslationServer.translate("UI_BTN_RULES_SHORT")
 		_rules_button.tooltip_text = TranslationServer.translate("MENU_BTN_HOW_TO_PLAY")
+	if _view_mode_button != null:
+		_view_mode_button.text = TranslationServer.translate("HUD_VIEW_3D" if _is_3d_view else "HUD_VIEW_2D")
 	if _resolution_banner != null and _resolution_banner.visible:
 		_refresh_resolution_banner_texts()
 
