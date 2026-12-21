@@ -28,8 +28,28 @@ const PRELOADED_PIECE_SCENES: Dictionary = {
 	PieceKind.KING: preload("res://assets/3d/pieces/king.glb"),
 }
 
+const BAROQUE_PIECE_PATHS: Dictionary = {
+	PieceKind.PAWN: "res://assets/3d/themes/sculpted_baroque/pawn.glb",
+	PieceKind.ROOK: "res://assets/3d/themes/sculpted_baroque/rook.glb",
+	PieceKind.KNIGHT: "res://assets/3d/themes/sculpted_baroque/knight.glb",
+	PieceKind.BISHOP: "res://assets/3d/themes/sculpted_baroque/bishop.glb",
+	PieceKind.QUEEN: "res://assets/3d/themes/sculpted_baroque/queen.glb",
+	PieceKind.KING: "res://assets/3d/themes/sculpted_baroque/king.glb",
+}
+
+const BAROQUE_PIECE_SCENES: Dictionary = {
+	PieceKind.PAWN: preload("res://assets/3d/themes/sculpted_baroque/pawn.glb"),
+	PieceKind.ROOK: preload("res://assets/3d/themes/sculpted_baroque/rook.glb"),
+	PieceKind.KNIGHT: preload("res://assets/3d/themes/sculpted_baroque/knight.glb"),
+	PieceKind.BISHOP: preload("res://assets/3d/themes/sculpted_baroque/bishop.glb"),
+	PieceKind.QUEEN: preload("res://assets/3d/themes/sculpted_baroque/queen.glb"),
+	PieceKind.KING: preload("res://assets/3d/themes/sculpted_baroque/king.glb"),
+}
+
 static var _mesh_cache: Dictionary = {}
 static var _imported_flags: Dictionary = {}
+static var _baroque_mesh_cache: Dictionary = {}
+static var _baroque_imported_flags: Dictionary = {}
 static var _accent_mesh_cache: Dictionary = {}
 static var _crown_ring_mesh_cache: Dictionary = {}
 static var _star_mesh: ArrayMesh = null
@@ -38,6 +58,8 @@ static var _star_mesh: ArrayMesh = null
 static func clear_cache() -> void:
 	_mesh_cache.clear()
 	_imported_flags.clear()
+	_baroque_mesh_cache.clear()
+	_baroque_imported_flags.clear()
 	_accent_mesh_cache.clear()
 	_crown_ring_mesh_cache.clear()
 	_star_mesh = null
@@ -54,11 +76,20 @@ static func get_all_piece_kinds() -> Array[int]:
 	]
 
 
-static func get_piece_mesh(kind: int) -> ArrayMesh:
+static func get_piece_mesh(kind: int, theme_id: String = "royal_gold") -> ArrayMesh:
+	if theme_id == "sculpted_baroque":
+		if _baroque_mesh_cache.has(kind):
+			return _baroque_mesh_cache[kind]
+		var baroque_mesh: ArrayMesh = _load_glb_piece_mesh(kind, BAROQUE_PIECE_SCENES, BAROQUE_PIECE_PATHS)
+		if baroque_mesh != null and baroque_mesh.get_surface_count() > 0:
+			_baroque_mesh_cache[kind] = baroque_mesh
+			_baroque_imported_flags[kind] = true
+			return baroque_mesh
+
 	if _mesh_cache.has(kind):
 		return _mesh_cache[kind]
 
-	var glb_mesh: ArrayMesh = _load_glb_piece_mesh(kind)
+	var glb_mesh: ArrayMesh = _load_glb_piece_mesh(kind, PRELOADED_PIECE_SCENES, PIECE_GLB_PATHS)
 	if glb_mesh != null and glb_mesh.get_surface_count() > 0:
 		_mesh_cache[kind] = glb_mesh
 		_imported_flags[kind] = true
@@ -76,17 +107,23 @@ static func is_using_imported_glb(kind: int) -> bool:
 	return bool(_imported_flags.get(kind, false))
 
 
-static func get_piece_vertex_count(kind: int) -> int:
-	var mesh: ArrayMesh = get_piece_mesh(kind)
+static func is_using_baroque_glb(kind: int) -> bool:
+	if not _baroque_mesh_cache.has(kind):
+		get_piece_mesh(kind, "sculpted_baroque")
+	return bool(_baroque_imported_flags.get(kind, false))
+
+
+static func get_piece_vertex_count(kind: int, theme_id: String = "royal_gold") -> int:
+	var mesh: ArrayMesh = get_piece_mesh(kind, theme_id)
 	if mesh == null or mesh.get_surface_count() <= 0:
 		return 0
 	return mesh.surface_get_array_len(0)
 
 
-static func _load_glb_piece_mesh(kind: int) -> ArrayMesh:
-	var packed: PackedScene = PRELOADED_PIECE_SCENES.get(kind, null) as PackedScene
+static func _load_glb_piece_mesh(kind: int, scenes: Dictionary, paths: Dictionary) -> ArrayMesh:
+	var packed: PackedScene = scenes.get(kind, null) as PackedScene
 	if packed == null:
-		var path: String = str(PIECE_GLB_PATHS.get(kind, ""))
+		var path: String = str(paths.get(kind, ""))
 		if path.is_empty() or not ResourceLoader.exists(path):
 			return null
 		packed = ResourceLoader.load(path) as PackedScene
@@ -288,6 +325,18 @@ static func create_team_material(team: int, is_king: bool = false, theme_id: Str
 			mat.rim_enabled = true
 			mat.rim = 0.88
 			mat.rim_tint = 0.75
+		"sculpted_baroque":
+			# Warm matte ivory (Alpha) & deep matte obsidian (Bravo) with crisp baroque rim
+			if is_alpha:
+				mat.albedo_color = Color("#EFE7D8") if is_king else Color("#E8DFCE")
+			else:
+				mat.albedo_color = Color("#262A34") if is_king else Color("#1E2129")
+			mat.metallic = 0.08
+			mat.roughness = 0.34
+			mat.clearcoat_enabled = false
+			mat.rim_enabled = true
+			mat.rim = 0.52
+			mat.rim_tint = 0.42
 		_:
 			# royal_gold (default): Matte Ivory (Alpha) & Matte Obsidian (Bravo)
 			if is_alpha:
@@ -307,7 +356,7 @@ static func create_accent_material(team: int, theme_id: String = "royal_gold") -
 	var mat := StandardMaterial3D.new()
 	var is_alpha: bool = (team == GameTypes.Team.ALPHA)
 	match theme_id:
-		"royal_gold":
+		"royal_gold", "sculpted_baroque":
 			# Distinct sapphire / burgundy team ring at base for instant 3v3 readability
 			mat.albedo_color = Color("#2E78E6") if is_alpha else Color("#C4304B")
 			mat.metallic = 0.65

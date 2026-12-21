@@ -222,19 +222,23 @@ func _build_ui() -> void:
 
 	var theme_grid := GridContainer.new()
 	theme_grid.columns = 2
-	theme_grid.add_theme_constant_override("h_separation", 12)
-	theme_grid.add_theme_constant_override("v_separation", 10)
+	theme_grid.add_theme_constant_override("h_separation", 10)
+	theme_grid.add_theme_constant_override("v_separation", 8)
 	theme_box.add_child(theme_grid)
 
-	for t_id: String in ThemeManagerScript.SUPPORTED_THEMES:
+	for i: int in range(ThemeManagerScript.SUPPORTED_THEMES.size()):
+		var t_id: String = ThemeManagerScript.SUPPORTED_THEMES[i]
 		var t_btn := Button.new()
-		t_btn.custom_minimum_size = Vector2(0, 58)
+		t_btn.custom_minimum_size = Vector2(0, 50)
 		t_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		t_btn.add_theme_font_size_override("font_size", 22)
+		t_btn.add_theme_font_size_override("font_size", 20)
 		t_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var target_theme: String = t_id
 		t_btn.pressed.connect(func() -> void: _on_theme_button_pressed(target_theme))
-		theme_grid.add_child(t_btn)
+		if i < 4:
+			theme_grid.add_child(t_btn)
+		else:
+			theme_box.add_child(t_btn)
 		_theme_buttons[t_id] = t_btn
 
 	# Primary Play Button (Local Match)

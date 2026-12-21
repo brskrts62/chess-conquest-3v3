@@ -16,6 +16,8 @@ Generated from scratch inside this repository via Blender Python (`tools/blender
 | `assets/3d/themes/veined_marble_board.glb` | `veined_marble` | Original (Project-Owned, Royalty-Free) | `tools/blender/build_theme_variants.py` |
 | `assets/3d/themes/classic_walnut_board.glb` | `classic_walnut` | Original (Project-Owned, Royalty-Free) | `tools/blender/build_theme_variants.py` |
 | `assets/3d/themes/crystal_glass_board.glb` | `crystal_glass` | Original (Project-Owned, Royalty-Free) | `tools/blender/build_theme_variants.py` |
+| `assets/3d/themes/sculpted_baroque/sculpted_baroque_board.glb` | `sculpted_baroque` | Original (Project-Owned, Royalty-Free) | `tools/blender/build_baroque_theme.py` |
+| `assets/3d/themes/sculpted_baroque/{pawn,rook,knight,bishop,queen,king}.glb` | `sculpted_baroque` (6 Pieces) | Original (Project-Owned, Royalty-Free) | `tools/blender/build_baroque_theme.py` |
 
 ## 2. Original Project-Generated Base Arena & Metrics (`assets/3d/arena/`)
 

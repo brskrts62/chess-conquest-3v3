@@ -569,7 +569,7 @@ func _spawn_king_node(king_key: String, coord: Vector2i, team: int) -> void:
 
 	var main_inst := MeshInstance3D.new()
 	main_inst.name = "MainMesh"
-	main_inst.mesh = ChessMeshFactory.get_piece_mesh(ChessMeshFactory.PieceKind.KING)
+	main_inst.mesh = ChessMeshFactory.get_piece_mesh(ChessMeshFactory.PieceKind.KING, _current_theme_id)
 	main_inst.material_override = ChessMeshFactory.create_team_material(team, true, _current_theme_id)
 	king_root.add_child(main_inst)
 
@@ -583,7 +583,7 @@ func _spawn_king_node(king_key: String, coord: Vector2i, team: int) -> void:
 	crown_inst.name = "CrownRingMesh"
 	crown_inst.mesh = ChessMeshFactory.get_piece_crown_ring_mesh(ChessMeshFactory.PieceKind.KING)
 	crown_inst.material_override = ChessMeshFactory.create_crown_ring_material(team, _current_theme_id)
-	crown_inst.visible = (_current_theme_id == ThemeManagerScript.THEME_ROYAL_GOLD)
+	crown_inst.visible = (_current_theme_id == ThemeManagerScript.THEME_ROYAL_GOLD or _current_theme_id == ThemeManagerScript.THEME_SCULPTED_BAROQUE)
 	king_root.add_child(crown_inst)
 
 	_king_nodes[king_key] = king_root
@@ -1130,7 +1130,7 @@ func _spawn_piece_node(piece: BoardState.PieceState) -> void:
 
 	var main_inst := MeshInstance3D.new()
 	main_inst.name = "MainMesh"
-	main_inst.mesh = ChessMeshFactory.get_piece_mesh(kind)
+	main_inst.mesh = ChessMeshFactory.get_piece_mesh(kind, _current_theme_id)
 	main_inst.material_override = ChessMeshFactory.create_team_material(piece.team, false, _current_theme_id)
 	body_pivot.add_child(main_inst)
 
@@ -1144,7 +1144,7 @@ func _spawn_piece_node(piece: BoardState.PieceState) -> void:
 	crown_inst.name = "CrownRingMesh"
 	crown_inst.mesh = ChessMeshFactory.get_piece_crown_ring_mesh(kind)
 	crown_inst.material_override = ChessMeshFactory.create_crown_ring_material(piece.team, _current_theme_id)
-	crown_inst.visible = (_current_theme_id == ThemeManagerScript.THEME_ROYAL_GOLD)
+	crown_inst.visible = (_current_theme_id == ThemeManagerScript.THEME_ROYAL_GOLD or _current_theme_id == ThemeManagerScript.THEME_SCULPTED_BAROQUE)
 	body_pivot.add_child(crown_inst)
 
 	if piece.piece_id == _human_piece_id and not _human_piece_id.is_empty():
@@ -1179,9 +1179,11 @@ func _refresh_all_piece_theme_materials() -> void:
 
 func _apply_theme_to_piece_root(meta_node: Node3D, mesh_parent: Node3D) -> void:
 	var team: int = int(meta_node.get_meta("piece_team", GameTypes.Team.ALPHA))
+	var kind: int = int(meta_node.get_meta("piece_kind", ChessMeshFactory.PieceKind.PAWN))
 	var is_king: bool = bool(meta_node.get_meta("is_king", false))
 	var main_inst := mesh_parent.get_node_or_null("MainMesh") as MeshInstance3D
 	if main_inst != null:
+		main_inst.mesh = ChessMeshFactory.get_piece_mesh(kind, _current_theme_id)
 		main_inst.material_override = ChessMeshFactory.create_team_material(team, is_king, _current_theme_id)
 	var accent_inst := mesh_parent.get_node_or_null("AccentMesh") as MeshInstance3D
 	if accent_inst != null:
@@ -1189,7 +1191,7 @@ func _apply_theme_to_piece_root(meta_node: Node3D, mesh_parent: Node3D) -> void:
 	var crown_inst := mesh_parent.get_node_or_null("CrownRingMesh") as MeshInstance3D
 	if crown_inst != null:
 		crown_inst.material_override = ChessMeshFactory.create_crown_ring_material(team, _current_theme_id)
-		crown_inst.visible = (_current_theme_id == ThemeManagerScript.THEME_ROYAL_GOLD)
+		crown_inst.visible = (_current_theme_id == ThemeManagerScript.THEME_ROYAL_GOLD or _current_theme_id == ThemeManagerScript.THEME_SCULPTED_BAROQUE)
 
 
 func _animate_piece_move(node: Node3D, from_coord: Vector2i, to_coord: Vector2i, is_knight: bool) -> void:

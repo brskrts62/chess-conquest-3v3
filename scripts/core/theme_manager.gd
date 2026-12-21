@@ -8,6 +8,7 @@ const THEME_ROYAL_GOLD: String = "royal_gold"
 const THEME_VEINED_MARBLE: String = "veined_marble"
 const THEME_CLASSIC_WALNUT: String = "classic_walnut"
 const THEME_CRYSTAL_GLASS: String = "crystal_glass"
+const THEME_SCULPTED_BAROQUE: String = "sculpted_baroque"
 
 const DEFAULT_THEME: String = THEME_ROYAL_GOLD
 const SUPPORTED_THEMES: PackedStringArray = [
@@ -15,6 +16,7 @@ const SUPPORTED_THEMES: PackedStringArray = [
 	THEME_VEINED_MARBLE,
 	THEME_CLASSIC_WALNUT,
 	THEME_CRYSTAL_GLASS,
+	THEME_SCULPTED_BAROQUE,
 ]
 
 const SETTINGS_PATH: String = "user://settings.cfg"
@@ -22,12 +24,13 @@ const SETTINGS_SECTION: String = "visual"
 const SETTINGS_KEY: String = "theme_3d"
 const WEB_STORAGE_KEY: String = "chess_conquest_theme_3d"
 
-# Explicit preloads guarantee all 4 theme GLBs are packed into WebGL .pck exports.
+# Explicit preloads guarantee all 5 theme GLBs are packed into WebGL .pck exports.
 const THEME_BOARD_SCENES: Dictionary = {
 	THEME_ROYAL_GOLD: preload("res://assets/3d/themes/royal_gold_board.glb"),
 	THEME_VEINED_MARBLE: preload("res://assets/3d/themes/veined_marble_board.glb"),
 	THEME_CLASSIC_WALNUT: preload("res://assets/3d/themes/classic_walnut_board.glb"),
 	THEME_CRYSTAL_GLASS: preload("res://assets/3d/themes/crystal_glass_board.glb"),
+	THEME_SCULPTED_BAROQUE: preload("res://assets/3d/themes/sculpted_baroque/sculpted_baroque_board.glb"),
 }
 
 const THEME_NAME_KEYS: Dictionary = {
@@ -35,6 +38,7 @@ const THEME_NAME_KEYS: Dictionary = {
 	THEME_VEINED_MARBLE: "THEME_NAME_VEINED_MARBLE",
 	THEME_CLASSIC_WALNUT: "THEME_NAME_CLASSIC_WALNUT",
 	THEME_CRYSTAL_GLASS: "THEME_NAME_CRYSTAL_GLASS",
+	THEME_SCULPTED_BAROQUE: "THEME_NAME_SCULPTED_BAROQUE",
 }
 
 const THEME_SWATCHES: Dictionary = {
@@ -42,6 +46,7 @@ const THEME_SWATCHES: Dictionary = {
 	THEME_VEINED_MARBLE: [Color("#242832"), Color("#D5C7B0"), Color("#A68E68")],
 	THEME_CLASSIC_WALNUT: [Color("#4B2E1E"), Color("#D6A76C"), Color("#C8A45C")],
 	THEME_CRYSTAL_GLASS: [Color("#1B2536"), Color("#C6D8EB"), Color("#E4BE64")],
+	THEME_SCULPTED_BAROQUE: [Color("#361E12"), Color("#E6D9C3"), Color("#E2BA5E")],
 }
 
 const LIGHTING_PROFILES: Dictionary = {
@@ -128,6 +133,27 @@ const LIGHTING_PROFILES: Dictionary = {
 		"act3_rim_energy": 0.64,
 		"act3_fill_color": Color("#EAE0D0"),
 		"act3_fill_energy": 0.30,
+	},
+	THEME_SCULPTED_BAROQUE: {
+		"bg_color": Color("#131012"),
+		"ambient_color": Color("#9B8F86"),
+		"ambient_energy_web": 0.45,
+		"ambient_energy_hdri": 0.47,
+		"exposure": 0.87,
+		"tonemap_white": 1.62,
+		"key_color": Color("#FFF0D8"),
+		"key_energy": 0.94,
+		"rim_color": Color("#FFD9A0"),
+		"rim_energy": 0.56,
+		"fill_color": Color("#E6DFD6"),
+		"fill_energy": 0.26,
+		"act3_ambient_color": Color("#A8957E"),
+		"act3_key_color": Color("#FFE2A6"),
+		"act3_key_energy": 1.00,
+		"act3_rim_color": Color("#FFBE5E"),
+		"act3_rim_energy": 0.62,
+		"act3_fill_color": Color("#F4E2C4"),
+		"act3_fill_energy": 0.28,
 	},
 }
 

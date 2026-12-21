@@ -38,6 +38,7 @@ func _test_new_localization_keys_tr_en_ru() -> void:
 		"THEME_NAME_VEINED_MARBLE",
 		"THEME_NAME_CLASSIC_WALNUT",
 		"THEME_NAME_CRYSTAL_GLASS",
+		"THEME_NAME_SCULPTED_BAROQUE",
 		"HUD_BTN_THEME_SHORT",
 		"HUD_BTN_THEME_FMT",
 	]
@@ -58,7 +59,7 @@ func _test_theme_manager_persistence_and_profiles() -> void:
 	root.add_child(tm)
 	_assert(str(tm.call("get_theme")) == "royal_gold", "Expected default theme royal_gold")
 	var supported: PackedStringArray = tm.call("get_supported_themes")
-	_assert(supported.size() == 4, "Expected 4 supported themes, got %d" % supported.size())
+	_assert(supported.size() == 5, "Expected 5 supported themes, got %d" % supported.size())
 
 	for t_id: String in supported:
 		var prof: Dictionary = tm.call("get_lighting_profile", t_id)
@@ -87,7 +88,7 @@ func _test_board_view_3d_all_four_themes() -> void:
 	bv3d.set_board_state(board, "alpha_0")
 	await process_frame
 
-	for t_id: String in ["royal_gold", "veined_marble", "classic_walnut", "crystal_glass"]:
+	for t_id: String in ["royal_gold", "veined_marble", "classic_walnut", "crystal_glass", "sculpted_baroque"]:
 		bv3d.set_board_theme(t_id)
 		await process_frame
 		_assert(bv3d.get_board_theme() == t_id, "BoardView3D theme mismatch: expected '%s', got '%s'" % [t_id, bv3d.get_board_theme()])
@@ -103,6 +104,13 @@ func _test_board_view_3d_all_four_themes() -> void:
 		if t_id == "crystal_glass":
 			_assert(alpha_mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and alpha_mat.rim_enabled, "Expected alpha + rim on crystal_glass Alpha pieces")
 			_assert(bravo_mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and bravo_mat.rim_enabled, "Expected alpha + rim on crystal_glass Bravo pieces")
+		elif t_id == "sculpted_baroque":
+			_assert(bv3d.has_arena_part("Board_Baroque_Corners"), "Expected Board_Baroque_Corners on sculpted_baroque board")
+			for kind: int in ChessMeshFactory.get_all_piece_kinds():
+				var b_mesh: ArrayMesh = ChessMeshFactory.get_piece_mesh(kind, "sculpted_baroque")
+				var b_verts: int = ChessMeshFactory.get_piece_vertex_count(kind, "sculpted_baroque")
+				_assert(b_mesh != null and ChessMeshFactory.is_using_baroque_glb(kind), "Expected imported baroque GLB for kind %d" % kind)
+				_assert(b_verts >= 200, "Expected >= 200 verts on baroque piece kind %d, got %d" % [kind, b_verts])
 
 		# Verify 3D FX still work on every theme
 		bv3d.trigger_king_hit_effect(GameTypes.BRAVO_KING_START, 0.05)
@@ -122,7 +130,7 @@ func _test_main_menu_free_theme_selector_and_version() -> void:
 	root.add_child(menu)
 	_assert(menu.get_version_text() == "v1.6", "Expected MainMenuView version 'v1.6', got '%s'" % menu.get_version_text())
 	var btns: Dictionary = menu.get_theme_buttons()
-	_assert(btns.size() == 4, "Expected 4 free theme buttons in MainMenuView, got %d" % btns.size())
+	_assert(btns.size() == 5, "Expected 5 free theme buttons in MainMenuView, got %d" % btns.size())
 	for t_id in btns.keys():
 		var b: Button = btns[t_id] as Button
 		_assert(b != null and not b.disabled, "Theme button '%s' must be enabled and free" % str(t_id))
