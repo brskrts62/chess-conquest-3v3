@@ -152,36 +152,46 @@ func create_top_panel() -> PanelContainer:
 	top_style.border_color = Color(0.24, 0.28, 0.36, 1.0)
 	top_style.set_border_width_all(2)
 	top_style.set_corner_radius_all(14)
-	top_style.content_margin_left = 20
-	top_style.content_margin_right = 20
-	top_style.content_margin_top = 16
-	top_style.content_margin_bottom = 16
+	top_style.content_margin_left = 12
+	top_style.content_margin_right = 12
+	top_style.content_margin_top = 12
+	top_style.content_margin_bottom = 12
 	_top_panel.add_theme_stylebox_override("panel", top_style)
 
 	var top_vbox := VBoxContainer.new()
-	top_vbox.add_theme_constant_override("separation", 10)
+	top_vbox.add_theme_constant_override("separation", 8)
 	_top_panel.add_child(top_vbox)
 
-	# Row 1: Turn, Sudden Death, Language Switcher
+	# Row 1: Turn + Sudden Death (clip-safe so 360px mobile never overflows horizontally)
 	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 12)
+	header_row.add_theme_constant_override("separation", 8)
 	top_vbox.add_child(header_row)
 
 	_turn_label = Label.new()
-	_turn_label.add_theme_font_size_override("font_size", 36)
+	_turn_label.add_theme_font_size_override("font_size", 26)
 	_turn_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_turn_label.custom_minimum_size = Vector2(0, 0)
+	_turn_label.clip_text = true
+	_turn_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	header_row.add_child(_turn_label)
 
 	_sudden_death_label = Label.new()
-	_sudden_death_label.add_theme_font_size_override("font_size", 26)
+	_sudden_death_label.add_theme_font_size_override("font_size", 20)
 	_sudden_death_label.add_theme_color_override("font_color", Color(1.0, 0.40, 0.25, 1.0))
 	_sudden_death_label.visible = false
 	header_row.add_child(_sudden_death_label)
 
+	# Row 1b: Compact utility buttons row (fits 360px width with 0px horizontal overflow)
+	var util_btn_row := HBoxContainer.new()
+	util_btn_row.add_theme_constant_override("separation", 6)
+	util_btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_vbox.add_child(util_btn_row)
+
 	_mute_button = Button.new()
-	_mute_button.custom_minimum_size = Vector2(68, 64)
+	_mute_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mute_button.custom_minimum_size = Vector2(0, 46)
 	_mute_button.pressed.connect(func() -> void: mute_toggle_requested.emit())
-	header_row.add_child(_mute_button)
+	util_btn_row.add_child(_mute_button)
 
 	_mute_icon = ChessPieceIcons.SpeakerIconControl.new()
 	_mute_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -189,43 +199,55 @@ func create_top_panel() -> PanelContainer:
 	_mute_button.add_child(_mute_icon)
 
 	_lang_button = Button.new()
-	_lang_button.custom_minimum_size = Vector2(126, 64)
-	_lang_button.add_theme_font_size_override("font_size", 24)
+	_lang_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lang_button.custom_minimum_size = Vector2(0, 46)
+	_lang_button.clip_text = true
+	_lang_button.add_theme_font_size_override("font_size", 18)
 	_lang_button.pressed.connect(func() -> void: language_cycle_requested.emit())
-	header_row.add_child(_lang_button)
+	util_btn_row.add_child(_lang_button)
 
 	_restart_button = Button.new()
-	_restart_button.custom_minimum_size = Vector2(120, 64)
-	_restart_button.add_theme_font_size_override("font_size", 24)
+	_restart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_restart_button.custom_minimum_size = Vector2(0, 46)
+	_restart_button.clip_text = true
+	_restart_button.add_theme_font_size_override("font_size", 18)
 	_restart_button.pressed.connect(func() -> void: restart_requested.emit())
-	header_row.add_child(_restart_button)
+	util_btn_row.add_child(_restart_button)
 
 	_menu_button = Button.new()
-	_menu_button.custom_minimum_size = Vector2(108, 64)
-	_menu_button.add_theme_font_size_override("font_size", 24)
+	_menu_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_menu_button.custom_minimum_size = Vector2(0, 46)
+	_menu_button.clip_text = true
+	_menu_button.add_theme_font_size_override("font_size", 18)
 	_menu_button.pressed.connect(func() -> void: menu_requested.emit())
-	header_row.add_child(_menu_button)
+	util_btn_row.add_child(_menu_button)
 
 	_rules_button = Button.new()
-	_rules_button.custom_minimum_size = Vector2(64, 64)
-	_rules_button.add_theme_font_size_override("font_size", 26)
+	_rules_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rules_button.custom_minimum_size = Vector2(0, 46)
+	_rules_button.clip_text = true
+	_rules_button.add_theme_font_size_override("font_size", 20)
 	_rules_button.pressed.connect(func() -> void: rules_requested.emit())
-	header_row.add_child(_rules_button)
+	util_btn_row.add_child(_rules_button)
 
 	_view_mode_button = Button.new()
-	_view_mode_button.custom_minimum_size = Vector2(72, 64)
-	_view_mode_button.add_theme_font_size_override("font_size", 22)
+	_view_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_view_mode_button.custom_minimum_size = Vector2(0, 46)
+	_view_mode_button.clip_text = true
+	_view_mode_button.add_theme_font_size_override("font_size", 18)
 	_view_mode_button.pressed.connect(func() -> void: view_mode_toggle_requested.emit())
-	header_row.add_child(_view_mode_button)
+	util_btn_row.add_child(_view_mode_button)
 
 	# Row 2: Phase + Countdown Timer
 	var timer_row := HBoxContainer.new()
-	timer_row.add_theme_constant_override("separation", 12)
+	timer_row.add_theme_constant_override("separation", 10)
 	top_vbox.add_child(timer_row)
 
 	_phase_label = Label.new()
-	_phase_label.add_theme_font_size_override("font_size", 28)
+	_phase_label.add_theme_font_size_override("font_size", 24)
 	_phase_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_phase_label.clip_text = true
+	_phase_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	timer_row.add_child(_phase_label)
 
 	_timer_label = Label.new()
@@ -251,9 +273,11 @@ func create_top_panel() -> PanelContainer:
 	alpha_box.add_child(alpha_hdr)
 
 	_alpha_hp_label = Label.new()
-	_alpha_hp_label.add_theme_font_size_override("font_size", 24)
+	_alpha_hp_label.add_theme_font_size_override("font_size", 22)
 	_alpha_hp_label.add_theme_color_override("font_color", Color(0.45, 0.75, 1.0, 1.0))
 	_alpha_hp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_alpha_hp_label.clip_text = true
+	_alpha_hp_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	alpha_hdr.add_child(_alpha_hp_label)
 
 	_alpha_score_label = Label.new()
@@ -280,10 +304,12 @@ func create_top_panel() -> PanelContainer:
 	bravo_hdr.add_child(_bravo_score_label)
 
 	_bravo_hp_label = Label.new()
-	_bravo_hp_label.add_theme_font_size_override("font_size", 24)
+	_bravo_hp_label.add_theme_font_size_override("font_size", 22)
 	_bravo_hp_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45, 1.0))
 	_bravo_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_bravo_hp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bravo_hp_label.clip_text = true
+	_bravo_hp_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	bravo_hdr.add_child(_bravo_hp_label)
 
 	_bravo_hp_bar = _make_progress_bar(20, float(GameTypes.KING_INITIAL_HP), Color(0.92, 0.28, 0.28, 1.0))
@@ -295,9 +321,11 @@ func create_top_panel() -> PanelContainer:
 	top_vbox.add_child(_stage_info_row)
 
 	_stage_actor_label = Label.new()
-	_stage_actor_label.add_theme_font_size_override("font_size", 21)
+	_stage_actor_label.add_theme_font_size_override("font_size", 20)
 	_stage_actor_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.56, 1.0))
 	_stage_actor_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stage_actor_label.clip_text = true
+	_stage_actor_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_stage_info_row.add_child(_stage_actor_label)
 
 	_series_badge_label = Label.new()
@@ -835,6 +863,14 @@ func get_phase_label_text() -> String:
 	return _phase_label.text if _phase_label != null else ""
 
 
+func get_alpha_hp_text() -> String:
+	return _alpha_hp_label.text if _alpha_hp_label != null else ""
+
+
+func get_bravo_hp_text() -> String:
+	return _bravo_hp_label.text if _bravo_hp_label != null else ""
+
+
 func is_lock_move_button_visible() -> bool:
 	return _lock_move_button != null and _lock_move_button.visible
 
@@ -1179,9 +1215,9 @@ func _refresh_localized_texts() -> void:
 	_timer_label.text = TranslationServer.translate("HUD_TIMER_SEC") % int(ceilf(_last_time_remaining))
 	_timer_bar.value = clampf((_last_time_remaining / _last_phase_duration) * 100.0, 0.0, 100.0)
 
-	_alpha_hp_label.text = TranslationServer.translate("HUD_ALPHA_KING") % _last_alpha_hp
+	_alpha_hp_label.text = TranslationServer.translate("HUD_ALPHA_KING") % [_last_alpha_hp, GameTypes.KING_MAX_HP]
 	_alpha_hp_bar.value = float(_last_alpha_hp)
-	_bravo_hp_label.text = TranslationServer.translate("HUD_BRAVO_KING") % _last_bravo_hp
+	_bravo_hp_label.text = TranslationServer.translate("HUD_BRAVO_KING") % [_last_bravo_hp, GameTypes.KING_MAX_HP]
 	_bravo_hp_bar.value = float(_last_bravo_hp)
 
 	var role_name: String = _get_piece_name(_last_human_role)

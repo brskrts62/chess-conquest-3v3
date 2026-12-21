@@ -1047,6 +1047,7 @@ func _enter_visual_phase(phase: int) -> void:
 	if _board_view_3d != null:
 		_board_view_3d.set_board_state(board, HUMAN_PIECE_ID)
 		_board_view_3d.set_player_streaks(_match_manager.get_player_streaks())
+		_board_view_3d.set_match_act(_match_manager.get_current_act())
 
 	if phase == TurnResolver.TurnPhase.SELECTION:
 		_record_turn_start_snapshot(board)
@@ -1369,6 +1370,8 @@ func _play_resolution_sfx(summary: Dictionary) -> void:
 				has_king_damage = true
 				if _board_view != null:
 					_board_view.trigger_king_hit_effect(target)
+				if _board_view_3d != null:
+					_board_view_3d.trigger_king_hit_effect(target)
 			elif dmg >= 2:
 				has_heavy_damage = true
 			if captured:
@@ -1380,6 +1383,12 @@ func _play_resolution_sfx(summary: Dictionary) -> void:
 			var sc: Vector2i = ev.get("coord", Vector2i(-1, -1))
 			if _board_view != null:
 				_board_view.trigger_shield_pulse(sc)
+			if _board_view_3d != null:
+				_board_view_3d.trigger_shield_pulse(sc)
+		elif ev_type == "knight_shield_pierced":
+			var pc: Vector2i = ev.get("coord", Vector2i(-1, -1))
+			if _board_view_3d != null:
+				_board_view_3d.trigger_shield_break_effect(pc)
 		elif ev_type == "duel_resolved":
 			has_tile_capture = true
 			if str(ev.get("winner_piece_id", "")) == _local_piece_id:
@@ -1756,10 +1765,13 @@ func _on_piece_promoted(piece_id: String, new_role: int) -> void:
 		_promotion_panel.close_panel()
 	_play_sfx("play_promotion")
 	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
-	if board != null and _board_view != null:
+	if board != null:
 		var piece: BoardState.PieceState = board.get_piece(piece_id)
 		if piece != null:
-			_board_view.trigger_promotion_glow(piece.coord)
+			if _board_view != null:
+				_board_view.trigger_promotion_glow(piece.coord)
+			if _board_view_3d != null:
+				_board_view_3d.trigger_promotion_glow(piece.coord)
 	if _board_view != null:
 		_board_view.refresh_view()
 	var role_name: String = _get_role_localized_name(new_role)
@@ -2603,6 +2615,9 @@ func _enter_online_visual_phase(phase: int) -> void:
 	if _board_view_3d != null:
 		_board_view_3d.set_board_state(board, _local_piece_id)
 		_board_view_3d.set_player_streaks(_online_bridge.get_player_streaks())
+		var t_num_act: int = board.current_turn if board != null else 1
+		var m_len_act: int = int(_online_bridge.get_match_settings().get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
+		_board_view_3d.set_match_act(GameTypes.get_match_act(t_num_act, m_len_act))
 
 	if phase == TurnResolver.TurnPhase.MATCH_OVER:
 		_force_close_all_match_popups()

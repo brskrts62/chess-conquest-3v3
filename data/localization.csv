@@ -14,8 +14,8 @@ PHASE_FINAL_QUESTION,3v3 Ortak Final Sorusu,3v3 Joint Final Question,Финал�
 PHASE_MATCH_OVER,Maç Bitti,Match Over,Матч окончен
 TEAM_ALPHA,Alfa Takımı,Team Alpha,Команда Альфа
 TEAM_BRAVO,Bravo Takımı,Team Bravo,Команда Браво
-HUD_ALPHA_KING,Alfa Şah: %d/5 HP,Alpha King: %d/5 HP,Король Альфа: %d/5 HP
-HUD_BRAVO_KING,Bravo Şah: %d/5 HP,Bravo King: %d/5 HP,Король Браво: %d/5 HP
+HUD_ALPHA_KING,Alfa Şah: %d/%d HP,Alpha King: %d/%d HP,Король Альфа: %d/%d HP
+HUD_BRAVO_KING,Bravo Şah: %d/%d HP,Bravo King: %d/%d HP,Король Браво: %d/%d HP
 HUD_YOU_LABEL,Sen: %s (%s),You: %s (%s),Вы: %s (%s)
 PIECE_KNIGHT_NAME,At,Knight,Конь
 PIECE_ROOK_NAME,Kale,Rook,Ладья
