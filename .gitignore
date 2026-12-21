@@ -5,3 +5,4 @@ export_presets.cfg
 __pycache__/
 *.pyc
 build/
+tools/blender/textures/

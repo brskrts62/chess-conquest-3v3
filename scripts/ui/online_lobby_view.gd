@@ -40,6 +40,7 @@ var _status_args: Array = []
 var _root_margin: MarginContainer
 var _back_button: Button
 var _title_label: Label
+var _lang_button: Button
 var _howto_button: Button
 var _status_label: Label
 
@@ -386,6 +387,8 @@ func refresh_texts() -> void:
 
 	_back_button.text = tr("UI_BTN_BACK")
 	_update_dynamic_title()
+	if _lang_button != null:
+		_lang_button.text = tr("UI_BTN_LANG")
 	if _howto_button != null:
 		_howto_button.text = tr("MENU_BTN_HOW_TO_PLAY")
 	if _public_lobby_mode_button != null:
@@ -491,6 +494,12 @@ func _build_ui() -> void:
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	header_row.add_child(_title_label)
+
+	_lang_button = Button.new()
+	_lang_button.custom_minimum_size = Vector2(96, 56)
+	_lang_button.add_theme_font_size_override("font_size", 20)
+	_lang_button.pressed.connect(_on_lang_cycle_pressed)
+	header_row.add_child(_lang_button)
 
 	_howto_button = Button.new()
 	_howto_button.custom_minimum_size = Vector2(150, 56)
@@ -1647,6 +1656,13 @@ func _get_active_locale() -> String:
 
 
 func _on_locale_changed(_new_locale: String) -> void:
+	refresh_texts()
+
+
+func _on_lang_cycle_pressed() -> void:
+	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
+	if locale_mgr != null and locale_mgr.has_method("cycle_locale"):
+		locale_mgr.call("cycle_locale")
 	refresh_texts()
 
 

@@ -16,7 +16,7 @@ config/features=PackedStringArray("4.7")
 
 [autoload]
 
-LocaleManager="*uid://bge5i2oxd8qv7"
+LocaleManager="*res://scripts/localization/locale_manager.gd"
 SfxManager="*res://scripts/audio/sfx_manager.gd"
 
 [display]

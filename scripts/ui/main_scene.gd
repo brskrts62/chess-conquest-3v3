@@ -63,7 +63,7 @@ var _online_lobby_view: OnlineLobbyView
 var _board_stage: Control
 var _board_view: BoardView
 var _board_view_3d: BoardView3D
-var _is_3d_board_mode: bool = false
+var _is_3d_board_mode: bool = true
 var _question_modal: QuestionModal
 var _turn_reveal_card: TurnRevealCard
 var _golden_final_panel: GoldenFinalPanel
@@ -1438,6 +1438,8 @@ func _on_locale_changed(new_locale: String) -> void:
 	_match_manager.active_locale = _match_manager.get_question_bank().resolve_locale(new_locale)
 	if _board_view != null:
 		_board_view.refresh_view()
+	if _board_view_3d != null and _board_view_3d._overlay_2d != null:
+		_board_view_3d._overlay_2d.queue_redraw()
 	if _match_over_overlay.visible:
 		_update_match_over_texts(_match_over_winner_team)
 		_refresh_match_over_online_controls()

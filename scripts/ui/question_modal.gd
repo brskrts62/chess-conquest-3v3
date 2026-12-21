@@ -21,6 +21,7 @@ var _auction_summary: Dictionary = {}
 
 var _card_panel: PanelContainer
 var _title_label: Label
+var _lang_button: Button
 var _category_badge_panel: PanelContainer
 var _category_badge_label: Label
 var _difficulty_badge_panel: PanelContainer
@@ -212,6 +213,12 @@ func _build_ui() -> void:
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	top_row.add_child(_title_label)
+
+	_lang_button = Button.new()
+	_lang_button.custom_minimum_size = Vector2(108, 52)
+	_lang_button.add_theme_font_size_override("font_size", 22)
+	_lang_button.pressed.connect(_on_lang_cycle_pressed)
+	top_row.add_child(_lang_button)
 
 	_timer_label = Label.new()
 	_timer_label.add_theme_font_size_override("font_size", 30)
@@ -414,7 +421,15 @@ func _build_ui() -> void:
 	vbox.add_child(_sent_label)
 
 
+func _on_lang_cycle_pressed() -> void:
+	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
+	if locale_mgr != null and locale_mgr.has_method("cycle_locale"):
+		locale_mgr.call("cycle_locale")
+
+
 func _on_locale_changed(new_locale: String) -> void:
+	if _lang_button != null:
+		_lang_button.text = TranslationServer.translate("UI_BTN_LANG")
 	if not visible or _current_payload.is_empty():
 		return
 	_current_payload = _localize_payload_for_locale(_current_payload, new_locale)
@@ -424,6 +439,9 @@ func _on_locale_changed(new_locale: String) -> void:
 func _render_question() -> void:
 	if _current_payload.is_empty():
 		return
+
+	if _lang_button != null:
+		_lang_button.text = TranslationServer.translate("UI_BTN_LANG")
 
 	var q_type: String = str(_current_payload.get("type", "multiple_choice"))
 

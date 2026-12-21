@@ -95,6 +95,7 @@ jobs:
 
       - name: Import project resources and translations
         run: |
+          python3 tools/sync_localization_gd.py --check
           godot --headless --path . --import
           test -s data/localization.csv
           test -s data/localization.tr.translation
@@ -110,7 +111,7 @@ jobs:
           test -s build/web/index.pck
           python3 -c '
           data = open("build/web/index.pck", "rb").read()
-          for needle in [b"data/localization.csv", b"data/localization.tr.translation", b"data/localization.en.translation", b"data/localization.ru.translation", b"royal_arena_board.glb", b"assets/3d/arena/arena_metrics.json"]:
+          for needle in [b"localization_embedded", b"data/localization.csv", b"data/localization.tr.translation", b"data/localization.en.translation", b"data/localization.ru.translation", b"royal_arena_board.glb", b"assets/3d/arena/arena_metrics.json"]:
               assert needle in data, f"Missing from index.pck: {needle}"
           print("index.pck verified: localization + royal_arena_board.glb + arena_metrics.json present")
           '

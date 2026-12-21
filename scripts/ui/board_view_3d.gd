@@ -100,7 +100,16 @@ func _ready() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_build_3d_scene()
 	resized.connect(_on_resized)
+	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
+	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
+		if not locale_mgr.is_connected("locale_changed", Callable(self, "_on_locale_changed")):
+			locale_mgr.connect("locale_changed", Callable(self, "_on_locale_changed"))
 	_update_camera_transform()
+
+
+func _on_locale_changed(_new_locale: String) -> void:
+	if _overlay_2d != null:
+		_overlay_2d.queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -136,7 +145,7 @@ func _build_3d_scene() -> void:
 	_viewport = SubViewport.new()
 	_viewport.transparent_bg = false
 	_viewport.own_world_3d = true
-	_viewport.msaa_3d = Viewport.MSAA_4X
+	_viewport.msaa_3d = Viewport.MSAA_DISABLED if OS.has_feature("web") else Viewport.MSAA_4X
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_viewport_container.add_child(_viewport)
 
@@ -148,7 +157,7 @@ func _build_3d_scene() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#12151C")
-	var hdri_tex: Texture2D = _load_tex(HDRI_PATH)
+	var hdri_tex: Texture2D = null if OS.has_feature("web") else _load_tex(HDRI_PATH)
 	if hdri_tex != null:
 		var sky := Sky.new()
 		var sky_mat := PanoramaSkyMaterial.new()
@@ -157,20 +166,24 @@ func _build_3d_scene() -> void:
 		env.sky = sky
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-		env.ambient_light_energy = 0.48
+		env.ambient_light_sky_contribution = 0.45
+		env.ambient_light_color = Color(0.55, 0.60, 0.68, 1.0)
+		env.ambient_light_energy = 0.72
 	else:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.32, 0.36, 0.44, 1.0)
-		env.ambient_light_energy = 0.55
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+		env.ambient_light_color = Color(0.58, 0.62, 0.70, 1.0)
+		env.ambient_light_energy = 0.85
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.96
-	env.tonemap_white = 1.35
+	env.tonemap_exposure = 1.08
+	env.tonemap_white = 1.40
 	_env_node.environment = env
 	_world_root.add_child(_env_node)
 
 	_key_light = DirectionalLight3D.new()
 	_key_light.light_color = Color("#FFF4E6")
-	_key_light.light_energy = 1.15
+	_key_light.light_energy = 1.35
+	_key_light.light_cull_mask = 0xFFFFF
 	_key_light.shadow_enabled = true
 	_key_light.shadow_blur = 2.2
 	_key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -179,14 +192,16 @@ func _build_3d_scene() -> void:
 
 	_rim_light = DirectionalLight3D.new()
 	_rim_light.light_color = Color("#C6DDFF")
-	_rim_light.light_energy = 0.48
+	_rim_light.light_energy = 0.60
+	_rim_light.light_cull_mask = 0xFFFFF
 	_rim_light.shadow_enabled = false
 	_rim_light.rotation_degrees = Vector3(-30.0, -142.0, 0.0)
 	_world_root.add_child(_rim_light)
 
 	_fill_light = DirectionalLight3D.new()
 	_fill_light.light_color = Color("#EEF4FF")
-	_fill_light.light_energy = 0.22
+	_fill_light.light_energy = 0.48
+	_fill_light.light_cull_mask = 0xFFFFF
 	_fill_light.shadow_enabled = false
 	_fill_light.rotation_degrees = Vector3(-34.0, -42.0, 0.0)
 	_world_root.add_child(_fill_light)
@@ -195,6 +210,8 @@ func _build_3d_scene() -> void:
 	_camera.fov = CAMERA_FOV_DEG
 	_camera.near = 0.2
 	_camera.far = 140.0
+	_camera.cull_mask = 0xFFFFF
+	_camera.current = true
 	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	_world_root.add_child(_camera)
 
@@ -261,6 +278,18 @@ func _load_arena_metrics() -> void:
 					_tile_centers[coord] = Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
 
 	_arena_metrics_loaded = _tile_centers.size() == GameTypes.TOTAL_TILES
+	if not _arena_metrics_loaded:
+		_populate_fallback_tile_centers()
+
+
+func _populate_fallback_tile_centers() -> void:
+	_tile_centers.clear()
+	for y: int in range(GameTypes.BOARD_HEIGHT):
+		for x: int in range(GameTypes.BOARD_WIDTH):
+			var coord := Vector2i(x, y)
+			var wx: float = (float(x) - float(GameTypes.BOARD_WIDTH - 1) * 0.5) * _tile_size
+			var wz: float = (float(GameTypes.BOARD_HEIGHT - 1) * 0.5 - float(y)) * _tile_size
+			_tile_centers[coord] = Vector3(wx, _board_top_y, wz)
 
 
 func is_arena_glb_loaded() -> bool:
@@ -317,11 +346,48 @@ func _build_board_geometry() -> void:
 			_arena_scene_node.name = "RoyalArenaGLB"
 			_arena_scene_node.visible = true
 			_arena_scene_node.scale = Vector3.ONE
+			_arena_scene_node.position = Vector3.ZERO
+			_arena_scene_node.rotation = Vector3.ZERO
 			_board_root.add_child(_arena_scene_node)
+			_sanitize_arena_materials(_arena_scene_node)
 			_arena_glb_loaded = true
 
 	_spawn_king_node("king_alpha", GameTypes.ALPHA_KING_START, GameTypes.Team.ALPHA)
 	_spawn_king_node("king_bravo", GameTypes.BRAVO_KING_START, GameTypes.Team.BRAVO)
+
+
+func _sanitize_arena_materials(root_node: Node3D) -> void:
+	if root_node == null:
+		return
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			mi.visible = true
+			mi.layers = 1
+			if mi.mesh != null:
+				var surface_count: int = mi.mesh.get_surface_count()
+				for i: int in range(surface_count):
+					var src_mat: Material = mi.get_active_material(i)
+					if src_mat == null:
+						src_mat = mi.mesh.surface_get_material(i)
+					if src_mat != null:
+						var dup_mat: Material = src_mat.duplicate()
+						if dup_mat is BaseMaterial3D:
+							var bmat := dup_mat as BaseMaterial3D
+							bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+							bmat.clearcoat_enabled = false
+							bmat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+							bmat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+							if bmat.metallic > 0.62:
+								bmat.metallic = 0.58
+							bmat.roughness = clampf(bmat.roughness, 0.26, 0.86)
+							if bmat.albedo_texture != null and bmat.albedo_color.get_luminance() < 0.05:
+								bmat.albedo_color = Color.WHITE
+						mi.set_surface_override_material(i, dup_mat)
+		for c: Node in n.get_children():
+			stack.append(c)
 
 
 func _build_hover_marker() -> void:
@@ -782,18 +848,19 @@ func set_match_act(act: int) -> void:
 	if _env_node == null or _env_node.environment == null:
 		return
 	var env: Environment = _env_node.environment
+	var base_ambient: float = 0.85 if env.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR else 0.72
 	if act >= 3:
-		env.ambient_light_energy = 0.56
+		env.ambient_light_energy = base_ambient + 0.10
 		if _key_light != null:
 			_key_light.light_color = Color(1.0, 0.88, 0.62, 1.0)
-			_key_light.light_energy = 1.25
+			_key_light.light_energy = 1.45
 		if _rim_light != null:
 			_rim_light.light_color = Color(1.0, 0.72, 0.30, 1.0)
 	else:
-		env.ambient_light_energy = 0.48
+		env.ambient_light_energy = base_ambient
 		if _key_light != null:
 			_key_light.light_color = Color("#FFF4E6")
-			_key_light.light_energy = 1.15
+			_key_light.light_energy = 1.35
 		if _rim_light != null:
 			_rim_light.light_color = Color("#C6DDFF")
 

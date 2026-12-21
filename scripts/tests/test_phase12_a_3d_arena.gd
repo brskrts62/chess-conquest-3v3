@@ -138,26 +138,26 @@ func _test_main_scene_3d_2d_toggle_and_localization() -> void:
 	scene._start_new_match(GameTypes.PieceRole.KNIGHT)
 
 	_assert_true(
-		not scene.is_board_3d_mode()
-		and scene._board_view.visible
-		and not scene._board_view_3d.visible
-		and scene._hud.get_view_mode_button_text() == TranslationServer.translate("HUD_VIEW_2D"),
-		"MainScene defaults to 2D mode pending Blender 3D with HUD_VIEW_2D toggle label"
+		scene.is_board_3d_mode()
+		and not scene._board_view.visible
+		and scene._board_view_3d.visible
+		and scene._hud.get_view_mode_button_text() == TranslationServer.translate("HUD_VIEW_3D"),
+		"MainScene defaults to 3D mode with HUD_VIEW_3D toggle label"
 	)
 
-	var moves_before: Array[Vector2i] = scene._board_view.get_valid_moves()
-	scene.set_board_3d_mode(true)
-	var is_3d_ok: bool = scene.is_board_3d_mode() and scene._board_view_3d.visible and (not scene._board_view.visible)
-	var moves_3d: Array[Vector2i] = scene._board_view_3d.get_valid_moves()
+	var moves_before: Array[Vector2i] = scene._board_view_3d.get_valid_moves()
 	scene.set_board_3d_mode(false)
-	var moves_after: Array[Vector2i] = scene._board_view.get_valid_moves()
+	var is_2d_ok: bool = (not scene.is_board_3d_mode()) and scene._board_view.visible and (not scene._board_view_3d.visible)
+	var moves_2d: Array[Vector2i] = scene._board_view.get_valid_moves()
+	scene.set_board_3d_mode(true)
+	var moves_after: Array[Vector2i] = scene._board_view_3d.get_valid_moves()
 	_assert_true(
-		is_3d_ok
-		and not scene.is_board_3d_mode()
-		and scene._board_view.visible
-		and moves_3d == moves_before
+		is_2d_ok
+		and scene.is_board_3d_mode()
+		and scene._board_view_3d.visible
+		and moves_2d == moves_before
 		and moves_after == moves_before,
-		"MainScene toggles 2D -> 3D -> 2D mid-match while preserving board state and valid moves"
+		"MainScene toggles 3D -> 2D -> 3D mid-match while preserving board state and valid moves"
 	)
 
 	root.remove_child(scene)

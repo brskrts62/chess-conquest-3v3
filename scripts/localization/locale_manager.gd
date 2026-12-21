@@ -4,10 +4,21 @@ extends Node
 
 signal locale_changed(new_locale: String)
 
+const LocalizationEmbedded = preload("res://scripts/core/localization_embedded.gd")
 const SUPPORTED_LOCALES: PackedStringArray = ["tr", "en", "ru"]
 const DEFAULT_LOCALE: String = "tr"
 const LOCALIZATION_CSV_PATH: String = "res://data/localization.csv"
-const PROBE_KEYS: PackedStringArray = ["GAME_TITLE", "MENU_BTN_ONLINE_3V3", "QUIZ_WHITE_TITLE", "LOBBY_TITLE", "LOBBY_SEAT_OPEN", "BOARD_BADGE_YOU"]
+const PROBE_KEYS: PackedStringArray = [
+	"GAME_TITLE",
+	"MENU_BTN_ONLINE_3V3",
+	"MENU_BTN_PRIVATE_ROOM",
+	"QUIZ_WHITE_TITLE",
+	"LOBBY_TITLE",
+	"LOBBY_TITLE_PUBLIC",
+	"LOBBY_SEAT_OPEN",
+	"LOBBY_SEAT_BTN_INVITE",
+	"BOARD_BADGE_YOU",
+]
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SETTINGS_SECTION: String = "localization"
 const SETTINGS_KEY: String = "locale"
@@ -19,6 +30,19 @@ const LOCALE_DISPLAY_NAMES: Dictionary = {
 }
 
 var _current_locale: String = DEFAULT_LOCALE
+var _embedded_registered: bool = false
+
+
+func _init() -> void:
+	register_embedded_translations()
+	TranslationServer.set_locale(DEFAULT_LOCALE)
+
+
+func _enter_tree() -> void:
+	if not _embedded_registered or not are_core_translations_loaded():
+		register_embedded_translations()
+	if TranslationServer.get_locale().is_empty():
+		TranslationServer.set_locale(DEFAULT_LOCALE)
 
 
 func _ready() -> void:
@@ -158,7 +182,32 @@ func _normalize_locale(raw_locale: String) -> String:
 	return normalized_sep.split("_")[0]
 
 
+func register_embedded_translations() -> int:
+	var prev_locale: String = TranslationServer.get_locale()
+	var registered: int = 0
+	for loc: String in SUPPORTED_LOCALES:
+		var entries: Variant = LocalizationEmbedded.TRANSLATIONS.get(loc, {})
+		if typeof(entries) != TYPE_DICTIONARY:
+			continue
+		var dict: Dictionary = entries as Dictionary
+		if dict.is_empty():
+			continue
+		var t := Translation.new()
+		t.locale = loc
+		for k: Variant in dict.keys():
+			t.add_message(str(k), str(dict[k]))
+		TranslationServer.add_translation(t)
+		registered += 1
+	_embedded_registered = registered == SUPPORTED_LOCALES.size()
+	if not prev_locale.is_empty():
+		TranslationServer.set_locale(prev_locale)
+	return registered
+
+
 func ensure_translations_loaded(force_csv_reload: bool = false) -> bool:
+	if not force_csv_reload and are_core_translations_loaded():
+		return true
+	register_embedded_translations()
 	if not force_csv_reload and are_core_translations_loaded():
 		return true
 	load_translations_from_csv(LOCALIZATION_CSV_PATH)

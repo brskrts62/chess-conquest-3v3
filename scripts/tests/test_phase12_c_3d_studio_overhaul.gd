@@ -62,6 +62,22 @@ func _test_3d_valid_moves_shields_and_orbit_raycast() -> void:
 	_assert(bv3d.get_arena_mesh_count() >= 10, "Expected >= 10 visible arena meshes in BoardView3D, got %d" % bv3d.get_arena_mesh_count())
 	for part_name: String in ["Tabletop_Anthracite", "Board_Walnut_Frame", "Board_Tiles_Light", "Board_Tiles_Dark"]:
 		_assert(bv3d.has_arena_part(part_name), "Expected visible arena part '%s' in BoardView3D" % part_name)
+	var mat_sanitized_ok: bool = true
+	var mat_stack: Array[Node] = [bv3d._arena_scene_node]
+	while not mat_stack.is_empty():
+		var mn: Node = mat_stack.pop_back()
+		if mn is MeshInstance3D:
+			var mmi := mn as MeshInstance3D
+			if mmi.mesh != null:
+				for si: int in range(mmi.mesh.get_surface_count()):
+					var smat: Material = mmi.get_active_material(si)
+					if smat is BaseMaterial3D:
+						var bm := smat as BaseMaterial3D
+						if bm.cull_mode != BaseMaterial3D.CULL_DISABLED or bm.clearcoat_enabled or bm.metallic > 0.65:
+							mat_sanitized_ok = false
+		for mc: Node in mn.get_children():
+			mat_stack.append(mc)
+	_assert(mat_sanitized_ok, "Expected WebGL Compatibility material sanitization on all arena meshes (CULL_DISABLED, no clearcoat, metallic <= 0.65)")
 	_assert(bv3d.is_arena_metrics_loaded(), "Expected arena_metrics.json to be loaded in BoardView3D")
 	var metrics: Dictionary = bv3d.get_arena_metrics()
 	_assert(metrics.get("tile_centers", {}).size() == 80, "Expected 80 tile_centers in arena_metrics.json")

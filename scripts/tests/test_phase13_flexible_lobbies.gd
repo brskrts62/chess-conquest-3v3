@@ -17,6 +17,7 @@ const RoleSelectView = preload("res://scripts/ui/role_select_view.gd")
 const OnlineLobbyView = preload("res://scripts/ui/online_lobby_view.gd")
 const HudPanel = preload("res://scripts/ui/hud_panel.gd")
 const LocaleManagerScript = preload("res://scripts/localization/locale_manager.gd")
+const LocalizationEmbedded = preload("res://scripts/core/localization_embedded.gd")
 
 var _passed: int = 0
 var _failed: int = 0
@@ -330,7 +331,7 @@ func _test_2d_default_v13_label_and_local_quick_match_formats() -> void:
 	root.add_child(menu)
 	if menu._version_label == null:
 		menu._ready()
-	var ver_ok: bool = (menu.get_version_text() == "v1.3")
+	var ver_ok: bool = (menu.get_version_text() == "v1.4")
 	root.remove_child(menu)
 	menu.free()
 
@@ -350,11 +351,11 @@ func _test_2d_default_v13_label_and_local_quick_match_formats() -> void:
 	scene._selected_match_settings = local_settings_1v1
 	scene._start_new_match(GameTypes.PieceRole.KNIGHT)
 	var local_1v1_pieces: int = scene._match_manager.get_board().get_all_piece_ids().size()
-	var is_2d_default: bool = (not scene.is_board_3d_mode()) and scene._board_view.visible and (not scene._board_view_3d.visible)
+	var is_3d_default: bool = scene.is_board_3d_mode() and (not scene._board_view.visible) and scene._board_view_3d.visible
 
 	_assert_true(
-		ver_ok and is_2d_default and int(local_settings_1v1.get("team_size", 3)) == 1 and local_1v1_pieces == 2,
-		"MainMenuView shows v1.3, MainScene defaults to 2D, and local 1v1 quick match spawns 2 pieces"
+		ver_ok and is_3d_default and int(local_settings_1v1.get("team_size", 3)) == 1 and local_1v1_pieces == 2,
+		"MainMenuView shows v1.4, MainScene defaults to 3D, and local 1v1 quick match spawns 2 pieces"
 	)
 
 	root.remove_child(scene)
@@ -487,11 +488,23 @@ func _test_web_localization_fallback_and_key_resolution() -> void:
 	var probe_keys: Array[String] = [
 		"GAME_TITLE",
 		"MENU_BTN_ONLINE_3V3",
+		"MENU_BTN_PRIVATE_ROOM",
 		"QUIZ_WHITE_TITLE",
 		"LOBBY_TITLE",
+		"LOBBY_TITLE_PUBLIC",
 		"LOBBY_SEAT_OPEN",
+		"LOBBY_SEAT_BTN_INVITE",
 		"BOARD_BADGE_YOU",
 	]
+	var embedded_ok: bool = true
+	for loc: String in ["tr", "en", "ru"]:
+		var loc_dict: Dictionary = LocalizationEmbedded.TRANSLATIONS.get(loc, {})
+		for key: String in probe_keys:
+			if not loc_dict.has(key) or str(loc_dict[key]).is_empty():
+				embedded_ok = false
+				break
+	_assert_true(embedded_ok, "LocalizationEmbedded contains all core UI and lobby keys in tr/en/ru")
+
 	var direct_ok: bool = true
 	for loc: String in ["tr", "en", "ru"]:
 		TranslationServer.set_locale(loc)
@@ -517,11 +530,13 @@ func _test_web_localization_fallback_and_key_resolution() -> void:
 	# Simulate Web binary .translation load failure by clearing TranslationServer
 	TranslationServer.clear()
 	var lm := LocaleManagerScript.new()
-	var before_fallback: bool = lm.are_core_translations_loaded()
-	var after_fallback: bool = lm.ensure_translations_loaded()
+	var after_init: bool = lm.are_core_translations_loaded()
+	TranslationServer.clear()
+	var after_embedded: int = lm.register_embedded_translations()
+	var after_fallback: bool = lm.are_core_translations_loaded()
 
 	var expected_you: Dictionary = {"tr": "SEN", "en": "YOU", "ru": "ВЫ"}
-	var fallback_ok: bool = (not before_fallback) and after_fallback
+	var fallback_ok: bool = after_init and after_embedded == 3 and after_fallback
 	for loc: String in ["tr", "en", "ru"]:
 		TranslationServer.set_locale(loc)
 		for key: String in probe_keys:
@@ -533,7 +548,7 @@ func _test_web_localization_fallback_and_key_resolution() -> void:
 
 	_assert_true(
 		fallback_ok,
-		"LocaleManager CSV runtime fallback restores tr/en/ru translations when TranslationServer is empty"
+		"LocaleManager embedded GDScript fallback restores tr/en/ru translations in _init() and register_embedded_translations()"
 	)
 	lm.free()
 	TranslationServer.set_locale(prev_loc)
