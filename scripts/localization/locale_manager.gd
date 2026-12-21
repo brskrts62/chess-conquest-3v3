@@ -6,6 +6,8 @@ signal locale_changed(new_locale: String)
 
 const SUPPORTED_LOCALES: PackedStringArray = ["tr", "en", "ru"]
 const DEFAULT_LOCALE: String = "en"
+const LOCALIZATION_CSV_PATH: String = "res://data/localization.csv"
+const PROBE_KEYS: PackedStringArray = ["LOBBY_TITLE", "LOBBY_SEAT_OPEN", "BOARD_BADGE_YOU"]
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SETTINGS_SECTION: String = "localization"
 const SETTINGS_KEY: String = "locale"
@@ -20,6 +22,7 @@ var _current_locale: String = DEFAULT_LOCALE
 
 
 func _ready() -> void:
+	ensure_translations_loaded()
 	var saved_locale: String = load_saved_locale()
 	if not saved_locale.is_empty():
 		set_locale(saved_locale, false)
@@ -154,3 +157,68 @@ func _normalize_locale(raw_locale: String) -> String:
 	var without_encoding: String = cleaned.split(".")[0]
 	var normalized_sep: String = without_encoding.replace("-", "_")
 	return normalized_sep.split("_")[0]
+
+
+func ensure_translations_loaded(force_csv_reload: bool = false) -> bool:
+	if not force_csv_reload and are_core_translations_loaded():
+		return true
+	load_translations_from_csv(LOCALIZATION_CSV_PATH)
+	return are_core_translations_loaded()
+
+
+func are_core_translations_loaded() -> bool:
+	var prev_locale: String = TranslationServer.get_locale()
+	var all_ok: bool = true
+	for loc: String in SUPPORTED_LOCALES:
+		TranslationServer.set_locale(loc)
+		for key: String in PROBE_KEYS:
+			var val: String = TranslationServer.translate(key)
+			if val.is_empty() or val == key:
+				all_ok = false
+				break
+		if not all_ok:
+			break
+	if not prev_locale.is_empty():
+		TranslationServer.set_locale(prev_locale)
+	return all_ok
+
+
+func load_translations_from_csv(csv_path: String = LOCALIZATION_CSV_PATH) -> int:
+	var file: FileAccess = FileAccess.open(csv_path, FileAccess.READ)
+	if file == null:
+		return 0
+	var header: PackedStringArray = file.get_csv_line(",")
+	if header.is_empty():
+		return 0
+	header[0] = header[0].replace("\ufeff", "").strip_edges()
+	var col_by_locale: Dictionary = {}
+	var translations_by_locale: Dictionary = {}
+	for col_idx: int in range(1, header.size()):
+		var loc: String = _normalize_locale(header[col_idx])
+		if loc in SUPPORTED_LOCALES and not col_by_locale.has(loc):
+			col_by_locale[loc] = col_idx
+			var t := Translation.new()
+			t.locale = loc
+			translations_by_locale[loc] = t
+
+	while not file.eof_reached():
+		var row: PackedStringArray = file.get_csv_line(",")
+		if row.is_empty():
+			continue
+		var key: String = row[0].strip_edges()
+		if key.is_empty():
+			continue
+		for loc: String in col_by_locale.keys():
+			var idx: int = int(col_by_locale[loc])
+			if idx >= row.size():
+				continue
+			var val: String = row[idx].replace("\\n", "\n").replace("\\t", "\t")
+			var t_obj: Translation = translations_by_locale[loc]
+			t_obj.add_message(key, val)
+
+	var registered: int = 0
+	for loc: String in SUPPORTED_LOCALES:
+		if translations_by_locale.has(loc):
+			TranslationServer.add_translation(translations_by_locale[loc] as Translation)
+			registered += 1
+	return registered

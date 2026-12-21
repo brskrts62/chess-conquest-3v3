@@ -96,6 +96,10 @@ jobs:
       - name: Import project resources and translations
         run: |
           godot --headless --path . --import
+          test -s data/localization.csv
+          test -s data/localization.tr.translation
+          test -s data/localization.en.translation
+          test -s data/localization.ru.translation
 
       - name: Export Web build
         run: |
