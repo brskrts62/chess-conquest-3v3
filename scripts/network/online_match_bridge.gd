@@ -65,6 +65,10 @@ var _last_end_reason: String = ""
 var _last_final_turn: int = 1
 var _is_active: bool = false
 var _rematch_seen_question_ids: Array[String] = []
+var _series_wins: Dictionary = {
+	GameTypes.Team.ALPHA: 0,
+	GameTypes.Team.BRAVO: 0,
+}
 
 
 func bind_network_manager(net_mgr: NetworkManager) -> void:
@@ -76,7 +80,7 @@ func bind_network_manager(net_mgr: NetworkManager) -> void:
 			_network_manager.player_reconnected_mid_match.connect(_on_player_reconnected_mid_match)
 
 
-func stop_match() -> void:
+func stop_match(reset_series: bool = true) -> void:
 	_is_active = false
 	_is_host_authoritative = false
 	_match_manager = null
@@ -93,8 +97,35 @@ func stop_match() -> void:
 	_last_winner_team = GameTypes.Team.NONE
 	_last_end_reason = ""
 	_last_final_turn = 1
+	if reset_series:
+		reset_series_wins()
 	if _network_manager != null:
 		_network_manager.set_in_match(false)
+
+
+func get_series_wins() -> Dictionary:
+	return _series_wins.duplicate(true)
+
+
+func get_series_total_matches() -> int:
+	return int(_series_wins.get(GameTypes.Team.ALPHA, 0)) + int(_series_wins.get(GameTypes.Team.BRAVO, 0))
+
+
+func reset_series_wins() -> void:
+	_series_wins = {
+		GameTypes.Team.ALPHA: 0,
+		GameTypes.Team.BRAVO: 0,
+	}
+
+
+func _apply_series_wins_dict(raw: Variant) -> void:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return
+	var d: Dictionary = raw as Dictionary
+	_series_wins = {
+		GameTypes.Team.ALPHA: maxi(0, int(d.get(GameTypes.Team.ALPHA, d.get(str(GameTypes.Team.ALPHA), 0)))),
+		GameTypes.Team.BRAVO: maxi(0, int(d.get(GameTypes.Team.BRAVO, d.get(str(GameTypes.Team.BRAVO), 0)))),
+	}
 
 
 func is_match_active() -> bool:
@@ -161,7 +192,9 @@ func get_final_stats_dict() -> Dictionary:
 
 func get_stage_snapshot() -> Dictionary:
 	if _is_host_authoritative and _match_manager != null:
-		return _match_manager.get_stage_snapshot()
+		var snap: Dictionary = _match_manager.get_stage_snapshot()
+		snap["series_wins"] = _series_wins.duplicate(true)
+		return snap
 	return _client_stage_snapshot.duplicate(true)
 
 
@@ -232,6 +265,8 @@ func host_start_match(
 	var match_settings: Dictionary = GameTypes.sanitize_match_settings(raw_settings)
 	_roster["match_settings"] = match_settings.duplicate(true)
 	roster["match_settings"] = match_settings.duplicate(true)
+	_roster["series_wins"] = _series_wins.duplicate(true)
+	roster["series_wins"] = _series_wins.duplicate(true)
 
 	_match_manager = MatchManager.new()
 	_bot_ai = LocalBotAI.new()
@@ -923,6 +958,7 @@ func server_handle_reconnect_restore(new_peer_id: int, piece_id: String, player_
 		"active_question": active_q,
 		"last_auction_summary": _match_manager.get_last_auction_summary(),
 		"player_streaks": _match_manager.get_player_streaks(),
+		"series_wins": _series_wins.duplicate(true),
 		"winner_team": _match_manager.get_winner_team(),
 		"end_reason": _last_end_reason,
 		"final_turn": _match_manager.get_board().current_turn,
@@ -969,7 +1005,7 @@ func server_handle_rematch(sender_peer_id: int) -> Dictionary:
 	var locale: String = _match_manager.active_locale if _match_manager != null else "en"
 	if _match_manager != null and _match_manager.get_question_bank() != null:
 		_rematch_seen_question_ids = _match_manager.get_question_bank().export_seen_question_ids()
-	stop_match()
+	stop_match(false)
 	_network_manager.reset_room_for_rematch()
 	var fresh_roster: Dictionary = _network_manager.build_final_match_roster()
 	var err: Error = host_start_match(fresh_roster, locale)
@@ -985,7 +1021,7 @@ func server_handle_return_to_lobby(sender_peer_id: int) -> Dictionary:
 		return {"ok": false, "reason": "not_room_owner"}
 
 	_rematch_seen_question_ids.clear()
-	stop_match()
+	stop_match(true)
 	_network_manager.reset_room_for_rematch()
 	if _can_send_rpc():
 		_rpc_returned_to_lobby.rpc()
@@ -1106,6 +1142,9 @@ func _on_host_match_ended(winner_team: int, reason: String) -> void:
 	var final_turn: int = _match_manager.get_board().current_turn
 	var board_dict: Dictionary = _match_manager.get_board().to_dict()
 	var stats_dict: Dictionary = _match_manager.get_match_stats().to_dict()
+	if winner_team == GameTypes.Team.ALPHA or winner_team == GameTypes.Team.BRAVO:
+		_series_wins[winner_team] = int(_series_wins.get(winner_team, 0)) + 1
+	stats_dict["series_wins"] = _series_wins.duplicate(true)
 	_last_winner_team = winner_team
 	_last_end_reason = reason
 	_last_final_turn = final_turn
@@ -1126,6 +1165,7 @@ func _broadcast_state_sync() -> void:
 	var board: BoardState = _match_manager.get_board()
 	var board_dict: Dictionary = board.to_dict()
 	var stage_snap: Dictionary = _match_manager.get_stage_snapshot()
+	stage_snap["series_wins"] = _series_wins.duplicate(true)
 	var phase: int = _current_phase
 	var remaining: float = _phase_time_remaining
 	var dur: float = _phase_duration
@@ -1204,6 +1244,8 @@ func _apply_match_started(roster: Dictionary, board_dict: Dictionary, selection_
 	_active_question.clear()
 	_last_auction_summary.clear()
 	_player_streaks.clear()
+	if roster.has("series_wins"):
+		_apply_series_wins_dict(roster["series_wins"])
 	_client_board.apply_dict(board_dict)
 
 	var local_peer: int = _get_local_peer_id()
@@ -1224,6 +1266,8 @@ func _apply_state_sync(phase: int, remaining: float, dur: float, turn_num: int, 
 		_client_board.apply_dict(board_dict)
 	if not stage_snap.is_empty():
 		_client_stage_snapshot = stage_snap.duplicate(true)
+		if stage_snap.has("series_wins"):
+			_apply_series_wins_dict(stage_snap["series_wins"])
 		if stage_snap.has("player_streaks") and typeof(stage_snap["player_streaks"]) == TYPE_DICTIONARY:
 			_player_streaks = (stage_snap["player_streaks"] as Dictionary).duplicate()
 		if stage_snap.has("last_auction_summary") and typeof(stage_snap["last_auction_summary"]) == TYPE_DICTIONARY:
@@ -1305,6 +1349,8 @@ func _apply_match_ended(winner_team: int, reason: String, final_turn: int, board
 	_last_end_reason = reason
 	_last_final_turn = final_turn
 	_final_stats_dict = stats_dict.duplicate(true)
+	if stats_dict.has("series_wins"):
+		_apply_series_wins_dict(stats_dict["series_wins"])
 	_phase_time_remaining = 0.0
 	_current_phase = TurnResolver.TurnPhase.MATCH_OVER
 	online_match_ended.emit(winner_team, reason, final_turn)
@@ -1663,6 +1709,10 @@ func apply_reconnect_snapshot(payload: Dictionary) -> void:
 	_last_auction_summary = (raw_auc as Dictionary).duplicate(true) if typeof(raw_auc) == TYPE_DICTIONARY else {}
 	var raw_streaks: Variant = payload.get("player_streaks", stage_snap.get("player_streaks", {}))
 	_player_streaks = (raw_streaks as Dictionary).duplicate() if typeof(raw_streaks) == TYPE_DICTIONARY else {}
+	if payload.has("series_wins"):
+		_apply_series_wins_dict(payload["series_wins"])
+	elif stage_snap.has("series_wins"):
+		_apply_series_wins_dict(stage_snap["series_wins"])
 	if _current_phase == TurnResolver.TurnPhase.QUESTION and not _active_question.is_empty() and not _last_auction_summary.is_empty() and not _active_question.has("auction_summary"):
 		_active_question["auction_summary"] = _last_auction_summary.duplicate(true)
 
@@ -1702,7 +1752,7 @@ func _rpc_request_return_to_lobby() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _rpc_returned_to_lobby() -> void:
-	stop_match()
+	stop_match(true)
 	returned_to_lobby.emit()
 
 

@@ -9,6 +9,7 @@ signal online_match_requested
 signal locale_selected(locale_code: String)
 
 const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
+const RulesModal = preload("res://scripts/ui/rules_modal.gd")
 
 var _menu_card: PanelContainer
 var _mute_button: Button
@@ -29,6 +30,7 @@ var _howto_card: PanelContainer
 var _howto_title_label: Label
 var _howto_sections: Array[Dictionary] = []
 var _howto_close_button: Button
+var _rules_modal: RulesModal
 
 
 func _ready() -> void:
@@ -79,13 +81,8 @@ func refresh_texts() -> void:
 		if btn != null:
 			_apply_lang_button_style(btn, code == active_locale)
 
-	_howto_title_label.text = tr("HOWTO_TITLE")
-	_howto_close_button.text = tr("UI_BTN_CLOSE")
-	for sec: Dictionary in _howto_sections:
-		var title_lbl: Label = sec["title_label"]
-		var desc_lbl: Label = sec["desc_label"]
-		title_lbl.text = tr(str(sec["title_key"]))
-		desc_lbl.text = tr(str(sec["desc_key"]))
+	if _rules_modal != null:
+		_rules_modal.refresh_texts()
 
 
 func _build_ui() -> void:
@@ -226,7 +223,7 @@ func _build_ui() -> void:
 	vbox.add_child(_footer_label)
 
 	_version_label = Label.new()
-	_version_label.text = "v1.0"
+	_version_label.text = "v1.1"
 	_version_label.add_theme_font_size_override("font_size", 18)
 	_version_label.add_theme_color_override("font_color", Color(0.55, 0.62, 0.72, 0.55))
 	_version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -247,101 +244,17 @@ func get_version_text() -> String:
 
 
 func _build_howto_overlay() -> void:
-	_howto_overlay = Control.new()
-	_howto_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	_howto_overlay.visible = false
-	add_child(_howto_overlay)
-	_apply_full_rect(_howto_overlay)
-
-	var backdrop := ColorRect.new()
-	backdrop.color = Color(0.03, 0.04, 0.07, 0.86)
-	_howto_overlay.add_child(backdrop)
-	_apply_full_rect(backdrop)
-
-	var center := CenterContainer.new()
-	_howto_overlay.add_child(center)
-	_apply_full_rect(center)
-
-	_howto_card = PanelContainer.new()
-	_howto_card.custom_minimum_size = Vector2(920, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.14, 0.20, 0.98)
-	style.border_color = Color(0.42, 0.56, 0.80, 1.0)
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(20)
-	style.set_content_margin_all(34)
-	_howto_card.add_theme_stylebox_override("panel", style)
-	center.add_child(_howto_card)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 18)
-	_howto_card.add_child(vbox)
-
-	_howto_title_label = Label.new()
-	_howto_title_label.add_theme_font_size_override("font_size", 40)
-	_howto_title_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25, 1.0))
-	_howto_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(_howto_title_label)
-
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 680)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_child(scroll)
-
-	var list_vbox := VBoxContainer.new()
-	list_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list_vbox.add_theme_constant_override("separation", 16)
-	scroll.add_child(list_vbox)
-
-	var section_keys: Array[Array] = [
-		["HOWTO_BOARD_TITLE", "HOWTO_BOARD_DESC"],
-		["HOWTO_KING_TITLE", "HOWTO_KING_DESC"],
-		["HOWTO_TILES_TITLE", "HOWTO_TILES_DESC"],
-		["HOWTO_STARS_TITLE", "HOWTO_STARS_DESC"],
-	]
-	for pair: Array in section_keys:
-		var sec_panel := PanelContainer.new()
-		var sec_style := StyleBoxFlat.new()
-		sec_style.bg_color = Color(0.16, 0.19, 0.26, 1.0)
-		sec_style.set_corner_radius_all(12)
-		sec_style.set_content_margin_all(18)
-		sec_panel.add_theme_stylebox_override("panel", sec_style)
-		list_vbox.add_child(sec_panel)
-
-		var sec_vbox := VBoxContainer.new()
-		sec_vbox.add_theme_constant_override("separation", 6)
-		sec_panel.add_child(sec_vbox)
-
-		var t_lbl := Label.new()
-		t_lbl.add_theme_font_size_override("font_size", 28)
-		t_lbl.add_theme_color_override("font_color", Color(0.45, 0.80, 1.0, 1.0))
-		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		sec_vbox.add_child(t_lbl)
-
-		var d_lbl := Label.new()
-		d_lbl.add_theme_font_size_override("font_size", 24)
-		d_lbl.add_theme_color_override("font_color", Color(0.88, 0.90, 0.95, 1.0))
-		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		sec_vbox.add_child(d_lbl)
-
-		_howto_sections.append({
-			"title_key": pair[0],
-			"desc_key": pair[1],
-			"title_label": t_lbl,
-			"desc_label": d_lbl,
-		})
-
-	_howto_close_button = Button.new()
-	_howto_close_button.custom_minimum_size = Vector2(0, 78)
-	_howto_close_button.add_theme_font_size_override("font_size", 30)
-	_howto_close_button.pressed.connect(func() -> void: _howto_overlay.visible = false)
-	vbox.add_child(_howto_close_button)
+	_rules_modal = RulesModal.new()
+	add_child(_rules_modal)
 
 
 func _open_howto_modal() -> void:
-	refresh_texts()
-	_update_card_widths()
-	_howto_overlay.visible = true
+	if _rules_modal != null:
+		_rules_modal.open_modal(0)
+
+
+func is_howto_open() -> bool:
+	return _rules_modal != null and _rules_modal.is_open()
 
 
 func _on_lang_button_pressed(code: String) -> void:

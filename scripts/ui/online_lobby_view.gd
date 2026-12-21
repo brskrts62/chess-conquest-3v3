@@ -6,6 +6,7 @@ extends Control
 
 signal back_requested
 signal start_online_match_requested
+signal rules_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
@@ -32,6 +33,7 @@ var _status_args: Array = []
 
 var _back_button: Button
 var _title_label: Label
+var _howto_button: Button
 var _status_label: Label
 
 # Connection Section
@@ -314,6 +316,8 @@ func refresh_texts() -> void:
 
 	_back_button.text = tr("UI_BTN_BACK")
 	_title_label.text = tr("LOBBY_TITLE")
+	if _howto_button != null:
+		_howto_button.text = tr("MENU_BTN_HOW_TO_PLAY")
 	_transport_label.text = tr("LOBBY_TRANSPORT_MODE_LABEL")
 	_enet_mode_button.text = tr("LOBBY_MODE_ENET")
 	_ws_mode_button.text = tr("LOBBY_MODE_WEBSOCKET")
@@ -391,6 +395,13 @@ func _build_ui() -> void:
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	header_row.add_child(_title_label)
+
+	_howto_button = Button.new()
+	_howto_button.custom_minimum_size = Vector2(150, 56)
+	_howto_button.add_theme_font_size_override("font_size", 20)
+	_howto_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_howto_button.pressed.connect(func() -> void: rules_requested.emit())
+	header_row.add_child(_howto_button)
 
 	# Status Banner
 	_status_label = Label.new()

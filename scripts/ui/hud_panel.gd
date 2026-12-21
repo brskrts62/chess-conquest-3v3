@@ -19,6 +19,7 @@ signal captain_transfer_requested
 signal captain_transfer_vote_submitted(agree: bool)
 signal onboarding_tip_dismissed
 signal lock_move_requested
+signal rules_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
@@ -35,6 +36,7 @@ var _mute_icon: ChessPieceIcons.SpeakerIconControl
 var _is_muted: bool = false
 var _lang_button: Button
 var _restart_button: Button
+var _rules_button: Button
 var _menu_button: Button
 var _phase_label: Label
 var _timer_label: Label
@@ -48,6 +50,7 @@ var _bravo_score_label: Label
 
 var _stage_info_row: HBoxContainer
 var _stage_actor_label: Label
+var _series_badge_label: Label
 var _captain_transfer_button: Button
 var _surrender_button: Button
 
@@ -200,6 +203,12 @@ func create_top_panel() -> PanelContainer:
 	_menu_button.pressed.connect(func() -> void: menu_requested.emit())
 	header_row.add_child(_menu_button)
 
+	_rules_button = Button.new()
+	_rules_button.custom_minimum_size = Vector2(64, 64)
+	_rules_button.add_theme_font_size_override("font_size", 26)
+	_rules_button.pressed.connect(func() -> void: rules_requested.emit())
+	header_row.add_child(_rules_button)
+
 	# Row 2: Phase + Countdown Timer
 	var timer_row := HBoxContainer.new()
 	timer_row.add_theme_constant_override("separation", 12)
@@ -281,6 +290,12 @@ func create_top_panel() -> PanelContainer:
 	_stage_actor_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.56, 1.0))
 	_stage_actor_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stage_info_row.add_child(_stage_actor_label)
+
+	_series_badge_label = Label.new()
+	_series_badge_label.add_theme_font_size_override("font_size", 19)
+	_series_badge_label.add_theme_color_override("font_color", Color(0.76, 0.90, 1.0, 1.0))
+	_series_badge_label.visible = false
+	_stage_info_row.add_child(_series_badge_label)
 
 	_captain_transfer_button = Button.new()
 	_captain_transfer_button.custom_minimum_size = Vector2(140, 44)
@@ -856,6 +871,14 @@ func is_queen_button_enabled() -> bool:
 	return _queen_button != null and _queen_button.visible and not _queen_button.disabled
 
 
+func get_series_badge_text() -> String:
+	return _series_badge_label.text if _series_badge_label != null else ""
+
+
+func is_series_badge_visible() -> bool:
+	return _series_badge_label != null and _series_badge_label.visible
+
+
 func get_queen_button_text() -> String:
 	return _queen_button.text if _queen_button != null else ""
 
@@ -1022,6 +1045,20 @@ func _refresh_stage_hud_texts() -> void:
 	if _phase_label != null:
 		_phase_label.text = _get_phase_text(_last_phase)
 
+	if _series_badge_label != null:
+		var raw_series: Variant = _stage_info.get("series_wins", {})
+		if typeof(raw_series) == TYPE_DICTIONARY:
+			var s_dict: Dictionary = raw_series as Dictionary
+			var a_wins: int = int(s_dict.get(GameTypes.Team.ALPHA, s_dict.get(str(GameTypes.Team.ALPHA), 0)))
+			var b_wins: int = int(s_dict.get(GameTypes.Team.BRAVO, s_dict.get(str(GameTypes.Team.BRAVO), 0)))
+			if (a_wins + b_wins) > 0:
+				_series_badge_label.text = TranslationServer.translate("HUD_SERIES_SHORT_FMT") % [a_wins, b_wins]
+				_series_badge_label.visible = true
+			else:
+				_series_badge_label.visible = false
+		else:
+			_series_badge_label.visible = false
+
 
 func update_hud(
 	turn: int,
@@ -1111,6 +1148,9 @@ func _refresh_localized_texts() -> void:
 		_restart_button.text = TranslationServer.translate("UI_BTN_RESTART")
 	if _menu_button != null:
 		_menu_button.text = TranslationServer.translate("UI_BTN_MENU")
+	if _rules_button != null:
+		_rules_button.text = TranslationServer.translate("UI_BTN_RULES_SHORT")
+		_rules_button.tooltip_text = TranslationServer.translate("MENU_BTN_HOW_TO_PLAY")
 	if _resolution_banner != null and _resolution_banner.visible:
 		_refresh_resolution_banner_texts()
 

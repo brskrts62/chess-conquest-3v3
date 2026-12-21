@@ -26,6 +26,7 @@ const OnlineLobbyView = preload("res://scripts/ui/online_lobby_view.gd")
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
 const DedicatedServer = preload("res://scripts/network/dedicated_server.gd")
+const RulesModal = preload("res://scripts/ui/rules_modal.gd")
 
 const HUMAN_PIECE_ID: String = "alpha_0"
 
@@ -64,12 +65,14 @@ var _turn_reveal_card: TurnRevealCard
 var _golden_final_panel: GoldenFinalPanel
 var _auction_panel: AuctionPanel
 var _promotion_panel: PromotionPanel
+var _rules_modal: RulesModal
 var _onboarding: OnboardingTracker = OnboardingTracker.new()
 var _match_over_overlay: Control
 var _match_over_card: PanelContainer
 var _winner_label: Label
 var _match_over_reason_label: Label
 var _summary_label: Label
+var _series_score_label: Label
 var _mvp_panel: PanelContainer
 var _mvp_label: Label
 var _turning_point_panel: PanelContainer
@@ -84,6 +87,7 @@ var _answers_panel: PanelContainer
 var _wrong_only_toggle: CheckButton
 var _answers_scroll: ScrollContainer
 var _answers_list: VBoxContainer
+var _share_result_button: Button
 var _play_again_button: Button
 var _return_lobby_button: Button
 var _match_over_waiting_label: Label
@@ -99,6 +103,11 @@ var _match_over_reason: String = ""
 var _match_over_active_tab: int = 0
 var _review_wrong_only: bool = false
 var _cached_match_over_stats: Dictionary = {}
+var _local_series_wins: Dictionary = {
+	GameTypes.Team.ALPHA: 0,
+	GameTypes.Team.BRAVO: 0,
+}
+var _share_copied_feedback_remaining: float = 0.0
 
 var _human_acted_this_phase: bool = false
 var _human_voted_act2: bool = false
@@ -170,6 +179,13 @@ func _process(delta: float) -> void:
 
 	if _hud != null:
 		_hud.tick_signal_feedback(delta)
+
+	if _share_copied_feedback_remaining > 0.0:
+		_share_copied_feedback_remaining = maxf(0.0, _share_copied_feedback_remaining - maxf(0.0, delta))
+		if _share_copied_feedback_remaining <= 0.0:
+			_share_copied_feedback_remaining = 0.0
+			if _share_result_button != null:
+				_share_result_button.text = TranslationServer.translate("UI_BTN_SHARE_RESULT")
 
 	if _is_online_match:
 		_process_online_match(delta)
@@ -341,6 +357,9 @@ func _build_scene_tree() -> void:
 	_apply_full_rect(_online_lobby_view)
 	_online_lobby_view.bind_network_manager(_network_manager)
 
+	_rules_modal = RulesModal.new()
+	add_child(_rules_modal)
+
 
 func _build_surrender_confirm_overlay() -> void:
 	_surrender_confirm_overlay = Control.new()
@@ -471,6 +490,14 @@ func _build_match_over_overlay() -> void:
 	_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_summary_label)
 
+	_series_score_label = Label.new()
+	_series_score_label.add_theme_font_size_override("font_size", 24)
+	_series_score_label.add_theme_color_override("font_color", Color(0.68, 0.88, 1.0, 1.0))
+	_series_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_series_score_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_series_score_label.visible = false
+	vbox.add_child(_series_score_label)
+
 	_mvp_panel = PanelContainer.new()
 	var mvp_style := StyleBoxFlat.new()
 	mvp_style.bg_color = Color(0.24, 0.19, 0.06, 0.96)
@@ -581,6 +608,23 @@ func _build_match_over_overlay() -> void:
 	_answers_list.add_theme_constant_override("separation", 10)
 	_answers_scroll.add_child(_answers_list)
 
+	_share_result_button = Button.new()
+	_share_result_button.custom_minimum_size = Vector2(0, 74)
+	_share_result_button.add_theme_font_size_override("font_size", 28)
+	_share_result_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var share_sb := StyleBoxFlat.new()
+	share_sb.bg_color = Color(0.18, 0.36, 0.64, 1.0)
+	share_sb.border_color = Color(0.45, 0.76, 1.0, 1.0)
+	share_sb.set_border_width_all(2)
+	share_sb.set_corner_radius_all(12)
+	var share_hover := share_sb.duplicate() as StyleBoxFlat
+	share_hover.bg_color = share_sb.bg_color.lightened(0.08)
+	_share_result_button.add_theme_stylebox_override("normal", share_sb)
+	_share_result_button.add_theme_stylebox_override("hover", share_hover)
+	_share_result_button.add_theme_stylebox_override("pressed", share_hover)
+	_share_result_button.pressed.connect(_on_share_result_pressed)
+	vbox.add_child(_share_result_button)
+
 	_play_again_button = Button.new()
 	_play_again_button.custom_minimum_size = Vector2(0, 80)
 	_play_again_button.add_theme_font_size_override("font_size", 30)
@@ -656,6 +700,7 @@ func _connect_signals() -> void:
 	_hud.menu_requested.connect(_on_menu_requested)
 	_hud.restart_requested.connect(_on_restart_requested)
 	_hud.mute_toggle_requested.connect(_on_mute_toggle_requested)
+	_hud.rules_requested.connect(_open_rules_modal)
 
 	_turn_reveal_card.continue_requested.connect(_on_reveal_continue_requested)
 	_golden_final_panel.risk_selected.connect(_on_golden_risk_selected)
@@ -668,6 +713,7 @@ func _connect_signals() -> void:
 	_role_select_view.role_confirmed.connect(_on_role_confirmed)
 	_online_lobby_view.back_requested.connect(_on_online_lobby_back)
 	_online_lobby_view.start_online_match_requested.connect(_on_online_start_requested)
+	_online_lobby_view.rules_requested.connect(_open_rules_modal)
 
 	_online_bridge.online_match_started.connect(_on_online_match_started)
 	_online_bridge.state_synced.connect(_on_online_state_synced)
@@ -702,6 +748,8 @@ func _show_screen(target_screen: int) -> void:
 	_role_select_view.visible = (target_screen == ScreenState.ROLE_SELECT)
 	_online_lobby_view.visible = (target_screen == ScreenState.ONLINE_LOBBY)
 	_match_container.visible = (target_screen == ScreenState.IN_MATCH)
+	if _rules_modal != null:
+		_rules_modal.close_modal()
 	if target_screen != ScreenState.IN_MATCH:
 		_question_modal.close_modal()
 		if _turn_reveal_card != null:
@@ -726,6 +774,10 @@ func _show_screen(target_screen: int) -> void:
 
 
 func _on_main_menu_local_match() -> void:
+	_local_series_wins = {
+		GameTypes.Team.ALPHA: 0,
+		GameTypes.Team.BRAVO: 0,
+	}
 	_role_select_view.refresh_texts()
 	_show_screen(ScreenState.ROLE_SELECT)
 
@@ -765,6 +817,10 @@ func _on_role_confirmed(selected_role: int) -> void:
 func _on_menu_requested() -> void:
 	_visual_resolution_remaining = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
+	_local_series_wins = {
+		GameTypes.Team.ALPHA: 0,
+		GameTypes.Team.BRAVO: 0,
+	}
 	if _is_online_match:
 		_is_online_match = false
 		_online_bridge.stop_match()
@@ -923,6 +979,8 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 func _on_match_ended(winner_team: int, reason: String) -> void:
 	_visual_resolution_remaining = 0.0
 	_match_over_reason = reason
+	if winner_team == GameTypes.Team.ALPHA or winner_team == GameTypes.Team.BRAVO:
+		_local_series_wins[winner_team] = int(_local_series_wins.get(winner_team, 0)) + 1
 	_question_modal.close_modal()
 	if _turn_reveal_card != null:
 		_turn_reveal_card.close_reveal()
@@ -1371,6 +1429,7 @@ func _refresh_hud(phase: int, time_remaining: float, phase_duration: float) -> v
 	stage_snap["local_team"] = _local_team
 	stage_snap["human_has_voted"] = _human_voted_act2
 	stage_snap["human_lock_confirmed"] = _human_acted_this_phase
+	stage_snap["series_wins"] = _local_series_wins.duplicate(true)
 	_hud.update_stage_hud(stage_snap)
 
 
@@ -1708,6 +1767,18 @@ func _update_match_over_texts(winner_team: int) -> void:
 	_render_match_over_stats(stats_dict)
 	_render_match_over_answers(stats_dict)
 	_update_match_over_tabs(stats_dict)
+	_share_copied_feedback_remaining = 0.0
+	if _share_result_button != null:
+		_share_result_button.text = TranslationServer.translate("UI_BTN_SHARE_RESULT")
+	if _series_score_label != null:
+		var s_wins: Dictionary = _get_active_series_wins(stats_dict)
+		var a_w: int = int(s_wins.get(GameTypes.Team.ALPHA, 0))
+		var b_w: int = int(s_wins.get(GameTypes.Team.BRAVO, 0))
+		if (a_w + b_w) > 0:
+			_series_score_label.text = TranslationServer.translate("MATCH_OVER_SERIES_FMT") % [a_w, b_w]
+			_series_score_label.visible = true
+		else:
+			_series_score_label.visible = false
 	_play_again_button.text = TranslationServer.translate("UI_BTN_REMATCH" if _is_online_match else "UI_BTN_PLAY_AGAIN")
 	if _return_lobby_button != null:
 		_return_lobby_button.text = TranslationServer.translate("UI_BTN_RETURN_LOBBY")
@@ -2814,4 +2885,105 @@ func _refresh_online_hud(phase: int, time_remaining: float, phase_duration: floa
 	if not stage_snap.is_empty():
 		stage_snap["local_piece_id"] = _local_piece_id
 		stage_snap["local_team"] = _local_team
+		if not stage_snap.has("series_wins"):
+			stage_snap["series_wins"] = _online_bridge.get_series_wins()
 		_hud.update_stage_hud(stage_snap)
+
+
+func _open_rules_modal() -> void:
+	if _rules_modal != null:
+		_rules_modal.open_modal(0)
+
+
+func _get_active_series_wins(stats_dict: Dictionary = {}) -> Dictionary:
+	if _is_online_match:
+		var raw_s: Variant = stats_dict.get("series_wins", _online_bridge.get_series_wins())
+		if typeof(raw_s) == TYPE_DICTIONARY:
+			var d: Dictionary = raw_s as Dictionary
+			return {
+				GameTypes.Team.ALPHA: int(d.get(GameTypes.Team.ALPHA, d.get(str(GameTypes.Team.ALPHA), 0))),
+				GameTypes.Team.BRAVO: int(d.get(GameTypes.Team.BRAVO, d.get(str(GameTypes.Team.BRAVO), 0))),
+			}
+		return _online_bridge.get_series_wins()
+	return _local_series_wins.duplicate(true)
+
+
+func get_series_score_text() -> String:
+	return _series_score_label.text if (_series_score_label != null and _series_score_label.visible) else ""
+
+
+func get_match_over_share_text() -> String:
+	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
+	var a_hp: int = 0
+	var b_hp: int = 0
+	if board != null:
+		var ak: BoardTile = board.get_king_tile(GameTypes.Team.ALPHA)
+		var bk: BoardTile = board.get_king_tile(GameTypes.Team.BRAVO)
+		a_hp = ak.king_hp if ak != null else 0
+		b_hp = bk.king_hp if bk != null else 0
+	var a_score: int = 0
+	var b_score: int = 0
+	if _is_online_match:
+		var snap: Dictionary = _online_bridge.get_stage_snapshot()
+		var scores: Dictionary = snap.get("team_scores", {})
+		a_score = int(scores.get(GameTypes.Team.ALPHA, scores.get(str(GameTypes.Team.ALPHA), 0)))
+		b_score = int(scores.get(GameTypes.Team.BRAVO, scores.get(str(GameTypes.Team.BRAVO), 0)))
+	elif _match_manager != null:
+		a_score = _match_manager.get_team_score(GameTypes.Team.ALPHA)
+		b_score = _match_manager.get_team_score(GameTypes.Team.BRAVO)
+	var mvp_txt: String = _mvp_label.text if (_mvp_panel != null and _mvp_panel.visible and _mvp_label != null) else ""
+	var tp_txt: String = get_turning_point_text().replace("\n", " - ")
+	var s_wins: Dictionary = _get_active_series_wins(_cached_match_over_stats)
+	return build_match_share_summary(
+		_match_over_winner_team,
+		a_score,
+		b_score,
+		a_hp,
+		b_hp,
+		mvp_txt,
+		tp_txt,
+		s_wins
+	)
+
+
+static func build_match_share_summary(
+	winner_team: int,
+	alpha_score: int,
+	bravo_score: int,
+	alpha_king_hp: int,
+	bravo_king_hp: int,
+	mvp_text: String,
+	turning_point_text: String,
+	series_wins: Dictionary = {},
+	share_url: String = OnlineLobbyView.DEFAULT_WEB_INVITE_BASE_URL
+) -> String:
+	var lines: Array[String] = []
+	var title: String = TranslationServer.translate("GAME_TITLE")
+	var win_str: String = TranslationServer.translate("GAME_WIN_ALPHA" if winner_team == GameTypes.Team.ALPHA else "GAME_WIN_BRAVO")
+	lines.append("%s — %s" % [title, win_str])
+	lines.append(TranslationServer.translate("SHARE_SCORE_LINE_FMT") % [alpha_score, bravo_score, alpha_king_hp, bravo_king_hp])
+	if not mvp_text.strip_edges().is_empty():
+		lines.append(mvp_text.strip_edges())
+	if not turning_point_text.strip_edges().is_empty():
+		lines.append(turning_point_text.strip_edges())
+	var a_w: int = int(series_wins.get(GameTypes.Team.ALPHA, series_wins.get(str(GameTypes.Team.ALPHA), 0)))
+	var b_w: int = int(series_wins.get(GameTypes.Team.BRAVO, series_wins.get(str(GameTypes.Team.BRAVO), 0)))
+	if (a_w + b_w) > 0:
+		lines.append(TranslationServer.translate("MATCH_OVER_SERIES_FMT") % [a_w, b_w])
+	if not share_url.strip_edges().is_empty():
+		lines.append(TranslationServer.translate("SHARE_PLAY_LINK_FMT") % share_url.strip_edges())
+	return "\n".join(lines)
+
+
+func _on_share_result_pressed() -> void:
+	var text: String = get_match_over_share_text()
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval(
+			"(function(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t);}}catch(e){}})(%s)" % JSON.stringify(text),
+			true
+		)
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.clipboard_set(text)
+	_share_copied_feedback_remaining = 1.5
+	if _share_result_button != null:
+		_share_result_button.text = TranslationServer.translate("LOBBY_BTN_COPIED")
