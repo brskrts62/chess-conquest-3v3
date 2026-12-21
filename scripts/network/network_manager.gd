@@ -146,6 +146,19 @@ static func generate_room_code(length: int = ROOM_CODE_LENGTH) -> String:
 	return code
 
 
+static func is_private_room_code(raw_code: String) -> bool:
+	var clean: String = normalize_room_code(raw_code)
+	return not clean.is_empty() and clean != DEFAULT_PRODUCTION_ROOM_CODE
+
+
+static func generate_private_room_code() -> String:
+	for _attempt: int in range(24):
+		var candidate: String = generate_room_code()
+		if candidate != DEFAULT_PRODUCTION_ROOM_CODE:
+			return candidate
+	return "PVT1"
+
+
 static func normalize_room_code(raw_code: String) -> String:
 	return raw_code.strip_edges().to_upper()
 
@@ -1201,7 +1214,7 @@ func server_set_seat_mode(sender_peer_id: int, seat_id: String, mode: String) ->
 	seat["is_bot"] = (mode == GameTypes.SEAT_MODE_BOT)
 	seat["is_human"] = false
 	_seats[seat_id] = seat
-	_lobby_format_preset = detect_lobby_format_preset()
+	_lobby_format_preset = GameTypes.LobbyFormatPreset.FORMAT_CUSTOM
 	_broadcast_lobby_state()
 	return {"ok": true, "seat_id": seat_id, "seat_mode": mode, "format_preset": _lobby_format_preset}
 
@@ -1315,26 +1328,50 @@ func get_active_participant_counts() -> Dictionary:
 			alpha_count += 1
 		else:
 			bravo_count += 1
+	var roster_label: String = GameTypes.format_live_roster_label(alpha_count, bravo_count)
 	return {
 		"alpha": alpha_count,
 		"bravo": bravo_count,
 		"humans": human_count,
 		"bots": bot_count,
-		"format_label": GameTypes.format_match_roster_label(alpha_count, bravo_count),
+		"roster_label": roster_label,
+		"format_label": roster_label,
+		"preset": _lobby_format_preset,
 	}
 
 
 func can_start_match_with_current_roster() -> Dictionary:
 	var counts: Dictionary = get_active_participant_counts()
-	var alpha_ok: bool = int(counts.get("alpha", 0)) >= 1
-	var bravo_ok: bool = int(counts.get("bravo", 0)) >= 1
-	var ok: bool = alpha_ok and bravo_ok
+	var alpha: int = int(counts.get("alpha", 0))
+	var bravo: int = int(counts.get("bravo", 0))
+	var roster_label: String = str(counts.get("format_label", "0v0"))
+	if alpha < 1 or bravo < 1:
+		return {
+			"ok": false,
+			"reason": "ERR_MIN_ONE_PER_TEAM",
+			"alpha": alpha,
+			"bravo": bravo,
+			"format_label": roster_label,
+			"preset": _lobby_format_preset,
+		}
+	var req: int = GameTypes.get_required_team_size_for_preset(_lobby_format_preset)
+	if req > 0 and (alpha != req or bravo != req):
+		return {
+			"ok": false,
+			"reason": "ERR_PRESET_INCOMPLETE",
+			"alpha": alpha,
+			"bravo": bravo,
+			"required": req,
+			"format_label": roster_label,
+			"preset": _lobby_format_preset,
+		}
 	return {
-		"ok": ok,
-		"reason": "" if ok else "ERR_MIN_ONE_PER_TEAM",
-		"alpha": int(counts.get("alpha", 0)),
-		"bravo": int(counts.get("bravo", 0)),
-		"format_label": str(counts.get("format_label", "3v3")),
+		"ok": true,
+		"reason": "",
+		"alpha": alpha,
+		"bravo": bravo,
+		"format_label": roster_label,
+		"preset": _lobby_format_preset,
 	}
 
 
@@ -1514,6 +1551,14 @@ func request_apply_format_preset(preset: int) -> void:
 		_rpc_request_apply_format_preset.rpc_id(1, preset)
 
 
+func request_set_seat_mode(seat_id: String, mode: String) -> void:
+	if _is_host and not _is_dedicated_server:
+		server_set_seat_mode(1, seat_id, mode)
+		return
+	if _can_send_rpc():
+		_rpc_request_set_seat_mode.rpc_id(1, seat_id, mode)
+
+
 func request_cycle_seat_mode(seat_id: String) -> void:
 	if _is_host and not _is_dedicated_server:
 		server_cycle_seat_mode(1, seat_id)
@@ -1599,6 +1644,16 @@ func _rpc_request_apply_format_preset(preset: int) -> void:
 	if sender_id <= 0:
 		sender_id = 1
 	server_apply_format_preset(sender_id, preset)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_set_seat_mode(seat_id: String, mode: String) -> void:
+	if not _is_host:
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		sender_id = 1
+	server_set_seat_mode(sender_id, seat_id, mode)
 
 
 @rpc("any_peer", "call_local", "reliable")

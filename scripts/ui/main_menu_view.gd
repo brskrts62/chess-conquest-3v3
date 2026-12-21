@@ -6,6 +6,7 @@ extends Control
 
 signal local_match_requested
 signal online_match_requested
+signal private_room_requested
 signal locale_selected(locale_code: String)
 
 const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
@@ -21,6 +22,7 @@ var _lang_header_label: Label
 var _lang_buttons: Dictionary = {}
 var _local_match_button: Button
 var _online_button: Button
+var _private_room_button: Button
 var _howto_button: Button
 var _footer_label: Label
 var _version_label: Label
@@ -63,6 +65,8 @@ func refresh_texts() -> void:
 	_lang_header_label.text = tr("MENU_LANG_LABEL")
 	_local_match_button.text = tr("MENU_BTN_LOCAL_MATCH")
 	_online_button.text = tr("MENU_BTN_ONLINE_3V3")
+	if _private_room_button != null:
+		_private_room_button.text = tr("MENU_BTN_PRIVATE_ROOM")
 	_howto_button.text = tr("MENU_BTN_HOW_TO_PLAY")
 	_footer_label.text = tr("MENU_FOOTER_HINT")
 
@@ -197,14 +201,23 @@ func _build_ui() -> void:
 	_local_match_button.pressed.connect(func() -> void: local_match_requested.emit())
 	vbox.add_child(_local_match_button)
 
-	# Online 3v3 Lobby Button
+	# Online Public Lobby Button
 	_online_button = Button.new()
-	_online_button.custom_minimum_size = Vector2(0, 88)
+	_online_button.custom_minimum_size = Vector2(0, 84)
 	_online_button.add_theme_font_size_override("font_size", 30)
 	_online_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_apply_secondary_button_style(_online_button)
 	_online_button.pressed.connect(func() -> void: online_match_requested.emit())
 	vbox.add_child(_online_button)
+
+	# Private Room (Invite Friends) Button
+	_private_room_button = Button.new()
+	_private_room_button.custom_minimum_size = Vector2(0, 80)
+	_private_room_button.add_theme_font_size_override("font_size", 28)
+	_private_room_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_apply_private_button_style(_private_room_button)
+	_private_room_button.pressed.connect(func() -> void: private_room_requested.emit())
+	vbox.add_child(_private_room_button)
 
 	# How to Play Button
 	_howto_button = Button.new()
@@ -329,6 +342,21 @@ func _apply_secondary_button_style(btn: Button) -> void:
 
 	var hover := normal.duplicate() as StyleBoxFlat
 	hover.bg_color = Color(0.24, 0.46, 0.82, 1.0)
+
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+
+
+func _apply_private_button_style(btn: Button) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.26, 0.28, 0.62, 1.0)
+	normal.border_color = Color(0.60, 0.68, 1.0, 1.0)
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(14)
+
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.32, 0.35, 0.72, 1.0)
 
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)

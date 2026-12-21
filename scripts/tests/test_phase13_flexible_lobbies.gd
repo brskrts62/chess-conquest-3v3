@@ -28,6 +28,7 @@ func _initialize() -> void:
 	_test_lobby_seat_modes_presets_lock_guard_and_fill_bots()
 	_test_rematch_and_reconnect_preserve_flexible_rosters()
 	_test_2d_default_v13_label_and_local_quick_match_formats()
+	_test_v13b_desync_fix_presets_invite_and_mobile_layout()
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -356,3 +357,124 @@ func _test_2d_default_v13_label_and_local_quick_match_formats() -> void:
 
 	root.remove_child(scene)
 	scene.free()
+
+
+func _count_locked_seats(snapshot: Dictionary) -> int:
+	var count: int = 0
+	var seats: Dictionary = snapshot.get("seats", {})
+	for sid: String in NetworkManager.SEAT_IDS:
+		var seat: Dictionary = seats.get(sid, {})
+		if int(seat.get("peer_id", 0)) <= 0 and str(seat.get("seat_mode", "")) == GameTypes.SEAT_MODE_LOCKED:
+			count += 1
+	return count
+
+
+func _test_v13b_desync_fix_presets_invite_and_mobile_layout() -> void:
+	var prev_loc: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("tr")
+
+	# a) 3v3 selected with Alpha=1, Bravo=0 must NOT show 1v1 anywhere
+	var net := NetworkManager.new()
+	net.configure_server_room_for_test("PLAY", NetworkManager.TransportMode.WEBSOCKET, false)
+	net.server_register_player(1, "HostAlpha", "tr", "PLAY", "tok_h")
+
+	var lobby := OnlineLobbyView.new()
+	root.add_child(lobby)
+	if lobby._start_match_button == null:
+		lobby._ready()
+	lobby.bind_network_manager(net)
+	lobby.show_connected_room()
+	lobby._render_lobby_snapshot(net.get_lobby_snapshot())
+
+	var info_1v0: String = lobby._room_info_label.text
+	var start_txt_1v0: String = lobby._start_match_button.text
+	var public_title: String = lobby._title_label.text
+	_assert_true(
+		info_1v0.find("1v0") != -1 and info_1v0.find("3v3") != -1 and info_1v0.find("1v1") == -1
+		and lobby._start_match_button.disabled and start_txt_1v0.find("1v1") == -1
+		and public_title == TranslationServer.translate("LOBBY_TITLE_PUBLIC"),
+		"3v3 with Alpha=1/Bravo=0 shows 1v0 & 3v3 (no 1v1 desync) and dynamic Public Lobby title"
+	)
+
+	# 3v3 with Alpha=1, Bravo=1 blocks start with ERR_PRESET_INCOMPLETE; Custom allows 1v1
+	net.server_register_player(2, "GuestBravo", "tr", "PLAY", "tok_g")
+	var incomplete_check: Dictionary = net.can_start_match_with_current_roster()
+	lobby._render_lobby_snapshot(net.get_lobby_snapshot())
+	var incomplete_btn_disabled: bool = lobby._start_match_button.disabled
+	var incomplete_warn_visible: bool = lobby._start_validation_label.visible
+
+	net.server_apply_format_preset(1, GameTypes.LobbyFormatPreset.FORMAT_CUSTOM)
+	var custom_check: Dictionary = net.can_start_match_with_current_roster()
+	lobby._render_lobby_snapshot(net.get_lobby_snapshot())
+
+	_assert_true(
+		not bool(incomplete_check.get("ok", true))
+		and str(incomplete_check.get("reason", "")) == "ERR_PRESET_INCOMPLETE"
+		and incomplete_btn_disabled and incomplete_warn_visible
+		and bool(custom_check.get("ok", false))
+		and not lobby._start_match_button.disabled
+		and lobby._start_match_button.text.find("1v1") != -1,
+		"3v3 blocks incomplete 1v1 start with warning, while Custom preset enables 1v1 start"
+	)
+
+	# b) Preset lock counts (3v3=0, 2v2=2, 1v1=4) & manual seat edit switches to Custom
+	net.server_apply_format_preset(1, GameTypes.LobbyFormatPreset.FORMAT_3V3)
+	var locked_3v3: int = _count_locked_seats(net.get_lobby_snapshot())
+	net.server_apply_format_preset(1, GameTypes.LobbyFormatPreset.FORMAT_2V2)
+	var locked_2v2: int = _count_locked_seats(net.get_lobby_snapshot())
+	net.server_apply_format_preset(1, GameTypes.LobbyFormatPreset.FORMAT_1V1)
+	var locked_1v1: int = _count_locked_seats(net.get_lobby_snapshot())
+	var manual_res: Dictionary = net.server_set_seat_mode(1, "alpha_1", GameTypes.SEAT_MODE_BOT)
+	lobby._render_lobby_snapshot(net.get_lobby_snapshot())
+	var custom_hint_vis: bool = lobby._custom_format_hint_label.visible
+
+	_assert_true(
+		locked_3v3 == 0 and locked_2v2 == 2 and locked_1v1 == 4
+		and int(manual_res.get("format_preset", -1)) == GameTypes.LobbyFormatPreset.FORMAT_CUSTOM
+		and custom_hint_vis,
+		"Presets lock 0/2/4 seats and manual seat edit automatically switches to Custom with hint"
+	)
+
+	# c) Private room title, seat + Invite button feedback, and Invite Message content
+	var priv_net := NetworkManager.new()
+	priv_net.configure_server_room_for_test("PV9K", NetworkManager.TransportMode.WEBSOCKET, false)
+	priv_net.server_register_player(1, "HostPriv", "tr", "PV9K", "tok_p")
+	lobby.bind_network_manager(priv_net)
+	lobby.show_connected_room()
+	lobby._render_lobby_snapshot(priv_net.get_lobby_snapshot())
+
+	var priv_title: String = lobby._title_label.text
+	var open_actions: Dictionary = lobby._seat_action_buttons.get("bravo_0", {})
+	var inv_btn: Button = open_actions.get("invite", null)
+	var inv_btn_visible: bool = (inv_btn != null and inv_btn.visible)
+	lobby._on_seat_invite_pressed("bravo_0")
+	var inv_btn_copied: bool = (inv_btn != null and inv_btn.text == TranslationServer.translate("LOBBY_BTN_COPIED"))
+	var inv_msg: String = lobby._on_copy_invite_message_pressed()
+
+	_assert_true(
+		priv_title == TranslationServer.translate("LOBBY_TITLE_PRIVATE")
+		and inv_btn_visible and inv_btn_copied
+		and inv_msg.find("PV9K") != -1 and inv_msg.find("room=PV9K") != -1,
+		"Private Room title, open-seat + Invite feedback, and Invite Message (code + link) work"
+	)
+
+	# d) 360x640 mobile portrait layout has no horizontal overflow
+	lobby.custom_minimum_size = Vector2(360, 640)
+	lobby.size = Vector2(360, 640)
+	lobby._apply_responsive_layout()
+	var connected_min_x: float = lobby.get_combined_minimum_size().x
+	lobby.reset_to_idle(OnlineLobbyView.LobbyEntryMode.PRIVATE)
+	lobby.size = Vector2(360, 640)
+	lobby._apply_responsive_layout()
+	var idle_min_x: float = lobby.get_combined_minimum_size().x
+
+	_assert_true(
+		connected_min_x <= 360.0 and idle_min_x <= 360.0,
+		"OnlineLobbyView fits within 360x640 mobile portrait without horizontal overflow (conn=%.1f, idle=%.1f)" % [connected_min_x, idle_min_x]
+	)
+
+	root.remove_child(lobby)
+	lobby.free()
+	priv_net.free()
+	net.free()
+	TranslationServer.set_locale(prev_loc)

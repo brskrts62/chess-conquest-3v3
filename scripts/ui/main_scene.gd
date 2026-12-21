@@ -733,6 +733,7 @@ func _connect_signals() -> void:
 
 	_main_menu_view.local_match_requested.connect(_on_main_menu_local_match)
 	_main_menu_view.online_match_requested.connect(_on_main_menu_online_match)
+	_main_menu_view.private_room_requested.connect(_on_main_menu_private_room)
 	_role_select_view.back_requested.connect(_on_role_select_back)
 	_role_select_view.role_confirmed.connect(_on_role_confirmed)
 	_online_lobby_view.back_requested.connect(_on_online_lobby_back)
@@ -807,7 +808,12 @@ func _on_main_menu_local_match() -> void:
 
 
 func _on_main_menu_online_match() -> void:
-	_online_lobby_view.reset_to_idle()
+	_online_lobby_view.reset_to_idle(OnlineLobbyView.LobbyEntryMode.PUBLIC)
+	_show_screen(ScreenState.ONLINE_LOBBY)
+
+
+func _on_main_menu_private_room() -> void:
+	_online_lobby_view.reset_to_idle(OnlineLobbyView.LobbyEntryMode.PRIVATE)
 	_show_screen(ScreenState.ONLINE_LOBBY)
 
 

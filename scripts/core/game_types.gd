@@ -283,6 +283,32 @@ static func format_match_roster_label(alpha_count: int, bravo_count: int) -> Str
 	return "%dv%d" % [maxi(1, alpha_count), maxi(1, bravo_count)]
 
 
+static func format_live_roster_label(alpha_count: int, bravo_count: int) -> String:
+	return "%dv%d" % [maxi(0, alpha_count), maxi(0, bravo_count)]
+
+
+static func get_required_team_size_for_preset(preset: int) -> int:
+	match preset:
+		LobbyFormatPreset.FORMAT_3V3:
+			return 3
+		LobbyFormatPreset.FORMAT_2V2:
+			return 2
+		LobbyFormatPreset.FORMAT_1V1:
+			return 1
+	return 0
+
+
+static func get_preset_short_label(preset: int) -> String:
+	match preset:
+		LobbyFormatPreset.FORMAT_3V3:
+			return "3v3"
+		LobbyFormatPreset.FORMAT_2V2:
+			return "2v2"
+		LobbyFormatPreset.FORMAT_1V1:
+			return "1v1"
+	return ""
+
+
 static func get_bot_accuracy_for_difficulty(diff: int) -> float:
 	match diff:
 		BotDifficulty.EASY:

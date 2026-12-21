@@ -8,6 +8,11 @@ signal back_requested
 signal start_online_match_requested
 signal rules_requested
 
+enum LobbyEntryMode {
+	PUBLIC = 0,
+	PRIVATE = 1,
+}
+
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const LOBBY_SETTINGS_PATH: String = "user://settings.cfg"
@@ -27,10 +32,12 @@ var _network_manager: NetworkManager = null
 var _is_connected_view: bool = false
 var _is_connecting: bool = false
 var _selected_transport_mode: int = NetworkManager.TransportMode.ENET
+var _room_entry_mode: int = LobbyEntryMode.PUBLIC
 var _web_mode_override: int = -1
 var _status_key: String = "LOBBY_STATUS_IDLE"
 var _status_args: Array = []
 
+var _root_margin: MarginContainer
 var _back_button: Button
 var _title_label: Label
 var _howto_button: Button
@@ -38,6 +45,9 @@ var _status_label: Label
 
 # Connection Section
 var _connect_card: PanelContainer
+var _public_lobby_mode_button: Button
+var _private_room_mode_button: Button
+var _room_mode_hint_label: Label
 var _transport_label: Label
 var _enet_mode_button: Button
 var _ws_mode_button: Button
@@ -65,14 +75,22 @@ var _room_code_bar: VBoxContainer
 var _room_code_display_label: Label
 var _copy_room_code_button: Button
 var _copy_invite_link_button: Button
+var _copy_invite_message_button: Button
 var _invite_copied_feedback_remaining: float = 0.0
+var _invite_msg_copied_feedback_remaining: float = 0.0
+var _seat_invite_copied_remaining: Dictionary = {}
 var _room_info_label: Label
 var _leave_button: Button
 var _alpha_header_label: Label
 var _bravo_header_label: Label
+var _team_cards: Array[PanelContainer] = []
+var _seat_row_panels: Dictionary = {}
 var _seat_labels: Dictionary = {}
 var _seat_buttons: Dictionary = {}
+var _seat_action_buttons: Dictionary = {}
 var _format_label: Label
+var _custom_format_hint_label: Label
+var _format_hint_label: Label
 var _format_buttons: Dictionary = {}
 var _fill_bots_button: Button
 var _start_validation_label: Label
@@ -99,6 +117,9 @@ func _ready() -> void:
 	_build_ui()
 	_apply_platform_constraints()
 	_restore_saved_lobby_inputs()
+	if not resized.is_connected(_apply_responsive_layout):
+		resized.connect(_apply_responsive_layout)
+	_apply_responsive_layout()
 
 	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
 	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
@@ -110,12 +131,33 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var dt: float = maxf(0.0, delta)
 	if _invite_copied_feedback_remaining > 0.0:
-		_invite_copied_feedback_remaining = maxf(0.0, _invite_copied_feedback_remaining - maxf(0.0, delta))
+		_invite_copied_feedback_remaining = maxf(0.0, _invite_copied_feedback_remaining - dt)
 		if _invite_copied_feedback_remaining <= 0.0:
 			_invite_copied_feedback_remaining = 0.0
 			if _copy_invite_link_button != null:
 				_copy_invite_link_button.text = tr("LOBBY_BTN_COPY_INVITE")
+	if _invite_msg_copied_feedback_remaining > 0.0:
+		_invite_msg_copied_feedback_remaining = maxf(0.0, _invite_msg_copied_feedback_remaining - dt)
+		if _invite_msg_copied_feedback_remaining <= 0.0:
+			_invite_msg_copied_feedback_remaining = 0.0
+			if _copy_invite_message_button != null:
+				_copy_invite_message_button.text = tr("LOBBY_BTN_COPY_INVITE_MSG")
+	if not _seat_invite_copied_remaining.is_empty():
+		var expired_seats: Array[String] = []
+		for sid: Variant in _seat_invite_copied_remaining.keys():
+			var rem: float = maxf(0.0, float(_seat_invite_copied_remaining[sid]) - dt)
+			if rem <= 0.0:
+				expired_seats.append(str(sid))
+			else:
+				_seat_invite_copied_remaining[sid] = rem
+		for sid: String in expired_seats:
+			_seat_invite_copied_remaining.erase(sid)
+			var actions: Dictionary = _seat_action_buttons.get(sid, {})
+			var inv_btn: Button = actions.get("invite", null)
+			if inv_btn != null:
+				inv_btn.text = tr("LOBBY_SEAT_BTN_INVITE")
 
 
 func bind_network_manager(net_mgr: NetworkManager) -> void:
@@ -152,16 +194,25 @@ func _on_cold_start_waiting(elapsed_sec: int, attempt: int) -> void:
 		_set_status("LOBBY_STATUS_COLD_START", [elapsed_sec])
 
 
-func reset_to_idle() -> void:
+func reset_to_idle(entry_mode: int = LobbyEntryMode.PUBLIC) -> void:
 	_is_connected_view = false
 	_is_connecting = false
+	_room_entry_mode = LobbyEntryMode.PRIVATE if entry_mode == LobbyEntryMode.PRIVATE else LobbyEntryMode.PUBLIC
 	_invite_copied_feedback_remaining = 0.0
+	_invite_msg_copied_feedback_remaining = 0.0
+	_seat_invite_copied_remaining.clear()
 	if _join_button != null:
 		_join_button.disabled = false
 	_status_key = "LOBBY_STATUS_IDLE_WEB" if _is_web_mode() else "LOBBY_STATUS_IDLE"
 	_status_args = []
 	_apply_platform_constraints()
 	_restore_saved_lobby_inputs()
+	if _room_code_input != null:
+		if _room_entry_mode == LobbyEntryMode.PRIVATE:
+			_room_code_input.text = NetworkManager.generate_private_room_code()
+		else:
+			_room_code_input.text = NetworkManager.DEFAULT_PRODUCTION_ROOM_CODE
+	_update_view_mode()
 	refresh_texts()
 
 
@@ -232,16 +283,19 @@ func apply_invite_query(query_string: String, page_protocol: String = "") -> Dic
 	var parsed: Dictionary = NetworkManager.parse_invite_query(query_string, page_protocol)
 	if bool(parsed.get("has_invite", false)):
 		_selected_transport_mode = NetworkManager.TransportMode.WEBSOCKET
+		var invited_code: String = str(parsed.get("room_code", ""))
+		_room_entry_mode = LobbyEntryMode.PRIVATE if NetworkManager.is_private_room_code(invited_code) else LobbyEntryMode.PUBLIC
 		if _room_code_input != null:
-			_room_code_input.text = str(parsed.get("room_code", ""))
+			_room_code_input.text = invited_code
 		if _ws_url_input != null:
 			var ws_val: String = str(parsed.get("ws_url", ""))
 			_ws_url_input.text = ws_val if not ws_val.is_empty() else NetworkManager.DEFAULT_PRODUCTION_WSS_URL
 		if bool(parsed.get("ws_rejected_insecure", false)):
 			_set_status("ERR_INSECURE_WS_ON_HTTPS", [])
 		else:
-			_set_status("LOBBY_STATUS_INVITE_PREFILLED", [str(parsed.get("room_code", ""))])
+			_set_status("LOBBY_STATUS_INVITE_PREFILLED", [invited_code])
 		_update_view_mode()
+		refresh_texts()
 	return parsed
 
 
@@ -315,14 +369,31 @@ func _apply_platform_constraints(override_protocol: String = "", override_host: 
 	_update_view_mode()
 
 
+func _update_dynamic_title() -> void:
+	if _title_label == null:
+		return
+	var is_private: bool = (_room_entry_mode == LobbyEntryMode.PRIVATE)
+	if _is_connected_view and _network_manager != null:
+		var active_code: String = NetworkManager.normalize_room_code(_network_manager.get_room_code())
+		if not active_code.is_empty():
+			is_private = NetworkManager.is_private_room_code(active_code)
+	_title_label.text = tr("LOBBY_TITLE_PRIVATE" if is_private else "LOBBY_TITLE_PUBLIC")
+
+
 func refresh_texts() -> void:
 	if _title_label == null:
 		return
 
 	_back_button.text = tr("UI_BTN_BACK")
-	_title_label.text = tr("LOBBY_TITLE")
+	_update_dynamic_title()
 	if _howto_button != null:
 		_howto_button.text = tr("MENU_BTN_HOW_TO_PLAY")
+	if _public_lobby_mode_button != null:
+		_public_lobby_mode_button.text = tr("LOBBY_MODE_PUBLIC")
+	if _private_room_mode_button != null:
+		_private_room_mode_button.text = tr("LOBBY_MODE_PRIVATE")
+	if _room_mode_hint_label != null:
+		_room_mode_hint_label.text = tr("LOBBY_ROOM_MODE_HINT_PRIVATE" if _room_entry_mode == LobbyEntryMode.PRIVATE else "LOBBY_ROOM_MODE_HINT_PUBLIC")
 	_transport_label.text = tr("LOBBY_TRANSPORT_MODE_LABEL")
 	_enet_mode_button.text = tr("LOBBY_MODE_ENET")
 	_ws_mode_button.text = tr("LOBBY_MODE_WEBSOCKET")
@@ -340,6 +411,8 @@ func refresh_texts() -> void:
 	_copy_room_code_button.text = tr("LOBBY_BTN_COPY_CODE")
 	if _copy_invite_link_button != null:
 		_copy_invite_link_button.text = tr("LOBBY_BTN_COPIED" if _invite_copied_feedback_remaining > 0.0 else "LOBBY_BTN_COPY_INVITE")
+	if _copy_invite_message_button != null:
+		_copy_invite_message_button.text = tr("LOBBY_BTN_COPIED" if _invite_msg_copied_feedback_remaining > 0.0 else "LOBBY_BTN_COPY_INVITE_MSG")
 	_host_button.text = tr("LOBBY_BTN_HOST")
 	_join_button.text = tr("LOBBY_BTN_JOIN")
 
@@ -348,10 +421,14 @@ func refresh_texts() -> void:
 	_bravo_header_label.text = tr("TEAM_BRAVO")
 	_switch_team_button.text = tr("LOBBY_BTN_SWITCH_TEAM")
 	_role_pick_label.text = tr("LOBBY_ROLE_PICK_LABEL")
-	_start_match_button.text = tr("LOBBY_BTN_START_MATCH")
+	_start_match_button.text = tr("LOBBY_BTN_START_IDLE")
 	_waiting_host_label.text = tr("LOBBY_WAITING_FOR_HOST")
 	if _format_label != null:
 		_format_label.text = tr("LOBBY_FORMAT_LABEL")
+	if _custom_format_hint_label != null:
+		_custom_format_hint_label.text = tr("LOBBY_FORMAT_CUSTOM_HINT")
+	if _format_hint_label != null:
+		_format_hint_label.text = tr("LOBBY_FORMAT_HINT")
 	var fmt_keys: Dictionary = {
 		GameTypes.LobbyFormatPreset.FORMAT_3V3: "LOBBY_FORMAT_3V3",
 		GameTypes.LobbyFormatPreset.FORMAT_2V2: "LOBBY_FORMAT_2V2",
@@ -383,19 +460,19 @@ func _build_ui() -> void:
 	add_child(bg)
 	_apply_full_rect(bg)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 28)
-	margin.add_theme_constant_override("margin_right", 28)
-	margin.add_theme_constant_override("margin_top", 28)
-	margin.add_theme_constant_override("margin_bottom", 28)
-	add_child(margin)
-	_apply_full_rect(margin)
+	_root_margin = MarginContainer.new()
+	_root_margin.add_theme_constant_override("margin_left", 28)
+	_root_margin.add_theme_constant_override("margin_right", 28)
+	_root_margin.add_theme_constant_override("margin_top", 28)
+	_root_margin.add_theme_constant_override("margin_bottom", 28)
+	add_child(_root_margin)
+	_apply_full_rect(_root_margin)
 
 	var root_vbox := VBoxContainer.new()
 	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root_vbox.add_theme_constant_override("separation", 16)
-	margin.add_child(root_vbox)
+	_root_margin.add_child(root_vbox)
 
 	# Header Row
 	var header_row := HBoxContainer.new()
@@ -444,6 +521,32 @@ func _build_ui() -> void:
 	var c_vbox := VBoxContainer.new()
 	c_vbox.add_theme_constant_override("separation", 14)
 	_connect_card.add_child(c_vbox)
+
+	var entry_row := HBoxContainer.new()
+	entry_row.add_theme_constant_override("separation", 10)
+	c_vbox.add_child(entry_row)
+
+	_public_lobby_mode_button = Button.new()
+	_public_lobby_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_public_lobby_mode_button.custom_minimum_size = Vector2(0, 56)
+	_public_lobby_mode_button.add_theme_font_size_override("font_size", 20)
+	_public_lobby_mode_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_public_lobby_mode_button.pressed.connect(func() -> void: _set_room_entry_mode(LobbyEntryMode.PUBLIC))
+	entry_row.add_child(_public_lobby_mode_button)
+
+	_private_room_mode_button = Button.new()
+	_private_room_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_private_room_mode_button.custom_minimum_size = Vector2(0, 56)
+	_private_room_mode_button.add_theme_font_size_override("font_size", 20)
+	_private_room_mode_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_private_room_mode_button.pressed.connect(func() -> void: _set_room_entry_mode(LobbyEntryMode.PRIVATE))
+	entry_row.add_child(_private_room_mode_button)
+
+	_room_mode_hint_label = Label.new()
+	_room_mode_hint_label.add_theme_font_size_override("font_size", 18)
+	_room_mode_hint_label.add_theme_color_override("font_color", Color(0.70, 0.78, 0.90, 1.0))
+	_room_mode_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c_vbox.add_child(_room_mode_hint_label)
 
 	_transport_label = Label.new()
 	_transport_label.add_theme_font_size_override("font_size", 24)
@@ -643,10 +746,20 @@ func _build_ui() -> void:
 	_copy_invite_link_button.pressed.connect(_on_copy_invite_link_pressed)
 	room_copy_row.add_child(_copy_invite_link_button)
 
+	_copy_invite_message_button = Button.new()
+	_copy_invite_message_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_copy_invite_message_button.custom_minimum_size = Vector2(0, 56)
+	_copy_invite_message_button.add_theme_font_size_override("font_size", 20)
+	_copy_invite_message_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_apply_button_style(_copy_invite_message_button, Color(0.32, 0.28, 0.56, 1.0), Color(0.62, 0.68, 1.0, 1.0))
+	_copy_invite_message_button.pressed.connect(_on_copy_invite_message_pressed)
+	room_copy_row.add_child(_copy_invite_message_button)
+
 	# Alpha & Bravo Team Panels
 	var teams_scroll := ScrollContainer.new()
 	teams_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	teams_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	teams_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_room_vbox.add_child(teams_scroll)
 
 	var teams_list := VBoxContainer.new()
@@ -720,6 +833,7 @@ func _build_team_card(parent: VBoxContainer, team: int, accent: Color) -> Label:
 	style.set_content_margin_all(18)
 	card.add_theme_stylebox_override("panel", style)
 	parent.add_child(card)
+	_team_cards.append(card)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
@@ -733,20 +847,78 @@ func _build_team_card(parent: VBoxContainer, team: int, accent: Color) -> Label:
 	var prefix: String = "alpha_" if team == GameTypes.Team.ALPHA else "bravo_"
 	for i: int in range(GameTypes.TEAM_SIZE):
 		var seat_id: String = "%s%d" % [prefix, i]
+		var row_panel := PanelContainer.new()
+		row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_apply_panel_style(row_panel, Color(0.15, 0.18, 0.24, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+		vbox.add_child(row_panel)
+		_seat_row_panels[seat_id] = row_panel
+
+		var row_hbox := HBoxContainer.new()
+		row_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_hbox.add_theme_constant_override("separation", 6)
+		row_panel.add_child(row_hbox)
+
 		var seat_btn := Button.new()
+		seat_btn.flat = true
 		seat_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		seat_btn.custom_minimum_size = Vector2(0, 56)
+		seat_btn.custom_minimum_size = Vector2(0, 48)
 		seat_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		seat_btn.add_theme_font_size_override("font_size", 22)
-		seat_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		seat_btn.clip_text = true
+		seat_btn.add_theme_font_size_override("font_size", 20)
 		var captured_seat_id: String = seat_id
 		seat_btn.pressed.connect(func() -> void: _on_seat_pressed(captured_seat_id))
-		_apply_button_style(seat_btn, Color(0.15, 0.18, 0.24, 1.0), Color(0.28, 0.34, 0.44, 1.0))
-		vbox.add_child(seat_btn)
+		row_hbox.add_child(seat_btn)
 		_seat_buttons[seat_id] = seat_btn
 		_seat_labels[seat_id] = seat_btn
 
+		var actions_hbox := HBoxContainer.new()
+		actions_hbox.add_theme_constant_override("separation", 4)
+		row_hbox.add_child(actions_hbox)
+
+		var inv_btn := _create_seat_action_button(Color(0.16, 0.48, 0.36, 1.0), Color(0.36, 0.88, 0.64, 1.0))
+		inv_btn.pressed.connect(func() -> void: _on_seat_invite_pressed(captured_seat_id))
+		actions_hbox.add_child(inv_btn)
+
+		var bot_btn := _create_seat_action_button(Color(0.18, 0.32, 0.54, 1.0), Color(0.45, 0.72, 1.0, 1.0))
+		bot_btn.pressed.connect(func() -> void: _on_seat_mode_action_pressed(captured_seat_id, GameTypes.SEAT_MODE_BOT))
+		actions_hbox.add_child(bot_btn)
+
+		var open_btn := _create_seat_action_button(Color(0.14, 0.32, 0.24, 1.0), Color(0.34, 0.76, 0.54, 1.0))
+		open_btn.pressed.connect(func() -> void: _on_seat_mode_action_pressed(captured_seat_id, GameTypes.SEAT_MODE_OPEN))
+		actions_hbox.add_child(open_btn)
+
+		var lock_btn := _create_seat_action_button(Color(0.22, 0.20, 0.26, 1.0), Color(0.54, 0.48, 0.62, 1.0))
+		lock_btn.pressed.connect(func() -> void: _on_seat_mode_action_pressed(captured_seat_id, GameTypes.SEAT_MODE_LOCKED))
+		actions_hbox.add_child(lock_btn)
+
+		_seat_action_buttons[seat_id] = {
+			"invite": inv_btn,
+			"bot": bot_btn,
+			"open": open_btn,
+			"lock": lock_btn,
+		}
+
 	return header
+
+
+func _create_seat_action_button(bg: Color, border: Color) -> Button:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(0, 40)
+	btn.add_theme_font_size_override("font_size", 15)
+	_apply_button_style(btn, bg, border, 6)
+	return btn
+
+
+func _set_room_entry_mode(mode: int) -> void:
+	_room_entry_mode = LobbyEntryMode.PRIVATE if mode == LobbyEntryMode.PRIVATE else LobbyEntryMode.PUBLIC
+	if _room_code_input != null:
+		if _room_entry_mode == LobbyEntryMode.PRIVATE:
+			if not NetworkManager.is_private_room_code(_room_code_input.text):
+				_room_code_input.text = NetworkManager.generate_private_room_code()
+		else:
+			_room_code_input.text = NetworkManager.DEFAULT_PRODUCTION_ROOM_CODE
+	_update_view_mode()
+	refresh_texts()
 
 
 func _set_transport_mode(mode: int) -> void:
@@ -772,29 +944,87 @@ func _on_copy_room_code_pressed() -> void:
 	_set_status("LOBBY_STATUS_CODE_COPIED", [code])
 
 
-func _on_copy_invite_link_pressed() -> void:
+static func build_invite_message(room_code: String, invite_url: String) -> String:
+	var code: String = NetworkManager.normalize_room_code(room_code)
+	return TranslationServer.translate("LOBBY_INVITE_MSG_FMT") % [code, invite_url]
+
+
+func get_current_invite_url() -> String:
 	if _network_manager == null:
-		return
+		return ""
 	var code: String = _network_manager.get_room_code()
 	if code.is_empty():
-		return
+		return ""
 	var base_url: String = DEFAULT_WEB_INVITE_BASE_URL
 	if is_web_platform():
 		var raw_base: Variant = JavaScriptBridge.eval("window.location.origin + window.location.pathname", true)
 		var base_str: String = "" if raw_base == null else str(raw_base).strip_edges()
 		if not base_str.is_empty() and base_str != "null":
 			base_url = base_str
-	var invite_url: String = build_invite_url(base_url, code, _network_manager.get_ws_url())
+	return build_invite_url(base_url, code, _network_manager.get_ws_url())
+
+
+func get_current_invite_message() -> String:
+	if _network_manager == null:
+		return ""
+	var code: String = _network_manager.get_room_code()
+	var invite_url: String = get_current_invite_url()
+	if code.is_empty() or invite_url.is_empty():
+		return ""
+	return build_invite_message(code, invite_url)
+
+
+func _copy_text_to_clipboard(text: String) -> void:
+	if text.is_empty():
+		return
 	if is_web_platform():
 		JavaScriptBridge.eval(
-			"(function(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t);}}catch(e){}})(%s)" % JSON.stringify(invite_url),
+			"(function(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t);}}catch(e){}})(%s)" % JSON.stringify(text),
 			true
 		)
-	DisplayServer.clipboard_set(invite_url)
+	DisplayServer.clipboard_set(text)
+
+
+func _on_copy_invite_link_pressed() -> void:
+	var invite_url: String = get_current_invite_url()
+	if invite_url.is_empty():
+		return
+	_copy_text_to_clipboard(invite_url)
 	_invite_copied_feedback_remaining = INVITE_COPIED_FEEDBACK_SECONDS
 	if _copy_invite_link_button != null:
 		_copy_invite_link_button.text = tr("LOBBY_BTN_COPIED")
 	_set_status("LOBBY_STATUS_INVITE_COPIED", [])
+
+
+func _on_copy_invite_message_pressed() -> String:
+	var msg: String = get_current_invite_message()
+	if msg.is_empty():
+		return ""
+	_copy_text_to_clipboard(msg)
+	_invite_msg_copied_feedback_remaining = INVITE_COPIED_FEEDBACK_SECONDS
+	if _copy_invite_message_button != null:
+		_copy_invite_message_button.text = tr("LOBBY_BTN_COPIED")
+	_set_status("LOBBY_STATUS_INVITE_MSG_COPIED", [])
+	return msg
+
+
+func _on_seat_invite_pressed(seat_id: String) -> void:
+	var invite_url: String = get_current_invite_url()
+	if invite_url.is_empty():
+		return
+	_copy_text_to_clipboard(invite_url)
+	_seat_invite_copied_remaining[seat_id] = INVITE_COPIED_FEEDBACK_SECONDS
+	var actions: Dictionary = _seat_action_buttons.get(seat_id, {})
+	var inv_btn: Button = actions.get("invite", null)
+	if inv_btn != null:
+		inv_btn.text = tr("LOBBY_BTN_COPIED")
+	_set_status("LOBBY_STATUS_INVITE_COPIED", [])
+
+
+func _on_seat_mode_action_pressed(seat_id: String, mode: String) -> void:
+	if _network_manager == null or not are_settings_editable():
+		return
+	_network_manager.request_set_seat_mode(seat_id, mode)
 
 
 func _on_host_pressed() -> void:
@@ -940,13 +1170,18 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 	var local_peer_id: int = _network_manager.get_local_peer_id() if _network_manager != null else 0
 	var local_role: int = _network_manager.get_local_role() if _network_manager != null else GameTypes.PieceRole.KNIGHT
 	var is_owner: bool = are_settings_editable()
-	var counts: Dictionary = _network_manager.get_active_participant_counts() if _network_manager != null else {"humans": 0, "bots": 0, "format_label": "3v3"}
+	var counts: Dictionary = _network_manager.get_active_participant_counts() if _network_manager != null else {"humans": 0, "bots": 0, "format_label": "0v0"}
+	var cur_fmt: int = int(snapshot.get("format_preset", _network_manager.get_lobby_format_preset() if _network_manager != null else GameTypes.LobbyFormatPreset.FORMAT_3V3))
+	var preset_label: String = GameTypes.get_preset_short_label(cur_fmt)
+	if preset_label.is_empty():
+		preset_label = tr("LOBBY_FORMAT_CUSTOM")
 
 	if _room_info_label != null:
 		_room_info_label.text = tr("LOBBY_ROOM_INFO_FLEX") % [
 			int(counts.get("humans", 0)),
 			int(counts.get("bots", 0)),
-			str(counts.get("format_label", "3v3")),
+			str(counts.get("format_label", "0v0")),
+			preset_label,
 		]
 
 	var code: String = str(snapshot.get("room_code", ""))
@@ -960,27 +1195,70 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 		var seat_btn: Button = _seat_buttons.get(seat_id, null)
 		if seat_btn == null:
 			continue
+		var row_panel: PanelContainer = _seat_row_panels.get(seat_id, null)
+		var actions: Dictionary = _seat_action_buttons.get(seat_id, {})
+		var inv_btn: Button = actions.get("invite", null)
+		var bot_btn: Button = actions.get("bot", null)
+		var open_btn: Button = actions.get("open", null)
+		var lock_btn: Button = actions.get("lock", null)
+		if inv_btn != null:
+			inv_btn.text = tr("LOBBY_BTN_COPIED") if float(_seat_invite_copied_remaining.get(seat_id, 0.0)) > 0.0 else tr("LOBBY_SEAT_BTN_INVITE")
+		if bot_btn != null:
+			bot_btn.text = tr("LOBBY_SEAT_BTN_BOT")
+		if lock_btn != null:
+			lock_btn.text = tr("LOBBY_SEAT_BTN_LOCK")
+
 		var seat: Dictionary = seats.get(seat_id, {})
 		var peer_id: int = int(seat.get("peer_id", 0))
 		var seat_mode: String = str(seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN))
 		if peer_id <= 0:
 			if seat_mode == GameTypes.SEAT_MODE_LOCKED:
 				seat_btn.text = "• %s" % tr("LOBBY_SEAT_LOCKED")
-				_apply_button_style(seat_btn, Color(0.10, 0.11, 0.14, 0.85), Color(0.24, 0.26, 0.32, 0.7))
+				if row_panel != null:
+					_apply_panel_style(row_panel, Color(0.10, 0.11, 0.14, 0.85), Color(0.24, 0.26, 0.32, 0.7))
 				seat_btn.add_theme_color_override("font_color", Color(0.50, 0.54, 0.62, 0.85))
 				seat_btn.add_theme_color_override("font_disabled_color", Color(0.50, 0.54, 0.62, 0.85))
-				seat_btn.disabled = not is_owner
+				seat_btn.disabled = true
+				if inv_btn != null:
+					inv_btn.visible = false
+				if bot_btn != null:
+					bot_btn.visible = false
+				if open_btn != null:
+					open_btn.text = tr("LOBBY_SEAT_BTN_OPEN")
+					open_btn.visible = is_owner
+				if lock_btn != null:
+					lock_btn.visible = false
 			elif seat_mode == GameTypes.SEAT_MODE_BOT:
 				seat_btn.text = "• %s" % tr("LOBBY_SEAT_BOT")
-				_apply_button_style(seat_btn, Color(0.18, 0.22, 0.30, 1.0), Color(0.42, 0.68, 0.96, 0.9))
+				if row_panel != null:
+					_apply_panel_style(row_panel, Color(0.18, 0.22, 0.30, 1.0), Color(0.42, 0.68, 0.96, 0.9))
 				seat_btn.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0, 1.0))
 				seat_btn.add_theme_color_override("font_disabled_color", Color(0.75, 0.88, 1.0, 1.0))
-				seat_btn.disabled = not is_owner
+				seat_btn.disabled = true
+				if inv_btn != null:
+					inv_btn.visible = false
+				if bot_btn != null:
+					bot_btn.visible = false
+				if open_btn != null:
+					open_btn.text = tr("LOBBY_SEAT_BTN_OPEN_PLUS")
+					open_btn.visible = is_owner
+				if lock_btn != null:
+					lock_btn.visible = is_owner
 			else:
 				seat_btn.text = "• %s" % tr("LOBBY_SEAT_OPEN")
-				_apply_button_style(seat_btn, Color(0.13, 0.22, 0.18, 1.0), Color(0.32, 0.72, 0.52, 0.85))
+				if row_panel != null:
+					_apply_panel_style(row_panel, Color(0.13, 0.22, 0.18, 1.0), Color(0.32, 0.72, 0.52, 0.85))
 				seat_btn.add_theme_color_override("font_color", Color(0.68, 0.92, 0.78, 1.0))
-				seat_btn.disabled = false
+				seat_btn.add_theme_color_override("font_disabled_color", Color(0.68, 0.92, 0.78, 1.0))
+				seat_btn.disabled = is_owner
+				if inv_btn != null:
+					inv_btn.visible = true
+				if bot_btn != null:
+					bot_btn.visible = is_owner
+				if open_btn != null:
+					open_btn.visible = false
+				if lock_btn != null:
+					lock_btn.visible = is_owner
 		else:
 			var p_name: String = str(seat.get("name", "Player"))
 			var role_name: String = _get_role_name(int(seat.get("role", GameTypes.PieceRole.KNIGHT)))
@@ -992,12 +1270,20 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 				tags.append(tr("LOBBY_BADGE_YOU"))
 			var tag_str: String = (" [%s]" % ", ".join(tags)) if not tags.is_empty() else ""
 			seat_btn.text = "• %s%s — %s" % [p_name, tag_str, role_name]
-			_apply_button_style(seat_btn, Color(0.17, 0.21, 0.30, 1.0), Color(0.48, 0.72, 1.0, 1.0))
+			if row_panel != null:
+				_apply_panel_style(row_panel, Color(0.17, 0.21, 0.30, 1.0), Color(0.48, 0.72, 1.0, 1.0))
 			seat_btn.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
 			seat_btn.add_theme_color_override("font_disabled_color", Color(0.95, 0.97, 1.0, 1.0))
 			seat_btn.disabled = true
+			if inv_btn != null:
+				inv_btn.visible = false
+			if bot_btn != null:
+				bot_btn.visible = false
+			if open_btn != null:
+				open_btn.visible = false
+			if lock_btn != null:
+				lock_btn.visible = false
 
-	var cur_fmt: int = int(snapshot.get("format_preset", _network_manager.get_lobby_format_preset() if _network_manager != null else GameTypes.LobbyFormatPreset.FORMAT_3V3))
 	for k: Variant in _format_buttons.keys():
 		var f_btn: Button = _format_buttons[k] as Button
 		f_btn.disabled = not is_owner
@@ -1005,6 +1291,8 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 			_apply_button_style(f_btn, Color(0.20, 0.42, 0.76, 1.0), Color(1.0, 0.84, 0.25, 1.0))
 		else:
 			_apply_button_style(f_btn, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+	if _custom_format_hint_label != null:
+		_custom_format_hint_label.visible = (cur_fmt == GameTypes.LobbyFormatPreset.FORMAT_CUSTOM)
 	if _fill_bots_button != null:
 		_fill_bots_button.visible = is_owner
 		_fill_bots_button.disabled = not is_owner
@@ -1028,6 +1316,17 @@ func _update_view_mode() -> void:
 		return
 	_connect_card.visible = not _is_connected_view
 	_room_vbox.visible = _is_connected_view
+	_update_dynamic_title()
+
+	if _public_lobby_mode_button != null and _private_room_mode_button != null:
+		if _room_entry_mode == LobbyEntryMode.PRIVATE:
+			_apply_button_style(_public_lobby_mode_button, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+			_apply_button_style(_private_room_mode_button, Color(0.26, 0.28, 0.62, 1.0), Color(1.0, 0.84, 0.25, 1.0))
+		else:
+			_apply_button_style(_public_lobby_mode_button, Color(0.18, 0.42, 0.78, 1.0), Color(1.0, 0.84, 0.25, 1.0))
+			_apply_button_style(_private_room_mode_button, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+	if _room_mode_hint_label != null:
+		_room_mode_hint_label.text = tr("LOBBY_ROOM_MODE_HINT_PRIVATE" if _room_entry_mode == LobbyEntryMode.PRIVATE else "LOBBY_ROOM_MODE_HINT_PUBLIC")
 
 	var web_mode: bool = _is_web_mode()
 	if web_mode:
@@ -1059,14 +1358,21 @@ func _update_view_mode() -> void:
 			_apply_button_style(_ws_mode_button, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
 
 	var is_owner: bool = _network_manager != null and _network_manager.can_local_start_match()
-	var roster_check: Dictionary = _network_manager.can_start_match_with_current_roster() if _network_manager != null else {"ok": false, "format_label": "3v3"}
+	var roster_check: Dictionary = _network_manager.can_start_match_with_current_roster() if _network_manager != null else {"ok": false, "reason": "ERR_MIN_ONE_PER_TEAM", "format_label": "0v0"}
 	var roster_valid: bool = bool(roster_check.get("ok", false))
 	_start_match_button.visible = is_owner
 	_start_match_button.disabled = not (is_owner and roster_valid)
 	if is_owner:
-		_start_match_button.text = tr("LOBBY_BTN_START_MATCH_FMT") % str(roster_check.get("format_label", "3v3"))
+		if roster_valid:
+			_start_match_button.text = tr("LOBBY_BTN_START_MATCH_FMT") % str(roster_check.get("format_label", "3v3"))
+		else:
+			_start_match_button.text = tr("LOBBY_BTN_START_IDLE")
 	if _start_validation_label != null:
 		_start_validation_label.visible = _is_connected_view and is_owner and not roster_valid
+		if str(roster_check.get("reason", "")) == "ERR_PRESET_INCOMPLETE":
+			_start_validation_label.text = tr("LOBBY_ERR_PRESET_INCOMPLETE")
+		else:
+			_start_validation_label.text = tr("LOBBY_ERR_MIN_ONE_PER_TEAM")
 	_waiting_host_label.visible = _is_connected_view and not is_owner
 	_refresh_settings_visuals()
 
@@ -1113,6 +1419,12 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 	_format_label = Label.new()
 	_format_label.add_theme_font_size_override("font_size", 18)
 	vbox.add_child(_format_label)
+	_custom_format_hint_label = Label.new()
+	_custom_format_hint_label.add_theme_font_size_override("font_size", 16)
+	_custom_format_hint_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35, 1.0))
+	_custom_format_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_custom_format_hint_label.visible = false
+	vbox.add_child(_custom_format_hint_label)
 	var fmt_row := HBoxContainer.new()
 	fmt_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(fmt_row)
@@ -1130,6 +1442,12 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 		b.pressed.connect(func() -> void: _on_format_preset_pressed(captured_fmt))
 		fmt_row.add_child(b)
 		_format_buttons[fmt_id] = b
+
+	_format_hint_label = Label.new()
+	_format_hint_label.add_theme_font_size_override("font_size", 15)
+	_format_hint_label.add_theme_color_override("font_color", Color(0.68, 0.78, 0.90, 1.0))
+	_format_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_format_hint_label)
 
 	_fill_bots_button = Button.new()
 	_fill_bots_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1200,9 +1518,7 @@ func _on_fill_bots_pressed() -> void:
 func _on_seat_pressed(seat_id: String) -> void:
 	if _network_manager == null:
 		return
-	if are_settings_editable():
-		_network_manager.request_cycle_seat_mode(seat_id)
-	else:
+	if not are_settings_editable():
 		_network_manager.request_move_to_seat(seat_id)
 
 
@@ -1365,12 +1681,81 @@ func _apply_web_prompt_result(target_input: LineEdit, result: Variant, is_room_c
 	return true
 
 
-func _apply_button_style(btn: Button, bg: Color, border: Color) -> void:
+func _apply_panel_style(panel: PanelContainer, bg: Color, border: Color) -> void:
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg
+	st.border_color = border
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(12)
+	st.set_content_margin_all(8)
+	panel.add_theme_stylebox_override("panel", st)
+
+
+func _apply_responsive_layout() -> void:
+	if _root_margin == null:
+		return
+	var compact: bool = (size.x > 0.0 and size.x <= 460.0)
+	var h_margin: int = 10 if compact else 28
+	var v_margin: int = 12 if compact else 28
+	_root_margin.add_theme_constant_override("margin_left", h_margin)
+	_root_margin.add_theme_constant_override("margin_right", h_margin)
+	_root_margin.add_theme_constant_override("margin_top", v_margin)
+	_root_margin.add_theme_constant_override("margin_bottom", v_margin)
+
+	if _back_button != null:
+		_back_button.custom_minimum_size = Vector2(72 if compact else 110, 44 if compact else 56)
+		_back_button.add_theme_font_size_override("font_size", 18 if compact else 26)
+	if _title_label != null:
+		_title_label.add_theme_font_size_override("font_size", 24 if compact else 38)
+	if _howto_button != null:
+		_howto_button.custom_minimum_size = Vector2(88 if compact else 150, 44 if compact else 56)
+		_howto_button.add_theme_font_size_override("font_size", 14 if compact else 20)
+	if _leave_button != null:
+		_leave_button.custom_minimum_size = Vector2(88 if compact else 130, 44 if compact else 56)
+		_leave_button.add_theme_font_size_override("font_size", 16 if compact else 22)
+	if _name_edit_button != null:
+		_name_edit_button.custom_minimum_size = Vector2(84 if compact else 130, 48 if compact else 64)
+	if _ws_url_edit_button != null:
+		_ws_url_edit_button.custom_minimum_size = Vector2(84 if compact else 130, 48 if compact else 64)
+	if _room_code_edit_button != null:
+		_room_code_edit_button.custom_minimum_size = Vector2(84 if compact else 130, 48 if compact else 64)
+
+	for card: PanelContainer in _team_cards:
+		var st := card.get_theme_stylebox("panel") as StyleBoxFlat
+		if st != null:
+			st.set_content_margin_all(10 if compact else 18)
+
+	var copy_font: int = 14 if compact else 20
+	for b: Button in [_copy_room_code_button, _copy_invite_link_button, _copy_invite_message_button]:
+		if b != null:
+			b.add_theme_font_size_override("font_size", copy_font)
+			b.custom_minimum_size = Vector2(0, 44 if compact else 56)
+
+	var seat_font: int = 15 if compact else 20
+	var action_font: int = 13 if compact else 15
+	for sid: String in _seat_buttons.keys():
+		var sb: Button = _seat_buttons[sid]
+		sb.add_theme_font_size_override("font_size", seat_font)
+		sb.custom_minimum_size = Vector2(0, 40 if compact else 48)
+		var actions: Dictionary = _seat_action_buttons.get(sid, {})
+		for ak: Variant in actions.keys():
+			var ab: Button = actions[ak] as Button
+			if ab != null:
+				ab.add_theme_font_size_override("font_size", action_font)
+				ab.custom_minimum_size = Vector2(0, 34 if compact else 40)
+
+
+func _apply_button_style(btn: Button, bg: Color, border: Color, h_pad: int = -1) -> void:
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = bg
 	normal.border_color = border
 	normal.set_border_width_all(2)
 	normal.set_corner_radius_all(12)
+	if h_pad >= 0:
+		normal.content_margin_left = h_pad
+		normal.content_margin_right = h_pad
+		normal.content_margin_top = 4
+		normal.content_margin_bottom = 4
 
 	var hover := normal.duplicate() as StyleBoxFlat
 	hover.bg_color = bg.lightened(0.08)

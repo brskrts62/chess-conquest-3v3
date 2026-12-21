@@ -93,8 +93,8 @@ RES_SUMMARY_DUEL_DRAW,Düello (%s): Berabere!,Duel (%s): Draw!,Дуэль (%s): 
 RES_SUMMARY_CASTLE,%s Rok yaptı!,%s castled!,%s сделал рокировку!
 RES_SUMMARY_FAIL,%s -> %s başarısız,%s -> %s failed,%s -> %s не удалось
 RES_SUMMARY_QUIET,Bu turda yeni fetih veya çatışma olmadı.,No captures or clashes this turn.,В этом ходу не было захватов или столкновений.
-MENU_BTN_ONLINE_3V3,Online 3v3,Online 3v3,Онлайн 3v3
-LOBBY_TITLE,Online 3v3 Lobi,Online 3v3 Lobby,Онлайн-лобби 3v3
+MENU_BTN_ONLINE_3V3,Genel Lobi (PLAY),Public Lobby (PLAY),Общее лобби (PLAY)
+LOBBY_TITLE,Online Lobi,Online Lobby,Онлайн-лобби
 LOBBY_PLAYER_NAME,Oyuncu Adı,Player Name,Имя игрока
 LOBBY_PLAYER_DEFAULT,Oyuncu,Player,Игрок
 LOBBY_IP_LABEL,Sunucu IP,Server IP,IP сервера
@@ -134,7 +134,7 @@ LOBBY_WS_URL_PLACEHOLDER,ws://127.0.0.1:8765,ws://127.0.0.1:8765,ws://127.0.0.1:
 LOBBY_ROOM_CODE_LABEL,Oda Kodu (4 Karakter),Room Code (4 Chars),Код комнаты (4 симв.)
 LOBBY_ROOM_CODE_PLACEHOLDER,"Örn. ABCD (Host boş bırakabilir)","e.g. ABCD (Host may leave blank)","Напр. ABCD (хост может оставить пустым)"
 LOBBY_ROOM_CODE_DISPLAY,Oda Kodu: %s,Room Code: %s,Код комнаты: %s
-LOBBY_BTN_COPY_CODE,Kopyala,Copy,Копировать
+LOBBY_BTN_COPY_CODE,Kodu Kopyala,Copy Code,Копир. код
 LOBBY_STATUS_CODE_COPIED,Oda kodu kopyalandı: %s,Room code copied: %s,Код комнаты скопирован: %s
 LOBBY_STATUS_WS_HOSTING,WebSocket oda kuruldu (%s • Kod: %s). Oyuncular bekleniyor...,WebSocket room hosted (%s • Code: %s). Waiting for players...,WebSocket-комната создана (%s • Код: %s). Ожидание игроков...
 LOBBY_STATUS_WS_CONNECTING,WebSocket bağlanılıyor (%s • Kod: %s)...,Connecting via WebSocket (%s • Code: %s)...,Подключение по WebSocket (%s • Код: %s)...
@@ -276,7 +276,7 @@ TITLE_CONQUEROR,Alan Hâkimi,Board Control,Контроль доски
 TITLE_KINGSLAYER,Hücum Lideri,Vanguard,Лидер атаки
 TITLE_IRON_WALL,Savunma Lideri,Defender,Защитник
 TITLE_ASCENDANT,Stratejist,Strategist,Стратег
-LOBBY_BTN_COPY_INVITE,Davet Linki Kopyala,Copy Invite Link,Скопировать ссылку
+LOBBY_BTN_COPY_INVITE,Davet Linki,Invite Link,Ссылка
 LOBBY_BTN_COPIED,Kopyalandı!,Copied!,Скопировано!
 LOBBY_STATUS_INVITE_COPIED,Davet linki panoya kopyalandı.,Invite link copied to clipboard.,Ссылка-приглашение скопирована в буфер обмена.
 LOBBY_STATUS_INVITE_PREFILLED,Davet linki yüklendi (Oda: %s). Adını yazıp Odaya Katıl'a bas.,Invite link loaded (Room: %s). Enter your name and press Join Room.,Ссылка-приглашение загружена (Комната: %s). Введите имя и нажмите «Войти в комнату».
@@ -347,12 +347,31 @@ LOBBY_FORMAT_3V3,3v3,3v3,3v3
 LOBBY_FORMAT_2V2,2v2,2v2,2v2
 LOBBY_FORMAT_1V1,1v1,1v1,1v1
 LOBBY_FORMAT_CUSTOM,Özel,Custom,Свой
-LOBBY_SEAT_OPEN,Açık (Oyuncu Bekleniyor),Open (Waiting for Player),Открыто (ожидание игрока)
-LOBBY_SEAT_BOT,Bot (Yapay Zekâ),Bot (AI),Бот (ИИ)
-LOBBY_SEAT_LOCKED,Kilitli (Kapalı),Locked (Closed),Закрыто (заблокировано)
+LOBBY_SEAT_OPEN,Açık,Open,Открыто
+LOBBY_SEAT_BOT,Bot (Hazır),Bot (Ready),Бот (готов)
+LOBBY_SEAT_LOCKED,Kilitli,Locked,Закрыто
 LOBBY_BTN_FILL_BOTS,Boşlara Bot Ekle,Add Bots to Open Seats,Добавить ботов на пустые места
 LOBBY_BTN_START_MATCH_FMT,Maçı Başlat (%s),Start Match (%s),Начать матч (%s)
-LOBBY_ROOM_INFO_FLEX,%d Oyuncu • %d Bot • Format: %s,%d Human • %d Bot • Format: %s,%d игр. • %d бот. • Формат: %s
+LOBBY_ROOM_INFO_FLEX,%d Oyuncu • %d Bot • Kadro: %s • Şablon: %s,%d Human • %d Bot • Roster: %s • Preset: %s,%d игр. • %d бот. • Состав: %s • Шаблон: %s
 LOBBY_ERR_MIN_ONE_PER_TEAM,Başlatmak için iki takımda da en az 1 aktif oyuncu veya bot olmalı.,Both teams need at least 1 active player or bot to start.,В обеих командах должен быть хотя бы 1 игрок или бот.
 STATS_TITLE_FMT,%s Maç İstatistikleri,%s Match Statistics,Статистика матча %s
 SETTING_FORMAT_LABEL,Maç Formatı,Match Format,Формат матча
+MENU_BTN_PRIVATE_ROOM,Özel Oda (Arkadaş Daveti),Private Room (Invite Friends),Приватная комната (друзья)
+LOBBY_TITLE_PUBLIC,Genel Lobi,Public Lobby,Общее лобби
+LOBBY_TITLE_PRIVATE,Özel Oda,Private Room,Приватная комната
+LOBBY_MODE_PUBLIC,Genel Lobi (PLAY),Public Lobby (PLAY),Общее лобби (PLAY)
+LOBBY_MODE_PRIVATE,Özel Oda (Davet),Private Room (Invite),Приватная комната
+LOBBY_ROOM_MODE_HINT_PUBLIC,Herkese açık ortak oda (PLAY). Hızlı eşleşme için ideal.,Shared public room (PLAY). Great for quick open play.,Общая комната (PLAY) для быстрой открытой игры.
+LOBBY_ROOM_MODE_HINT_PRIVATE,"Benzersiz oda kodu ile arkadaşlarını davet et; formatı (1v1 / 2v2 / 3v3 / Özel) ve koltukları düzenle.","Invite friends with a unique room code; customize format (1v1 / 2v2 / 3v3 / Custom) and seats.","Пригласите друзей по коду; настройте формат (1v1 / 2v2 / 3v3 / Свой) и места."
+LOBBY_FORMAT_HINT,Oda kapasitesini ayarlar (arkadaşlarınla özel maç).,Sets room capacity (custom match with friends).,Задаёт вместимость комнаты (матч с друзьями).
+LOBBY_FORMAT_CUSTOM_HINT,Her koltuğu serbestçe Açık / Bot / Kilitli yap (ör. 2v1).,Freely set any seat to Open / Bot / Locked (e.g. 2v1).,Свободно меняйте места: Открыто / Бот / Закрыто (напр. 2v1).
+LOBBY_BTN_START_IDLE,Maçı Başlat,Start Match,Начать матч
+LOBBY_ERR_PRESET_INCOMPLETE,Eksik koltuklar var — Boşlara Bot Ekle veya Özel'e geç.,Seats incomplete — Add Bots to Open Seats or switch to Custom.,Места не заполнены — добавьте ботов или выберите «Свой».
+LOBBY_BTN_COPY_INVITE_MSG,Davet Mesajı,Invite Msg,Приглашение
+LOBBY_INVITE_MSG_FMT,Chess Conquest 3v3 özel odama katıl! Oda Kodu: %s • Link: %s,Join my Chess Conquest 3v3 room! Room Code: %s • Link: %s,Заходи в мою комнату Chess Conquest 3v3! Код: %s • Ссылка: %s
+LOBBY_STATUS_INVITE_MSG_COPIED,Davet mesajı panoya kopyalandı.,Invite message copied to clipboard.,Текст приглашения скопирован в буфер обмена.
+LOBBY_SEAT_BTN_INVITE,+ Davet,+ Invite,+ Пригл.
+LOBBY_SEAT_BTN_BOT,Bot,Bot,Бот
+LOBBY_SEAT_BTN_OPEN,Aç,Open,Откр.
+LOBBY_SEAT_BTN_OPEN_PLUS,Aç +,Open +,Откр. +
+LOBBY_SEAT_BTN_LOCK,Kilitle,Lock,Закр.
