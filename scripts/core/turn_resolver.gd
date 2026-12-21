@@ -24,7 +24,12 @@ var current_phase: int = TurnPhase.IDLE
 var phase_time_remaining: float = 0.0
 
 
-func get_phase_duration(phase: int, act: int = GameTypes.MatchAct.ACT_1_OPENING, question_type: String = "") -> float:
+func get_phase_duration(
+	phase: int,
+	act: int = GameTypes.MatchAct.ACT_1_OPENING,
+	question_type: String = "",
+	timer_preset: int = GameTypes.QuestionTimerPreset.STANDARD
+) -> float:
 	match phase:
 		TurnPhase.SELECTION:
 			if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
@@ -34,14 +39,14 @@ func get_phase_duration(phase: int, act: int = GameTypes.MatchAct.ACT_1_OPENING,
 			return float(GameTypes.SELECTION_PHASE_SECONDS)
 		TurnPhase.QUESTION:
 			if not question_type.is_empty():
-				return GameTypes.get_question_duration_seconds(question_type)
-			return float(GameTypes.QUESTION_PHASE_SECONDS)
+				return GameTypes.get_question_duration_seconds(question_type, timer_preset)
+			return GameTypes.get_question_duration_seconds("multiple_choice", timer_preset)
 		TurnPhase.RESOLUTION:
 			return float(GameTypes.RESOLUTION_PHASE_SECONDS)
 		TurnPhase.FINAL_QUESTION:
 			if not question_type.is_empty():
-				return GameTypes.get_question_duration_seconds(question_type)
-			return float(GameTypes.QUESTION_PHASE_SECONDS)
+				return GameTypes.get_question_duration_seconds(question_type, timer_preset)
+			return GameTypes.get_question_duration_seconds("multiple_choice", timer_preset)
 		TurnPhase.AUCTION:
 			return float(GameTypes.AUCTION_PHASE_SECONDS)
 		TurnPhase.PROMOTION:
@@ -330,7 +335,8 @@ func score_team_answers(
 	question_bank: QuestionBank,
 	question_id: String,
 	team: int,
-	answers: Dictionary
+	answers: Dictionary,
+	timer_preset: int = GameTypes.QuestionTimerPreset.STANDARD
 ) -> Dictionary:
 	var correct_count: int = 0
 	var total_time_ms: int = 0
@@ -341,7 +347,7 @@ func score_team_answers(
 	var best_submission: Dictionary = {}
 	var per_seat: Dictionary = {}
 	var raw_q_meta: Dictionary = question_bank.get_question_raw(question_id)
-	var max_q_ms: int = int(roundf(GameTypes.get_question_duration_seconds(str(raw_q_meta.get("type", "multiple_choice"))) * 1000.0))
+	var max_q_ms: int = int(roundf(GameTypes.get_question_duration_seconds(str(raw_q_meta.get("type", "multiple_choice")), timer_preset) * 1000.0))
 
 	for piece: BoardState.PieceState in board.get_team_pieces(team):
 		var sub: Dictionary = answers.get(piece.piece_id, {})

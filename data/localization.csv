@@ -298,3 +298,25 @@ CAT_SHORT_GEOGRAPHY,COG,GEO,ГЕО
 CAT_SHORT_SCIENCE,BIL,SCI,НАУ
 CAT_SHORT_CULTURE,KUL,CUL,КУЛ
 CAT_SHORT_SPORTS,SPR,SPT,СПТ
+UI_BTN_SHIELD_PIERCE,Kalkan Del,Shield Pierce,Пробой щита
+UI_BTN_SHIELD_PIERCE_COOLDOWN,Kalkan Del (%d),Shield Pierce (%d),Пробой щита (%d)
+UI_BTN_SHIELD_PIERCE_ACTIVE,Kalkan Del (Aktif),Shield Pierce (Active),Пробой щита (Актив.)
+UI_BTN_CRITICAL_PRESSURE,Kritik Baskı,Critical Pressure,Крит. давление
+UI_BTN_CRITICAL_PRESSURE_COOLDOWN,Kritik Baskı (%d),Critical Pressure (%d),Крит. давление (%d)
+UI_BTN_CRITICAL_PRESSURE_ACTIVE,Kritik Baskı (Aktif),Critical Pressure (Active),Крит. давление (Актив.)
+ABILITY_SHIELD_PIERCE_TOAST,Kalkan Del aktif! Artık S1 kalkanlı kareleri hedefleyebilirsin.,Shield Pierce active! You can now target S1 shielded tiles.,Пробой щита активен! Можно атаковать клетки со щитом S1.
+ABILITY_CRITICAL_PRESSURE_TOAST,Kritik Baskı aktif! Kazanılan saldırı +5 Puan ve ekstra Şah hasarı verir.,Critical Pressure active! Winning attack grants +5 Pts & extra King DMG.,Крит. давление активно! Победа даст +5 очк. и доп. урон Королю.
+HUD_TURN_OF_N,Tur %d/%d,Turn %d/%d,Ход %d/%d
+LOBBY_SETTINGS_TITLE,Oda Ayarları,Room Settings,Настройки комнаты
+LOBBY_SETTINGS_READONLY_HINT,(Sadece Oda Kurucusu Değiştirebilir),(Host Only),(Только создатель)
+SETTING_BOT_DIFF_LABEL,Bot Zorluğu:,Bot Difficulty:,Сложность ботов:
+SETTING_BOT_EASY,Kolay,Easy,Лёгкий
+SETTING_BOT_MEDIUM,Orta,Medium,Средний
+SETTING_BOT_MASTER,Usta,Master,Мастер
+SETTING_MATCH_LEN_LABEL,Maç Uzunluğu:,Match Length:,Длина матча:
+SETTING_LEN_FAST_11,Hızlı (11 Tur),Fast (11 Turns),Быстрый (11 ходов)
+SETTING_LEN_STANDARD_19,Standart (19 Tur),Standard (19 Turns),Стандарт (19 ходов)
+SETTING_TIMER_LABEL,Soru Süresi:,Question Timer:,Время вопроса:
+SETTING_TIMER_FAST,Hızlı (12/16/25s),Fast (12/16/25s),Быстро (12/16/25с)
+SETTING_TIMER_STANDARD,Standart (15/20/30s),Standard (15/20/30s),Стандарт (15/20/30с)
+SETTING_TIMER_RELAXED,Rahat (20/25/35s),Relaxed (20/25/35s),Спокойно (20/25/35с)

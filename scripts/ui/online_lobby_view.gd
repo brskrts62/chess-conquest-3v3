@@ -72,6 +72,16 @@ var _seat_labels: Dictionary = {}
 var _switch_team_button: Button
 var _role_pick_label: Label
 var _role_buttons: Dictionary = {}
+var _current_match_settings: Dictionary = GameTypes.get_default_match_settings()
+var _settings_panel: PanelContainer
+var _settings_title_label: Label
+var _settings_readonly_label: Label
+var _bot_diff_label: Label
+var _match_len_label: Label
+var _timer_preset_label: Label
+var _bot_diff_buttons: Dictionary = {}
+var _match_len_buttons: Dictionary = {}
+var _timer_preset_buttons: Dictionary = {}
 var _start_match_button: Button
 var _waiting_host_label: Label
 
@@ -338,6 +348,7 @@ func refresh_texts() -> void:
 		if btn != null:
 			btn.text = "%s\n%s" % [str(def["code"]), tr(str(def["name_key"]))]
 
+	_refresh_settings_texts()
 	_refresh_status_label()
 	if _network_manager != null:
 		_render_lobby_snapshot(_network_manager.get_lobby_snapshot())
@@ -642,6 +653,8 @@ func _build_ui() -> void:
 		role_row.add_child(btn)
 		_role_buttons[role_id] = btn
 
+	_build_room_settings_panel(_room_vbox)
+
 	_start_match_button = Button.new()
 	_start_match_button.custom_minimum_size = Vector2(0, 88)
 	_start_match_button.add_theme_font_size_override("font_size", 28)
@@ -930,6 +943,12 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 		else:
 			_apply_button_style(btn, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
 
+	if snapshot.has("match_settings") and typeof(snapshot["match_settings"]) == TYPE_DICTIONARY:
+		_current_match_settings = GameTypes.sanitize_match_settings(snapshot["match_settings"] as Dictionary)
+	elif _network_manager != null:
+		_current_match_settings = _network_manager.get_match_settings()
+	_refresh_settings_visuals()
+
 
 func _update_view_mode() -> void:
 	if _connect_card == null or _room_vbox == null:
@@ -970,6 +989,171 @@ func _update_view_mode() -> void:
 	_start_match_button.visible = can_start
 	_start_match_button.disabled = not can_start
 	_waiting_host_label.visible = _is_connected_view and not can_start
+	_refresh_settings_visuals()
+
+
+func get_displayed_match_settings() -> Dictionary:
+	return _current_match_settings.duplicate(true)
+
+
+func are_settings_editable() -> bool:
+	return _network_manager != null and _network_manager.can_local_start_match()
+
+
+func _build_room_settings_panel(parent: VBoxContainer) -> void:
+	_settings_panel = PanelContainer.new()
+	_settings_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.11, 0.13, 0.18, 0.96)
+	st.border_color = Color(0.28, 0.38, 0.54, 1.0)
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(12)
+	st.set_content_margin_all(12)
+	_settings_panel.add_theme_stylebox_override("panel", st)
+	parent.add_child(_settings_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	_settings_panel.add_child(vbox)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
+	vbox.add_child(hdr)
+
+	_settings_title_label = Label.new()
+	_settings_title_label.add_theme_font_size_override("font_size", 21)
+	_settings_title_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28, 1.0))
+	_settings_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(_settings_title_label)
+
+	_settings_readonly_label = Label.new()
+	_settings_readonly_label.add_theme_font_size_override("font_size", 17)
+	_settings_readonly_label.add_theme_color_override("font_color", Color(0.68, 0.78, 0.90, 1.0))
+	hdr.add_child(_settings_readonly_label)
+
+	_bot_diff_label = Label.new()
+	_bot_diff_label.add_theme_font_size_override("font_size", 18)
+	vbox.add_child(_bot_diff_label)
+	var diff_row := HBoxContainer.new()
+	diff_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(diff_row)
+	for diff_id: int in [GameTypes.BotDifficulty.EASY, GameTypes.BotDifficulty.MEDIUM, GameTypes.BotDifficulty.MASTER]:
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 44)
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(func() -> void: _on_setting_changed("bot_difficulty", diff_id))
+		diff_row.add_child(b)
+		_bot_diff_buttons[diff_id] = b
+
+	_match_len_label = Label.new()
+	_match_len_label.add_theme_font_size_override("font_size", 18)
+	vbox.add_child(_match_len_label)
+	var len_row := HBoxContainer.new()
+	len_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(len_row)
+	for len_id: int in [GameTypes.MatchLengthPreset.FAST_11, GameTypes.MatchLengthPreset.STANDARD_19]:
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 44)
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(func() -> void: _on_setting_changed("match_length", len_id))
+		len_row.add_child(b)
+		_match_len_buttons[len_id] = b
+
+	_timer_preset_label = Label.new()
+	_timer_preset_label.add_theme_font_size_override("font_size", 18)
+	vbox.add_child(_timer_preset_label)
+	var timer_row := HBoxContainer.new()
+	timer_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(timer_row)
+	for t_id: int in [GameTypes.QuestionTimerPreset.FAST, GameTypes.QuestionTimerPreset.STANDARD, GameTypes.QuestionTimerPreset.RELAXED]:
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 44)
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(func() -> void: _on_setting_changed("question_timer", t_id))
+		timer_row.add_child(b)
+		_timer_preset_buttons[t_id] = b
+
+
+func _on_setting_changed(key: String, val: int) -> void:
+	if not are_settings_editable():
+		return
+	var updated: Dictionary = _current_match_settings.duplicate(true)
+	updated[key] = val
+	_current_match_settings = GameTypes.sanitize_match_settings(updated)
+	_refresh_settings_visuals()
+	if _network_manager != null:
+		_network_manager.request_update_match_settings(_current_match_settings)
+
+
+func _refresh_settings_texts() -> void:
+	if _settings_title_label == null:
+		return
+	_settings_title_label.text = tr("LOBBY_SETTINGS_TITLE")
+	_settings_readonly_label.text = tr("LOBBY_SETTINGS_READONLY_HINT")
+	_bot_diff_label.text = tr("SETTING_BOT_DIFF_LABEL")
+	_match_len_label.text = tr("SETTING_MATCH_LEN_LABEL")
+	_timer_preset_label.text = tr("SETTING_TIMER_LABEL")
+
+	var diff_keys: Dictionary = {
+		GameTypes.BotDifficulty.EASY: "SETTING_BOT_EASY",
+		GameTypes.BotDifficulty.MEDIUM: "SETTING_BOT_MEDIUM",
+		GameTypes.BotDifficulty.MASTER: "SETTING_BOT_MASTER",
+	}
+	for k: Variant in _bot_diff_buttons.keys():
+		(_bot_diff_buttons[k] as Button).text = tr(str(diff_keys[int(k)]))
+
+	var len_keys: Dictionary = {
+		GameTypes.MatchLengthPreset.FAST_11: "SETTING_LEN_FAST_11",
+		GameTypes.MatchLengthPreset.STANDARD_19: "SETTING_LEN_STANDARD_19",
+	}
+	for k: Variant in _match_len_buttons.keys():
+		(_match_len_buttons[k] as Button).text = tr(str(len_keys[int(k)]))
+
+	var timer_keys: Dictionary = {
+		GameTypes.QuestionTimerPreset.FAST: "SETTING_TIMER_FAST",
+		GameTypes.QuestionTimerPreset.STANDARD: "SETTING_TIMER_STANDARD",
+		GameTypes.QuestionTimerPreset.RELAXED: "SETTING_TIMER_RELAXED",
+	}
+	for k: Variant in _timer_preset_buttons.keys():
+		(_timer_preset_buttons[k] as Button).text = tr(str(timer_keys[int(k)]))
+
+
+func _refresh_settings_visuals() -> void:
+	if _settings_panel == null:
+		return
+	var editable: bool = are_settings_editable()
+	if _settings_readonly_label != null:
+		_settings_readonly_label.visible = not editable
+
+	var cur_diff: int = int(_current_match_settings.get("bot_difficulty", GameTypes.BotDifficulty.MEDIUM))
+	for k: Variant in _bot_diff_buttons.keys():
+		var btn: Button = _bot_diff_buttons[k] as Button
+		btn.disabled = not editable
+		if int(k) == cur_diff:
+			_apply_button_style(btn, Color(0.20, 0.42, 0.76, 1.0), Color(1.0, 0.84, 0.25, 1.0))
+		else:
+			_apply_button_style(btn, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+
+	var cur_len: int = int(_current_match_settings.get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
+	for k: Variant in _match_len_buttons.keys():
+		var btn: Button = _match_len_buttons[k] as Button
+		btn.disabled = not editable
+		if int(k) == cur_len:
+			_apply_button_style(btn, Color(0.20, 0.42, 0.76, 1.0), Color(1.0, 0.84, 0.25, 1.0))
+		else:
+			_apply_button_style(btn, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+
+	var cur_timer: int = int(_current_match_settings.get("question_timer", GameTypes.QuestionTimerPreset.STANDARD))
+	for k: Variant in _timer_preset_buttons.keys():
+		var btn: Button = _timer_preset_buttons[k] as Button
+		btn.disabled = not editable
+		if int(k) == cur_timer:
+			_apply_button_style(btn, Color(0.20, 0.42, 0.76, 1.0), Color(1.0, 0.84, 0.25, 1.0))
+		else:
+			_apply_button_style(btn, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
 
 
 func _set_status(key: String, args: Array) -> void:

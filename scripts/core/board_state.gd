@@ -14,6 +14,8 @@ class PieceState extends RefCounted:
 	var coord: Vector2i = Vector2i.ZERO
 	var has_promoted: bool = false
 	var ability_cooldown: int = 0
+	var shield_pierce_active: bool = false
+	var critical_pressure_active: bool = false
 
 	func _init(
 		p_id: String = "",
@@ -34,6 +36,8 @@ class PieceState extends RefCounted:
 			"coord": [coord.x, coord.y],
 			"has_promoted": has_promoted,
 			"ability_cooldown": ability_cooldown,
+			"shield_pierce_active": shield_pierce_active,
+			"critical_pressure_active": critical_pressure_active,
 		}
 
 
@@ -449,4 +453,6 @@ func apply_dict(data: Dictionary) -> void:
 		)
 		piece.has_promoted = bool(p_dict.get("has_promoted", false))
 		piece.ability_cooldown = int(p_dict.get("ability_cooldown", 0))
+		piece.shield_pierce_active = bool(p_dict.get("shield_pierce_active", false))
+		piece.critical_pressure_active = bool(p_dict.get("critical_pressure_active", false))
 		_pieces[piece.piece_id] = piece

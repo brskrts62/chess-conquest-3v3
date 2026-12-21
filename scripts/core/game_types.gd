@@ -125,6 +125,27 @@ const DEFAULT_TILE_HP: int = 1
 const ROOK_FORTIFICATION_BONUS: int = 1
 const CASTLING_TEMP_FORTIFICATION_BONUS: int = 1
 const BISHOP_ELIMINATION_COOLDOWN: int = 2
+const KNIGHT_SHIELD_PIERCE_COOLDOWN: int = 3
+const QUEEN_CRITICAL_PRESSURE_COOLDOWN: int = 3
+const QUEEN_CRITICAL_PRESSURE_BONUS_POINTS: int = 5
+const QUEEN_CRITICAL_PRESSURE_KING_DAMAGE: int = 1
+
+enum BotDifficulty {
+	EASY = 0,
+	MEDIUM = 1,
+	MASTER = 2,
+}
+
+enum MatchLengthPreset {
+	FAST_11 = 11,
+	STANDARD_19 = 19,
+}
+
+enum QuestionTimerPreset {
+	FAST = 0,
+	STANDARD = 1,
+	RELAXED = 2,
+}
 
 const QUESTION_SECONDS_MULTIPLE_CHOICE: int = 15
 const QUESTION_SECONDS_NUMERIC: int = 20
@@ -217,24 +238,85 @@ static func get_base_color_type(coord: Vector2i) -> int:
 	return TileType.BLACK
 
 
-static func get_match_act(turn: int) -> int:
-	if turn <= ACT_1_END_TURN:
+static func get_default_match_settings() -> Dictionary:
+	return {
+		"bot_difficulty": BotDifficulty.MEDIUM,
+		"match_length": MatchLengthPreset.STANDARD_19,
+		"question_timer": QuestionTimerPreset.STANDARD,
+	}
+
+
+static func sanitize_match_settings(raw: Dictionary) -> Dictionary:
+	var defaults: Dictionary = get_default_match_settings()
+	var diff: int = int(raw.get("bot_difficulty", defaults["bot_difficulty"]))
+	if not (diff in [BotDifficulty.EASY, BotDifficulty.MEDIUM, BotDifficulty.MASTER]):
+		diff = int(defaults["bot_difficulty"])
+	var m_len: int = int(raw.get("match_length", defaults["match_length"]))
+	if not (m_len in [MatchLengthPreset.FAST_11, MatchLengthPreset.STANDARD_19]):
+		m_len = int(defaults["match_length"])
+	var q_timer: int = int(raw.get("question_timer", defaults["question_timer"]))
+	if not (q_timer in [QuestionTimerPreset.FAST, QuestionTimerPreset.STANDARD, QuestionTimerPreset.RELAXED]):
+		q_timer = int(defaults["question_timer"])
+	return {
+		"bot_difficulty": diff,
+		"match_length": m_len,
+		"question_timer": q_timer,
+	}
+
+
+static func get_bot_accuracy_for_difficulty(diff: int) -> float:
+	match diff:
+		BotDifficulty.EASY:
+			return 0.50
+		BotDifficulty.MASTER:
+			return 0.82
+	return 0.68
+
+
+static func get_match_length_config(match_length: int) -> Dictionary:
+	if match_length == MatchLengthPreset.FAST_11:
+		return {
+			"total_turns": 11,
+			"act1_end": 4,
+			"act2_start": 5,
+			"act2_end": 10,
+			"golden_final_turn": 11,
+			"overtime_start": 12,
+			"surrender_min_turn": 7,
+		}
+	return {
+		"total_turns": 19,
+		"act1_end": ACT_1_END_TURN,
+		"act2_start": ACT_2_START_TURN,
+		"act2_end": ACT_2_END_TURN,
+		"golden_final_turn": GOLDEN_FINAL_TURN,
+		"overtime_start": OVERTIME_START_TURN,
+		"surrender_min_turn": SURRENDER_MIN_TURN,
+	}
+
+
+static func get_match_act(turn: int, match_length: int = MatchLengthPreset.STANDARD_19) -> int:
+	var cfg: Dictionary = get_match_length_config(match_length)
+	if turn <= int(cfg["act1_end"]):
 		return MatchAct.ACT_1_OPENING
-	if turn <= ACT_2_END_TURN:
+	if turn <= int(cfg["act2_end"]):
 		return MatchAct.ACT_2_TEAM_WAR
-	if turn == GOLDEN_FINAL_TURN:
+	if turn == int(cfg["golden_final_turn"]):
 		return MatchAct.ACT_3_GOLDEN_FINAL
 	return MatchAct.OVERTIME
 
 
-static func get_act1_active_piece_id(turn: int) -> String:
-	if turn >= 1 and turn <= ACT_1_END_TURN:
+static func get_act1_active_piece_id(turn: int, match_length: int = MatchLengthPreset.STANDARD_19) -> String:
+	var cfg: Dictionary = get_match_length_config(match_length)
+	var act1_end: int = int(cfg["act1_end"])
+	if turn >= 1 and turn <= act1_end and turn <= ACT_1_TURN_ORDER.size():
 		return ACT_1_TURN_ORDER[turn - 1]
 	return ""
 
 
-static func get_act2_attacking_team(turn: int) -> int:
-	if turn < ACT_2_START_TURN or turn > ACT_2_END_TURN:
+static func get_act2_attacking_team(turn: int, match_length: int = MatchLengthPreset.STANDARD_19) -> int:
+	var cfg: Dictionary = get_match_length_config(match_length)
+	if turn < int(cfg["act2_start"]) or turn > int(cfg["act2_end"]):
 		return Team.NONE
 	return Team.ALPHA if (turn % 2 == 1) else Team.BRAVO
 
@@ -264,12 +346,27 @@ static func get_defense_points(is_power_star: bool) -> int:
 	return DEFENSE_POINTS_3_STAR if is_power_star else DEFENSE_POINTS_STANDARD
 
 
-static func get_question_duration_seconds(question_type: String) -> float:
+static func get_question_duration_seconds(
+	question_type: String,
+	timer_preset: int = QuestionTimerPreset.STANDARD
+) -> float:
+	var mc_sec: float = float(QUESTION_SECONDS_MULTIPLE_CHOICE)
+	var num_sec: float = float(QUESTION_SECONDS_NUMERIC)
+	var chess_sec: float = float(QUESTION_SECONDS_CHESS)
+	if timer_preset == QuestionTimerPreset.FAST:
+		mc_sec = 12.0
+		num_sec = 16.0
+		chess_sec = 25.0
+	elif timer_preset == QuestionTimerPreset.RELAXED:
+		mc_sec = 20.0
+		num_sec = 25.0
+		chess_sec = 35.0
+
 	match question_type:
 		"multiple_choice":
-			return float(QUESTION_SECONDS_MULTIPLE_CHOICE)
+			return mc_sec
 		"numeric_estimation":
-			return float(QUESTION_SECONDS_NUMERIC)
+			return num_sec
 		"mate_in_1", "chess_tactic", "chess":
-			return float(QUESTION_SECONDS_CHESS)
-	return float(QUESTION_SECONDS_MULTIPLE_CHOICE)
+			return chess_sec
+	return mc_sec

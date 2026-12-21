@@ -81,14 +81,43 @@ var _last_auction_summary: Dictionary = {}
 var _pending_promotion: Dictionary = {}
 var player_streaks: Dictionary = {}
 var _current_question_duration: float = float(GameTypes.QUESTION_PHASE_SECONDS)
+var match_settings: Dictionary = GameTypes.get_default_match_settings()
+
+
+func apply_match_settings(settings: Dictionary) -> void:
+	match_settings = GameTypes.sanitize_match_settings(settings)
+
+
+func get_match_settings() -> Dictionary:
+	return match_settings.duplicate(true)
+
+
+func get_match_length() -> int:
+	return int(match_settings.get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
+
+
+func get_question_timer_preset() -> int:
+	return int(match_settings.get("question_timer", GameTypes.QuestionTimerPreset.STANDARD))
+
+
+func get_bot_difficulty() -> int:
+	return int(match_settings.get("bot_difficulty", GameTypes.BotDifficulty.MEDIUM))
+
+
+func get_total_turns() -> int:
+	var cfg: Dictionary = GameTypes.get_match_length_config(get_match_length())
+	return int(cfg.get("total_turns", GameTypes.GOLDEN_FINAL_TURN))
 
 
 func start_match(
 	alpha_roles: Array[int] = [],
 	bravo_roles: Array[int] = [],
 	locale: String = "",
-	questions_path: String = QuestionBank.DEFAULT_QUESTIONS_PATH
+	questions_path: String = QuestionBank.DEFAULT_QUESTIONS_PATH,
+	settings: Dictionary = {}
 ) -> Error:
+	if not settings.is_empty():
+		apply_match_settings(settings)
 	var load_err: Error = question_bank.load_from_file(questions_path)
 	if load_err != OK:
 		return load_err
@@ -174,12 +203,12 @@ func get_match_stats() -> MatchStats:
 
 
 func get_current_act() -> int:
-	return GameTypes.get_match_act(board.current_turn)
+	return GameTypes.get_match_act(board.current_turn, get_match_length())
 
 
 func get_active_piece_id() -> String:
 	if get_current_act() == GameTypes.MatchAct.ACT_1_OPENING:
-		return GameTypes.get_act1_active_piece_id(board.current_turn)
+		return GameTypes.get_act1_active_piece_id(board.current_turn, get_match_length())
 	return ""
 
 
@@ -190,7 +219,7 @@ func get_active_attacking_team() -> int:
 		var p: BoardState.PieceState = board.get_piece(active_pid)
 		return p.team if p != null else GameTypes.Team.NONE
 	if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
-		return GameTypes.get_act2_attacking_team(board.current_turn)
+		return GameTypes.get_act2_attacking_team(board.current_turn, get_match_length())
 	return GameTypes.Team.NONE
 
 
@@ -235,6 +264,7 @@ func get_team_risk_multiplier(team: int) -> int:
 
 
 func get_stage_snapshot() -> Dictionary:
+	var len_cfg: Dictionary = GameTypes.get_match_length_config(get_match_length())
 	return {
 		"turn": board.current_turn,
 		"act": get_current_act(),
@@ -255,6 +285,10 @@ func get_stage_snapshot() -> Dictionary:
 		"player_streaks": player_streaks.duplicate(),
 		"tile_categories": board.get_tile_categories_map(),
 		"seats": match_stats.to_dict().get("seats", {}),
+		"match_settings": get_match_settings(),
+		"total_turns": int(len_cfg["total_turns"]),
+		"overtime_start_turn": int(len_cfg["overtime_start"]),
+		"surrender_min_turn": int(len_cfg["surrender_min_turn"]),
 	}
 
 
@@ -717,8 +751,9 @@ func send_team_signal(piece_id: String, signal_id: int) -> Dictionary:
 func request_surrender(requester_piece_id: String) -> Dictionary:
 	if get_phase() == TurnResolver.TurnPhase.MATCH_OVER:
 		return {"ok": false, "reason": "match_already_over"}
-	if board.current_turn < GameTypes.SURRENDER_MIN_TURN:
-		return {"ok": false, "reason": "surrender_too_early", "min_turn": GameTypes.SURRENDER_MIN_TURN}
+	var min_surr_turn: int = int(GameTypes.get_match_length_config(get_match_length())["surrender_min_turn"])
+	if board.current_turn < min_surr_turn:
+		return {"ok": false, "reason": "surrender_too_early", "min_turn": min_surr_turn}
 	if _surrender_initiators.has(requester_piece_id):
 		return {"ok": false, "reason": "surrender_already_used"}
 
@@ -976,9 +1011,10 @@ func submit_promotion_choice(piece_id: String, chosen_role: int) -> Dictionary:
 	piece_promoted.emit(piece_id, chosen_role)
 
 	_clear_turn_buffers()
-	if board.current_turn == GameTypes.ACT_2_START_TURN:
+	var len_cfg_promo: Dictionary = GameTypes.get_match_length_config(get_match_length())
+	if board.current_turn == int(len_cfg_promo["act2_start"]):
 		_elect_initial_captains_for_act2()
-	elif board.current_turn == GameTypes.GOLDEN_FINAL_TURN:
+	elif board.current_turn == int(len_cfg_promo["golden_final_turn"]):
 		_golden_final_question = question_bank.draw_question_for_golden_final(active_locale)
 	_enter_phase(TurnResolver.TurnPhase.SELECTION)
 	return {"accepted": true, "piece_id": piece_id, "new_role": chosen_role}
@@ -1083,6 +1119,80 @@ func use_bishop_support(bishop_id: String, ally_piece_id: String) -> Dictionary:
 		"remaining_indices": elim_res["remaining_indices"],
 		"cooldown_set": bishop.ability_cooldown,
 	}
+
+
+func activate_knight_shield_pierce(piece_id: String) -> Dictionary:
+	if get_phase() != TurnResolver.TurnPhase.SELECTION:
+		return {"ok": false, "reason": "wrong_phase"}
+	var knight: BoardState.PieceState = board.get_piece(piece_id)
+	if knight == null:
+		return {"ok": false, "reason": "unknown_piece"}
+	if knight.role != GameTypes.PieceRole.KNIGHT:
+		return {"ok": false, "reason": "not_a_knight"}
+	if knight.ability_cooldown > 0:
+		return {"ok": false, "reason": "on_cooldown", "cooldown": knight.ability_cooldown}
+	if knight.shield_pierce_active:
+		return {"ok": false, "reason": "already_active"}
+
+	var act: int = get_current_act()
+	if act == GameTypes.MatchAct.ACT_1_OPENING:
+		if piece_id != get_active_piece_id():
+			return {"ok": false, "reason": "not_active_player"}
+	elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+		if knight.team != get_active_attacking_team():
+			return {"ok": false, "reason": "not_attacking_team"}
+	else:
+		return {"ok": false, "reason": "wrong_act"}
+
+	knight.shield_pierce_active = true
+	return {
+		"ok": true,
+		"piece_id": piece_id,
+		"team": knight.team,
+		"ability": "shield_pierce",
+		"active": true,
+	}
+
+
+func activate_queen_critical_pressure(piece_id: String) -> Dictionary:
+	var phase: int = get_phase()
+	if phase != TurnResolver.TurnPhase.SELECTION and phase != TurnResolver.TurnPhase.QUESTION:
+		return {"ok": false, "reason": "wrong_phase"}
+	var queen: BoardState.PieceState = board.get_piece(piece_id)
+	if queen == null:
+		return {"ok": false, "reason": "unknown_piece"}
+	if queen.role != GameTypes.PieceRole.QUEEN:
+		return {"ok": false, "reason": "not_a_queen"}
+	if queen.ability_cooldown > 0:
+		return {"ok": false, "reason": "on_cooldown", "cooldown": queen.ability_cooldown}
+	if queen.critical_pressure_active:
+		return {"ok": false, "reason": "already_active"}
+
+	var act: int = get_current_act()
+	if act == GameTypes.MatchAct.ACT_1_OPENING:
+		if piece_id != get_active_piece_id():
+			return {"ok": false, "reason": "not_active_player"}
+	elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+		if queen.team != get_active_attacking_team():
+			return {"ok": false, "reason": "not_attacking_team"}
+	elif act != GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
+		return {"ok": false, "reason": "wrong_act"}
+
+	queen.critical_pressure_active = true
+	return {
+		"ok": true,
+		"piece_id": piece_id,
+		"team": queen.team,
+		"ability": "critical_pressure",
+		"active": true,
+	}
+
+
+func _find_active_critical_pressure_queen(team: int) -> BoardState.PieceState:
+	for piece: BoardState.PieceState in board.get_team_pieces(team):
+		if piece.role == GameTypes.PieceRole.QUEEN and piece.critical_pressure_active:
+			return piece
+	return null
 
 
 func get_player_streaks() -> Dictionary:
@@ -1274,6 +1384,12 @@ func resolve_current_turn() -> Dictionary:
 		for piece: BoardState.PieceState in board.get_team_pieces(team):
 			if piece.ability_cooldown > 0:
 				piece.ability_cooldown -= 1
+			if piece.shield_pierce_active:
+				piece.shield_pierce_active = false
+				piece.ability_cooldown = GameTypes.KNIGHT_SHIELD_PIERCE_COOLDOWN
+			if piece.critical_pressure_active:
+				piece.critical_pressure_active = false
+				piece.ability_cooldown = GameTypes.QUEEN_CRITICAL_PRESSURE_COOLDOWN
 
 	# Score-overtake captaincy check in Act 2.
 	if not match_should_end and act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
@@ -1332,9 +1448,10 @@ func resolve_current_turn() -> Dictionary:
 		return summary
 
 	_clear_turn_buffers()
-	if board.current_turn == GameTypes.ACT_2_START_TURN:
+	var len_cfg_next: Dictionary = GameTypes.get_match_length_config(get_match_length())
+	if board.current_turn == int(len_cfg_next["act2_start"]):
 		_elect_initial_captains_for_act2()
-	elif board.current_turn == GameTypes.GOLDEN_FINAL_TURN:
+	elif board.current_turn == int(len_cfg_next["golden_final_turn"]):
 		_golden_final_question = question_bank.draw_question_for_golden_final(active_locale)
 
 	_enter_phase(TurnResolver.TurnPhase.SELECTION)
@@ -1425,7 +1542,7 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 		return {"events": events, "king_knockout": false}
 
 	# Check secret defense block from opposing team.
-	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers)
+	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers, get_question_timer_preset())
 	var best_def_pid: String = str(def_stats.get("best_piece_id", ""))
 	var best_def_sub: Dictionary = def_stats.get("best_submission", {})
 	var blocked_by_defense: bool = false
@@ -1482,7 +1599,10 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 
 	var move_outcome: Dictionary = turn_resolver.execute_single_stage_move(board, active_pid, target_coord, false)
 	var target_tile_after: BoardTile = board.get_tile(target_coord)
-	if target_tile_after != null and target_tile_after.is_power_star() and bool(move_outcome.get("captured_tile", false)):
+	var was_shield_pierced: bool = bool(move_outcome.get("shield_pierced", false))
+	if was_shield_pierced:
+		events.append({"type": "knight_shield_pierced", "piece_id": active_pid, "coord": target_coord, "team": atk_team})
+	if target_tile_after != null and target_tile_after.is_power_star() and bool(move_outcome.get("captured_tile", false)) and not was_shield_pierced:
 		target_tile_after.shield_turns = GameTypes.POWER_STAR_SHIELD_TURNS
 		events.append({"type": "power_star_shielded", "coord": target_coord, "team": atk_team})
 	var capture_pts: int = GameTypes.TILE_CAPTURE_POINTS_1_STAR
@@ -1491,6 +1611,24 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 		capture_pts = (GameTypes.KING_DAMAGE_BONUS_POINTS * king_hp_lost) if king_hp_lost > 0 else GameTypes.TILE_CAPTURE_POINTS_1_STAR
 	elif bool(move_outcome.get("captured_tile", false)):
 		capture_pts = GameTypes.get_tile_capture_points(tile_type_before, base_color_before) + (GameTypes.ENEMY_TILE_STEAL_BONUS if was_enemy_tile else 0)
+	var crit_queen: BoardState.PieceState = _find_active_critical_pressure_queen(atk_team)
+	if crit_queen != null:
+		capture_pts += GameTypes.QUEEN_CRITICAL_PRESSURE_BONUS_POINTS
+		var extra_king_dmg: int = 0
+		if was_enemy_king and target_tile_after != null and target_tile_after.king_hp > 0:
+			extra_king_dmg = mini(target_tile_after.king_hp, GameTypes.QUEEN_CRITICAL_PRESSURE_KING_DAMAGE)
+			target_tile_after.king_hp = maxi(0, target_tile_after.king_hp - extra_king_dmg)
+			move_outcome["damage_dealt"] = int(move_outcome.get("damage_dealt", 0)) + extra_king_dmg
+			if target_tile_after.king_hp <= 0:
+				move_outcome["king_knockout"] = true
+				move_outcome["winner_team"] = atk_team
+		events.append({
+			"type": "queen_critical_pressure",
+			"piece_id": crit_queen.piece_id,
+			"team": atk_team,
+			"bonus_points": GameTypes.QUEEN_CRITICAL_PRESSURE_BONUS_POINTS,
+			"extra_king_damage": extra_king_dmg,
+		})
 	add_team_score(atk_team, capture_pts)
 	individual_scores[active_pid] = int(individual_scores.get(active_pid, 0)) + capture_pts
 	events.append({
@@ -1535,8 +1673,8 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 
 	_record_all_seat_question_scores(q_id)
 
-	var atk_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, atk_team, _submitted_answers)
-	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers)
+	var atk_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, atk_team, _submitted_answers, get_question_timer_preset())
+	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers, get_question_timer_preset())
 	var atk_correct: int = int(atk_stats.get("correct_count", 0))
 	var def_correct: int = int(def_stats.get("correct_count", 0))
 	var cmp: int = turn_resolver.compare_team_answers(question_bank, q_id, atk_stats, def_stats)
@@ -1573,7 +1711,10 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 	if cmp > 0:
 		var move_outcome: Dictionary = turn_resolver.execute_single_stage_move(board, actor_pid, target_coord, false)
 		var target_tile_after: BoardTile = board.get_tile(target_coord)
-		if target_tile_after != null and target_tile_after.is_power_star() and bool(move_outcome.get("captured_tile", false)):
+		var was_shield_pierced2: bool = bool(move_outcome.get("shield_pierced", false))
+		if was_shield_pierced2:
+			events.append({"type": "knight_shield_pierced", "piece_id": actor_pid, "coord": target_coord, "team": atk_team})
+		if target_tile_after != null and target_tile_after.is_power_star() and bool(move_outcome.get("captured_tile", false)) and not was_shield_pierced2:
 			target_tile_after.shield_turns = GameTypes.POWER_STAR_SHIELD_TURNS
 			events.append({"type": "power_star_shielded", "coord": target_coord, "team": atk_team})
 		var act2_pts: int = GameTypes.TILE_CAPTURE_POINTS_1_STAR
@@ -1582,6 +1723,24 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 			act2_pts = (GameTypes.KING_DAMAGE_BONUS_POINTS * king_hp_lost2) if king_hp_lost2 > 0 else GameTypes.TILE_CAPTURE_POINTS_1_STAR
 		elif bool(move_outcome.get("captured_tile", false)):
 			act2_pts = GameTypes.get_tile_capture_points(tile_type_before, base_color_before) + (GameTypes.ENEMY_TILE_STEAL_BONUS if was_enemy_tile else 0)
+		var crit_queen2: BoardState.PieceState = _find_active_critical_pressure_queen(atk_team)
+		if crit_queen2 != null:
+			act2_pts += GameTypes.QUEEN_CRITICAL_PRESSURE_BONUS_POINTS
+			var extra_king_dmg2: int = 0
+			if was_enemy_king and target_tile_after != null and target_tile_after.king_hp > 0:
+				extra_king_dmg2 = mini(target_tile_after.king_hp, GameTypes.QUEEN_CRITICAL_PRESSURE_KING_DAMAGE)
+				target_tile_after.king_hp = maxi(0, target_tile_after.king_hp - extra_king_dmg2)
+				move_outcome["damage_dealt"] = int(move_outcome.get("damage_dealt", 0)) + extra_king_dmg2
+				if target_tile_after.king_hp <= 0:
+					move_outcome["king_knockout"] = true
+					move_outcome["winner_team"] = atk_team
+			events.append({
+				"type": "queen_critical_pressure",
+				"piece_id": crit_queen2.piece_id,
+				"team": atk_team,
+				"bonus_points": GameTypes.QUEEN_CRITICAL_PRESSURE_BONUS_POINTS,
+				"extra_king_damage": extra_king_dmg2,
+			})
 		add_team_score(atk_team, act2_pts)
 		var best_atk_pid: String = str(atk_stats.get("best_piece_id", actor_pid))
 		if not best_atk_pid.is_empty():
@@ -1641,7 +1800,7 @@ func _resolve_act3_golden_final(q_id: String) -> Dictionary:
 	var team_stats_map: Dictionary = {}
 
 	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
-		var stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, team, _submitted_answers)
+		var stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, team, _submitted_answers, get_question_timer_preset())
 		team_stats_map[team] = stats
 		var mult: int = clampi(int(_team_risk_multipliers.get(team, GameTypes.RiskMultiplier.SAFE)), 1, 3)
 		var correct_cnt: int = int(stats.get("correct_count", 0))
@@ -1684,13 +1843,25 @@ func _resolve_act3_golden_final(q_id: String) -> Dictionary:
 	if gf_winner_team != GameTypes.Team.NONE:
 		var enemy_team: int = GameTypes.get_enemy_team(gf_winner_team)
 		var enemy_king: BoardTile = board.get_king_tile(enemy_team)
+		var gf_crit_queen: BoardState.PieceState = _find_active_critical_pressure_queen(gf_winner_team)
+		var total_gf_dmg: int = GameTypes.GOLDEN_FINAL_KING_DAMAGE
+		if gf_crit_queen != null:
+			add_team_score(gf_winner_team, GameTypes.QUEEN_CRITICAL_PRESSURE_BONUS_POINTS)
+			total_gf_dmg += GameTypes.QUEEN_CRITICAL_PRESSURE_KING_DAMAGE
+			events.append({
+				"type": "queen_critical_pressure",
+				"piece_id": gf_crit_queen.piece_id,
+				"team": gf_winner_team,
+				"bonus_points": GameTypes.QUEEN_CRITICAL_PRESSURE_BONUS_POINTS,
+				"extra_king_damage": GameTypes.QUEEN_CRITICAL_PRESSURE_KING_DAMAGE,
+			})
 		if enemy_king != null:
-			enemy_king.king_hp = maxi(0, enemy_king.king_hp - GameTypes.GOLDEN_FINAL_KING_DAMAGE)
+			enemy_king.king_hp = maxi(0, enemy_king.king_hp - total_gf_dmg)
 			events.append({
 				"type": "golden_final_king_strike",
 				"winner_team": gf_winner_team,
 				"target_team": enemy_team,
-				"damage": GameTypes.GOLDEN_FINAL_KING_DAMAGE,
+				"damage": total_gf_dmg,
 				"remaining_hp": enemy_king.king_hp,
 			})
 			if enemy_king.king_hp <= 0:
@@ -1717,8 +1888,8 @@ func _resolve_overtime_turn(q_id: String) -> Dictionary:
 		return {"events": events, "overtime_decided": false}
 
 	_record_all_seat_question_scores(q_id)
-	var alpha_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, GameTypes.Team.ALPHA, _submitted_answers)
-	var bravo_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, GameTypes.Team.BRAVO, _submitted_answers)
+	var alpha_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, GameTypes.Team.ALPHA, _submitted_answers, get_question_timer_preset())
+	var bravo_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, GameTypes.Team.BRAVO, _submitted_answers, get_question_timer_preset())
 	var cmp: int = turn_resolver.compare_team_answers(question_bank, q_id, alpha_stats, bravo_stats)
 
 	var decided: bool = (cmp != 0)
@@ -1976,7 +2147,7 @@ func get_phase_duration(phase: int) -> float:
 		q_type = str(_final_question_payload.get("type", ""))
 	elif phase == TurnResolver.TurnPhase.QUESTION:
 		q_type = _get_shared_question_type()
-	return turn_resolver.get_phase_duration(phase, get_current_act(), q_type)
+	return turn_resolver.get_phase_duration(phase, get_current_act(), q_type, get_question_timer_preset())
 
 
 func _enter_phase(new_phase: int) -> void:

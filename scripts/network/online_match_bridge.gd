@@ -224,9 +224,19 @@ func host_start_match(
 	for pid: Variant in roster.get("human_piece_ids", []):
 		human_piece_ids.append(str(pid))
 
+	var raw_settings: Dictionary = {}
+	if roster.has("match_settings") and typeof(roster["match_settings"]) == TYPE_DICTIONARY:
+		raw_settings = roster["match_settings"] as Dictionary
+	elif _network_manager != null:
+		raw_settings = _network_manager.get_match_settings()
+	var match_settings: Dictionary = GameTypes.sanitize_match_settings(raw_settings)
+	_roster["match_settings"] = match_settings.duplicate(true)
+	roster["match_settings"] = match_settings.duplicate(true)
+
 	_match_manager = MatchManager.new()
 	_bot_ai = LocalBotAI.new()
-	_bot_ai.configure_humans(human_piece_ids, 0.72)
+	var bot_acc: float = GameTypes.get_bot_accuracy_for_difficulty(int(match_settings["bot_difficulty"]))
+	_bot_ai.configure_humans(human_piece_ids, bot_acc)
 
 	_match_manager.phase_changed.connect(_on_host_phase_changed)
 	_match_manager.turn_resolved.connect(_on_host_turn_resolved)
@@ -238,7 +248,7 @@ func host_start_match(
 	_match_manager.auction_resolved.connect(_on_host_auction_resolved)
 	_match_manager.piece_promoted.connect(_on_host_piece_promoted)
 
-	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, host_locale, questions_path)
+	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, host_locale, questions_path, match_settings)
 	if err != OK:
 		stop_match()
 		return err
@@ -352,6 +362,33 @@ func request_bishop_support(ally_piece_id: String = "") -> void:
 		return
 	if _can_send_rpc():
 		_rpc_request_bishop_support.rpc_id(1, ally_piece_id)
+
+
+func request_knight_shield_pierce() -> void:
+	if _is_host_authoritative:
+		var res: Dictionary = server_handle_knight_shield_pierce(1)
+		action_acknowledged.emit("knight_shield_pierce", bool(res.get("ok", false)), str(res.get("reason", "")), Vector2i(-1, -1))
+		return
+	if _can_send_rpc():
+		_rpc_activate_knight_shield_pierce.rpc_id(1)
+
+
+func request_queen_critical_pressure() -> void:
+	if _is_host_authoritative:
+		var res: Dictionary = server_handle_queen_critical_pressure(1)
+		action_acknowledged.emit("queen_critical_pressure", bool(res.get("ok", false)), str(res.get("reason", "")), Vector2i(-1, -1))
+		return
+	if _can_send_rpc():
+		_rpc_activate_queen_critical_pressure.rpc_id(1)
+
+
+func get_match_settings() -> Dictionary:
+	if _is_host_authoritative and _match_manager != null:
+		return _match_manager.get_match_settings()
+	var snap_settings: Variant = _client_stage_snapshot.get("match_settings", _roster.get("match_settings", {}))
+	if typeof(snap_settings) == TYPE_DICTIONARY and not (snap_settings as Dictionary).is_empty():
+		return GameTypes.sanitize_match_settings(snap_settings as Dictionary)
+	return GameTypes.get_default_match_settings()
 
 
 func request_answer(answer: Variant, response_time_ms: int) -> void:
@@ -479,6 +516,82 @@ func get_local_bishop_cooldown() -> int:
 	return 0
 
 
+func can_local_knight_shield_pierce() -> bool:
+	if _current_phase != TurnResolver.TurnPhase.SELECTION:
+		return false
+	var board: BoardState = get_display_board()
+	if board == null:
+		return false
+	var piece: BoardState.PieceState = board.get_piece(_my_piece_id)
+	if piece == null or piece.role != GameTypes.PieceRole.KNIGHT:
+		return false
+	if piece.ability_cooldown > 0 or piece.shield_pierce_active:
+		return false
+	var m_len: int = int(get_match_settings().get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
+	var act: int = GameTypes.get_match_act(board.current_turn, m_len)
+	if act == GameTypes.MatchAct.ACT_1_OPENING:
+		return GameTypes.get_act1_active_piece_id(board.current_turn, m_len) == _my_piece_id
+	if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+		return GameTypes.get_act2_attacking_team(board.current_turn, m_len) == _my_team
+	return false
+
+
+func is_local_knight_shield_pierce_active() -> bool:
+	var board: BoardState = get_display_board()
+	if board == null:
+		return false
+	var piece: BoardState.PieceState = board.get_piece(_my_piece_id)
+	return piece != null and piece.role == GameTypes.PieceRole.KNIGHT and piece.shield_pierce_active
+
+
+func get_local_knight_cooldown() -> int:
+	var board: BoardState = get_display_board()
+	if board == null:
+		return 0
+	var piece: BoardState.PieceState = board.get_piece(_my_piece_id)
+	if piece != null and piece.role == GameTypes.PieceRole.KNIGHT:
+		return piece.ability_cooldown
+	return 0
+
+
+func can_local_queen_critical_pressure() -> bool:
+	if _current_phase != TurnResolver.TurnPhase.SELECTION and _current_phase != TurnResolver.TurnPhase.QUESTION:
+		return false
+	var board: BoardState = get_display_board()
+	if board == null:
+		return false
+	var piece: BoardState.PieceState = board.get_piece(_my_piece_id)
+	if piece == null or piece.role != GameTypes.PieceRole.QUEEN:
+		return false
+	if piece.ability_cooldown > 0 or piece.critical_pressure_active:
+		return false
+	var m_len: int = int(get_match_settings().get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
+	var act: int = GameTypes.get_match_act(board.current_turn, m_len)
+	if act == GameTypes.MatchAct.ACT_1_OPENING:
+		return GameTypes.get_act1_active_piece_id(board.current_turn, m_len) == _my_piece_id
+	if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+		return GameTypes.get_act2_attacking_team(board.current_turn, m_len) == _my_team
+	return act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL
+
+
+func is_local_queen_critical_pressure_active() -> bool:
+	var board: BoardState = get_display_board()
+	if board == null:
+		return false
+	var piece: BoardState.PieceState = board.get_piece(_my_piece_id)
+	return piece != null and piece.role == GameTypes.PieceRole.QUEEN and piece.critical_pressure_active
+
+
+func get_local_queen_cooldown() -> int:
+	var board: BoardState = get_display_board()
+	if board == null:
+		return 0
+	var piece: BoardState.PieceState = board.get_piece(_my_piece_id)
+	if piece != null and piece.role == GameTypes.PieceRole.QUEEN:
+		return piece.ability_cooldown
+	return 0
+
+
 # --- Server-Authoritative Handlers (Directly Testable) ---
 
 func server_handle_move(sender_peer_id: int, target_coord: Vector2i) -> Dictionary:
@@ -552,6 +665,30 @@ func server_handle_bishop_support(sender_peer_id: int, ally_piece_id: String = "
 	var res: Dictionary = _match_manager.use_bishop_support(bishop_id, target_ally_id)
 	if bool(res.get("ok", false)):
 		_broadcast_bishop_support(bishop_id, target_ally_id, res.get("eliminated_indices", []))
+	return res
+
+
+func server_handle_knight_shield_pierce(sender_peer_id: int) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"ok": false, "reason": "not_host"}
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"ok": false, "reason": "unknown_peer"}
+	var res: Dictionary = _match_manager.activate_knight_shield_pierce(piece_id)
+	if bool(res.get("ok", false)):
+		_broadcast_state_sync()
+	return res
+
+
+func server_handle_queen_critical_pressure(sender_peer_id: int) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"ok": false, "reason": "not_host"}
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"ok": false, "reason": "unknown_peer"}
+	var res: Dictionary = _match_manager.activate_queen_critical_pressure(piece_id)
+	if bool(res.get("ok", false)):
+		_broadcast_state_sync()
 	return res
 
 
@@ -1218,6 +1355,24 @@ func _rpc_request_bishop_support(ally_piece_id: String) -> void:
 		return
 	var sender_id: int = _get_rpc_sender_id()
 	server_handle_bishop_support(sender_id, ally_piece_id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_activate_knight_shield_pierce() -> void:
+	if not _is_host_authoritative:
+		return
+	var sender_id: int = _get_rpc_sender_id()
+	var res: Dictionary = server_handle_knight_shield_pierce(sender_id)
+	_send_ack(sender_id, "knight_shield_pierce", bool(res.get("ok", false)), str(res.get("reason", "")), -1, -1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_activate_queen_critical_pressure() -> void:
+	if not _is_host_authoritative:
+		return
+	var sender_id: int = _get_rpc_sender_id()
+	var res: Dictionary = server_handle_queen_critical_pressure(sender_id)
+	_send_ack(sender_id, "queen_critical_pressure", bool(res.get("ok", false)), str(res.get("reason", "")), -1, -1)
 
 
 @rpc("any_peer", "call_local", "reliable")

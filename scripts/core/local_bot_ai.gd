@@ -43,6 +43,10 @@ func configure_humans(p_human_piece_ids: Array[String], p_accuracy: float = 0.72
 	bot_accuracy = clampf(p_accuracy, 0.0, 1.0)
 
 
+func apply_bot_difficulty(difficulty: int) -> void:
+	bot_accuracy = clampf(GameTypes.get_bot_accuracy_for_difficulty(difficulty), 0.0, 1.0)
+
+
 func set_piece_controlled_by_bot(piece_id: String, match_manager: MatchManager = null) -> void:
 	if piece_id.is_empty():
 		return
@@ -405,11 +409,33 @@ func _execute_selection_for_bot(
 		if king_hp <= 3 or (board.current_turn >= 2 and _rng.randf() < 0.25):
 			return match_manager.submit_castle(piece_id)
 
+	# Consider Knight Shield Pierce if an enemy shielded tile is within jump range.
+	if piece.role == GameTypes.PieceRole.KNIGHT and piece.ability_cooldown == 0 and not piece.shield_pierce_active:
+		var enemy_team: int = GameTypes.get_enemy_team(piece.team)
+		for offset: Vector2i in MoveRules.KNIGHT_OFFSETS:
+			var cand: Vector2i = piece.coord + offset
+			if not GameTypes.is_valid_coord(cand):
+				continue
+			var cand_tile: BoardTile = board.get_tile(cand)
+			if cand_tile != null and cand_tile.owner_team == enemy_team and cand_tile.is_shielded():
+				match_manager.activate_knight_shield_pierce(piece_id)
+				break
+
 	var valid_moves: Array[Vector2i] = MoveRules.get_valid_moves(board, piece_id)
 	if valid_moves.is_empty():
 		return match_manager.submit_pass(piece_id)
 
 	var best_coord: Vector2i = _pick_best_move(board, piece, valid_moves)
+	if piece.role == GameTypes.PieceRole.QUEEN and piece.ability_cooldown == 0 and not piece.critical_pressure_active:
+		var target_tile: BoardTile = board.get_tile(best_coord)
+		var enemy_team_q: int = GameTypes.get_enemy_team(piece.team)
+		if target_tile != null and (
+			(target_tile.is_king_base() and target_tile.owner_team == enemy_team_q)
+			or (target_tile.is_power_star() and target_tile.owner_team != piece.team)
+			or (target_tile.owner_team == enemy_team_q and _rng.randf() < 0.5)
+		):
+			match_manager.activate_queen_critical_pressure(piece_id)
+
 	if not _reserved_team_targets.has(piece.team):
 		_reserved_team_targets[piece.team] = []
 	(_reserved_team_targets[piece.team] as Array).append(best_coord)

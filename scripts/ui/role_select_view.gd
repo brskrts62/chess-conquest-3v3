@@ -48,11 +48,19 @@ const ROLE_DEFS: Array[Dictionary] = [
 ]
 
 var _selected_role: int = GameTypes.PieceRole.KNIGHT
+var _selected_match_settings: Dictionary = GameTypes.get_default_match_settings()
 var _back_button: Button
 var _title_label: Label
 var _subtitle_label: Label
 var _start_button: Button
 var _role_cards: Array[Dictionary] = []
+var _settings_title_label: Label
+var _bot_diff_label: Label
+var _match_len_label: Label
+var _timer_preset_label: Label
+var _bot_diff_buttons: Dictionary = {}
+var _match_len_buttons: Dictionary = {}
+var _timer_preset_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -73,6 +81,15 @@ func get_selected_role() -> int:
 	return _selected_role
 
 
+func get_selected_match_settings() -> Dictionary:
+	return _selected_match_settings.duplicate(true)
+
+
+func set_selected_match_settings(settings: Dictionary) -> void:
+	_selected_match_settings = GameTypes.sanitize_match_settings(settings)
+	_refresh_settings_visuals()
+
+
 func refresh_texts() -> void:
 	if _title_label == null:
 		return
@@ -91,6 +108,8 @@ func refresh_texts() -> void:
 		move_lbl.text = tr(str(card_info["move_key"]))
 		skill_lbl.text = tr(str(card_info["skill_key"]))
 		badge_lbl.text = tr("ROLE_SELECTED_BADGE")
+
+	_refresh_settings_texts()
 
 
 func _build_ui() -> void:
@@ -237,6 +256,9 @@ func _build_ui() -> void:
 			"badge_label": sel_badge,
 		})
 
+	# Compact Match Settings Card
+	_build_local_settings_card(root_vbox)
+
 	# Bottom Start Match Button
 	_start_button = Button.new()
 	_start_button.custom_minimum_size = Vector2(0, 88)
@@ -284,6 +306,140 @@ func _update_selection_visuals() -> void:
 			style.border_color = Color(0.24, 0.28, 0.38, 1.0)
 			style.set_border_width_all(2)
 		card.add_theme_stylebox_override("panel", style)
+	_refresh_settings_visuals()
+
+
+func _build_local_settings_card(parent: VBoxContainer) -> void:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.11, 0.13, 0.18, 0.96)
+	st.border_color = Color(0.24, 0.30, 0.42, 1.0)
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(12)
+	st.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", st)
+	parent.add_child(panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	panel.add_child(vbox)
+
+	_settings_title_label = Label.new()
+	_settings_title_label.add_theme_font_size_override("font_size", 20)
+	_settings_title_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28, 1.0))
+	vbox.add_child(_settings_title_label)
+
+	_bot_diff_label = Label.new()
+	_bot_diff_label.add_theme_font_size_override("font_size", 17)
+	vbox.add_child(_bot_diff_label)
+	var diff_row := HBoxContainer.new()
+	diff_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(diff_row)
+	for diff_id: int in [GameTypes.BotDifficulty.EASY, GameTypes.BotDifficulty.MEDIUM, GameTypes.BotDifficulty.MASTER]:
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 42)
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(func() -> void: _on_local_setting_changed("bot_difficulty", diff_id))
+		diff_row.add_child(b)
+		_bot_diff_buttons[diff_id] = b
+
+	_match_len_label = Label.new()
+	_match_len_label.add_theme_font_size_override("font_size", 17)
+	vbox.add_child(_match_len_label)
+	var len_row := HBoxContainer.new()
+	len_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(len_row)
+	for len_id: int in [GameTypes.MatchLengthPreset.FAST_11, GameTypes.MatchLengthPreset.STANDARD_19]:
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 42)
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(func() -> void: _on_local_setting_changed("match_length", len_id))
+		len_row.add_child(b)
+		_match_len_buttons[len_id] = b
+
+	_timer_preset_label = Label.new()
+	_timer_preset_label.add_theme_font_size_override("font_size", 17)
+	vbox.add_child(_timer_preset_label)
+	var timer_row := HBoxContainer.new()
+	timer_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(timer_row)
+	for t_id: int in [GameTypes.QuestionTimerPreset.FAST, GameTypes.QuestionTimerPreset.STANDARD, GameTypes.QuestionTimerPreset.RELAXED]:
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 42)
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(func() -> void: _on_local_setting_changed("question_timer", t_id))
+		timer_row.add_child(b)
+		_timer_preset_buttons[t_id] = b
+
+
+func _on_local_setting_changed(key: String, val: int) -> void:
+	var updated: Dictionary = _selected_match_settings.duplicate(true)
+	updated[key] = val
+	_selected_match_settings = GameTypes.sanitize_match_settings(updated)
+	_refresh_settings_visuals()
+
+
+func _refresh_settings_texts() -> void:
+	if _settings_title_label == null:
+		return
+	_settings_title_label.text = tr("LOBBY_SETTINGS_TITLE")
+	_bot_diff_label.text = tr("SETTING_BOT_DIFF_LABEL")
+	_match_len_label.text = tr("SETTING_MATCH_LEN_LABEL")
+	_timer_preset_label.text = tr("SETTING_TIMER_LABEL")
+
+	var diff_keys: Dictionary = {
+		GameTypes.BotDifficulty.EASY: "SETTING_BOT_EASY",
+		GameTypes.BotDifficulty.MEDIUM: "SETTING_BOT_MEDIUM",
+		GameTypes.BotDifficulty.MASTER: "SETTING_BOT_MASTER",
+	}
+	for k: Variant in _bot_diff_buttons.keys():
+		(_bot_diff_buttons[k] as Button).text = tr(str(diff_keys[int(k)]))
+
+	var len_keys: Dictionary = {
+		GameTypes.MatchLengthPreset.FAST_11: "SETTING_LEN_FAST_11",
+		GameTypes.MatchLengthPreset.STANDARD_19: "SETTING_LEN_STANDARD_19",
+	}
+	for k: Variant in _match_len_buttons.keys():
+		(_match_len_buttons[k] as Button).text = tr(str(len_keys[int(k)]))
+
+	var timer_keys: Dictionary = {
+		GameTypes.QuestionTimerPreset.FAST: "SETTING_TIMER_FAST",
+		GameTypes.QuestionTimerPreset.STANDARD: "SETTING_TIMER_STANDARD",
+		GameTypes.QuestionTimerPreset.RELAXED: "SETTING_TIMER_RELAXED",
+	}
+	for k: Variant in _timer_preset_buttons.keys():
+		(_timer_preset_buttons[k] as Button).text = tr(str(timer_keys[int(k)]))
+
+
+func _refresh_settings_visuals() -> void:
+	var cur_diff: int = int(_selected_match_settings.get("bot_difficulty", GameTypes.BotDifficulty.MEDIUM))
+	for k: Variant in _bot_diff_buttons.keys():
+		_apply_setting_button_style(_bot_diff_buttons[k] as Button, int(k) == cur_diff)
+	var cur_len: int = int(_selected_match_settings.get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
+	for k: Variant in _match_len_buttons.keys():
+		_apply_setting_button_style(_match_len_buttons[k] as Button, int(k) == cur_len)
+	var cur_timer: int = int(_selected_match_settings.get("question_timer", GameTypes.QuestionTimerPreset.STANDARD))
+	for k: Variant in _timer_preset_buttons.keys():
+		_apply_setting_button_style(_timer_preset_buttons[k] as Button, int(k) == cur_timer)
+
+
+func _apply_setting_button_style(btn: Button, is_active: bool) -> void:
+	if btn == null:
+		return
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.20, 0.42, 0.76, 1.0) if is_active else Color(0.14, 0.16, 0.22, 1.0)
+	sb.border_color = Color(1.0, 0.84, 0.25, 1.0) if is_active else Color(0.28, 0.34, 0.44, 1.0)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	btn.add_theme_stylebox_override("normal", sb)
+	var hover := sb.duplicate() as StyleBoxFlat
+	hover.bg_color = sb.bg_color.lightened(0.08)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
 
 
 func _on_locale_changed(_new_locale: String) -> void:

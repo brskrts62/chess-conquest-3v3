@@ -65,7 +65,8 @@ static func _get_knight_moves(board: BoardState, piece: BoardState.PieceState) -
 		if target_tile != null and target_tile.is_king_base() and target_tile.owner_team == piece.team:
 			continue
 		if target_tile != null and target_tile.owner_team == GameTypes.get_enemy_team(piece.team) and target_tile.is_shielded():
-			continue
+			if not piece.shield_pierce_active:
+				continue
 		moves.append(target)
 	return moves
 
@@ -192,11 +193,15 @@ static func execute_move(
 
 	var target_tile: BoardTile = board.get_tile(target_coord)
 	var enemy_team: int = GameTypes.get_enemy_team(piece.team)
+	var pierced_shield: bool = false
 	if target_tile != null and target_tile.owner_team == enemy_team and target_tile.is_shielded():
-		return {
-			"success": false,
-			"reason": "tile_shielded",
-		}
+		if piece.role == GameTypes.PieceRole.KNIGHT and piece.shield_pierce_active:
+			pierced_shield = true
+		else:
+			return {
+				"success": false,
+				"reason": "tile_shielded",
+			}
 	var captured_tile: bool = false
 	var damage_dealt: int = 0
 	var final_question_triggered: bool = false
@@ -210,6 +215,8 @@ static func execute_move(
 		if dmg_result["captured"]:
 			captured_tile = true
 			if not target_tile.is_king_base():
+				if pierced_shield:
+					target_tile.shield_turns = 0
 				var fort_bonus: int = GameTypes.get_fortification_bonus(piece.role)
 				board.set_tile_owner(target_coord, piece.team, fort_bonus)
 				piece.coord = target_coord
@@ -250,6 +257,7 @@ static func execute_move(
 		"final_question_triggered": final_question_triggered,
 		"promoted": promoted,
 		"needs_promotion": needs_promotion,
+		"shield_pierced": pierced_shield and captured_tile,
 	}
 
 

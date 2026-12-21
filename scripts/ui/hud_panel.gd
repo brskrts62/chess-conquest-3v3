@@ -5,6 +5,8 @@ extends RefCounted
 
 signal castle_requested
 signal bishop_support_requested
+signal knight_shield_pierce_requested
+signal queen_critical_pressure_requested
 signal pass_requested
 signal language_cycle_requested
 signal menu_requested
@@ -76,6 +78,8 @@ var _role_label: Label
 var _status_label: Label
 var _castle_button: Button
 var _bishop_button: Button
+var _knight_button: Button
+var _queen_button: Button
 var _pass_button: Button
 var _lock_move_button: Button
 
@@ -96,6 +100,12 @@ var _last_can_castle: bool = false
 var _last_castle_used: bool = false
 var _last_can_bishop: bool = false
 var _last_bishop_cd: int = 0
+var _last_can_knight: bool = false
+var _last_knight_active: bool = false
+var _last_knight_cd: int = 0
+var _last_can_queen: bool = false
+var _last_queen_active: bool = false
+var _last_queen_cd: int = 0
 var _last_status_key: String = "BOARD_SELECT_TARGET"
 var _signal_cooldown_remaining: float = 0.0
 var _active_signal_id: int = 0
@@ -419,6 +429,24 @@ func create_bottom_panel() -> PanelContainer:
 	_bishop_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bishop_button.pressed.connect(func() -> void: bishop_support_requested.emit())
 	btn_row.add_child(_bishop_button)
+
+	_knight_button = Button.new()
+	_knight_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_knight_button.custom_minimum_size = Vector2(0, 76)
+	_knight_button.add_theme_font_size_override("font_size", 24)
+	_knight_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_knight_button.visible = false
+	_knight_button.pressed.connect(func() -> void: knight_shield_pierce_requested.emit())
+	btn_row.add_child(_knight_button)
+
+	_queen_button = Button.new()
+	_queen_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_queen_button.custom_minimum_size = Vector2(0, 76)
+	_queen_button.add_theme_font_size_override("font_size", 24)
+	_queen_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_queen_button.visible = false
+	_queen_button.pressed.connect(func() -> void: queen_critical_pressure_requested.emit())
+	btn_row.add_child(_queen_button)
 
 	_pass_button = Button.new()
 	_pass_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -791,6 +819,71 @@ func is_lock_move_button_enabled() -> bool:
 	return _lock_move_button != null and _lock_move_button.visible and not _lock_move_button.disabled
 
 
+func update_ability_buttons(
+	can_knight_pierce: bool,
+	knight_pierce_active: bool,
+	knight_cd: int,
+	can_queen_pressure: bool,
+	queen_pressure_active: bool,
+	queen_cd: int
+) -> void:
+	_last_can_knight = can_knight_pierce
+	_last_knight_active = knight_pierce_active
+	_last_knight_cd = knight_cd
+	_last_can_queen = can_queen_pressure
+	_last_queen_active = queen_pressure_active
+	_last_queen_cd = queen_cd
+	_refresh_ability_buttons()
+
+
+func is_knight_button_visible() -> bool:
+	return _knight_button != null and _knight_button.visible
+
+
+func is_knight_button_enabled() -> bool:
+	return _knight_button != null and _knight_button.visible and not _knight_button.disabled
+
+
+func get_knight_button_text() -> String:
+	return _knight_button.text if _knight_button != null else ""
+
+
+func is_queen_button_visible() -> bool:
+	return _queen_button != null and _queen_button.visible
+
+
+func is_queen_button_enabled() -> bool:
+	return _queen_button != null and _queen_button.visible and not _queen_button.disabled
+
+
+func get_queen_button_text() -> String:
+	return _queen_button.text if _queen_button != null else ""
+
+
+func _refresh_ability_buttons() -> void:
+	if _knight_button != null:
+		var show_knight: bool = (_last_human_role == GameTypes.PieceRole.KNIGHT)
+		_knight_button.visible = show_knight
+		if _last_knight_active:
+			_knight_button.text = TranslationServer.translate("UI_BTN_SHIELD_PIERCE_ACTIVE")
+		elif _last_knight_cd > 0:
+			_knight_button.text = TranslationServer.translate("UI_BTN_SHIELD_PIERCE_COOLDOWN") % _last_knight_cd
+		else:
+			_knight_button.text = TranslationServer.translate("UI_BTN_SHIELD_PIERCE")
+		_knight_button.disabled = not (show_knight and _last_can_knight and not _last_knight_active and _last_knight_cd == 0)
+
+	if _queen_button != null:
+		var show_queen: bool = (_last_human_role == GameTypes.PieceRole.QUEEN)
+		_queen_button.visible = show_queen
+		if _last_queen_active:
+			_queen_button.text = TranslationServer.translate("UI_BTN_CRITICAL_PRESSURE_ACTIVE")
+		elif _last_queen_cd > 0:
+			_queen_button.text = TranslationServer.translate("UI_BTN_CRITICAL_PRESSURE_COOLDOWN") % _last_queen_cd
+		else:
+			_queen_button.text = TranslationServer.translate("UI_BTN_CRITICAL_PRESSURE")
+		_queen_button.disabled = not (show_queen and _last_can_queen and not _last_queen_active and _last_queen_cd == 0)
+
+
 func format_seat_label(piece_id: String, stage_info: Dictionary = _stage_info) -> String:
 	if piece_id.is_empty():
 		return "-"
@@ -838,10 +931,15 @@ func _refresh_stage_hud_texts() -> void:
 	elif act == GameTypes.MatchAct.OVERTIME:
 		act_key = "ACT_OVERTIME"
 
-	if turn_num >= GameTypes.OVERTIME_START_TURN:
+	var total_turns: int = int(_stage_info.get("total_turns", GameTypes.GOLDEN_FINAL_TURN))
+	var ot_start: int = int(_stage_info.get("overtime_start_turn", GameTypes.OVERTIME_START_TURN))
+	var min_surr_turn: int = int(_stage_info.get("surrender_min_turn", GameTypes.SURRENDER_MIN_TURN))
+	if turn_num >= ot_start:
 		_turn_label.text = "%s • %s" % [TranslationServer.translate(act_key), TranslationServer.translate("HUD_TURN") % turn_num]
-	else:
+	elif total_turns == GameTypes.GOLDEN_FINAL_TURN:
 		_turn_label.text = "%s • %s" % [TranslationServer.translate(act_key), TranslationServer.translate("HUD_TURN_OF_19") % turn_num]
+	else:
+		_turn_label.text = "%s • %s" % [TranslationServer.translate(act_key), TranslationServer.translate("HUD_TURN_OF_N") % [turn_num, total_turns]]
 
 	var scores: Dictionary = _stage_info.get("team_scores", {})
 	var a_score: int = int(scores.get(GameTypes.Team.ALPHA, scores.get(str(GameTypes.Team.ALPHA), 0)))
@@ -905,9 +1003,9 @@ func _refresh_stage_hud_texts() -> void:
 			_surrender_button.tooltip_text = ""
 		else:
 			_surrender_button.visible = true
-			var can_surr: bool = (turn_num >= GameTypes.SURRENDER_MIN_TURN and not bool(_stage_info.get("surrender_used", false)))
+			var can_surr: bool = (turn_num >= min_surr_turn and not bool(_stage_info.get("surrender_used", false)))
 			_surrender_button.disabled = not can_surr
-			_surrender_button.tooltip_text = TranslationServer.translate("SURRENDER_TOO_EARLY") if turn_num < GameTypes.SURRENDER_MIN_TURN else ""
+			_surrender_button.tooltip_text = TranslationServer.translate("SURRENDER_TOO_EARLY") if turn_num < min_surr_turn else ""
 
 	if _signal_row != null:
 		_signal_row.visible = (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _last_phase == TurnResolver.TurnPhase.SELECTION)
@@ -1036,11 +1134,14 @@ func _refresh_localized_texts() -> void:
 		_castle_button.text = TranslationServer.translate("UI_BTN_CASTLE")
 	_castle_button.disabled = not (_last_phase == TurnResolver.TurnPhase.SELECTION and _last_can_castle and not _last_castle_used)
 
-	if _last_bishop_cd > 0:
-		_bishop_button.text = TranslationServer.translate("UI_BTN_BISHOP_COOLDOWN") % _last_bishop_cd
-	else:
-		_bishop_button.text = TranslationServer.translate("UI_BTN_BISHOP_SUPPORT")
-	_bishop_button.disabled = not (_last_phase == TurnResolver.TurnPhase.QUESTION and _last_can_bishop and _last_bishop_cd == 0)
+	if _bishop_button != null:
+		if _last_bishop_cd > 0:
+			_bishop_button.text = TranslationServer.translate("UI_BTN_BISHOP_COOLDOWN") % _last_bishop_cd
+		else:
+			_bishop_button.text = TranslationServer.translate("UI_BTN_BISHOP_SUPPORT")
+		_bishop_button.disabled = not (_last_phase == TurnResolver.TurnPhase.QUESTION and _last_can_bishop and _last_bishop_cd == 0)
+
+	_refresh_ability_buttons()
 
 	_pass_button.text = TranslationServer.translate("UI_BTN_PASS")
 	var allow_pass: bool = (_last_phase == TurnResolver.TurnPhase.SELECTION and _last_status_key != "STAGE_WAIT_TURN" and _last_status_key != "STAGE_WAIT_OPPONENT_TEAM")

@@ -44,6 +44,7 @@ var _selected_piece_id: String = "alpha_0"
 var _team_vote_pins: Array[Dictionary] = []
 var _player_streaks: Dictionary = {}
 var _hovered_coord: Vector2i = Vector2i(-1, -1)
+var _flipped_perspective: bool = false
 
 var _board_origin: Vector2 = Vector2.ZERO
 var _tile_size: float = 96.0
@@ -94,9 +95,45 @@ func _process(delta: float) -> void:
 func set_board_state(board: BoardState, human_piece_id: String = "alpha_0") -> void:
 	_board = board
 	_human_piece_id = human_piece_id
+	_flipped_perspective = human_piece_id.begins_with("bravo")
 	if _selected_piece_id.is_empty():
 		_selected_piece_id = human_piece_id
 	queue_redraw()
+
+
+func set_perspective_flipped(flipped: bool) -> void:
+	if _flipped_perspective == flipped:
+		return
+	_flipped_perspective = flipped
+	queue_redraw()
+
+
+func is_perspective_flipped() -> bool:
+	return _flipped_perspective
+
+
+func set_perspective_for_team(team: int) -> void:
+	set_perspective_flipped(team == GameTypes.Team.BRAVO)
+
+
+static func map_grid_to_display(coord: Vector2i, flipped: bool) -> Vector2i:
+	if flipped:
+		return Vector2i((GameTypes.BOARD_WIDTH - 1) - coord.x, coord.y)
+	return Vector2i(coord.x, (GameTypes.BOARD_HEIGHT - 1) - coord.y)
+
+
+static func map_display_to_grid(display_coord: Vector2i, flipped: bool) -> Vector2i:
+	if flipped:
+		return Vector2i((GameTypes.BOARD_WIDTH - 1) - display_coord.x, display_coord.y)
+	return Vector2i(display_coord.x, (GameTypes.BOARD_HEIGHT - 1) - display_coord.y)
+
+
+func grid_to_display(coord: Vector2i) -> Vector2i:
+	return map_grid_to_display(coord, _flipped_perspective)
+
+
+func display_to_grid(display_coord: Vector2i) -> Vector2i:
+	return map_display_to_grid(display_coord, _flipped_perspective)
 
 
 func set_active_stage_piece(piece_id: String) -> void:
@@ -386,11 +423,12 @@ func _compute_board_metrics() -> void:
 
 
 func _coord_to_rect(coord: Vector2i) -> Rect2:
-	# y=9 (Bravo back row) is at the top; y=0 (Alpha back row) is at the bottom.
-	var visual_row: int = (GameTypes.BOARD_HEIGHT - 1) - coord.y
+	# Alpha perspective: y=9 (Bravo back row) at top, y=0 (Alpha back row) at bottom.
+	# Bravo perspective (180° flip): y=0 at top, y=9 at bottom, and x mirrored.
+	var disp: Vector2i = grid_to_display(coord)
 	var pos := Vector2(
-		_board_origin.x + float(coord.x) * _tile_size,
-		_board_origin.y + float(visual_row) * _tile_size
+		_board_origin.x + float(disp.x) * _tile_size,
+		_board_origin.y + float(disp.y) * _tile_size
 	)
 	return Rect2(pos, Vector2(_tile_size, _tile_size))
 
@@ -400,10 +438,9 @@ func _pixel_to_coord(pixel: Vector2) -> Vector2i:
 	var local: Vector2 = pixel - _board_origin
 	if local.x < 0.0 or local.y < 0.0:
 		return Vector2i(-1, -1)
-	var x: int = int(floorf(local.x / _tile_size))
-	var visual_row: int = int(floorf(local.y / _tile_size))
-	var y: int = (GameTypes.BOARD_HEIGHT - 1) - visual_row
-	var coord := Vector2i(x, y)
+	var disp_x: int = int(floorf(local.x / _tile_size))
+	var disp_y: int = int(floorf(local.y / _tile_size))
+	var coord: Vector2i = display_to_grid(Vector2i(disp_x, disp_y))
 	return coord if GameTypes.is_valid_coord(coord) else Vector2i(-1, -1)
 
 

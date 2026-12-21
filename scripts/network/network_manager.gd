@@ -94,6 +94,7 @@ var _players: Dictionary = {}
 var _seats: Dictionary = {}
 # session_token (String) -> { piece_id, team, role, name, locale, remaining_sec }
 var _reserved_seats: Dictionary = {}
+var _match_settings: Dictionary = GameTypes.get_default_match_settings()
 
 
 func _ready() -> void:
@@ -660,6 +661,7 @@ func leave_game() -> void:
 	_is_dedicated_server = false
 	_room_owner_peer_id = 1
 	_room_owner_session_token = ""
+	_match_settings = GameTypes.get_default_match_settings()
 	init_empty_seats()
 	lobby_state_changed.emit(get_lobby_snapshot())
 
@@ -1061,6 +1063,22 @@ func server_handle_peer_disconnected(peer_id: int) -> Dictionary:
 	}
 
 
+func get_match_settings() -> Dictionary:
+	return _match_settings.duplicate(true)
+
+
+func server_set_match_settings(sender_peer_id: int, settings: Dictionary) -> Dictionary:
+	if not _is_host:
+		return {"ok": false, "reason": "not_host"}
+	if _in_match:
+		return {"ok": false, "reason": "already_in_match"}
+	if not is_room_owner(sender_peer_id):
+		return {"ok": false, "reason": "not_room_owner"}
+	_match_settings = GameTypes.sanitize_match_settings(settings)
+	_broadcast_lobby_state()
+	return {"ok": true, "match_settings": _match_settings.duplicate(true)}
+
+
 func build_final_match_roster() -> Dictionary:
 	var final_seats: Dictionary = {}
 	var alpha_roles: Array[int] = []
@@ -1132,6 +1150,7 @@ func build_final_match_roster() -> Dictionary:
 		"human_piece_ids": human_piece_ids,
 		"peer_to_piece": peer_to_piece,
 		"piece_to_peer": piece_to_peer,
+		"match_settings": _match_settings.duplicate(true),
 	}
 
 
@@ -1146,6 +1165,7 @@ func get_lobby_snapshot() -> Dictionary:
 		"ws_url": _ws_url,
 		"is_dedicated_server": _is_dedicated_server,
 		"room_owner_peer_id": _room_owner_peer_id,
+		"match_settings": _match_settings.duplicate(true),
 	}
 
 
@@ -1163,6 +1183,8 @@ func apply_lobby_snapshot(snapshot: Dictionary) -> void:
 		_ws_url = snap_ws_url
 	_is_dedicated_server = bool(snapshot.get("is_dedicated_server", false))
 	_room_owner_peer_id = int(snapshot.get("room_owner_peer_id", 1))
+	if snapshot.has("match_settings") and typeof(snapshot["match_settings"]) == TYPE_DICTIONARY:
+		_match_settings = GameTypes.sanitize_match_settings(snapshot["match_settings"] as Dictionary)
 
 	_seats.clear()
 	var raw_seats: Dictionary = snapshot.get("seats", {})
@@ -1203,6 +1225,15 @@ func request_start_match() -> void:
 		return
 	if _can_send_rpc():
 		_rpc_request_start_match.rpc_id(1)
+
+
+func request_update_match_settings(settings: Dictionary) -> void:
+	var clean: Dictionary = GameTypes.sanitize_match_settings(settings)
+	if _is_host and not _is_dedicated_server:
+		server_set_match_settings(1, clean)
+		return
+	if _can_send_rpc():
+		_rpc_request_update_match_settings.rpc_id(1, clean)
 
 
 # --- RPCs ---
@@ -1267,6 +1298,16 @@ func _rpc_request_select_role(role: int) -> void:
 	if sender_id <= 0:
 		sender_id = 1
 	server_set_player_role(sender_id, role)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_request_update_match_settings(settings: Dictionary) -> void:
+	if not _is_host:
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		sender_id = 1
+	server_set_match_settings(sender_id, settings)
 
 
 @rpc("authority", "call_local", "reliable")

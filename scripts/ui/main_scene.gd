@@ -45,6 +45,7 @@ var _dedicated_server: DedicatedServer = null
 
 var _screen_state: int = ScreenState.MAIN_MENU
 var _selected_human_role: int = GameTypes.PieceRole.KNIGHT
+var _selected_match_settings: Dictionary = GameTypes.get_default_match_settings()
 var _is_online_match: bool = false
 var _local_piece_id: String = HUMAN_PIECE_ID
 var _local_team: int = GameTypes.Team.ALPHA
@@ -642,6 +643,8 @@ func _connect_signals() -> void:
 	_board_view.invalid_piece_tapped.connect(_on_board_invalid_piece_tapped)
 	_hud.castle_requested.connect(_on_castle_requested)
 	_hud.bishop_support_requested.connect(_on_bishop_support_requested)
+	_hud.knight_shield_pierce_requested.connect(_on_knight_shield_pierce_requested)
+	_hud.queen_critical_pressure_requested.connect(_on_queen_critical_pressure_requested)
 	_hud.pass_requested.connect(_on_pass_requested)
 	_hud.team_signal_requested.connect(_on_team_signal_requested)
 	_hud.surrender_requested.connect(_on_surrender_requested)
@@ -754,6 +757,8 @@ func _on_role_select_back() -> void:
 
 func _on_role_confirmed(selected_role: int) -> void:
 	_selected_human_role = selected_role
+	if _role_select_view != null:
+		_selected_match_settings = _role_select_view.get_selected_match_settings()
 	_start_new_match(selected_role)
 
 
@@ -837,8 +842,9 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	var alpha_roles: Array[int] = teams["alpha"]
 	var bravo_roles: Array[int] = teams["bravo"]
 
-	_bot_ai.configure(HUMAN_PIECE_ID, 0.72)
-	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, locale_code)
+	var bot_acc: float = GameTypes.get_bot_accuracy_for_difficulty(int(_selected_match_settings.get("bot_difficulty", GameTypes.BotDifficulty.MEDIUM)))
+	_bot_ai.configure(HUMAN_PIECE_ID, bot_acc)
+	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, locale_code, QuestionBank.DEFAULT_QUESTIONS_PATH, _selected_match_settings)
 	if err != OK:
 		push_error("MainScene: Failed to start match (error %d)" % err)
 		return
@@ -854,6 +860,7 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	_show_screen(ScreenState.IN_MATCH)
 	_question_modal.set_question_bank(_match_manager.get_question_bank())
 	_board_view.set_board_state(_match_manager.get_board(), HUMAN_PIECE_ID)
+	_board_view.set_perspective_for_team(_local_team)
 	_board_view.set_player_streaks(_match_manager.get_player_streaks())
 	_enter_visual_phase(TurnResolver.TurnPhase.SELECTION)
 
@@ -1159,6 +1166,39 @@ func _on_bishop_support_requested() -> void:
 		_question_modal.apply_bishop_elimination(res.get("eliminated_indices", []))
 
 
+func _on_knight_shield_pierce_requested() -> void:
+	if _is_online_match:
+		_online_bridge.request_knight_shield_pierce()
+		return
+	var res: Dictionary = _match_manager.activate_knight_shield_pierce(HUMAN_PIECE_ID)
+	if bool(res.get("ok", false)):
+		_play_sfx("play_tile_select")
+		_hud.show_info_toast(TranslationServer.translate("ABILITY_SHIELD_PIERCE_TOAST"))
+		var board: BoardState = _match_manager.get_board()
+		if _board_view != null and not _human_acted_this_phase:
+			_board_view.set_valid_moves(MoveRules.get_valid_moves(board, HUMAN_PIECE_ID))
+		_refresh_hud(
+			_match_manager.get_phase(),
+			_match_manager.turn_resolver.phase_time_remaining,
+			_match_manager.get_phase_duration(_match_manager.get_phase())
+		)
+
+
+func _on_queen_critical_pressure_requested() -> void:
+	if _is_online_match:
+		_online_bridge.request_queen_critical_pressure()
+		return
+	var res: Dictionary = _match_manager.activate_queen_critical_pressure(HUMAN_PIECE_ID)
+	if bool(res.get("ok", false)):
+		_play_sfx("play_tile_select")
+		_hud.show_info_toast(TranslationServer.translate("ABILITY_CRITICAL_PRESSURE_TOAST"))
+		_refresh_hud(
+			_match_manager.get_phase(),
+			_match_manager.turn_resolver.phase_time_remaining,
+			_match_manager.get_phase_duration(_match_manager.get_phase())
+		)
+
+
 func _on_modal_answer_submitted(answer: Variant, response_time_ms: int) -> void:
 	if _is_online_match:
 		_online_bridge.request_answer(answer, response_time_ms)
@@ -1297,6 +1337,35 @@ func _refresh_hud(phase: int, time_remaining: float, phase_duration: float) -> v
 		bishop_cd,
 		_status_key
 	)
+	var act: int = _match_manager.get_current_act()
+	var can_knight_turn: bool = (
+		phase == TurnResolver.TurnPhase.SELECTION
+		and human_piece != null
+		and human_piece.role == GameTypes.PieceRole.KNIGHT
+		and human_piece.ability_cooldown == 0
+		and not human_piece.shield_pierce_active
+		and (
+			(act == GameTypes.MatchAct.ACT_1_OPENING and _match_manager.get_active_piece_id() == HUMAN_PIECE_ID)
+			or (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _match_manager.get_active_attacking_team() == _local_team)
+		)
+	)
+	var knight_active: bool = (human_piece != null and human_piece.role == GameTypes.PieceRole.KNIGHT and human_piece.shield_pierce_active)
+	var knight_cd: int = human_piece.ability_cooldown if (human_piece != null and human_piece.role == GameTypes.PieceRole.KNIGHT) else 0
+	var can_queen_turn: bool = (
+		(phase == TurnResolver.TurnPhase.SELECTION or phase == TurnResolver.TurnPhase.QUESTION)
+		and human_piece != null
+		and human_piece.role == GameTypes.PieceRole.QUEEN
+		and human_piece.ability_cooldown == 0
+		and not human_piece.critical_pressure_active
+		and (
+			(act == GameTypes.MatchAct.ACT_1_OPENING and _match_manager.get_active_piece_id() == HUMAN_PIECE_ID)
+			or (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _match_manager.get_active_attacking_team() == _local_team)
+			or act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL
+		)
+	)
+	var queen_active: bool = (human_piece != null and human_piece.role == GameTypes.PieceRole.QUEEN and human_piece.critical_pressure_active)
+	var queen_cd: int = human_piece.ability_cooldown if (human_piece != null and human_piece.role == GameTypes.PieceRole.QUEEN) else 0
+	_hud.update_ability_buttons(can_knight_turn, knight_active, knight_cd, can_queen_turn, queen_active, queen_cd)
 	var stage_snap: Dictionary = _match_manager.get_stage_snapshot()
 	stage_snap["local_piece_id"] = HUMAN_PIECE_ID
 	stage_snap["local_team"] = _local_team
@@ -2348,6 +2417,7 @@ func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team:
 	_force_close_all_match_popups()
 	_hud.hide_team_signal_toast()
 	_hud.set_online_mode(true)
+	_board_view.set_perspective_for_team(_local_team)
 	_board_view.clear_resolution_highlights()
 	_board_view.clear_team_vote_pins()
 
@@ -2371,9 +2441,14 @@ func _on_online_state_synced(phase: int, remaining: float, dur: float, turn_num:
 	if _visual_resolution_remaining > 0.0:
 		_post_resolution_phase = phase
 		return
-	var sync_act: int = GameTypes.get_match_act(turn_num)
+	var m_len_sync: int = int(_online_bridge.get_match_settings().get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
+	var sync_act: int = GameTypes.get_match_act(turn_num, m_len_sync)
 	if _board_view != null:
 		_board_view.set_player_streaks(_online_bridge.get_player_streaks())
+		if phase == TurnResolver.TurnPhase.SELECTION and not _human_acted_this_phase and _online_bridge.is_local_knight_shield_pierce_active():
+			var d_board: BoardState = _online_bridge.get_display_board()
+			if d_board != null:
+				_board_view.set_valid_moves(MoveRules.get_valid_moves(d_board, _local_piece_id))
 	if phase != _online_last_visual_phase or (phase == TurnResolver.TurnPhase.SELECTION and (turn_num != _online_last_visual_turn or sync_act != _online_last_visual_act)):
 		_enter_online_visual_phase(phase)
 	_refresh_online_hud(phase, remaining, dur)
@@ -2413,10 +2488,11 @@ func _enter_online_visual_phase(phase: int) -> void:
 
 		var stage_snap: Dictionary = _online_bridge.get_stage_snapshot()
 		var turn_num: int = board.current_turn if board != null else 1
+		var m_len: int = int(_online_bridge.get_match_settings().get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
 		var snap_matches_turn: bool = (not stage_snap.is_empty() and int(stage_snap.get("turn", -1)) == turn_num)
-		var act: int = int(stage_snap.get("act", GameTypes.get_match_act(turn_num))) if snap_matches_turn else GameTypes.get_match_act(turn_num)
-		var active_pid: String = str(stage_snap.get("active_piece_id", GameTypes.get_act1_active_piece_id(turn_num) if act == GameTypes.MatchAct.ACT_1_OPENING else "")) if snap_matches_turn else (GameTypes.get_act1_active_piece_id(turn_num) if act == GameTypes.MatchAct.ACT_1_OPENING else "")
-		var atk_team: int = int(stage_snap.get("attacking_team", GameTypes.get_act2_attacking_team(turn_num) if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else GameTypes.Team.NONE)) if snap_matches_turn else (GameTypes.get_act2_attacking_team(turn_num) if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else GameTypes.Team.NONE)
+		var act: int = int(stage_snap.get("act", GameTypes.get_match_act(turn_num, m_len))) if snap_matches_turn else GameTypes.get_match_act(turn_num, m_len)
+		var active_pid: String = str(stage_snap.get("active_piece_id", GameTypes.get_act1_active_piece_id(turn_num, m_len) if act == GameTypes.MatchAct.ACT_1_OPENING else "")) if snap_matches_turn else (GameTypes.get_act1_active_piece_id(turn_num, m_len) if act == GameTypes.MatchAct.ACT_1_OPENING else "")
+		var atk_team: int = int(stage_snap.get("attacking_team", GameTypes.get_act2_attacking_team(turn_num, m_len) if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else GameTypes.Team.NONE)) if snap_matches_turn else (GameTypes.get_act2_attacking_team(turn_num, m_len) if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else GameTypes.Team.NONE)
 		_online_last_visual_act = act
 		var can_local_select: bool = false
 
@@ -2544,6 +2620,19 @@ func _on_online_bishop_support_applied(_bishop_id: String, ally_piece_id: String
 
 func _on_online_action_acknowledged(action_type: String, accepted: bool, _reason: String, target_coord: Vector2i) -> void:
 	if not _is_online_match or not accepted:
+		return
+	if action_type == "knight_shield_pierce":
+		_play_sfx("play_tile_select")
+		_hud.show_info_toast(TranslationServer.translate("ABILITY_SHIELD_PIERCE_TOAST"))
+		var b_knight: BoardState = _online_bridge.get_display_board()
+		if b_knight != null and _board_view != null and not _human_acted_this_phase:
+			_board_view.set_valid_moves(MoveRules.get_valid_moves(b_knight, _local_piece_id))
+		_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
+		return
+	if action_type == "queen_critical_pressure":
+		_play_sfx("play_tile_select")
+		_hud.show_info_toast(TranslationServer.translate("ABILITY_CRITICAL_PRESSURE_TOAST"))
+		_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
 		return
 	_human_acted_this_phase = true
 	if action_type == "move":
@@ -2712,6 +2801,14 @@ func _refresh_online_hud(phase: int, time_remaining: float, phase_duration: floa
 		bishop_cd,
 		_status_key,
 		_local_team
+	)
+	_hud.update_ability_buttons(
+		_online_bridge.can_local_knight_shield_pierce(),
+		_online_bridge.is_local_knight_shield_pierce_active(),
+		_online_bridge.get_local_knight_cooldown(),
+		_online_bridge.can_local_queen_critical_pressure(),
+		_online_bridge.is_local_queen_critical_pressure_active(),
+		_online_bridge.get_local_queen_cooldown()
 	)
 	var stage_snap: Dictionary = _online_bridge.get_stage_snapshot()
 	if not stage_snap.is_empty():
