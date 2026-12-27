@@ -80,9 +80,9 @@ func _test_main_menu_studio_and_themes() -> void:
 	menu._update_card_widths()
 	await process_frame
 
-	_assert(menu.get_version_text() == "v1.7", "MainMenuView version label is v1.7")
+	_assert(menu.get_version_text() == "v1.8", "MainMenuView version label is v1.8")
 	_assert(menu.get_title_text() == "LoreConquest", "MainMenuView title is LoreConquest")
-	_assert(menu._body_grid != null and menu._body_grid.columns == 2, "MainMenuView uses 2-column studio grid at 1280x720")
+	_assert(menu.get_backdrop_3d() != null and menu.get_backdrop_3d().visible, "MainMenuView has live 3D backdrop at 1280x720")
 
 	for pair in [
 		["tr", "Kareleri Bilginle Fethet"],
@@ -106,7 +106,6 @@ func _test_main_menu_studio_and_themes() -> void:
 	menu.size = Vector2(360, 640)
 	menu._update_card_widths()
 	await process_frame
-	_assert(menu._body_grid.columns == 1, "MainMenuView collapses to 1-column at 360x640 portrait")
 	_assert(menu._menu_card.custom_minimum_size.x <= 360.0, "MainMenuView fits 360px width without overflow")
 
 	TranslationServer.set_locale(prev_locale)

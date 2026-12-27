@@ -53,7 +53,7 @@ GAME_WIN_BRAVO,BRAVO TAKIMI KAZANDI!,TEAM BRAVO WINS!,ПОБЕДА КОМАНД�
 GAME_FINAL_SUMMARY,Toplam %d tur oynandı.,Played %d turns total.,Всего сыграно ходов: %d.
 MENU_SUBTITLE,3v3 Bilgi-Strateji Satrancı,3v3 Trivia-Strategy Chess,Командные шахматы 3v3
 MENU_LANG_LABEL,Dil / Language / Язык,Dil / Language / Язык,Dil / Language / Язык
-MENU_BTN_LOCAL_MATCH,Yerel Maç Oyna (Botlara Karşı),Play Local Match (vs Bots),Локальный матч (против ботов)
+MENU_BTN_LOCAL_MATCH,Yerel Maç,Local Match,Локальный матч
 MENU_BTN_ONLINE_SOON,Online 3v3 (Yakında / Faz 4),Online 3v3 (Coming Soon / Phase 4),Онлайн 3v3 (Скоро / Фаза 4)
 MENU_BTN_HOW_TO_PLAY,Nasıl Oynanır?,How to Play?,Как играть?
 MENU_FOOTER_HINT,8x10 Dikey Tahta • 3 Dil • 5 Taş Rolü,8x10 Portrait Board • 3 Languages • 5 Piece Roles,Поле 8x10 • 3 языка • 5 ролей фигур
@@ -94,7 +94,7 @@ RES_SUMMARY_DUEL_DRAW,Düello (%s): Berabere!,Duel (%s): Draw!,Дуэль (%s): 
 RES_SUMMARY_CASTLE,%s Rok yaptı!,%s castled!,%s сделал рокировку!
 RES_SUMMARY_FAIL,%s -> %s başarısız,%s -> %s failed,%s -> %s не удалось
 RES_SUMMARY_QUIET,Bu turda yeni fetih veya çatışma olmadı.,No captures or clashes this turn.,В этом ходу не было захватов или столкновений.
-MENU_BTN_ONLINE_3V3,Genel Lobi (PLAY),Public Lobby (PLAY),Общее лобби (PLAY)
+MENU_BTN_ONLINE_3V3,Genel Lobi,Public Lobby,Общее лобби
 LOBBY_TITLE,Online Lobi,Online Lobby,Онлайн-лобби
 LOBBY_PLAYER_NAME,Oyuncu Adı,Player Name,Имя игрока
 LOBBY_PLAYER_DEFAULT,Oyuncu,Player,Игрок
@@ -357,7 +357,7 @@ LOBBY_ROOM_INFO_FLEX,%d Oyuncu • %d Bot • Kadro: %s • Şablon: %s,%d Human
 LOBBY_ERR_MIN_ONE_PER_TEAM,Başlatmak için iki takımda da en az 1 aktif oyuncu veya bot olmalı.,Both teams need at least 1 active player or bot to start.,В обеих командах должен быть хотя бы 1 игрок или бот.
 STATS_TITLE_FMT,%s Maç İstatistikleri,%s Match Statistics,Статистика матча %s
 SETTING_FORMAT_LABEL,Maç Formatı,Match Format,Формат матча
-MENU_BTN_PRIVATE_ROOM,Özel Oda (Arkadaş Daveti),Private Room (Invite Friends),Приватная комната (друзья)
+MENU_BTN_PRIVATE_ROOM,Özel Oda,Private Room,Приватная комната
 LOBBY_TITLE_PUBLIC,Genel Lobi,Public Lobby,Общее лобби
 LOBBY_TITLE_PRIVATE,Özel Oda,Private Room,Приватная комната
 LOBBY_MODE_PUBLIC,Genel Lobi (PLAY),Public Lobby (PLAY),Общее лобби (PLAY)
@@ -392,3 +392,6 @@ THEME_NAME_CRYSTAL_GLASS,Kristal & Füme Cam,Crystal & Smoked Glass,Хруста
 THEME_NAME_SCULPTED_BAROQUE,Oymalı Barok,Sculpted Baroque,Резное барокко
 HUD_BTN_THEME_SHORT,Tema,Theme,Тема
 HUD_BTN_THEME_FMT,Tema: %s,Theme: %s,Тема: %s
+HUD_MATCH_FEED_TITLE,MAÇ AKIŞI,MATCH FEED,ХОД МАТЧА
+HUD_MATCH_FEED_START,Maç başladı — tahtadan ilk hamleni seç.,Match started — select your first move on the board.,Матч начался — выберите первый ход на доске.
+HUD_MATCH_FEED_TURN_FMT,Tur %d,Turn %d,Ход %d

@@ -1,5 +1,7 @@
 class_name RulesModal
 extends Control
+
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 ## Unified v1.1 How to Play modal with 4 scannable tabs, responsive 360x640 mobile layout,
 ## and ESC / Close button dismissal.
 
@@ -126,14 +128,8 @@ func _build_ui() -> void:
 	_apply_full_rect(center)
 
 	_card_panel = PanelContainer.new()
-	_card_panel.custom_minimum_size = Vector2(920.0, 0.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.11, 0.13, 0.19, 0.98)
-	style.border_color = Color(0.42, 0.58, 0.84, 1.0)
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(18)
-	style.set_content_margin_all(22)
-	_card_panel.add_theme_stylebox_override("panel", style)
+	_card_panel.custom_minimum_size = Vector2(820.0, 0.0)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 22, 20))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()
@@ -175,11 +171,7 @@ func _build_ui() -> void:
 
 	var body_panel := PanelContainer.new()
 	body_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var bp_style := StyleBoxFlat.new()
-	bp_style.bg_color = Color(0.15, 0.18, 0.25, 1.0)
-	bp_style.set_corner_radius_all(12)
-	bp_style.set_content_margin_all(16)
-	body_panel.add_theme_stylebox_override("panel", bp_style)
+	body_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 16, 14))
 	_scroll.add_child(body_panel)
 
 	var body_vbox := VBoxContainer.new()
@@ -200,18 +192,19 @@ func _build_ui() -> void:
 	body_vbox.add_child(_section_body_label)
 
 	_close_button = Button.new()
-	_close_button.custom_minimum_size = Vector2(0.0, 68.0)
-	_close_button.add_theme_font_size_override("font_size", 26)
+	_close_button.custom_minimum_size = Vector2(0.0, 48.0)
+	_close_button.add_theme_font_size_override("font_size", 18)
+	UiStyle.style_secondary_button(_close_button, UiStyle.RADIUS_SM, 16, 8)
 	_close_button.pressed.connect(close_modal)
 	vbox.add_child(_close_button)
 
 
 func _update_card_dimensions() -> void:
 	if _card_panel != null:
-		var target_w: float = minf(920.0, maxf(280.0, floorf(size.x * 0.92))) if size.x > 0.0 else 920.0
+		var target_w: float = minf(840.0, maxf(280.0, floorf(size.x * 0.82))) if size.x > 0.0 else 840.0
 		_card_panel.custom_minimum_size = Vector2(target_w, 0.0)
 	if _scroll != null:
-		var target_h: float = clampf(floorf(size.y * 0.52), 200.0, 680.0) if size.y > 0.0 else 520.0
+		var target_h: float = clampf(floorf(size.y * 0.46), 180.0, 440.0) if size.y > 0.0 else 420.0
 		_scroll.custom_minimum_size = Vector2(0.0, target_h)
 
 
@@ -220,16 +213,7 @@ func _on_locale_changed(_new_locale: String) -> void:
 
 
 func _apply_tab_style(btn: Button, is_active: bool) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.20, 0.42, 0.76, 1.0) if is_active else Color(0.14, 0.16, 0.22, 1.0)
-	sb.border_color = Color(1.0, 0.84, 0.25, 1.0) if is_active else Color(0.28, 0.34, 0.44, 1.0)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	btn.add_theme_stylebox_override("normal", sb)
-	var hover := sb.duplicate() as StyleBoxFlat
-	hover.bg_color = sb.bg_color.lightened(0.08)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
+	UiStyle.style_chip_button(btn, is_active, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 10, 6)
 
 
 func _apply_full_rect(ctrl: Control) -> void:

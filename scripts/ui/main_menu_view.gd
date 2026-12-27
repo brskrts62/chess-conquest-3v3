@@ -1,8 +1,8 @@
 class_name MainMenuView
 extends Control
-## Responsive Studio Main Menu for LoreConquest (Widescreen 16:9 Desktop & Portrait Mobile).
-## Provides instant TR/EN/RU switching, 5 free 3D themes, Local Match, Online 3v3,
-## Private Room, and How-to-Play modal.
+## Studio Main Menu for LoreConquest (Obsidyen & Antik Altın).
+## Features a live 3D chessboard backdrop, soft gradient vignette, left studio column,
+## minimal top-right TR|EN|RU + sound controls, and compact 5-theme switcher.
 
 signal local_match_requested
 signal online_match_requested
@@ -12,32 +12,34 @@ signal locale_selected(locale_code: String)
 const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
 const RulesModal = preload("res://scripts/ui/rules_modal.gd")
 const ThemeManagerScript = preload("res://scripts/core/theme_manager.gd")
+const BoardView3D = preload("res://scripts/ui/board_view_3d.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
+
+var _backdrop_3d: BoardView3D
+var _vignette_rect: TextureRect
+var _vignette_gradient: Gradient
 
 var _menu_card: PanelContainer
-var _root_margin: MarginContainer
-var _body_grid: GridContainer
-var _mute_button: Button
-var _mute_icon: ChessPieceIcons.SpeakerIconControl
-var _mute_label: Label
+var _column_margin: MarginContainer
+var _column_vbox: VBoxContainer
+var _brand_accent: ColorRect
 var _title_label: Label
 var _slogan_label: Label
-var _subtitle_label: Label
-var _lang_header_label: Label
-var _lang_buttons: Dictionary = {}
-var _theme_header_label: Label
-var _theme_buttons: Dictionary = {}
+
 var _local_match_button: Button
 var _online_button: Button
 var _private_room_button: Button
 var _howto_button: Button
-var _footer_label: Label
-var _version_label: Label
 
-var _howto_overlay: Control
-var _howto_card: PanelContainer
-var _howto_title_label: Label
-var _howto_sections: Array[Dictionary] = []
-var _howto_close_button: Button
+var _theme_grid: GridContainer
+var _theme_buttons: Dictionary = {}
+
+var _top_right_bar: HBoxContainer
+var _lang_buttons: Dictionary = {}
+var _mute_button: Button
+var _mute_icon: ChessPieceIcons.SpeakerIconControl
+
+var _version_label: Label
 var _rules_modal: RulesModal
 
 
@@ -67,6 +69,11 @@ func _ready() -> void:
 	refresh_texts()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _backdrop_3d != null:
+		_backdrop_3d.set_render_active(is_visible_in_tree())
+
+
 func refresh_texts() -> void:
 	if _title_label == null:
 		return
@@ -74,14 +81,11 @@ func refresh_texts() -> void:
 	_title_label.text = tr("GAME_TITLE")
 	if _slogan_label != null:
 		_slogan_label.text = tr("MENU_SLOGAN")
-	_subtitle_label.text = tr("MENU_SUBTITLE")
-	_lang_header_label.text = tr("MENU_LANG_LABEL")
 	_local_match_button.text = tr("MENU_BTN_LOCAL_MATCH")
 	_online_button.text = tr("MENU_BTN_ONLINE_3V3")
 	if _private_room_button != null:
 		_private_room_button.text = tr("MENU_BTN_PRIVATE_ROOM")
 	_howto_button.text = tr("MENU_BTN_HOW_TO_PLAY")
-	_footer_label.text = tr("MENU_FOOTER_HINT")
 
 	var muted: bool = false
 	var sfx_mgr: Node = get_node_or_null("/root/SfxManager")
@@ -89,8 +93,8 @@ func refresh_texts() -> void:
 		muted = bool(sfx_mgr.call("is_muted"))
 	if _mute_icon != null:
 		_mute_icon.set_muted(muted)
-	if _mute_label != null:
-		_mute_label.text = tr("UI_BTN_SOUND_OFF" if muted else "UI_BTN_SOUND_ON")
+	if _mute_button != null:
+		_mute_button.tooltip_text = tr("UI_BTN_SOUND_OFF" if muted else "UI_BTN_SOUND_ON")
 
 	var active_locale: String = _get_active_locale()
 	for code: String in ["tr", "en", "ru"]:
@@ -98,8 +102,6 @@ func refresh_texts() -> void:
 		if btn != null:
 			_apply_lang_button_style(btn, code == active_locale)
 
-	if _theme_header_label != null:
-		_theme_header_label.text = tr("MENU_THEME_LABEL")
 	var active_theme: String = _get_active_theme()
 	for t_id: String in ThemeManagerScript.SUPPORTED_THEMES:
 		var t_btn: Button = _theme_buttons.get(t_id, null)
@@ -112,237 +114,268 @@ func refresh_texts() -> void:
 
 
 func _build_ui() -> void:
+	# Layer 0: Obsidian canvas fallback
 	var bg := ColorRect.new()
-	bg.color = Color(0.06, 0.07, 0.09, 1.0)
+	bg.color = UiStyle.BG_CANVAS
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	_apply_full_rect(bg)
+
+	# Layer 1: Live 3D chessboard backdrop
+	_backdrop_3d = BoardView3D.new()
+	_backdrop_3d.name = "MenuBackdrop3D"
+	add_child(_backdrop_3d)
+	_apply_full_rect(_backdrop_3d)
+	_backdrop_3d.set_menu_backdrop_mode(true)
+
+	# Layer 2: Soft dark left-to-right gradient vignette for readability
+	_vignette_gradient = Gradient.new()
+	_vignette_gradient.offsets = PackedFloat32Array([0.0, 0.36, 0.62, 1.0])
+	_vignette_gradient.colors = PackedColorArray([
+		Color(0.067, 0.063, 0.059, 0.96),
+		Color(0.067, 0.063, 0.059, 0.88),
+		Color(0.067, 0.063, 0.059, 0.36),
+		Color(0.067, 0.063, 0.059, 0.10),
+	])
+	var grad_tex := GradientTexture2D.new()
+	grad_tex.gradient = _vignette_gradient
+	grad_tex.width = 256
+	grad_tex.height = 16
+	grad_tex.fill_from = Vector2(0.0, 0.5)
+	grad_tex.fill_to = Vector2(1.0, 0.5)
+
+	_vignette_rect = TextureRect.new()
+	_vignette_rect.texture = grad_tex
+	_vignette_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_vignette_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_vignette_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_vignette_rect)
+	_apply_full_rect(_vignette_rect)
+
+	# Layer 3: Left Studio Column (anchored left, full height)
+	_menu_card = PanelContainer.new()
+	_menu_card.anchor_left = 0.0
+	_menu_card.anchor_top = 0.0
+	_menu_card.anchor_right = 0.0
+	_menu_card.anchor_bottom = 1.0
+	_menu_card.offset_left = 0.0
+	_menu_card.offset_top = 0.0
+	_menu_card.offset_right = 460.0
+	_menu_card.offset_bottom = 0.0
+	_menu_card.custom_minimum_size = Vector2(440, 0)
+	var col_sb := StyleBoxFlat.new()
+	col_sb.bg_color = Color(0.067, 0.063, 0.059, 0.62)
+	col_sb.border_color = UiStyle.BORDER_SUBTLE
+	col_sb.border_width_left = 0
+	col_sb.border_width_top = 0
+	col_sb.border_width_bottom = 0
+	col_sb.border_width_right = 1
+	_menu_card.add_theme_stylebox_override("panel", col_sb)
+	add_child(_menu_card)
 
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	add_child(scroll)
-	_apply_full_rect(scroll)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_menu_card.add_child(scroll)
 
-	_root_margin = MarginContainer.new()
-	_root_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_root_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_root_margin.add_theme_constant_override("margin_left", 24)
-	_root_margin.add_theme_constant_override("margin_right", 24)
-	_root_margin.add_theme_constant_override("margin_top", 20)
-	_root_margin.add_theme_constant_override("margin_bottom", 20)
-	scroll.add_child(_root_margin)
+	_column_margin = MarginContainer.new()
+	_column_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_column_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_column_margin.add_theme_constant_override("margin_left", 36)
+	_column_margin.add_theme_constant_override("margin_right", 32)
+	_column_margin.add_theme_constant_override("margin_top", 34)
+	_column_margin.add_theme_constant_override("margin_bottom", 26)
+	scroll.add_child(_column_margin)
 
-	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_root_margin.add_child(center)
+	_column_vbox = VBoxContainer.new()
+	_column_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_column_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_column_vbox.add_theme_constant_override("separation", 18)
+	_column_margin.add_child(_column_vbox)
 
-	_menu_card = PanelContainer.new()
-	_menu_card.custom_minimum_size = Vector2(940, 0)
-	var card_style := StyleBoxFlat.new()
-	card_style.bg_color = Color(0.10, 0.11, 0.15, 0.98)
-	card_style.border_color = Color(0.76, 0.62, 0.30, 0.85)
-	card_style.set_border_width_all(2)
-	card_style.set_corner_radius_all(20)
-	card_style.content_margin_left = 34
-	card_style.content_margin_right = 34
-	card_style.content_margin_top = 24
-	card_style.content_margin_bottom = 24
-	_menu_card.add_theme_stylebox_override("panel", card_style)
-	center.add_child(_menu_card)
+	# Brand Header
+	var header_box := VBoxContainer.new()
+	header_box.add_theme_constant_override("separation", 8)
+	_column_vbox.add_child(header_box)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 14)
-	_menu_card.add_child(vbox)
-
-	# Top utility row (Mute Toggle)
-	var util_row := HBoxContainer.new()
-	util_row.alignment = BoxContainer.ALIGNMENT_END
-	vbox.add_child(util_row)
-
-	_mute_button = Button.new()
-	_mute_button.custom_minimum_size = Vector2(180, 44)
-	_mute_button.pressed.connect(_on_mute_button_pressed)
-	util_row.add_child(_mute_button)
-
-	var mute_hbox := HBoxContainer.new()
-	mute_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mute_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	mute_hbox.add_theme_constant_override("separation", 8)
-	mute_hbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_mute_button.add_child(mute_hbox)
-
-	_mute_icon = ChessPieceIcons.SpeakerIconControl.new()
-	_mute_icon.custom_minimum_size = Vector2(28, 28)
-	mute_hbox.add_child(_mute_icon)
-
-	_mute_label = Label.new()
-	_mute_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_mute_label.add_theme_font_size_override("font_size", 18)
-	mute_hbox.add_child(_mute_label)
-
-	# Title, Slogan & Subtitle
 	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 52)
-	_title_label.add_theme_color_override("font_color", Color(0.96, 0.80, 0.32, 1.0))
-	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_label.add_theme_font_size_override("font_size", 40)
+	_title_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(_title_label)
+	header_box.add_child(_title_label)
+
+	_brand_accent = ColorRect.new()
+	_brand_accent.color = UiStyle.ACCENT_GOLD
+	_brand_accent.custom_minimum_size = Vector2(44, 2)
+	_brand_accent.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	header_box.add_child(_brand_accent)
 
 	_slogan_label = Label.new()
-	_slogan_label.add_theme_font_size_override("font_size", 22)
-	_slogan_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.66, 1.0))
-	_slogan_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_slogan_label.add_theme_font_size_override("font_size", 15)
+	_slogan_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	_slogan_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_slogan_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(_slogan_label)
+	header_box.add_child(_slogan_label)
 
-	_subtitle_label = Label.new()
-	_subtitle_label.add_theme_font_size_override("font_size", 18)
-	_subtitle_label.add_theme_color_override("font_color", Color(0.70, 0.76, 0.86, 1.0))
-	_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(_subtitle_label)
+	# Play Mode Buttons
+	var modes_box := VBoxContainer.new()
+	modes_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	modes_box.add_theme_constant_override("separation", 10)
+	_column_vbox.add_child(modes_box)
 
-	# Studio 2-Column Body Grid (2 cols on landscape desktop, 1 col on portrait)
-	_body_grid = GridContainer.new()
-	_body_grid.columns = 2
-	_body_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body_grid.add_theme_constant_override("h_separation", 24)
-	_body_grid.add_theme_constant_override("v_separation", 14)
-	vbox.add_child(_body_grid)
-
-	var play_col := VBoxContainer.new()
-	play_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	play_col.add_theme_constant_override("separation", 12)
-	_body_grid.add_child(play_col)
-
-	var prefs_col := VBoxContainer.new()
-	prefs_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prefs_col.add_theme_constant_override("separation", 14)
-	_body_grid.add_child(prefs_col)
-
-	# Primary Play Button (Local Match)
 	_local_match_button = Button.new()
 	_local_match_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_local_match_button.custom_minimum_size = Vector2(0, 62)
-	_local_match_button.add_theme_font_size_override("font_size", 24)
+	_local_match_button.custom_minimum_size = Vector2(0, 48)
+	_local_match_button.add_theme_font_size_override("font_size", 17)
+	_local_match_button.clip_text = false
 	_local_match_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_apply_primary_button_style(_local_match_button)
+	UiStyle.style_primary_button(_local_match_button, 5, 16, 10)
 	_local_match_button.pressed.connect(func() -> void: local_match_requested.emit())
-	play_col.add_child(_local_match_button)
+	modes_box.add_child(_local_match_button)
 
-	# Online Public Lobby Button
 	_online_button = Button.new()
 	_online_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_online_button.custom_minimum_size = Vector2(0, 56)
-	_online_button.add_theme_font_size_override("font_size", 22)
+	_online_button.custom_minimum_size = Vector2(0, 44)
+	_online_button.add_theme_font_size_override("font_size", 16)
+	_online_button.clip_text = false
 	_online_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_apply_secondary_button_style(_online_button)
+	UiStyle.style_secondary_button(_online_button, 5, 14, 8)
 	_online_button.pressed.connect(func() -> void: online_match_requested.emit())
-	play_col.add_child(_online_button)
+	modes_box.add_child(_online_button)
 
-	# Private Room (Invite Friends) Button
 	_private_room_button = Button.new()
 	_private_room_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_private_room_button.custom_minimum_size = Vector2(0, 54)
-	_private_room_button.add_theme_font_size_override("font_size", 21)
+	_private_room_button.custom_minimum_size = Vector2(0, 44)
+	_private_room_button.add_theme_font_size_override("font_size", 16)
+	_private_room_button.clip_text = false
 	_private_room_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_apply_private_button_style(_private_room_button)
+	UiStyle.style_secondary_button(_private_room_button, 5, 14, 8)
 	_private_room_button.pressed.connect(func() -> void: private_room_requested.emit())
-	play_col.add_child(_private_room_button)
+	modes_box.add_child(_private_room_button)
 
-	# How to Play Button
 	_howto_button = Button.new()
-	_howto_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_howto_button.custom_minimum_size = Vector2(0, 52)
-	_howto_button.add_theme_font_size_override("font_size", 20)
-	_howto_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_howto_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_howto_button.custom_minimum_size = Vector2(0, 34)
+	_howto_button.add_theme_font_size_override("font_size", 14)
+	_howto_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_howto_button.clip_text = false
+	UiStyle.style_ghost_button(_howto_button, 4, 4, 4)
 	_howto_button.pressed.connect(_open_howto_modal)
-	play_col.add_child(_howto_button)
+	modes_box.add_child(_howto_button)
 
-	# Language Selector
-	var lang_box := VBoxContainer.new()
-	lang_box.add_theme_constant_override("separation", 8)
-	prefs_col.add_child(lang_box)
+	# Flexible spacer pushes compact theme switcher toward bottom of left column
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.custom_minimum_size = Vector2(0, 8)
+	_column_vbox.add_child(spacer)
 
-	_lang_header_label = Label.new()
-	_lang_header_label.add_theme_font_size_override("font_size", 18)
-	_lang_header_label.add_theme_color_override("font_color", Color(0.68, 0.74, 0.84, 1.0))
-	_lang_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lang_box.add_child(_lang_header_label)
-
-	var lang_row := HBoxContainer.new()
-	lang_row.add_theme_constant_override("separation", 10)
-	lang_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	lang_box.add_child(lang_row)
-
-	var lang_labels := {"tr": "TR", "en": "EN", "ru": "RU"}
-	for code: String in ["tr", "en", "ru"]:
-		var btn := Button.new()
-		btn.text = lang_labels[code]
-		btn.custom_minimum_size = Vector2(80, 48)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.add_theme_font_size_override("font_size", 22)
-		var target_code: String = code
-		btn.pressed.connect(func() -> void: _on_lang_button_pressed(target_code))
-		lang_row.add_child(btn)
-		_lang_buttons[code] = btn
-
-	# 3D Theme Selector (100% Free & Open)
+	# Compact 5-Theme Selector
 	var theme_box := VBoxContainer.new()
-	theme_box.add_theme_constant_override("separation", 8)
-	prefs_col.add_child(theme_box)
+	theme_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	theme_box.add_theme_constant_override("separation", 6)
+	_column_vbox.add_child(theme_box)
 
-	_theme_header_label = Label.new()
-	_theme_header_label.add_theme_font_size_override("font_size", 18)
-	_theme_header_label.add_theme_color_override("font_color", Color(0.84, 0.78, 0.62, 1.0))
-	_theme_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	theme_box.add_child(_theme_header_label)
-
-	var theme_grid := GridContainer.new()
-	theme_grid.columns = 2
-	theme_grid.add_theme_constant_override("h_separation", 8)
-	theme_grid.add_theme_constant_override("v_separation", 8)
-	theme_box.add_child(theme_grid)
+	_theme_grid = GridContainer.new()
+	_theme_grid.columns = 2
+	_theme_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_theme_grid.add_theme_constant_override("h_separation", 6)
+	_theme_grid.add_theme_constant_override("v_separation", 6)
+	theme_box.add_child(_theme_grid)
 
 	for i: int in range(ThemeManagerScript.SUPPORTED_THEMES.size()):
 		var t_id: String = ThemeManagerScript.SUPPORTED_THEMES[i]
 		var t_btn := Button.new()
-		t_btn.custom_minimum_size = Vector2(0, 44)
+		t_btn.custom_minimum_size = Vector2(0, 34)
 		t_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		t_btn.add_theme_font_size_override("font_size", 16)
+		t_btn.add_theme_font_size_override("font_size", 13)
+		t_btn.clip_text = false
 		t_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var target_theme: String = t_id
 		t_btn.pressed.connect(func() -> void: _on_theme_button_pressed(target_theme))
 		if i < 4:
-			theme_grid.add_child(t_btn)
+			_theme_grid.add_child(t_btn)
 		else:
 			theme_box.add_child(t_btn)
 		_theme_buttons[t_id] = t_btn
 
-	# Footer Hint
-	_footer_label = Label.new()
-	_footer_label.add_theme_font_size_override("font_size", 17)
-	_footer_label.add_theme_color_override("font_color", Color(0.55, 0.62, 0.72, 1.0))
-	_footer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_footer_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(_footer_label)
+	# Layer 4: Minimal Top-Right Controls (TR | EN | RU + Single-icon Sound)
+	_top_right_bar = HBoxContainer.new()
+	_top_right_bar.anchor_left = 1.0
+	_top_right_bar.anchor_top = 0.0
+	_top_right_bar.anchor_right = 1.0
+	_top_right_bar.anchor_bottom = 0.0
+	_top_right_bar.offset_left = -200.0
+	_top_right_bar.offset_top = 18.0
+	_top_right_bar.offset_right = -20.0
+	_top_right_bar.offset_bottom = 54.0
+	_top_right_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_top_right_bar.alignment = BoxContainer.ALIGNMENT_END
+	_top_right_bar.add_theme_constant_override("separation", 8)
+	add_child(_top_right_bar)
 
+	var lang_pill := PanelContainer.new()
+	lang_pill.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 4, 1, 4, 2))
+	_top_right_bar.add_child(lang_pill)
+
+	var lang_row := HBoxContainer.new()
+	lang_row.add_theme_constant_override("separation", 2)
+	lang_pill.add_child(lang_row)
+
+	var lang_labels := {"tr": "TR", "en": "EN", "ru": "RU"}
+	var lang_codes := ["tr", "en", "ru"]
+	for idx: int in range(lang_codes.size()):
+		var code: String = lang_codes[idx]
+		var btn := Button.new()
+		btn.text = lang_labels[code]
+		btn.custom_minimum_size = Vector2(34, 28)
+		btn.clip_text = false
+		btn.add_theme_font_size_override("font_size", 13)
+		var target_code: String = code
+		btn.pressed.connect(func() -> void: _on_lang_button_pressed(target_code))
+		lang_row.add_child(btn)
+		_lang_buttons[code] = btn
+		if idx < lang_codes.size() - 1:
+			var sep := Label.new()
+			sep.text = "|"
+			sep.add_theme_font_size_override("font_size", 12)
+			sep.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
+			sep.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			lang_row.add_child(sep)
+
+	_mute_button = Button.new()
+	_mute_button.custom_minimum_size = Vector2(36, 34)
+	UiStyle.style_secondary_button(_mute_button, 4, 6, 4)
+	_mute_button.pressed.connect(_on_mute_button_pressed)
+	_top_right_bar.add_child(_mute_button)
+
+	_mute_icon = ChessPieceIcons.SpeakerIconControl.new()
+	_mute_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mute_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_mute_button.add_child(_mute_icon)
+
+	# Layer 5: Minimal Bottom-Right Version Label
 	_version_label = Label.new()
-	_version_label.text = "v1.7"
-	_version_label.add_theme_font_size_override("font_size", 16)
-	_version_label.add_theme_color_override("font_color", Color(0.84, 0.74, 0.42, 0.75))
+	_version_label.text = "v1.8"
+	_version_label.add_theme_font_size_override("font_size", 13)
+	_version_label.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
 	_version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_version_label.anchor_left = 1.0
 	_version_label.anchor_top = 1.0
 	_version_label.anchor_right = 1.0
 	_version_label.anchor_bottom = 1.0
-	_version_label.offset_left = -96.0
-	_version_label.offset_top = -36.0
-	_version_label.offset_right = -16.0
+	_version_label.offset_left = -80.0
+	_version_label.offset_top = -30.0
+	_version_label.offset_right = -20.0
 	_version_label.offset_bottom = -10.0
 	add_child(_version_label)
+
+
+func get_backdrop_3d() -> BoardView3D:
+	return _backdrop_3d
 
 
 func get_version_text() -> String:
@@ -365,13 +398,17 @@ func _on_theme_button_pressed(theme_id: String) -> void:
 	var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
 	if theme_mgr != null and theme_mgr.has_method("set_theme"):
 		theme_mgr.call("set_theme", theme_id, true)
+	if _backdrop_3d != null:
+		_backdrop_3d.set_board_theme(theme_id)
 	var sfx_mgr: Node = get_node_or_null("/root/SfxManager")
 	if sfx_mgr != null and sfx_mgr.has_method("play_tile_select"):
 		sfx_mgr.call("play_tile_select")
 	refresh_texts()
 
 
-func _on_theme_changed(_new_theme_id: String) -> void:
+func _on_theme_changed(new_theme_id: String) -> void:
+	if _backdrop_3d != null:
+		_backdrop_3d.set_board_theme(new_theme_id)
 	refresh_texts()
 
 
@@ -383,23 +420,9 @@ func _get_active_theme() -> String:
 
 
 func _apply_theme_button_style(btn: Button, theme_id: String, is_active: bool) -> void:
-	var swatches: Array = ThemeManagerScript.THEME_SWATCHES.get(theme_id, [Color("#3B1C16"), Color("#E0D5C2"), Color("#D8B35E")])
-	var accent: Color = swatches[2] if swatches.size() >= 3 else Color(0.85, 0.72, 0.35, 1.0)
-	var base_bg: Color = swatches[0] if swatches.size() >= 1 else Color(0.14, 0.16, 0.22, 1.0)
-
-	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(12)
-	style.set_border_width_all(3 if is_active else 2)
-	if is_active:
-		style.bg_color = base_bg.lerp(Color(0.20, 0.28, 0.42, 1.0), 0.35)
-		style.border_color = accent
-	else:
-		style.bg_color = Color(0.14, 0.16, 0.22, 1.0)
-		style.border_color = accent.darkened(0.45)
-	btn.add_theme_stylebox_override("normal", style)
-	btn.add_theme_stylebox_override("hover", style)
-	btn.add_theme_stylebox_override("pressed", style)
-	btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.86, 1.0) if is_active else Color(0.82, 0.86, 0.92, 1.0))
+	var swatches: Array = ThemeManagerScript.THEME_SWATCHES.get(theme_id, [Color("#3B1C16"), Color("#E0D5C2"), UiStyle.ACCENT_GOLD])
+	var accent: Color = swatches[2] if swatches.size() >= 3 else UiStyle.ACCENT_GOLD
+	UiStyle.style_chip_button(btn, is_active, accent, UiStyle.RADIUS_SM, 10, 4)
 
 
 func _build_howto_overlay() -> void:
@@ -450,83 +473,71 @@ func _get_active_locale() -> String:
 
 
 func _apply_lang_button_style(btn: Button, is_active: bool) -> void:
-	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(12)
-	style.set_border_width_all(2)
 	if is_active:
-		style.bg_color = Color(0.20, 0.45, 0.85, 1.0)
-		style.border_color = Color(0.50, 0.80, 1.0, 1.0)
+		UiStyle.style_chip_button(btn, true, UiStyle.ACCENT_GOLD, 3, 6, 2)
+		btn.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	else:
-		style.bg_color = Color(0.16, 0.18, 0.24, 1.0)
-		style.border_color = Color(0.28, 0.32, 0.42, 1.0)
-	btn.add_theme_stylebox_override("normal", style)
-	btn.add_theme_stylebox_override("hover", style)
-	btn.add_theme_stylebox_override("pressed", style)
-
-
-func _apply_primary_button_style(btn: Button) -> void:
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.16, 0.54, 0.34, 1.0)
-	normal.border_color = Color(0.32, 0.88, 0.56, 1.0)
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(14)
-
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.20, 0.64, 0.40, 1.0)
-
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
-
-
-func _apply_secondary_button_style(btn: Button) -> void:
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.18, 0.38, 0.72, 1.0)
-	normal.border_color = Color(0.42, 0.70, 1.0, 1.0)
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(14)
-
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.24, 0.46, 0.82, 1.0)
-
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
-
-
-func _apply_private_button_style(btn: Button) -> void:
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.26, 0.28, 0.62, 1.0)
-	normal.border_color = Color(0.60, 0.68, 1.0, 1.0)
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(14)
-
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.32, 0.35, 0.72, 1.0)
-
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
+		UiStyle.style_ghost_button(btn, 3, 6, 2)
 
 
 func _update_card_widths() -> void:
-	var is_wide: bool = (size.x <= 0.0 or (size.x >= size.y and size.x >= 720.0))
-	var target_w: float = 940.0
-	if size.x > 0.0:
-		target_w = minf(960.0 if is_wide else 900.0, maxf(260.0, floorf(size.x * 0.90)))
+	var vp: Vector2 = size if (size.x > 0.0 and size.y > 0.0) else Vector2(1280.0, 720.0)
+	var is_wide: bool = (vp.x >= vp.y and vp.x >= 720.0)
+
 	if _menu_card != null:
-		_menu_card.custom_minimum_size = Vector2(target_w, 0.0)
-	if _body_grid != null:
-		_body_grid.columns = 2 if is_wide else 1
-	if _root_margin != null:
-		var m_h: int = 24 if is_wide else 14
-		var m_v: int = 20 if is_wide else 16
-		_root_margin.add_theme_constant_override("margin_left", m_h)
-		_root_margin.add_theme_constant_override("margin_right", m_h)
-		_root_margin.add_theme_constant_override("margin_top", m_v)
-		_root_margin.add_theme_constant_override("margin_bottom", m_v)
-	if _howto_card != null:
-		_howto_card.custom_minimum_size = Vector2(target_w, 0.0)
+		if is_wide:
+			var col_w: float = clampf(floorf(vp.x * 0.36), 360.0, 480.0)
+			_menu_card.anchor_left = 0.0
+			_menu_card.anchor_top = 0.0
+			_menu_card.anchor_right = 0.0
+			_menu_card.anchor_bottom = 1.0
+			_menu_card.offset_left = 0.0
+			_menu_card.offset_top = 0.0
+			_menu_card.offset_right = col_w
+			_menu_card.offset_bottom = 0.0
+			_menu_card.custom_minimum_size = Vector2(col_w, 0.0)
+		else:
+			var port_w: float = maxf(260.0, vp.x)
+			_menu_card.anchor_left = 0.0
+			_menu_card.anchor_top = 0.0
+			_menu_card.anchor_right = 1.0
+			_menu_card.anchor_bottom = 1.0
+			_menu_card.offset_left = 0.0
+			_menu_card.offset_top = 58.0
+			_menu_card.offset_right = 0.0
+			_menu_card.offset_bottom = -34.0
+			_menu_card.custom_minimum_size = Vector2(port_w, 0.0)
+
+	if _column_margin != null:
+		var m_h: int = 36 if is_wide else 20
+		var m_top: int = 34 if is_wide else 12
+		var m_bot: int = 26 if is_wide else 12
+		_column_margin.add_theme_constant_override("margin_left", m_h)
+		_column_margin.add_theme_constant_override("margin_right", 32 if is_wide else 20)
+		_column_margin.add_theme_constant_override("margin_top", m_top)
+		_column_margin.add_theme_constant_override("margin_bottom", m_bot)
+
+	if _title_label != null:
+		_title_label.add_theme_font_size_override("font_size", 40 if is_wide else 32)
+
+	if _theme_grid != null:
+		_theme_grid.columns = 2
+
+	if _vignette_gradient != null:
+		if is_wide:
+			_vignette_gradient.colors = PackedColorArray([
+				Color(0.067, 0.063, 0.059, 0.96),
+				Color(0.067, 0.063, 0.059, 0.88),
+				Color(0.067, 0.063, 0.059, 0.36),
+				Color(0.067, 0.063, 0.059, 0.10),
+			])
+		else:
+			_vignette_gradient.colors = PackedColorArray([
+				Color(0.067, 0.063, 0.059, 0.92),
+				Color(0.067, 0.063, 0.059, 0.86),
+				Color(0.067, 0.063, 0.059, 0.82),
+				Color(0.067, 0.063, 0.059, 0.78),
+			])
 
 
 func _apply_full_rect(ctrl: Control) -> void:

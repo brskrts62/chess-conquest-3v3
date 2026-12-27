@@ -15,6 +15,7 @@ enum LobbyEntryMode {
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const LOBBY_SETTINGS_PATH: String = "user://settings.cfg"
 const LOBBY_SETTINGS_SECTION: String = "online_lobby"
 const DEFAULT_WEB_INVITE_BASE_URL: String = "https://brskrts62.github.io/chess-conquest-3v3/"
@@ -572,13 +573,7 @@ func _build_ui() -> void:
 	# Connection Card (Visible when disconnected)
 	_connect_card = PanelContainer.new()
 	_connect_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var c_style := StyleBoxFlat.new()
-	c_style.bg_color = Color(0.10, 0.11, 0.15, 0.98)
-	c_style.border_color = Color(0.76, 0.62, 0.30, 0.85)
-	c_style.set_border_width_all(2)
-	c_style.set_corner_radius_all(18)
-	c_style.set_content_margin_all(24)
-	_connect_card.add_theme_stylebox_override("panel", c_style)
+	_connect_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 24, 20))
 	root_vbox.add_child(_connect_card)
 
 	var c_vbox := VBoxContainer.new()
@@ -1865,8 +1860,8 @@ func _apply_button_style(btn: Button, bg: Color, border: Color, h_pad: int = -1)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = bg
 	normal.border_color = border
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(12)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(UiStyle.RADIUS_SM)
 	if h_pad >= 0:
 		normal.content_margin_left = h_pad
 		normal.content_margin_right = h_pad

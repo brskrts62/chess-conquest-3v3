@@ -9,16 +9,16 @@ signal selection_changed(from_sq: String, to_sq: String)
 
 const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
 
-const COLOR_LIGHT_SQ := Color(0.92, 0.89, 0.80, 1.0)
-const COLOR_DARK_SQ := Color(0.42, 0.50, 0.60, 1.0)
-const COLOR_FROM_FILL := Color(1.0, 0.82, 0.22, 0.42)
-const COLOR_FROM_BORDER := Color(1.0, 0.84, 0.20, 0.98)
-const COLOR_TO_FILL := Color(0.18, 0.86, 0.44, 0.42)
-const COLOR_TO_BORDER := Color(0.16, 0.94, 0.46, 0.98)
-const COLOR_HINT_EMPTY := Color(0.18, 0.86, 0.44, 0.55)
-const COLOR_HINT_CAPTURE := Color(0.95, 0.36, 0.32, 0.72)
-const COLOR_ARROW := Color(0.20, 0.92, 0.50, 0.85)
-const COLOR_COORD_TEXT := Color(0.76, 0.82, 0.92, 1.0)
+const COLOR_LIGHT_SQ := Color("#DFD6C5")
+const COLOR_DARK_SQ := Color("#6E6053")
+const COLOR_FROM_FILL := Color(0.784, 0.635, 0.322, 0.45)
+const COLOR_FROM_BORDER := Color("#C8A252")
+const COLOR_TO_FILL := Color(0.298, 0.604, 0.416, 0.42)
+const COLOR_TO_BORDER := Color("#4C9A6A")
+const COLOR_HINT_EMPTY := Color(0.298, 0.604, 0.416, 0.55)
+const COLOR_HINT_CAPTURE := Color(0.784, 0.294, 0.294, 0.72)
+const COLOR_ARROW := Color("#C8A252")
+const COLOR_COORD_TEXT := Color("#A8A095")
 
 var _fen: String = ""
 var _pieces: Dictionary = {}
@@ -35,8 +35,9 @@ var _tile_size: float = 44.0
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
-	custom_minimum_size = Vector2(360, 420)
-	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	custom_minimum_size = Vector2(240, 240)
+	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	resized.connect(queue_redraw)
 
 
@@ -376,7 +377,7 @@ func _draw() -> void:
 	_compute_board_metrics()
 	var board_side: float = _tile_size * 8.0
 	var board_rect := Rect2(_board_origin, Vector2(board_side, board_side))
-	draw_rect(board_rect.grow(3.0), Color(0.08, 0.10, 0.14, 1.0), true)
+	draw_rect(board_rect.grow(3.0), Color("#181614"), true)
 
 	var font: Font = ThemeDB.fallback_font
 	var coord_font_size: int = maxi(14, int(_tile_size * 0.34))

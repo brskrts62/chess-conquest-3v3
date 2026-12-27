@@ -6,6 +6,7 @@ extends Control
 signal risk_selected(multiplier: int)
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
 
 var _card_panel: PanelContainer
@@ -105,13 +106,7 @@ func _build_ui() -> void:
 
 	_card_panel = PanelContainer.new()
 	_card_panel.custom_minimum_size = Vector2(900, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.14, 0.12, 0.08, 0.98)
-	style.border_color = Color(1.0, 0.80, 0.22, 1.0)
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(18)
-	style.set_content_margin_all(28)
-	_card_panel.add_theme_stylebox_override("panel", style)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 24, 20))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()

@@ -53,6 +53,7 @@ var _player_streaks: Dictionary = {}
 var _team_vote_pins: Dictionary = {}
 var _resolution_highlights: Array[Dictionary] = []
 var _match_act: int = 1
+var _menu_backdrop_mode: bool = false
 
 var _orbit_yaw_deg: float = 0.0
 var _orbit_pitch_deg: float = DEFAULT_CAMERA_PITCH_DEG
@@ -151,8 +152,38 @@ func _on_locale_changed(_new_locale: String) -> void:
 		_overlay_2d.queue_redraw()
 
 
+func set_render_active(active: bool) -> void:
+	if _viewport != null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
+	set_process(active)
+
+
+func set_menu_backdrop_mode(enabled: bool) -> void:
+	_menu_backdrop_mode = enabled
+	_interactive = not enabled
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if enabled else Control.MOUSE_FILTER_STOP
+	if _overlay_2d != null:
+		_overlay_2d.visible = not enabled
+	if enabled:
+		if _board == null:
+			var default_board := BoardState.new()
+			default_board.setup_default_board()
+			set_board_state(default_board, "alpha_0")
+		_orbit_yaw_deg = 20.0
+		_orbit_pitch_deg = 34.0
+		_update_camera_transform()
+	else:
+		_orbit_yaw_deg = 0.0
+		_orbit_pitch_deg = DEFAULT_CAMERA_PITCH_DEG
+		_update_camera_transform()
+
+
 func _process(delta: float) -> void:
 	_pulse_time += delta
+	if _menu_backdrop_mode:
+		_orbit_yaw_deg = 19.0 + 3.5 * sin(_pulse_time * 0.28)
+		_update_camera_transform()
+		return
 	if not _valid_move_nodes.is_empty():
 		var pulse_alpha: float = 0.72 + 0.24 * sin(_pulse_time * 4.5)
 		for coord in _valid_move_nodes.keys():
@@ -662,6 +693,8 @@ func _update_camera_transform() -> void:
 	var tan_v: float = tan(half_fov_v)
 	var tan_h: float = tan_v * aspect
 	var effective_pitch_deg: float = clampf(_orbit_pitch_deg + (7.0 if aspect >= 1.0 else 0.0), MIN_ORBIT_PITCH_DEG, MAX_ORBIT_PITCH_DEG)
+	if _menu_backdrop_mode:
+		effective_pitch_deg = clampf(_orbit_pitch_deg, MIN_ORBIT_PITCH_DEG, MAX_ORBIT_PITCH_DEG)
 	var pitch_rad: float = deg_to_rad(effective_pitch_deg)
 	var yaw_rad: float = deg_to_rad(_orbit_yaw_deg)
 
@@ -684,7 +717,12 @@ func _update_camera_transform() -> void:
 
 	_camera_base_pos = Vector3(x_pos, y_pos, z_pos)
 	_camera.position = _camera_base_pos + _camera_shake_offset
-	_camera.look_at(Vector3(0.0, _board_top_y + 0.08, 0.12 * z_sign), Vector3.UP)
+	var look_target := Vector3(0.0, _board_top_y + 0.08, 0.12 * z_sign)
+	if _menu_backdrop_mode and aspect >= 1.0:
+		look_target = Vector3(-1.35, _board_top_y + 0.12, 0.15)
+	elif _menu_backdrop_mode:
+		look_target = Vector3(0.0, _board_top_y + 0.12, 0.0)
+	_camera.look_at(look_target, Vector3.UP)
 	_camera.force_update_transform()
 
 

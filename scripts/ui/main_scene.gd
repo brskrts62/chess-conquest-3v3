@@ -28,6 +28,7 @@ const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
 const DedicatedServer = preload("res://scripts/network/dedicated_server.gd")
 const RulesModal = preload("res://scripts/ui/rules_modal.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 const HUMAN_PIECE_ID: String = "alpha_0"
 
@@ -287,15 +288,15 @@ func _apply_full_rect(ctrl: Control) -> void:
 
 func _build_scene_tree() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0.07, 0.08, 0.11, 1.0)
+	bg.color = UiStyle.BG_CANVAS
 	add_child(bg)
 	_apply_full_rect(bg)
 
 	_match_container = MarginContainer.new()
-	_match_container.add_theme_constant_override("margin_left", 24)
-	_match_container.add_theme_constant_override("margin_right", 24)
-	_match_container.add_theme_constant_override("margin_top", 24)
-	_match_container.add_theme_constant_override("margin_bottom", 24)
+	_match_container.add_theme_constant_override("margin_left", 0)
+	_match_container.add_theme_constant_override("margin_right", 0)
+	_match_container.add_theme_constant_override("margin_top", 0)
+	_match_container.add_theme_constant_override("margin_bottom", 0)
 	_match_container.visible = false
 	add_child(_match_container)
 	_apply_full_rect(_match_container)
@@ -303,7 +304,7 @@ func _build_scene_tree() -> void:
 	_main_vbox = VBoxContainer.new()
 	_main_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_main_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_main_vbox.add_theme_constant_override("separation", 10)
+	_main_vbox.add_theme_constant_override("separation", 0)
 	_match_container.add_child(_main_vbox)
 
 	# 1. Top HUD + Portrait Resolution Summary Slot
@@ -314,11 +315,11 @@ func _build_scene_tree() -> void:
 	var res_banner := _hud.create_resolution_banner()
 	_portrait_resolution_slot.add_child(res_banner)
 
-	# 2. Middle Content Row: Board Stage (~70% width) + Right Command Panel (~30% width in landscape)
+	# 2. Middle Content Row: Board Stage + Docked Right Command Panel (310-350px in landscape)
 	_content_hbox = HBoxContainer.new()
 	_content_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_content_hbox.add_theme_constant_override("separation", 12)
+	_content_hbox.add_theme_constant_override("separation", 0)
 	_main_vbox.add_child(_content_hbox)
 
 	_board_stage = Control.new()
@@ -339,9 +340,8 @@ func _build_scene_tree() -> void:
 	set_board_3d_mode(_is_3d_board_mode)
 
 	_side_panel = _hud.create_side_command_panel()
-	_side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_side_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_side_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_side_panel.size_flags_stretch_ratio = 0.30
 	_content_hbox.add_child(_side_panel)
 
 	# 3. Bottom HUD (Portrait mode only)
@@ -419,41 +419,38 @@ func _build_surrender_confirm_overlay() -> void:
 	_apply_full_rect(center)
 
 	_surrender_confirm_panel = PanelContainer.new()
-	_surrender_confirm_panel.custom_minimum_size = Vector2(680, 0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.13, 0.14, 0.20, 0.98)
-	sb.border_color = Color(0.94, 0.42, 0.42, 1.0)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(16)
-	sb.set_content_margin_all(28)
-	_surrender_confirm_panel.add_theme_stylebox_override("panel", sb)
+	_surrender_confirm_panel.custom_minimum_size = Vector2(520, 0)
+	_surrender_confirm_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.DANGER, UiStyle.RADIUS_MD, 1, 24, 22))
 	center.add_child(_surrender_confirm_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 22)
+	vbox.add_theme_constant_override("separation", 18)
 	_surrender_confirm_panel.add_child(vbox)
 
 	_surrender_confirm_label = Label.new()
-	_surrender_confirm_label.add_theme_font_size_override("font_size", 28)
+	_surrender_confirm_label.add_theme_font_size_override("font_size", 20)
+	_surrender_confirm_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_surrender_confirm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_surrender_confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_surrender_confirm_label)
 
 	var btn_row := HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 16)
+	btn_row.add_theme_constant_override("separation", 12)
 	vbox.add_child(btn_row)
 
 	_surrender_confirm_yes_btn = Button.new()
 	_surrender_confirm_yes_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_surrender_confirm_yes_btn.custom_minimum_size = Vector2(0, 68)
-	_surrender_confirm_yes_btn.add_theme_font_size_override("font_size", 24)
+	_surrender_confirm_yes_btn.custom_minimum_size = Vector2(0, 44)
+	_surrender_confirm_yes_btn.add_theme_font_size_override("font_size", 16)
+	UiStyle.style_danger_button(_surrender_confirm_yes_btn)
 	_surrender_confirm_yes_btn.pressed.connect(_on_surrender_confirm_accepted)
 	btn_row.add_child(_surrender_confirm_yes_btn)
 
 	_surrender_confirm_no_btn = Button.new()
 	_surrender_confirm_no_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_surrender_confirm_no_btn.custom_minimum_size = Vector2(0, 68)
-	_surrender_confirm_no_btn.add_theme_font_size_override("font_size", 24)
+	_surrender_confirm_no_btn.custom_minimum_size = Vector2(0, 44)
+	_surrender_confirm_no_btn.add_theme_font_size_override("font_size", 16)
+	UiStyle.style_secondary_button(_surrender_confirm_no_btn)
 	_surrender_confirm_no_btn.pressed.connect(_on_surrender_confirm_cancelled)
 	btn_row.add_child(_surrender_confirm_no_btn)
 
@@ -496,14 +493,8 @@ func _build_match_over_overlay() -> void:
 	scroll.add_child(center)
 
 	_match_over_card = PanelContainer.new()
-	_match_over_card.custom_minimum_size = Vector2(972, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.13, 0.15, 0.21, 0.98)
-	style.border_color = Color(1.0, 0.82, 0.25, 1.0)
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(18)
-	style.set_content_margin_all(36)
-	_match_over_card.add_theme_stylebox_override("panel", style)
+	_match_over_card.custom_minimum_size = Vector2(820, 0)
+	_match_over_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 28, 24))
 	center.add_child(_match_over_card)
 
 	var vbox := VBoxContainer.new()
@@ -708,11 +699,15 @@ func apply_responsive_layout() -> void:
 	var is_landscape: bool = vp_size.x >= vp_size.y
 
 	if _match_container != null:
-		var m_val: int = 10 if is_landscape else (12 if vp_size.x <= 460.0 else 20)
+		var m_val: int = 0 if is_landscape else 8
 		_match_container.add_theme_constant_override("margin_left", m_val)
 		_match_container.add_theme_constant_override("margin_right", m_val)
 		_match_container.add_theme_constant_override("margin_top", m_val)
 		_match_container.add_theme_constant_override("margin_bottom", m_val)
+	if _main_vbox != null:
+		_main_vbox.add_theme_constant_override("separation", 0 if is_landscape else 6)
+	if _content_hbox != null:
+		_content_hbox.add_theme_constant_override("separation", 0 if is_landscape else 6)
 
 	if _hud != null:
 		_hud.set_layout_mode(is_landscape)
@@ -728,7 +723,7 @@ func apply_responsive_layout() -> void:
 	if _side_panel != null:
 		_side_panel.visible = is_landscape
 		if is_landscape:
-			_side_panel.custom_minimum_size = Vector2(clampf(floorf(vp_size.x * 0.30), 290.0, 410.0), 0.0)
+			_side_panel.custom_minimum_size = Vector2(clampf(floorf(vp_size.x * 0.26), 310.0, 350.0), 0.0)
 		else:
 			_side_panel.custom_minimum_size = Vector2.ZERO
 
@@ -979,6 +974,7 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	if _golden_final_panel != null:
 		_golden_final_panel.close_panel()
 	_hud.hide_resolution_summary()
+	_hud.reset_match_feed()
 	_hud.hide_team_signal_toast()
 	_hud.hide_surrender_vote_bar()
 	_hud.hide_leader_vote_bar()
@@ -1067,6 +1063,7 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 		_board_view_3d.set_resolution_highlights(feedback["highlights"])
 		_board_view_3d.set_player_streaks(_match_manager.get_player_streaks())
 	_hud.show_resolution_summary(feedback["summary_items"])
+	_hud.append_match_feed_turn(int(summary.get("turn", _match_manager.get_board().current_turn)), feedback["summary_items"])
 	if int(summary.get("bid_seized", 0)) > 0:
 		var seize_team: int = int(summary.get("bid_seized_by_team", GameTypes.Team.NONE))
 		var s_name: String = TranslationServer.translate("TEAM_ALPHA" if seize_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
@@ -2660,6 +2657,7 @@ func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team:
 		_match_over_waiting_label.visible = false
 	_force_close_all_match_popups()
 	_hud.hide_team_signal_toast()
+	_hud.reset_match_feed()
 	_hud.set_online_mode(true)
 	_board_view.set_perspective_for_team(_local_team)
 	_board_view.clear_resolution_highlights()
@@ -2953,6 +2951,7 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 		_board_view_3d.set_player_streaks(_online_bridge.get_player_streaks())
 		_board_view_3d.set_resolution_highlights(feedback["highlights"])
 	_hud.show_resolution_summary(feedback["summary_items"])
+	_hud.append_match_feed_turn(int(summary.get("turn", _online_bridge.get_display_board().current_turn)), feedback["summary_items"])
 	if int(summary.get("bid_seized", 0)) > 0:
 		var seize_team: int = int(summary.get("bid_seized_by_team", GameTypes.Team.NONE))
 		var s_name: String = TranslationServer.translate("TEAM_ALPHA" if seize_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")

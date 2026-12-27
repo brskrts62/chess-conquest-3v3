@@ -8,6 +8,7 @@ signal back_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 const ROLE_DEFS: Array[Dictionary] = [
 	{
@@ -137,13 +138,7 @@ func _build_ui() -> void:
 	studio_card.custom_minimum_size = Vector2(960, 0)
 	studio_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	studio_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var sc_style := StyleBoxFlat.new()
-	sc_style.bg_color = Color(0.10, 0.11, 0.15, 0.98)
-	sc_style.border_color = Color(0.76, 0.62, 0.30, 0.80)
-	sc_style.set_border_width_all(2)
-	sc_style.set_corner_radius_all(18)
-	sc_style.set_content_margin_all(22)
-	studio_card.add_theme_stylebox_override("panel", sc_style)
+	studio_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 22, 20))
 	center.add_child(studio_card)
 	resized.connect(func() -> void:
 		var target_w: float = minf(1020.0, maxf(280.0, floorf(size.x - 48.0))) if size.x > 0.0 else 960.0
@@ -484,16 +479,7 @@ func _refresh_settings_visuals() -> void:
 func _apply_setting_button_style(btn: Button, is_active: bool) -> void:
 	if btn == null:
 		return
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.20, 0.42, 0.76, 1.0) if is_active else Color(0.14, 0.16, 0.22, 1.0)
-	sb.border_color = Color(1.0, 0.84, 0.25, 1.0) if is_active else Color(0.28, 0.34, 0.44, 1.0)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	btn.add_theme_stylebox_override("normal", sb)
-	var hover := sb.duplicate() as StyleBoxFlat
-	hover.bg_color = sb.bg_color.lightened(0.08)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
+	UiStyle.style_chip_button(btn, is_active, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 10, 6)
 
 
 func _on_locale_changed(_new_locale: String) -> void:
@@ -501,18 +487,7 @@ func _on_locale_changed(_new_locale: String) -> void:
 
 
 func _apply_primary_button_style(btn: Button) -> void:
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.16, 0.54, 0.34, 1.0)
-	normal.border_color = Color(0.32, 0.88, 0.56, 1.0)
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(14)
-
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.20, 0.64, 0.40, 1.0)
-
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
+	UiStyle.style_primary_button(btn, 5, 16, 8)
 
 
 func _apply_full_rect(ctrl: Control) -> void:

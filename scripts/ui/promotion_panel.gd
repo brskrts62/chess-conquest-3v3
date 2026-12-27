@@ -6,6 +6,7 @@ extends Control
 signal promotion_selected(role: int)
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 const ROLE_NAME_KEYS: Dictionary = {
 	GameTypes.PieceRole.QUEEN: "PIECE_QUEEN_NAME",
@@ -80,13 +81,7 @@ func _build_ui() -> void:
 
 	_card_panel = PanelContainer.new()
 	_card_panel.custom_minimum_size = Vector2(860, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.13, 0.14, 0.21, 0.98)
-	style.border_color = Color(1.0, 0.84, 0.30, 1.0)
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(18)
-	style.set_content_margin_all(28)
-	_card_panel.add_theme_stylebox_override("panel", style)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 24, 20))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()

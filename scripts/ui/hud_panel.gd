@@ -27,6 +27,7 @@ const GameTypes = preload("res://scripts/core/game_types.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
 const MatchStats = preload("res://scripts/core/match_stats.gd")
 const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 var _top_panel: PanelContainer
 var _bottom_panel: PanelContainer
@@ -48,6 +49,11 @@ var _side_stage_slot: VBoxContainer
 var _side_toast_slot: VBoxContainer
 var _side_resolution_slot: VBoxContainer
 var _side_actions_slot: VBoxContainer
+var _match_feed_panel: PanelContainer
+var _match_feed_title: Label
+var _match_feed_scroll: ScrollContainer
+var _match_feed_list: VBoxContainer
+var _match_feed_has_turns: bool = false
 var _bottom_vbox: VBoxContainer
 var _role_status_box: BoxContainer
 var _actions_grid: GridContainer
@@ -169,24 +175,16 @@ func set_muted_visual(muted: bool) -> void:
 		_mute_button.tooltip_text = TranslationServer.translate("UI_BTN_SOUND_OFF" if muted else "UI_BTN_SOUND_ON")
 
 
-func _make_studio_panel_style(corner_radius: int = 12, pad_h: int = 14, pad_v: int = 10) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.10, 0.14, 0.96)
-	sb.border_color = Color(0.76, 0.62, 0.30, 0.72)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(corner_radius)
-	sb.content_margin_left = pad_h
-	sb.content_margin_right = pad_h
-	sb.content_margin_top = pad_v
-	sb.content_margin_bottom = pad_v
-	return sb
+func _make_studio_panel_style(corner_radius: int = 6, pad_h: int = 14, pad_v: int = 10) -> StyleBoxFlat:
+	return UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, corner_radius, 1, pad_h, pad_v)
 
 
 func create_top_panel() -> PanelContainer:
 	_top_panel = PanelContainer.new()
 	_top_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_top_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_top_panel.add_theme_stylebox_override("panel", _make_studio_panel_style(12, 14, 8))
+	_top_panel.custom_minimum_size = Vector2(0, 46)
+	_top_panel.add_theme_stylebox_override("panel", UiStyle.make_docked_bar(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 16, 6))
 
 	_top_vbox = VBoxContainer.new()
 	_top_vbox.add_theme_constant_override("separation", 6)
@@ -209,17 +207,16 @@ func create_top_panel() -> PanelContainer:
 	_top_portrait_vbox.add_child(_header_row)
 
 	_turn_label = Label.new()
-	_turn_label.add_theme_font_size_override("font_size", 22)
-	_turn_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.68, 1.0))
-	_turn_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_turn_label.add_theme_font_size_override("font_size", 15)
+	_turn_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	_turn_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_turn_label.custom_minimum_size = Vector2(0, 0)
-	_turn_label.clip_text = true
-	_turn_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_turn_label.clip_text = false
 	_header_row.add_child(_turn_label)
 
 	_sudden_death_label = Label.new()
-	_sudden_death_label.add_theme_font_size_override("font_size", 16)
-	_sudden_death_label.add_theme_color_override("font_color", Color(1.0, 0.40, 0.25, 1.0))
+	_sudden_death_label.add_theme_font_size_override("font_size", 13)
+	_sudden_death_label.add_theme_color_override("font_color", UiStyle.DANGER)
 	_sudden_death_label.visible = false
 	_header_row.add_child(_sudden_death_label)
 
@@ -230,83 +227,92 @@ func create_top_panel() -> PanelContainer:
 	_top_portrait_vbox.add_child(_util_btn_row)
 
 	_mute_button = Button.new()
-	_mute_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_mute_button.custom_minimum_size = Vector2(38, 36)
+	_mute_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_mute_button.custom_minimum_size = Vector2(34, 32)
+	UiStyle.style_secondary_button(_mute_button, UiStyle.RADIUS_SM, 6, 4)
 	_mute_button.pressed.connect(func() -> void: mute_toggle_requested.emit())
 	_util_btn_row.add_child(_mute_button)
 
 	_mute_icon = ChessPieceIcons.SpeakerIconControl.new()
+	_mute_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mute_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_mute_icon.set_muted(_is_muted)
 	_mute_button.add_child(_mute_icon)
 
 	_lang_button = Button.new()
-	_lang_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lang_button.custom_minimum_size = Vector2(48, 36)
-	_lang_button.clip_text = true
-	_lang_button.add_theme_font_size_override("font_size", 15)
+	_lang_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_lang_button.custom_minimum_size = Vector2(0, 32)
+	_lang_button.clip_text = false
+	_lang_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_lang_button, UiStyle.RADIUS_SM, 10, 4)
 	_lang_button.pressed.connect(func() -> void: language_cycle_requested.emit())
 	_util_btn_row.add_child(_lang_button)
 
 	_theme_button = Button.new()
-	_theme_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_theme_button.custom_minimum_size = Vector2(64, 36)
-	_theme_button.clip_text = true
-	_theme_button.add_theme_font_size_override("font_size", 15)
+	_theme_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_theme_button.custom_minimum_size = Vector2(0, 32)
+	_theme_button.clip_text = false
+	_theme_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_theme_button, UiStyle.RADIUS_SM, 10, 4)
 	_theme_button.pressed.connect(func() -> void: theme_cycle_requested.emit())
 	_util_btn_row.add_child(_theme_button)
 
 	_view_mode_button = Button.new()
-	_view_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_view_mode_button.custom_minimum_size = Vector2(48, 36)
-	_view_mode_button.clip_text = true
-	_view_mode_button.add_theme_font_size_override("font_size", 15)
+	_view_mode_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_view_mode_button.custom_minimum_size = Vector2(36, 32)
+	_view_mode_button.clip_text = false
+	_view_mode_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_view_mode_button, UiStyle.RADIUS_SM, 10, 4)
 	_view_mode_button.pressed.connect(func() -> void: view_mode_toggle_requested.emit())
 	_util_btn_row.add_child(_view_mode_button)
 
 	_rules_button = Button.new()
-	_rules_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rules_button.custom_minimum_size = Vector2(48, 36)
-	_rules_button.clip_text = true
-	_rules_button.add_theme_font_size_override("font_size", 16)
+	_rules_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_rules_button.custom_minimum_size = Vector2(34, 32)
+	_rules_button.clip_text = false
+	_rules_button.add_theme_font_size_override("font_size", 14)
+	UiStyle.style_secondary_button(_rules_button, UiStyle.RADIUS_SM, 8, 4)
 	_rules_button.pressed.connect(func() -> void: rules_requested.emit())
 	_util_btn_row.add_child(_rules_button)
 
 	_restart_button = Button.new()
-	_restart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_restart_button.custom_minimum_size = Vector2(64, 36)
-	_restart_button.clip_text = true
-	_restart_button.add_theme_font_size_override("font_size", 15)
+	_restart_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_restart_button.custom_minimum_size = Vector2(0, 32)
+	_restart_button.clip_text = false
+	_restart_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_restart_button, UiStyle.RADIUS_SM, 10, 4)
 	_restart_button.pressed.connect(func() -> void: restart_requested.emit())
 	_util_btn_row.add_child(_restart_button)
 
 	_menu_button = Button.new()
-	_menu_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_menu_button.custom_minimum_size = Vector2(64, 36)
-	_menu_button.clip_text = true
-	_menu_button.add_theme_font_size_override("font_size", 15)
+	_menu_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_menu_button.custom_minimum_size = Vector2(0, 32)
+	_menu_button.clip_text = false
+	_menu_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_menu_button, UiStyle.RADIUS_SM, 10, 4)
 	_menu_button.pressed.connect(func() -> void: menu_requested.emit())
 	_util_btn_row.add_child(_menu_button)
 
 	# Phase + Countdown Timer
 	_timer_row = HBoxContainer.new()
-	_timer_row.add_theme_constant_override("separation", 10)
+	_timer_row.add_theme_constant_override("separation", 8)
 	_top_portrait_vbox.add_child(_timer_row)
 
 	_phase_label = Label.new()
-	_phase_label.add_theme_font_size_override("font_size", 20)
-	_phase_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_phase_label.clip_text = true
-	_phase_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_phase_label.add_theme_font_size_override("font_size", 13)
+	_phase_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	_phase_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_phase_label.clip_text = false
 	_timer_row.add_child(_phase_label)
 
 	_timer_label = Label.new()
-	_timer_label.add_theme_font_size_override("font_size", 22)
-	_timer_label.add_theme_color_override("font_color", Color(0.75, 0.90, 1.0, 1.0))
+	_timer_label.add_theme_font_size_override("font_size", 14)
+	_timer_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_timer_label.clip_text = false
 	_timer_row.add_child(_timer_label)
 
-	_timer_bar = _make_progress_bar(14, 100.0, Color(0.24, 0.72, 0.96, 1.0))
+	_timer_bar = _make_progress_bar(6, 100.0, UiStyle.ACCENT_GOLD)
 	_top_portrait_vbox.add_child(_timer_bar)
 
 	# Alpha vs Bravo King HP Bars + Live Team Scores
@@ -325,20 +331,19 @@ func create_top_panel() -> PanelContainer:
 	alpha_box.add_child(alpha_hdr)
 
 	_alpha_hp_label = Label.new()
-	_alpha_hp_label.add_theme_font_size_override("font_size", 18)
-	_alpha_hp_label.add_theme_color_override("font_color", Color(0.45, 0.75, 1.0, 1.0))
+	_alpha_hp_label.add_theme_font_size_override("font_size", 14)
+	_alpha_hp_label.add_theme_color_override("font_color", UiStyle.TEAM_ALPHA)
 	_alpha_hp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_alpha_hp_label.clip_text = true
-	_alpha_hp_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_alpha_hp_label.clip_text = false
 	alpha_hdr.add_child(_alpha_hp_label)
 
 	_alpha_score_label = Label.new()
-	_alpha_score_label.add_theme_font_size_override("font_size", 18)
-	_alpha_score_label.add_theme_color_override("font_color", Color(0.76, 0.90, 1.0, 1.0))
+	_alpha_score_label.add_theme_font_size_override("font_size", 14)
+	_alpha_score_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_alpha_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	alpha_hdr.add_child(_alpha_score_label)
 
-	_alpha_hp_bar = _make_progress_bar(14, float(GameTypes.KING_INITIAL_HP), Color(0.22, 0.58, 0.96, 1.0))
+	_alpha_hp_bar = _make_progress_bar(8, float(GameTypes.KING_INITIAL_HP), UiStyle.TEAM_ALPHA)
 	alpha_box.add_child(_alpha_hp_bar)
 
 	var bravo_box := VBoxContainer.new()
@@ -351,20 +356,19 @@ func create_top_panel() -> PanelContainer:
 	bravo_box.add_child(bravo_hdr)
 
 	_bravo_hp_label = Label.new()
-	_bravo_hp_label.add_theme_font_size_override("font_size", 18)
-	_bravo_hp_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45, 1.0))
+	_bravo_hp_label.add_theme_font_size_override("font_size", 14)
+	_bravo_hp_label.add_theme_color_override("font_color", UiStyle.TEAM_BRAVO)
 	_bravo_hp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bravo_hp_label.clip_text = true
-	_bravo_hp_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_bravo_hp_label.clip_text = false
 	bravo_hdr.add_child(_bravo_hp_label)
 
 	_bravo_score_label = Label.new()
-	_bravo_score_label.add_theme_font_size_override("font_size", 18)
-	_bravo_score_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.78, 1.0))
+	_bravo_score_label.add_theme_font_size_override("font_size", 14)
+	_bravo_score_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_bravo_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	bravo_hdr.add_child(_bravo_score_label)
 
-	_bravo_hp_bar = _make_progress_bar(14, float(GameTypes.KING_INITIAL_HP), Color(0.92, 0.28, 0.28, 1.0))
+	_bravo_hp_bar = _make_progress_bar(8, float(GameTypes.KING_INITIAL_HP), UiStyle.TEAM_BRAVO)
 	bravo_box.add_child(_bravo_hp_bar)
 
 	# Stage Actor / Captain + Quiet Corner Controls (Captain Transfer & Surrender)
@@ -377,29 +381,33 @@ func create_top_panel() -> PanelContainer:
 	_stage_info_section.add_child(_stage_info_row)
 
 	_stage_actor_label = Label.new()
-	_stage_actor_label.add_theme_font_size_override("font_size", 18)
-	_stage_actor_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.56, 1.0))
+	_stage_actor_label.add_theme_font_size_override("font_size", 14)
+	_stage_actor_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_stage_actor_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stage_actor_label.clip_text = true
 	_stage_actor_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_stage_info_row.add_child(_stage_actor_label)
 
 	_series_badge_label = Label.new()
-	_series_badge_label.add_theme_font_size_override("font_size", 16)
-	_series_badge_label.add_theme_color_override("font_color", Color(0.76, 0.90, 1.0, 1.0))
+	_series_badge_label.add_theme_font_size_override("font_size", 13)
+	_series_badge_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	_series_badge_label.visible = false
 	_stage_info_row.add_child(_series_badge_label)
 
 	_captain_transfer_button = Button.new()
-	_captain_transfer_button.custom_minimum_size = Vector2(110, 36)
-	_captain_transfer_button.add_theme_font_size_override("font_size", 15)
+	_captain_transfer_button.custom_minimum_size = Vector2(0, 30)
+	_captain_transfer_button.clip_text = false
+	_captain_transfer_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_captain_transfer_button, UiStyle.RADIUS_SM, 8, 4)
 	_captain_transfer_button.visible = false
 	_captain_transfer_button.pressed.connect(func() -> void: captain_transfer_requested.emit())
 	_stage_info_row.add_child(_captain_transfer_button)
 
 	_surrender_button = Button.new()
-	_surrender_button.custom_minimum_size = Vector2(100, 36)
-	_surrender_button.add_theme_font_size_override("font_size", 15)
+	_surrender_button.custom_minimum_size = Vector2(0, 30)
+	_surrender_button.clip_text = false
+	_surrender_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_danger_button(_surrender_button, UiStyle.RADIUS_SM, 10, 4)
 	_surrender_button.pressed.connect(func() -> void: surrender_requested.emit())
 	_stage_info_row.add_child(_surrender_button)
 
@@ -492,9 +500,9 @@ func create_top_panel() -> PanelContainer:
 
 func create_side_command_panel() -> PanelContainer:
 	_side_panel = PanelContainer.new()
-	_side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_side_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_side_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_side_panel.add_theme_stylebox_override("panel", _make_studio_panel_style(14, 14, 12))
+	_side_panel.add_theme_stylebox_override("panel", UiStyle.make_docked_side(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 14, 12))
 
 	_side_vbox = VBoxContainer.new()
 	_side_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -518,9 +526,38 @@ func create_side_command_panel() -> PanelContainer:
 	_side_resolution_slot.add_theme_constant_override("separation", 4)
 	_side_vbox.add_child(_side_resolution_slot)
 
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_side_vbox.add_child(spacer)
+	# Scrollable Match Feed (fills middle area cleanly, never an empty void)
+	_match_feed_panel = PanelContainer.new()
+	_match_feed_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_match_feed_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_match_feed_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 10, 8))
+	_side_vbox.add_child(_match_feed_panel)
+
+	var feed_vbox := VBoxContainer.new()
+	feed_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	feed_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	feed_vbox.add_theme_constant_override("separation", 6)
+	_match_feed_panel.add_child(feed_vbox)
+
+	_match_feed_title = Label.new()
+	_match_feed_title.add_theme_font_size_override("font_size", 11)
+	_match_feed_title.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
+	_match_feed_title.text = TranslationServer.translate("HUD_MATCH_FEED_TITLE")
+	feed_vbox.add_child(_match_feed_title)
+
+	_match_feed_scroll = ScrollContainer.new()
+	_match_feed_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_match_feed_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_match_feed_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_match_feed_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	feed_vbox.add_child(_match_feed_scroll)
+
+	_match_feed_list = VBoxContainer.new()
+	_match_feed_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_match_feed_list.add_theme_constant_override("separation", 6)
+	_match_feed_scroll.add_child(_match_feed_list)
+
+	reset_match_feed()
 
 	_side_actions_slot = VBoxContainer.new()
 	_side_actions_slot.add_theme_constant_override("separation", 8)
@@ -568,52 +605,64 @@ func create_bottom_panel() -> PanelContainer:
 
 	_castle_button = Button.new()
 	_castle_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_castle_button.custom_minimum_size = Vector2(0, 56)
-	_castle_button.add_theme_font_size_override("font_size", 20)
+	_castle_button.custom_minimum_size = Vector2(0, 40)
+	_castle_button.add_theme_font_size_override("font_size", 14)
+	_castle_button.clip_text = false
 	_castle_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.style_secondary_button(_castle_button, UiStyle.RADIUS_SM, 8, 6)
 	_castle_button.pressed.connect(func() -> void: castle_requested.emit())
 	_actions_grid.add_child(_castle_button)
 
 	_bishop_button = Button.new()
 	_bishop_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bishop_button.custom_minimum_size = Vector2(0, 56)
-	_bishop_button.add_theme_font_size_override("font_size", 20)
+	_bishop_button.custom_minimum_size = Vector2(0, 40)
+	_bishop_button.add_theme_font_size_override("font_size", 14)
+	_bishop_button.clip_text = false
 	_bishop_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.style_secondary_button(_bishop_button, UiStyle.RADIUS_SM, 8, 6)
 	_bishop_button.pressed.connect(func() -> void: bishop_support_requested.emit())
 	_actions_grid.add_child(_bishop_button)
 
 	_knight_button = Button.new()
 	_knight_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_knight_button.custom_minimum_size = Vector2(0, 56)
-	_knight_button.add_theme_font_size_override("font_size", 19)
+	_knight_button.custom_minimum_size = Vector2(0, 40)
+	_knight_button.add_theme_font_size_override("font_size", 14)
+	_knight_button.clip_text = false
 	_knight_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_knight_button.visible = false
+	UiStyle.style_secondary_button(_knight_button, UiStyle.RADIUS_SM, 8, 6)
 	_knight_button.pressed.connect(func() -> void: knight_shield_pierce_requested.emit())
 	_actions_grid.add_child(_knight_button)
 
 	_queen_button = Button.new()
 	_queen_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_queen_button.custom_minimum_size = Vector2(0, 56)
-	_queen_button.add_theme_font_size_override("font_size", 19)
+	_queen_button.custom_minimum_size = Vector2(0, 40)
+	_queen_button.add_theme_font_size_override("font_size", 14)
+	_queen_button.clip_text = false
 	_queen_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_queen_button.visible = false
+	UiStyle.style_secondary_button(_queen_button, UiStyle.RADIUS_SM, 8, 6)
 	_queen_button.pressed.connect(func() -> void: queen_critical_pressure_requested.emit())
 	_actions_grid.add_child(_queen_button)
 
 	_pass_button = Button.new()
 	_pass_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_pass_button.custom_minimum_size = Vector2(0, 56)
-	_pass_button.add_theme_font_size_override("font_size", 20)
+	_pass_button.custom_minimum_size = Vector2(0, 40)
+	_pass_button.add_theme_font_size_override("font_size", 14)
+	_pass_button.clip_text = false
 	_pass_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.style_secondary_button(_pass_button, UiStyle.RADIUS_SM, 8, 6)
 	_pass_button.pressed.connect(func() -> void: pass_requested.emit())
 	_actions_grid.add_child(_pass_button)
 
 	_lock_move_button = Button.new()
 	_lock_move_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lock_move_button.custom_minimum_size = Vector2(0, 56)
-	_lock_move_button.add_theme_font_size_override("font_size", 19)
+	_lock_move_button.custom_minimum_size = Vector2(0, 40)
+	_lock_move_button.add_theme_font_size_override("font_size", 14)
+	_lock_move_button.clip_text = false
 	_lock_move_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lock_move_button.visible = false
+	UiStyle.style_primary_button(_lock_move_button, UiStyle.RADIUS_SM, 8, 6)
 	_lock_move_button.pressed.connect(func() -> void: lock_move_requested.emit())
 	_actions_grid.add_child(_lock_move_button)
 
@@ -685,7 +734,10 @@ func set_layout_mode(is_landscape: bool) -> void:
 		_bottom_panel.visible = not use_landscape
 
 	if use_landscape:
-		# Single slim top row: Turn | Phase + Timer + Bar | Utility Buttons
+		# Single slim top row (44-48px): Turn | Phase + Timer + Bar | Utility Buttons
+		if _top_panel != null:
+			_top_panel.custom_minimum_size = Vector2(0, 46)
+			_top_panel.add_theme_stylebox_override("panel", UiStyle.make_docked_bar(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 16, 6))
 		_reparent_node(_header_row, _top_landscape_row)
 		_reparent_node(_timer_row, _top_landscape_row)
 		_reparent_node(_timer_bar, _top_landscape_row)
@@ -694,16 +746,21 @@ func set_layout_mode(is_landscape: bool) -> void:
 			_header_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		if _turn_label != null:
 			_turn_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			_turn_label.add_theme_font_size_override("font_size", 18)
+			_turn_label.clip_text = false
+			_turn_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+			_turn_label.add_theme_font_size_override("font_size", 15)
 		if _timer_row != null:
 			_timer_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		if _phase_label != null:
 			_phase_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			_phase_label.add_theme_font_size_override("font_size", 16)
+			_phase_label.clip_text = false
+			_phase_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+			_phase_label.add_theme_font_size_override("font_size", 13)
 		if _timer_label != null:
-			_timer_label.add_theme_font_size_override("font_size", 18)
+			_timer_label.clip_text = false
+			_timer_label.add_theme_font_size_override("font_size", 14)
 		if _timer_bar != null:
-			_timer_bar.custom_minimum_size = Vector2(120, 12)
+			_timer_bar.custom_minimum_size = Vector2(96, 6)
 			_timer_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			_timer_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if _util_btn_row != null:
@@ -712,8 +769,9 @@ func set_layout_mode(is_landscape: bool) -> void:
 		for ub: Button in [_mute_button, _lang_button, _theme_button, _view_mode_button, _rules_button, _restart_button, _menu_button]:
 			if ub != null:
 				ub.size_flags_horizontal = Control.SIZE_SHRINK_END
-				ub.custom_minimum_size = Vector2(36 if ub == _mute_button else 56, 34)
-				ub.add_theme_font_size_override("font_size", 14)
+				ub.clip_text = false
+				ub.custom_minimum_size = Vector2(34 if (ub == _mute_button or ub == _rules_button) else 0, 32)
+				ub.add_theme_font_size_override("font_size", 13)
 
 		# Right command panel sections
 		_reparent_node(_hp_container, _side_hp_slot)
@@ -729,23 +787,30 @@ func set_layout_mode(is_landscape: bool) -> void:
 			_role_status_box.vertical = true
 		if _status_label != null:
 			_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			_status_label.add_theme_font_size_override("font_size", 15)
+			_status_label.add_theme_font_size_override("font_size", 13)
+			_status_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 		if _role_label != null:
-			_role_label.add_theme_font_size_override("font_size", 17)
+			_role_label.clip_text = false
+			_role_label.add_theme_font_size_override("font_size", 15)
+			_role_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 		if _actions_grid != null:
 			_actions_grid.columns = 2
 		for ab: Button in [_castle_button, _bishop_button, _knight_button, _queen_button, _pass_button, _lock_move_button]:
 			if ab != null:
-				ab.custom_minimum_size = Vector2(0, 48)
-				ab.add_theme_font_size_override("font_size", 15)
+				ab.clip_text = false
+				ab.custom_minimum_size = Vector2(0, 40)
+				ab.add_theme_font_size_override("font_size", 13)
 		if _signal_row != null:
 			_signal_row.columns = 2
 		if _resolution_title_label != null:
-			_resolution_title_label.add_theme_font_size_override("font_size", 16)
+			_resolution_title_label.add_theme_font_size_override("font_size", 14)
 		if _resolution_summary_label != null:
-			_resolution_summary_label.add_theme_font_size_override("font_size", 14)
+			_resolution_summary_label.add_theme_font_size_override("font_size", 13)
 	else:
 		# Portrait layout
+		if _top_panel != null:
+			_top_panel.custom_minimum_size = Vector2(0, 0)
+			_top_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 12, 8))
 		_reparent_node(_header_row, _top_portrait_vbox)
 		_reparent_node(_util_btn_row, _top_portrait_vbox)
 		_reparent_node(_timer_row, _top_portrait_vbox)
@@ -757,16 +822,16 @@ func set_layout_mode(is_landscape: bool) -> void:
 			_header_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if _turn_label != null:
 			_turn_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_turn_label.add_theme_font_size_override("font_size", 24)
+			_turn_label.add_theme_font_size_override("font_size", 18)
 		if _timer_row != null:
 			_timer_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if _phase_label != null:
 			_phase_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_phase_label.add_theme_font_size_override("font_size", 22)
+			_phase_label.add_theme_font_size_override("font_size", 16)
 		if _timer_label != null:
-			_timer_label.add_theme_font_size_override("font_size", 24)
+			_timer_label.add_theme_font_size_override("font_size", 18)
 		if _timer_bar != null:
-			_timer_bar.custom_minimum_size = Vector2(0, 18)
+			_timer_bar.custom_minimum_size = Vector2(0, 10)
 			_timer_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if _util_btn_row != null:
 			_util_btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -774,11 +839,12 @@ func set_layout_mode(is_landscape: bool) -> void:
 		for ub: Button in [_mute_button, _lang_button, _theme_button, _view_mode_button, _rules_button, _restart_button, _menu_button]:
 			if ub != null:
 				ub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				ub.custom_minimum_size = Vector2(0, 44)
-				ub.add_theme_font_size_override("font_size", 16)
+				ub.clip_text = true
+				ub.custom_minimum_size = Vector2(0, 36)
+				ub.add_theme_font_size_override("font_size", 13)
 		if _hp_container != null:
 			_hp_container.vertical = false
-			_hp_container.add_theme_constant_override("separation", 14)
+			_hp_container.add_theme_constant_override("separation", 12)
 
 		_reparent_node(_role_status_box, _bottom_vbox)
 		_reparent_node(_actions_grid, _bottom_vbox)
@@ -787,15 +853,15 @@ func set_layout_mode(is_landscape: bool) -> void:
 			_role_status_box.vertical = false
 		if _status_label != null:
 			_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			_status_label.add_theme_font_size_override("font_size", 22)
+			_status_label.add_theme_font_size_override("font_size", 15)
 		if _role_label != null:
-			_role_label.add_theme_font_size_override("font_size", 22)
+			_role_label.add_theme_font_size_override("font_size", 16)
 		if _actions_grid != null:
 			_actions_grid.columns = 5
 		for ab: Button in [_castle_button, _bishop_button, _knight_button, _queen_button, _pass_button, _lock_move_button]:
 			if ab != null:
-				ab.custom_minimum_size = Vector2(0, 68)
-				ab.add_theme_font_size_override("font_size", 22)
+				ab.custom_minimum_size = Vector2(0, 48)
+				ab.add_theme_font_size_override("font_size", 14)
 		if _signal_row != null:
 			_signal_row.columns = 4
 		if _resolution_title_label != null:
@@ -810,15 +876,7 @@ func create_resolution_banner() -> PanelContainer:
 	_resolution_banner.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_resolution_banner.visible = false
 
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.13, 0.17, 0.25, 0.96)
-	style.border_color = Color(1.0, 0.80, 0.25, 0.95)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(12)
-	style.content_margin_left = 18
-	style.content_margin_right = 18
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
+	var style := UiStyle.make_panel(UiStyle.BG_ELEVATED, UiStyle.BORDER_GOLD, UiStyle.RADIUS_SM, 1, 12, 8)
 	_resolution_banner.add_theme_stylebox_override("panel", style)
 
 	var vbox := VBoxContainer.new()
@@ -974,37 +1032,15 @@ func _refresh_signal_buttons_state() -> void:
 		btn.disabled = on_cooldown
 		if on_cooldown and s_id == _active_signal_id:
 			btn.text = TranslationServer.translate("SIGNAL_BTN_SENT")
-			var active_sb := StyleBoxFlat.new()
-			active_sb.bg_color = Color(0.16, 0.44, 0.34, 1.0)
-			active_sb.border_color = Color(1.0, 0.86, 0.32, 1.0)
-			active_sb.set_border_width_all(2)
-			active_sb.set_corner_radius_all(10)
-			btn.add_theme_stylebox_override("normal", active_sb)
-			btn.add_theme_stylebox_override("disabled", active_sb.duplicate())
-			btn.add_theme_color_override("font_disabled_color", Color(1.0, 0.96, 0.72, 1.0))
+			UiStyle.style_chip_button(btn, true, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
 			btn.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		elif on_cooldown:
 			btn.text = TranslationServer.translate(GameTypes.get_team_signal_key(s_id))
-			var dim_sb := StyleBoxFlat.new()
-			dim_sb.bg_color = Color(0.11, 0.13, 0.18, 0.85)
-			dim_sb.border_color = Color(0.24, 0.28, 0.36, 0.75)
-			dim_sb.set_border_width_all(1)
-			dim_sb.set_corner_radius_all(10)
-			btn.add_theme_stylebox_override("disabled", dim_sb)
-			btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.60, 0.68, 0.80))
-			btn.modulate = Color(0.80, 0.84, 0.90, 0.78)
+			UiStyle.style_secondary_button(btn, UiStyle.RADIUS_SM, 8, 4)
+			btn.modulate = Color(0.72, 0.72, 0.72, 0.75)
 		else:
 			btn.text = TranslationServer.translate(GameTypes.get_team_signal_key(s_id))
-			var ready_sb := StyleBoxFlat.new()
-			ready_sb.bg_color = Color(0.16, 0.21, 0.30, 0.96)
-			ready_sb.border_color = Color(0.36, 0.54, 0.78, 0.92)
-			ready_sb.set_border_width_all(2)
-			ready_sb.set_corner_radius_all(10)
-			var hover_sb := ready_sb.duplicate() as StyleBoxFlat
-			hover_sb.bg_color = ready_sb.bg_color.lightened(0.08)
-			btn.add_theme_stylebox_override("normal", ready_sb)
-			btn.add_theme_stylebox_override("hover", hover_sb)
-			btn.add_theme_stylebox_override("pressed", hover_sb)
+			UiStyle.style_secondary_button(btn, UiStyle.RADIUS_SM, 8, 4)
 			btn.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
 
@@ -1259,17 +1295,84 @@ func format_seat_label(piece_id: String, stage_info: Dictionary = _stage_info) -
 func _make_compact_banner(bg_col: Color, border_col: Color) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.visible = false
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg_col
-	sb.border_color = border_col
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
+	var sb := UiStyle.make_panel(bg_col, border_col, UiStyle.RADIUS_SM, 1, 10, 6)
 	panel.add_theme_stylebox_override("panel", sb)
 	return panel
+
+
+func reset_match_feed() -> void:
+	_match_feed_has_turns = false
+	if _match_feed_list == null:
+		return
+	for child in _match_feed_list.get_children():
+		_match_feed_list.remove_child(child)
+		child.queue_free()
+	var start_lbl := Label.new()
+	start_lbl.text = TranslationServer.translate("HUD_MATCH_FEED_START")
+	start_lbl.add_theme_font_size_override("font_size", 12)
+	start_lbl.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	start_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_match_feed_list.add_child(start_lbl)
+
+
+func append_match_feed_turn(turn_num: int, items: Array[Dictionary], extra_note: String = "") -> void:
+	if _match_feed_list == null:
+		return
+	if not _match_feed_has_turns:
+		_match_feed_has_turns = true
+		for child in _match_feed_list.get_children():
+			_match_feed_list.remove_child(child)
+			child.queue_free()
+
+	var lines: Array[String] = []
+	for item: Dictionary in items:
+		var formatted: String = _format_resolution_item(item)
+		if not formatted.is_empty():
+			lines.append(formatted)
+	if not extra_note.strip_edges().is_empty():
+		lines.append(extra_note.strip_edges())
+	if lines.is_empty():
+		lines.append(TranslationServer.translate("RES_SUMMARY_QUIET"))
+
+	var entry := PanelContainer.new()
+	entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	entry.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 8, 6))
+	var entry_vbox := VBoxContainer.new()
+	entry_vbox.add_theme_constant_override("separation", 2)
+	entry.add_child(entry_vbox)
+
+	var turn_hdr := Label.new()
+	turn_hdr.text = TranslationServer.translate("HUD_MATCH_FEED_TURN_FMT") % turn_num
+	turn_hdr.add_theme_font_size_override("font_size", 11)
+	turn_hdr.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+	entry_vbox.add_child(turn_hdr)
+
+	var body_lbl := Label.new()
+	body_lbl.text = "\n".join(lines)
+	body_lbl.add_theme_font_size_override("font_size", 12)
+	body_lbl.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	entry_vbox.add_child(body_lbl)
+
+	_match_feed_list.add_child(entry)
+	while _match_feed_list.get_child_count() > 30:
+		var oldest: Node = _match_feed_list.get_child(0)
+		_match_feed_list.remove_child(oldest)
+		oldest.queue_free()
+
+	if _match_feed_scroll != null:
+		call_deferred("_scroll_feed_to_bottom")
+
+
+func _scroll_feed_to_bottom() -> void:
+	if _match_feed_scroll != null:
+		var vbar: VScrollBar = _match_feed_scroll.get_v_scroll_bar()
+		if vbar != null:
+			_match_feed_scroll.scroll_vertical = int(vbar.max_value)
+
+
+func get_match_feed_count() -> int:
+	return _match_feed_list.get_child_count() if _match_feed_list != null else 0
 
 
 func _refresh_stage_hud_texts() -> void:
@@ -1451,21 +1554,9 @@ func _normalize_status_key_for_phase(phase: int, status_key: String) -> String:
 
 func _make_progress_bar(min_h: int, max_val: float, fill_color: Color) -> ProgressBar:
 	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(0, min_h)
 	bar.max_value = max_val
 	bar.value = max_val
-	bar.show_percentage = false
-
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.06, 0.07, 0.10, 1.0)
-	bg.set_corner_radius_all(6)
-	bar.add_theme_stylebox_override("background", bg)
-
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = fill_color
-	fill.set_corner_radius_all(6)
-	bar.add_theme_stylebox_override("fill", fill)
-
+	UiStyle.style_progress_bar(bar, min_h, fill_color, 3)
 	return bar
 
 
@@ -1482,6 +1573,8 @@ func _refresh_localized_texts() -> void:
 		return
 
 	_turn_label.text = TranslationServer.translate("HUD_TURN") % _last_turn
+	if _match_feed_title != null:
+		_match_feed_title.text = TranslationServer.translate("HUD_MATCH_FEED_TITLE")
 	_sudden_death_label.text = TranslationServer.translate("HUD_SUDDEN_DEATH")
 	_sudden_death_label.visible = _last_turn > GameTypes.SUDDEN_DEATH_TURN
 	_lang_button.text = TranslationServer.translate("UI_BTN_LANG")
