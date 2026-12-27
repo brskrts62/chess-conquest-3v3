@@ -1487,19 +1487,41 @@ func _on_lobby_state_changed(snapshot: Dictionary) -> void:
 	_render_lobby_snapshot(snapshot)
 
 
+func _build_idle_preview_seats(preset: int) -> Dictionary:
+	var open_per_team: int = 3
+	if preset == GameTypes.LobbyFormatPreset.FORMAT_1V1:
+		open_per_team = 1
+	elif preset == GameTypes.LobbyFormatPreset.FORMAT_2V2:
+		open_per_team = 2
+	var preview: Dictionary = {}
+	for i: int in range(GameTypes.TEAM_SIZE):
+		var mode: String = GameTypes.SEAT_MODE_OPEN if i < open_per_team else GameTypes.SEAT_MODE_LOCKED
+		preview["alpha_%d" % i] = {"peer_id": 0, "seat_mode": mode}
+		preview["bravo_%d" % i] = {"peer_id": 0, "seat_mode": mode}
+	return preview
+
+
 func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 	if _seat_labels.is_empty():
 		return
 
-	var seats: Dictionary = snapshot.get("seats", {})
 	var local_peer_id: int = _network_manager.get_local_peer_id() if _network_manager != null else 0
 	var local_role: int = _network_manager.get_local_role() if _network_manager != null else GameTypes.PieceRole.KNIGHT
 	var is_owner: bool = are_settings_editable()
-	var counts: Dictionary = _network_manager.get_active_participant_counts() if _network_manager != null else {"humans": 0, "bots": 0, "format_label": "3v3"}
 	var cur_fmt: int = _selected_format_preset
+	var seats: Dictionary = {}
+	var counts: Dictionary = {}
 	if _is_connected_view:
+		seats = snapshot.get("seats", {})
+		counts = _network_manager.get_active_participant_counts() if _network_manager != null else {"humans": 0, "bots": 0, "format_label": "3v3"}
 		cur_fmt = int(snapshot.get("format_preset", _network_manager.get_lobby_format_preset() if _network_manager != null else _selected_format_preset))
 		_selected_format_preset = cur_fmt
+	else:
+		seats = _build_idle_preview_seats(cur_fmt)
+		var fmt_lbl: String = GameTypes.get_preset_short_label(cur_fmt)
+		if fmt_lbl.is_empty():
+			fmt_lbl = "3v3"
+		counts = {"humans": 0, "bots": 0, "format_label": fmt_lbl}
 	var preset_label: String = GameTypes.get_preset_short_label(cur_fmt)
 	if preset_label.is_empty():
 		preset_label = tr("LOBBY_FORMAT_CUSTOM")
@@ -1825,11 +1847,7 @@ func _on_format_preset_pressed(preset: int) -> void:
 	if _is_connected_view and are_settings_editable() and _network_manager != null:
 		_network_manager.request_apply_format_preset(preset)
 		return
-	for k: Variant in _format_buttons.keys():
-		var f_btn: Button = _format_buttons[k] as Button
-		UiStyle.style_chip_button(f_btn, int(k) == _selected_format_preset, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
-	if _custom_format_hint_label != null:
-		_custom_format_hint_label.visible = (_selected_format_preset == GameTypes.LobbyFormatPreset.FORMAT_CUSTOM)
+	_render_lobby_snapshot({})
 
 
 func _on_fill_bots_pressed() -> void:

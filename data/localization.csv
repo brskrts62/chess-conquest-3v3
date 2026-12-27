@@ -209,9 +209,9 @@ REVEAL_NO_ANSWER,Cevap Yok,No Answer,Нет ответа
 REVEAL_TILE_CAPTURED,%s %s karesini aldı!,%s captured %s!,%s захватила %s!
 REVEAL_ATTACK_BLOCKED,Savunma saldırıyı durdurdu!,Defense blocked the attack!,Защита отбила атаку!
 REVEAL_RISK_SUMMARY,Risk Çarpanları — Alfa: x%d | Bravo: x%d,Risk Multipliers — Alpha: x%d | Bravo: x%d,Множители риска — Альфа: x%d | Браво: x%d
-REVEAL_BADGE_CORRECT,✓ Doğru,✓ Correct,✓ Верно
-REVEAL_BADGE_WRONG,✗ Yanlış,✗ Wrong,✗ Неверно
-REVEAL_BADGE_NONE,— Cevapsız,— No Answer,— Нет ответа
+REVEAL_BADGE_CORRECT,Doğru,Correct,Верно
+REVEAL_BADGE_WRONG,Yanlış,Wrong,Неверно
+REVEAL_BADGE_NONE,Cevapsız,No Answer,Нет ответа
 GOLDEN_FINAL_TITLE,3. Perde — Altın Final,Act 3 — Golden Final,Акт 3 — Золотой финал
 GOLDEN_FINAL_CATEGORY_FMT,Açık Kategori: %s,Open Category: %s,Открытая категория: %s
 GOLDEN_FINAL_GAP_FMT,Alfa: %d  |  Bravo: %d  (Fark: %s),Alpha: %d  |  Bravo: %d  (Gap: %s),Альфа: %d  |  Браво: %d  (Разница: %s)

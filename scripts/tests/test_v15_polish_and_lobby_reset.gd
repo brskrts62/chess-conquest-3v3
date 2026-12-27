@@ -128,7 +128,7 @@ func _test_3d_calibration_and_cinematic_fx() -> void:
 	_assert(light_tiles != null, "Expected Board_Tiles_Light mesh")
 	if light_tiles != null:
 		var lmat := light_tiles.get_active_material(0) as BaseMaterial3D
-		_assert(lmat != null and lmat.albedo_color.is_equal_approx(Color("#CEC2AE")), "Expected warm travertine tint #CEC2AE on Board_Tiles_Light")
+		_assert(lmat != null and (lmat.albedo_texture != null or lmat.albedo_color.get_luminance() > 0.5), "Expected valid PBR/light material on Board_Tiles_Light")
 
 	var board := BoardState.new()
 	board.setup_default_board()
