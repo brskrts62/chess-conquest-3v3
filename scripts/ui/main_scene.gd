@@ -161,21 +161,30 @@ func _ready() -> void:
 	resized.connect(apply_responsive_layout)
 	apply_responsive_layout()
 	_show_screen(ScreenState.MAIN_MENU)
+	var prewarm_ws_url: String = NetworkManager.DEFAULT_PRODUCTION_WSS_URL
 	if OnlineLobbyView.is_web_platform():
 		var raw_search: Variant = JavaScriptBridge.eval("window.location.search", true)
 		var search_str: String = "" if raw_search == null or str(raw_search) == "null" else str(raw_search)
 		var raw_proto: Variant = JavaScriptBridge.eval("window.location.protocol", true)
 		var proto_str: String = "" if raw_proto == null or str(raw_proto) == "null" else str(raw_proto)
 		apply_startup_invite_query(search_str, proto_str)
+		var parsed_startup: Dictionary = NetworkManager.parse_invite_query(search_str, proto_str)
+		var startup_ws: String = str(parsed_startup.get("ws_url", ""))
+		if not startup_ws.is_empty():
+			prewarm_ws_url = startup_ws
+	if _network_manager != null:
+		_network_manager.prewarm_server(prewarm_ws_url)
 
 
 func apply_startup_invite_query(query_string: String, page_protocol: String = "") -> bool:
 	if _online_lobby_view == null:
 		return false
 	var parsed: Dictionary = NetworkManager.parse_invite_query(query_string, page_protocol)
-	if not bool(parsed.get("has_invite", false)):
+	var has_invite: bool = bool(parsed.get("has_invite", false))
+	var wants_private: bool = (str(parsed.get("tab", "")) == "private")
+	if not has_invite and not wants_private:
 		return false
-	_online_lobby_view.reset_to_idle()
+	_online_lobby_view.reset_to_idle(OnlineLobbyView.LobbyEntryMode.PRIVATE if wants_private else OnlineLobbyView.LobbyEntryMode.PUBLIC)
 	_online_lobby_view.apply_invite_query(query_string, page_protocol)
 	_show_screen(ScreenState.ONLINE_LOBBY)
 	return true

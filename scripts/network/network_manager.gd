@@ -89,6 +89,9 @@ var _ws_cold_start_notified: bool = false
 var _ws_last_reported_sec: int = -1
 var _ws_pending_url: String = ""
 
+var _prewarm_sent: bool = false
+var _last_prewarm_url: String = ""
+
 # peer_id (int) -> { peer_id, name, team, role, piece_id, locale, session_token }
 var _players: Dictionary = {}
 # piece_id (String) -> { piece_id, team, slot_index, peer_id, name, role, is_bot, locale }
@@ -290,9 +293,28 @@ static func extract_room_code_from_query(query_string: String) -> String:
 	return ""
 
 
+static func extract_tab_from_query(query_string: String) -> String:
+	var trimmed: String = query_string.strip_edges()
+	if trimmed.begins_with("?"):
+		trimmed = trimmed.substr(1)
+	if trimmed.is_empty():
+		return ""
+	for pair: String in trimmed.split("&"):
+		var eq_idx: int = pair.find("=")
+		if eq_idx == -1:
+			continue
+		var key: String = pair.substr(0, eq_idx).strip_edges().to_lower()
+		if key == "tab":
+			var raw_val: String = pair.substr(eq_idx + 1).uri_decode().strip_edges().to_lower()
+			if raw_val == "private" or raw_val == "public":
+				return raw_val
+	return ""
+
+
 static func parse_invite_query(query_string: String, page_protocol: String = "") -> Dictionary:
 	var room_code: String = extract_room_code_from_query(query_string)
 	var ws_url: String = extract_server_url_from_query(query_string)
+	var tab: String = extract_tab_from_query(query_string)
 	var ws_rejected_insecure: bool = false
 	if not ws_url.is_empty() and is_insecure_ws_on_https(ws_url, page_protocol):
 		ws_rejected_insecure = true
@@ -302,7 +324,58 @@ static func parse_invite_query(query_string: String, page_protocol: String = "")
 		"room_code": room_code,
 		"ws_url": ws_url,
 		"ws_rejected_insecure": ws_rejected_insecure,
+		"tab": tab,
 	}
+
+
+static func ws_url_to_http_root(raw_ws_url: String) -> String:
+	if not is_valid_ws_url(raw_ws_url):
+		return ""
+	var normalized: String = normalize_ws_url(raw_ws_url)
+	var scheme: String = "https" if normalized.begins_with("wss://") else "http"
+	var rest: String = normalized.substr(6) if normalized.begins_with("wss://") else normalized.substr(5)
+	var path_idx: int = rest.find("/")
+	var authority: String = rest if path_idx == -1 else rest.substr(0, path_idx)
+	if authority.is_empty():
+		return ""
+	return "%s://%s/" % [scheme, authority]
+
+
+func prewarm_server(ws_url: String = DEFAULT_PRODUCTION_WSS_URL) -> bool:
+	if _prewarm_sent:
+		return false
+	var http_url: String = ws_url_to_http_root(ws_url)
+	if http_url.is_empty():
+		return false
+	_prewarm_sent = true
+	_last_prewarm_url = http_url
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return true
+	var http := HTTPRequest.new()
+	http.timeout = 15.0
+	add_child(http)
+	http.request_completed.connect(
+		func(_result: int, _response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+			http.queue_free(),
+		CONNECT_ONE_SHOT
+	)
+	var err: Error = http.request(http_url)
+	if err != OK:
+		http.queue_free()
+	return true
+
+
+func has_sent_prewarm() -> bool:
+	return _prewarm_sent
+
+
+func get_last_prewarm_url() -> String:
+	return _last_prewarm_url
+
+
+func cancel_pending_connection() -> void:
+	leave_game()
+	set_connection_state(ConnectionState.OFFLINE)
 
 
 static func is_insecure_ws_on_https(ws_url: String, page_protocol: String) -> bool:

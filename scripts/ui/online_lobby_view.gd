@@ -19,7 +19,7 @@ const BoardView3D = preload("res://scripts/ui/board_view_3d.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const LOBBY_SETTINGS_PATH: String = "user://settings.cfg"
 const LOBBY_SETTINGS_SECTION: String = "online_lobby"
-const DEFAULT_WEB_INVITE_BASE_URL: String = "https://brskrts62.github.io/chess-conquest-3v3/"
+const DEFAULT_WEB_INVITE_BASE_URL: String = "https://loreconquest.com/"
 const INVITE_COPIED_FEEDBACK_SECONDS: float = 2.0
 
 const ROLE_DEFS: Array[Dictionary] = [
@@ -69,6 +69,7 @@ var _room_code_label: Label
 var _room_code_input: LineEdit
 var _room_code_edit_button: Button
 var _join_button: Button
+var _cancel_connect_button: Button
 var _leave_button: Button
 
 # Optional Server Settings Modal Controls
@@ -233,6 +234,8 @@ func reset_to_idle(entry_mode: int = LobbyEntryMode.PUBLIC) -> void:
 	_seat_invite_copied_remaining.clear()
 	if _join_button != null:
 		_join_button.disabled = false
+	if _cancel_connect_button != null:
+		_cancel_connect_button.visible = false
 	if _open_private_room_button != null:
 		_open_private_room_button.visible = false
 	if _server_settings_overlay != null:
@@ -255,6 +258,8 @@ func show_connected_room() -> void:
 	_is_connecting = false
 	if _join_button != null:
 		_join_button.disabled = false
+	if _cancel_connect_button != null:
+		_cancel_connect_button.visible = false
 	if _open_private_room_button != null:
 		_open_private_room_button.visible = false
 	if _server_settings_overlay != null:
@@ -337,10 +342,16 @@ static func build_invite_url(base_url: String, room_code: String, ws_url: String
 
 func apply_invite_query(query_string: String, page_protocol: String = "") -> Dictionary:
 	var parsed: Dictionary = NetworkManager.parse_invite_query(query_string, page_protocol)
+	var tab_req: String = str(parsed.get("tab", ""))
 	if bool(parsed.get("has_invite", false)):
 		_selected_transport_mode = NetworkManager.TransportMode.WEBSOCKET
 		var invited_code: String = str(parsed.get("room_code", ""))
-		_room_entry_mode = LobbyEntryMode.PRIVATE if NetworkManager.is_private_room_code(invited_code) else LobbyEntryMode.PUBLIC
+		if tab_req == "private":
+			_room_entry_mode = LobbyEntryMode.PRIVATE
+		elif tab_req == "public":
+			_room_entry_mode = LobbyEntryMode.PUBLIC
+		else:
+			_room_entry_mode = LobbyEntryMode.PRIVATE if NetworkManager.is_private_room_code(invited_code) else LobbyEntryMode.PUBLIC
 		if _room_code_input != null:
 			_room_code_input.text = invited_code
 		if _ws_url_input != null:
@@ -350,6 +361,13 @@ func apply_invite_query(query_string: String, page_protocol: String = "") -> Dic
 			_set_status("ERR_INSECURE_WS_ON_HTTPS", [])
 		else:
 			_set_status("LOBBY_STATUS_INVITE_PREFILLED", [invited_code])
+		_update_view_mode()
+		refresh_texts()
+	elif tab_req == "private":
+		_selected_transport_mode = NetworkManager.TransportMode.WEBSOCKET
+		_room_entry_mode = LobbyEntryMode.PRIVATE
+		if _room_code_input != null and not NetworkManager.is_private_room_code(_room_code_input.text):
+			_room_code_input.text = NetworkManager.generate_private_room_code()
 		_update_view_mode()
 		refresh_texts()
 	return parsed
@@ -484,6 +502,8 @@ func refresh_texts() -> void:
 		_copy_invite_message_button.text = tr("LOBBY_BTN_COPIED" if _invite_msg_copied_feedback_remaining > 0.0 else "LOBBY_BTN_COPY_INVITE_MSG")
 	_host_button.text = tr("LOBBY_BTN_HOST")
 	_join_button.text = tr("LOBBY_BTN_JOIN")
+	if _cancel_connect_button != null:
+		_cancel_connect_button.text = tr("UI_BTN_CANCEL")
 
 	_leave_button.text = tr("LOBBY_BTN_LEAVE")
 	_alpha_header_label.text = tr("TEAM_ALPHA")
@@ -820,7 +840,12 @@ func _build_ui() -> void:
 	left_spacer_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	c_vbox.add_child(left_spacer_v)
 
-	# Primary Join Action
+	# Primary Join + Cancel Row
+	var join_row := HBoxContainer.new()
+	join_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	join_row.add_theme_constant_override("separation", 8)
+	c_vbox.add_child(join_row)
+
 	_join_button = Button.new()
 	_join_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_join_button.custom_minimum_size = Vector2(0, 44)
@@ -828,7 +853,16 @@ func _build_ui() -> void:
 	_join_button.add_theme_font_size_override("font_size", 16)
 	UiStyle.style_primary_button(_join_button, 5, 16, 8)
 	_join_button.pressed.connect(_on_join_pressed)
-	c_vbox.add_child(_join_button)
+	join_row.add_child(_join_button)
+
+	_cancel_connect_button = Button.new()
+	_cancel_connect_button.custom_minimum_size = Vector2(110, 44)
+	_cancel_connect_button.clip_text = false
+	_cancel_connect_button.add_theme_font_size_override("font_size", 14)
+	UiStyle.style_danger_button(_cancel_connect_button, 5, 14, 8)
+	_cancel_connect_button.visible = false
+	_cancel_connect_button.pressed.connect(_on_cancel_connect_pressed)
+	join_row.add_child(_cancel_connect_button)
 
 	# --- RIGHT CARD: Alpha vs Bravo Team Roster & Start Match (~61% width) ---
 	_roster_card = PanelContainer.new()
@@ -1240,7 +1274,7 @@ func _copy_text_to_clipboard(text: String) -> void:
 		return
 	if is_web_platform():
 		JavaScriptBridge.eval(
-			"(function(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t);}}catch(e){}})(%s)" % JSON.stringify(text),
+			"(function(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).catch(function(){});}else{var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);}}catch(e){}})(%s)" % JSON.stringify(text),
 			true
 		)
 	DisplayServer.clipboard_set(text)
@@ -1342,8 +1376,7 @@ func _on_join_pressed() -> void:
 		var join_err: Error = _network_manager.join_websocket_game(raw_url, code, p_name, _get_active_locale())
 		if join_err == OK:
 			_is_connecting = true
-			if _join_button != null:
-				_join_button.disabled = true
+			_update_view_mode()
 		return
 
 	var port: int = _parse_port(_port_input.text)
@@ -1355,6 +1388,16 @@ func _on_join_pressed() -> void:
 		ip = NetworkManager.DEFAULT_HOST
 	_set_status("LOBBY_STATUS_CONNECTING", [ip, port])
 	_network_manager.join_game(ip, port, p_name, _get_active_locale())
+
+
+func _on_cancel_connect_pressed() -> void:
+	if _network_manager != null:
+		_network_manager.cancel_pending_connection()
+	_is_connecting = false
+	if _join_button != null:
+		_join_button.disabled = false
+	_set_status("LOBBY_STATUS_CONNECT_CANCELLED", [])
+	_update_view_mode()
 
 
 func _on_leave_pressed() -> void:
@@ -1388,6 +1431,8 @@ func _on_connection_succeeded(is_host_flag: bool) -> void:
 	_is_connecting = false
 	if _join_button != null:
 		_join_button.disabled = false
+	if _cancel_connect_button != null:
+		_cancel_connect_button.visible = false
 	if _open_private_room_button != null:
 		_open_private_room_button.visible = false
 	if _network_manager != null and _network_manager.get_transport_mode() == NetworkManager.TransportMode.WEBSOCKET:
@@ -1410,6 +1455,8 @@ func _on_connection_failed(reason_key: String) -> void:
 	_is_connecting = false
 	if _join_button != null:
 		_join_button.disabled = false
+	if _cancel_connect_button != null:
+		_cancel_connect_button.visible = false
 	if _open_private_room_button != null:
 		_open_private_room_button.visible = false
 	_set_status(reason_key, [])
@@ -1421,6 +1468,8 @@ func _on_connection_lost(reason_key: String) -> void:
 	_is_connecting = false
 	if _join_button != null:
 		_join_button.disabled = false
+	if _cancel_connect_button != null:
+		_cancel_connect_button.visible = false
 	if _open_private_room_button != null:
 		_open_private_room_button.visible = false
 	_set_status(reason_key, [])
@@ -1579,6 +1628,9 @@ func _update_view_mode() -> void:
 	if _connect_card == null or _room_vbox == null:
 		return
 	_join_button.visible = not _is_connected_view
+	_join_button.disabled = _is_connecting
+	if _cancel_connect_button != null:
+		_cancel_connect_button.visible = _is_connecting and not _is_connected_view
 	_leave_button.visible = _is_connected_view
 	if _switch_team_button != null:
 		_switch_team_button.disabled = not _is_connected_view

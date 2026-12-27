@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>$GODOT_PROJECT_NAME — 3v3 Knowledge &amp; Chess Strategy</title>
+		<meta name="description" content="Conquer every square with knowledge. A 3v3 tactical chess &amp; trivia strategy game playable instantly in your browser.">
+		<meta name="theme-color" content="#11100F">
+		<link rel="icon" type="image/svg+xml" href="favicon.svg">
+		<meta property="og:title" content="LoreConquest — 3v3 Knowledge &amp; Chess Strategy">
+		<meta property="og:description" content="Conquer every square with knowledge. Play 3v3 tactical chess &amp; trivia strategy matches in your browser — solo or online with friends.">
+		<meta property="og:type" content="website">
+		<meta property="og:url" content="https://loreconquest.com/">
+		<meta property="og:image" content="https://loreconquest.com/og-card.png">
+		<meta property="og:image:width" content="1200">
+		<meta property="og:image:height" content="630">
+		<meta name="twitter:card" content="summary_large_image">
+		<meta name="twitter:title" content="LoreConquest — 3v3 Knowledge &amp; Chess Strategy">
+		<meta name="twitter:description" content="Conquer every square with knowledge. Play 3v3 tactical chess &amp; trivia strategy matches in your browser.">
+		<meta name="twitter:image" content="https://loreconquest.com/og-card.png">
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: #F2ECE1;
+	background-color: #11100F;
+	font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status {
+	position: fixed;
+	inset: 0;
+	background: radial-gradient(circle at 50% 42%, rgba(200, 162, 82, 0.14) 0%, rgba(17, 16, 15, 0.98) 58%, #11100F 100%);
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	padding: 24px;
+	box-sizing: border-box;
+	z-index: 10;
+	transition: opacity 0.32s ease;
+}
+
+#status.fade-out {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.lc-brand {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	max-width: 460px;
+	width: 100%;
+}
+
+.lc-emblem {
+	width: 68px;
+	height: 68px;
+	margin-bottom: 16px;
+	filter: drop-shadow(0 6px 18px rgba(200, 162, 82, 0.25));
+}
+
+.lc-title {
+	margin: 0;
+	font-family: Georgia, 'Times New Roman', serif;
+	font-size: clamp(30px, 5vw, 44px);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	color: #F2ECE1;
+}
+
+.lc-rule {
+	width: 56px;
+	height: 2px;
+	background: #C8A252;
+	margin: 12px 0 10px;
+	border-radius: 2px;
+}
+
+.lc-subtitle {
+	margin: 0 0 28px;
+	font-size: 14px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: #D4CBB8;
+}
+
+#status-progress-wrap {
+	width: min(360px, 82vw);
+	display: none;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+}
+
+.lc-progress-track {
+	width: 100%;
+	height: 8px;
+	background: rgba(255, 255, 255, 0.08);
+	border: 1px solid rgba(200, 162, 82, 0.35);
+	border-radius: 999px;
+	overflow: hidden;
+}
+
+#status-progress-fill {
+	width: 0%;
+	height: 100%;
+	background: linear-gradient(90deg, #9A7630 0%, #C8A252 55%, #E8C87A 100%);
+	border-radius: 999px;
+	transition: width 0.14s ease-out;
+}
+
+#status-progress-fill.indeterminate {
+	width: 38%;
+	animation: lc-pulse 1.3s ease-in-out infinite;
+}
+
+@keyframes lc-pulse {
+	0% { transform: translateX(-100%); }
+	100% { transform: translateX(300%); }
+}
+
+#status-percent {
+	font-size: 12px;
+	letter-spacing: 0.08em;
+	color: #C8A252;
+}
+
+#status-notice {
+	display: none;
+	margin-top: 20px;
+	background-color: rgba(42, 24, 26, 0.92);
+	border-radius: 8px;
+	border: 1px solid rgba(200, 162, 82, 0.45);
+	color: #F2ECE1;
+	font-size: 14px;
+	line-height: 1.5;
+	max-width: 440px;
+	padding: 16px 20px;
+	text-align: center;
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			JavaScript is required to run LoreConquest.
+		</noscript>
+
+		<div id="status">
+			<div class="lc-brand">
+				<svg class="lc-emblem" viewBox="0 0 64 64" aria-hidden="true">
+					<rect x="30.5" y="6" width="3" height="9" rx="1" fill="#E8C87A"/>
+					<rect x="27.5" y="9" width="9" height="3" rx="1" fill="#E8C87A"/>
+					<path d="M14 44 L10 22 L22 30 L32 16 L42 30 L54 22 L50 44 Z" fill="#C8A252" stroke="#E8C87A" stroke-width="1.2" stroke-linejoin="round"/>
+					<circle cx="10" cy="20" r="2.4" fill="#E8C87A"/>
+					<circle cx="32" cy="14.5" r="2.4" fill="#E8C87A"/>
+					<circle cx="54" cy="20" r="2.4" fill="#E8C87A"/>
+					<rect x="14" y="47" width="36" height="4.5" rx="1.5" fill="#C8A252"/>
+					<rect x="11" y="53" width="42" height="5" rx="2" fill="#9A7630"/>
+				</svg>
+				<h1 class="lc-title">LORECONQUEST</h1>
+				<div class="lc-rule"></div>
+				<p class="lc-subtitle">3v3 Knowledge &amp; Chess Strategy</p>
+				<div id="status-progress-wrap">
+					<div class="lc-progress-track">
+						<div id="status-progress-fill"></div>
+					</div>
+					<div id="status-percent">0%</div>
+				</div>
+				<div id="status-notice"></div>
+			</div>
+		</div>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const progressWrap = document.getElementById('status-progress-wrap');
+	const progressFill = document.getElementById('status-progress-fill');
+	const progressPercent = document.getElementById('status-percent');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			initializing = false;
+			statusOverlay.classList.add('fade-out');
+			setTimeout(() => {
+				if (statusOverlay && statusOverlay.parentNode) {
+					statusOverlay.remove();
+				}
+			}, 340);
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		progressWrap.style.display = mode === 'progress' ? 'flex' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line, idx) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			if (idx < lines.length - 1) {
+				statusNotice.appendChild(document.createElement('br'));
+			}
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred while starting LoreConquest.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	function hasWebGL2Support() {
+		try {
+			const testCanvas = document.createElement('canvas');
+			return !!(window.WebGL2RenderingContext && testCanvas.getContext('webgl2'));
+		} catch (e) {
+			return false;
+		}
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (!hasWebGL2Support() && missing.indexOf('WebGL2') === -1) {
+		missing.push('WebGL2');
+	}
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			const missingMsg = 'WebGL2 is required to play LoreConquest in your browser.\nPlease enable hardware acceleration or try a modern desktop/mobile browser.\nMissing: ' + missing.join(', ');
+			displayFailureNotice(missingMsg);
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					const pct = Math.min(100, Math.max(0, Math.round((current / total) * 100)));
+					progressFill.classList.remove('indeterminate');
+					progressFill.style.width = pct + '%';
+					progressPercent.textContent = pct + '%';
+				} else {
+					progressFill.classList.add('indeterminate');
+					progressPercent.textContent = 'Loading...';
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
