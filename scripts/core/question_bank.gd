@@ -283,7 +283,8 @@ func draw_question_for_tile(
 		if tile_type == GameTypes.TileType.POWER_STAR or tile_type == GameTypes.TileType.KING_BASE:
 			effective_color = base_color_type
 
-		if effective_color == GameTypes.TileType.BLACK and not _black_ids.is_empty():
+		var wants_chess: bool = (preferred_category == GameTypes.BLACK_TILE_CATEGORY) or (preferred_category.is_empty() and effective_color == GameTypes.TileType.BLACK)
+		if wants_chess and not _black_ids.is_empty():
 			q_id = _draw_from_deck(_black_ids, "black", preferred_category, preferred_tiers)
 		elif not _white_ids.is_empty():
 			q_id = _draw_from_deck(_white_ids, "white", preferred_category, preferred_tiers)
@@ -295,6 +296,21 @@ func draw_question_for_tile(
 	if q_id.is_empty():
 		return {}
 	return get_localized_question(q_id, locale)
+
+
+func get_question_fact(question_id: String, locale: String = "") -> String:
+	var raw: Dictionary = _questions_by_id.get(question_id, {})
+	if raw.is_empty():
+		return ""
+	var raw_fact: Variant = raw.get("fact", null)
+	if typeof(raw_fact) != TYPE_DICTIONARY:
+		return ""
+	var loc: String = resolve_locale(locale)
+	var fact_dict: Dictionary = raw_fact as Dictionary
+	var val: String = str(fact_dict.get(loc, "")).strip_edges()
+	if val.is_empty():
+		val = str(fact_dict.get("tr", fact_dict.get("en", ""))).strip_edges()
+	return val
 
 
 func draw_question_for_golden_final(locale: String = "") -> Dictionary:

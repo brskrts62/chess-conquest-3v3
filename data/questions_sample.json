@@ -32,7 +32,12 @@
           "Конь и Ладья"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_02",
@@ -65,40 +70,12 @@
           "США"
         ]
       },
-      "correct_index": 2
-    },
-    {
-      "id": "mc_03",
-      "tile_color": "white",
-      "type": "multiple_choice",
-      "difficulty": 2,
-      "category": "science",
-      "prompt": {
-        "tr": "Suyun deniz seviyesindeki kaynama sıcaklığı kaç °C'dir?",
-        "en": "What is the boiling point of water at sea level in °C?",
-        "ru": "Какова температура кипения воды на уровне моря в °C?"
-      },
-      "options": {
-        "tr": [
-          "90 °C",
-          "95 °C",
-          "100 °C",
-          "110 °C"
-        ],
-        "en": [
-          "90 °C",
-          "95 °C",
-          "100 °C",
-          "110 °C"
-        ],
-        "ru": [
-          "90 °C",
-          "95 °C",
-          "100 °C",
-          "110 °C"
-        ]
-      },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_04",
@@ -131,7 +108,12 @@
           "100"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_05",
@@ -164,7 +146,12 @@
           "Швейцария"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_06",
@@ -198,7 +185,12 @@
         ]
       },
       "correct_index": 2,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_07",
@@ -231,7 +223,12 @@
           "10"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_08",
@@ -264,40 +261,12 @@
           "Ферзь"
         ]
       },
-      "correct_index": 1
-    },
-    {
-      "id": "mc_09",
-      "tile_color": "white",
-      "type": "multiple_choice",
-      "difficulty": 2,
-      "category": "geography",
-      "prompt": {
-        "tr": "Japonya'nın başkenti neresidir?",
-        "en": "What is the capital city of Japan?",
-        "ru": "Какой город является столицей Японии?"
-      },
-      "options": {
-        "tr": [
-          "Osaka",
-          "Kyoto",
-          "Tokyo",
-          "Yokohama"
-        ],
-        "en": [
-          "Osaka",
-          "Kyoto",
-          "Tokyo",
-          "Yokohama"
-        ],
-        "ru": [
-          "Осака",
-          "Киото",
-          "Токио",
-          "Иокогама"
-        ]
-      },
-      "correct_index": 2
+      "correct_index": 1,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_10",
@@ -330,73 +299,12 @@
           "Уран"
         ]
       },
-      "correct_index": 1
-    },
-    {
-      "id": "mc_11",
-      "tile_color": "white",
-      "type": "multiple_choice",
-      "difficulty": 1,
-      "category": "science",
-      "prompt": {
-        "tr": "Altının kimyasal sembolü nedir?",
-        "en": "What is the chemical symbol for Gold?",
-        "ru": "Какой химический символ у золота?"
-      },
-      "options": {
-        "tr": [
-          "Ag",
-          "Fe",
-          "Au",
-          "Gd"
-        ],
-        "en": [
-          "Ag",
-          "Fe",
-          "Au",
-          "Gd"
-        ],
-        "ru": [
-          "Ag",
-          "Fe",
-          "Au",
-          "Gd"
-        ]
-      },
-      "correct_index": 2
-    },
-    {
-      "id": "mc_12",
-      "tile_color": "white",
-      "type": "multiple_choice",
-      "difficulty": 1,
-      "category": "geography",
-      "prompt": {
-        "tr": "Amazon Nehri hangi kıtada yer alır?",
-        "en": "On which continent is the Amazon River located?",
-        "ru": "На каком материке протекает река Амазонка?"
-      },
-      "options": {
-        "tr": [
-          "Afrika",
-          "Asya",
-          "Güney Amerika",
-          "Avustralya"
-        ],
-        "en": [
-          "Africa",
-          "Asia",
-          "South America",
-          "Australia"
-        ],
-        "ru": [
-          "Африка",
-          "Азия",
-          "Южная Америка",
-          "Австралия"
-        ]
-      },
-      "correct_index": 2
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_13",
@@ -429,7 +337,12 @@
           "Майкл Коллинз"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_14",
@@ -462,7 +375,12 @@
           "Швейцария"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_15",
@@ -495,7 +413,12 @@
           "Король"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_16",
@@ -528,7 +451,12 @@
           "Северный Ледовитый океан"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_17",
@@ -561,7 +489,12 @@
           "Аргон"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_18",
@@ -595,7 +528,12 @@
         ]
       },
       "correct_index": 0,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_19",
@@ -628,7 +566,12 @@
           "Исаак Ньютон"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_20",
@@ -661,7 +604,12 @@
           "Акрополи"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_21",
@@ -694,7 +642,12 @@
           "1517"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_22",
@@ -727,7 +680,12 @@
           "Южную Америку и Индию"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_23",
@@ -760,7 +718,12 @@
           "Джеймс Кук"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_24",
@@ -793,7 +756,12 @@
           "Фивы"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_25",
@@ -826,7 +794,12 @@
           "Испания"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_26",
@@ -859,7 +832,12 @@
           "Кязым Карабекир"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_27",
@@ -893,7 +871,12 @@
         ]
       },
       "correct_index": 0,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_28",
@@ -926,7 +909,12 @@
           "Южная Америка"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_29",
@@ -959,7 +947,12 @@
           "Монреаль"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_30",
@@ -992,7 +985,12 @@
           "Южная Америка"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_31",
@@ -1025,7 +1023,12 @@
           "Перт"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_32",
@@ -1059,7 +1062,12 @@
         ]
       },
       "correct_index": 1,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_33",
@@ -1092,7 +1100,12 @@
           "Осмос"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_34",
@@ -1125,7 +1138,12 @@
           "Ватт"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_35",
@@ -1158,7 +1176,12 @@
           "Селезёнка"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_36",
@@ -1191,7 +1214,12 @@
           "Юпитер"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_37",
@@ -1224,7 +1252,12 @@
           "Грегор Мендель"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_38",
@@ -1258,7 +1291,12 @@
         ]
       },
       "correct_index": 2,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_39",
@@ -1291,7 +1329,12 @@
           "Винсент ван Гог"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_40",
@@ -1324,7 +1367,12 @@
           "Иван Тургенев"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_41",
@@ -1357,7 +1405,12 @@
           "8"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_42",
@@ -1390,7 +1443,12 @@
           "Фредерик Шопен"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_43",
@@ -1423,7 +1481,12 @@
           "Виктор Гюго"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_44",
@@ -1456,7 +1519,12 @@
           "Сальвадор Дали"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_45",
@@ -1489,7 +1557,12 @@
           "Лондон"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_46",
@@ -1522,7 +1595,12 @@
           "Бонсай"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_47",
@@ -1555,7 +1633,12 @@
           "Александр Пушкин"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_48",
@@ -1589,7 +1672,12 @@
         ]
       },
       "correct_index": 1,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_49",
@@ -1622,7 +1710,12 @@
           "12"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_50",
@@ -1655,7 +1748,12 @@
           "Ковёр"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_51",
@@ -1688,7 +1786,12 @@
           "7"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_52",
@@ -1721,7 +1824,12 @@
           "4"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_53",
@@ -1754,7 +1862,12 @@
           "Италия"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_54",
@@ -1787,7 +1900,12 @@
           "Йохан Блейк"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_55",
@@ -1820,7 +1938,12 @@
           "8"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_56",
@@ -1853,7 +1976,12 @@
           "5"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_57",
@@ -1886,7 +2014,12 @@
           "Автогонки"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_58",
@@ -1920,7 +2053,12 @@
         ]
       },
       "correct_index": 2,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_59",
@@ -1953,7 +2091,12 @@
           "Игра продолжается"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_60",
@@ -1986,7 +2129,12 @@
           "12"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "num_01",
@@ -2005,6 +2153,11 @@
         "tr": "bin km/s",
         "en": "thousand km/s",
         "ru": "тыс. км/с"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -2024,6 +2177,11 @@
         "tr": "metre",
         "en": "meters",
         "ru": "метров"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -2043,6 +2201,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -2063,7 +2226,12 @@
         "en": "grains",
         "ru": "зёрен"
       },
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "num_05",
@@ -2082,6 +2250,11 @@
         "tr": "bin km",
         "en": "thousand km",
         "ru": "тыс. км"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -2101,6 +2274,11 @@
         "tr": "km",
         "en": "km",
         "ru": "км"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -2120,6 +2298,11 @@
         "tr": "m/s",
         "en": "m/s",
         "ru": "м/с"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -2139,6 +2322,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -2158,6 +2346,11 @@
         "tr": "taş",
         "en": "pieces",
         "ru": "фигур"
+      },
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
       }
     },
     {
@@ -2178,7 +2371,12 @@
         "en": "meters",
         "ru": "метров"
       },
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "num_11",
@@ -2197,6 +2395,11 @@
         "tr": "kemik",
         "en": "bones",
         "ru": "костей"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -2216,6 +2419,11 @@
         "tr": "dakika",
         "en": "minutes",
         "ru": "минут"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -2235,6 +2443,11 @@
         "tr": "°C",
         "en": "°C",
         "ru": "°C"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -2254,6 +2467,11 @@
         "tr": "ülke",
         "en": "countries",
         "ru": "стран"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -2273,6 +2491,11 @@
         "tr": "km",
         "en": "km",
         "ru": "км"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -2292,6 +2515,11 @@
         "tr": "%",
         "en": "%",
         "ru": "%"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -2311,6 +2539,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -2330,6 +2563,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -2349,6 +2587,11 @@
         "tr": "tuş",
         "en": "keys",
         "ru": "клавиш"
+      },
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
       }
     },
     {
@@ -2368,6 +2611,11 @@
         "tr": "kanto",
         "en": "cantos",
         "ru": "песен"
+      },
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
       }
     },
     {
@@ -2387,6 +2635,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
       }
     },
     {
@@ -2406,6 +2659,11 @@
         "tr": "km",
         "en": "km",
         "ru": "км"
+      },
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
       }
     },
     {
@@ -2425,6 +2683,11 @@
         "tr": "cm",
         "en": "cm",
         "ru": "см"
+      },
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
       }
     },
     {
@@ -2444,6 +2707,11 @@
         "tr": "metre",
         "en": "meters",
         "ru": "метров"
+      },
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
       }
     },
     {
@@ -2463,6 +2731,11 @@
         "tr": "kare",
         "en": "squares",
         "ru": "клеток"
+      },
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
       }
     },
     {
@@ -2482,6 +2755,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
       }
     },
     {
@@ -2502,7 +2780,12 @@
         "en": "minutes",
         "ru": "минут"
       },
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "num_28",
@@ -2522,7 +2805,12 @@
         "en": "meters",
         "ru": "метров"
       },
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mate_01",
@@ -2536,7 +2824,12 @@
         "ru": "Мат в 1 ход (Ход белых): Найдите матовый ход ферзём."
       },
       "fen": "6kr/5ppp/8/8/8/1B6/5QPP/6K1 w - - 0 1",
-      "solution_uci": "f2f7"
+      "solution_uci": "f2f7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_02",
@@ -2550,7 +2843,12 @@
         "ru": "Мат в 1 ход (Ход белых): Найдите мат по последней горизонтали."
       },
       "fen": "6k1/5ppp/8/8/8/8/8/3R2K1 w - - 0 1",
-      "solution_uci": "d1d8"
+      "solution_uci": "d1d8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_03",
@@ -2564,7 +2862,12 @@
         "ru": "Мат в 1 ход (Ход белых): Нанесите удар по полю детского мата."
       },
       "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
-      "solution_uci": "h5f7"
+      "solution_uci": "h5f7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_04",
@@ -2578,7 +2881,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте спёртый мат."
       },
       "fen": "6rk/6pp/7N/8/8/8/8/6K1 w - - 0 1",
-      "solution_uci": "h6f7"
+      "solution_uci": "h6f7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_05",
@@ -2592,7 +2900,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте арабский мат ладьёй и конём."
       },
       "fen": "7k/7p/5N2/8/8/8/7R/6K1 w - - 0 1",
-      "solution_uci": "h2h7"
+      "solution_uci": "h2h7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_06",
@@ -2606,7 +2919,12 @@
         "ru": "Мат в 1 ход (Ход белых): Найдите мат ферзём при поддержке слона."
       },
       "fen": "5rk1/5ppp/7Q/8/8/2B5/6PP/6K1 w - - 0 1",
-      "solution_uci": "h6g7"
+      "solution_uci": "h6g7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_07",
@@ -2620,7 +2938,12 @@
         "ru": "Мат в 1 ход (Ход белых): Завершите линейный мат двумя ладьями."
       },
       "fen": "k7/2R5/8/8/8/8/8/6KR w - - 0 1",
-      "solution_uci": "h1h8"
+      "solution_uci": "h1h8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_08",
@@ -2634,7 +2957,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат ферзём при поддержке своего короля."
       },
       "fen": "4k3/8/4K3/8/8/8/8/1Q6 w - - 0 1",
-      "solution_uci": "b1b8"
+      "solution_uci": "b1b8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_09",
@@ -2648,7 +2976,12 @@
         "ru": "Мат в 1 ход (Ход белых): Найдите мат при поддержке слона."
       },
       "fen": "5rk1/5ppp/8/8/8/3B4/7Q/6K1 w - - 0 1",
-      "solution_uci": "h2h7"
+      "solution_uci": "h2h7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_10",
@@ -2662,7 +2995,12 @@
         "ru": "Мат в 1 ход (Ход белых): Используйте слабость последней горизонтали."
       },
       "fen": "4r1k1/5ppp/8/8/8/8/5QPP/4R1K1 w - - 0 1",
-      "solution_uci": "e1e8"
+      "solution_uci": "e1e8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_11",
@@ -2676,7 +3014,12 @@
         "ru": "Мат в 1 ход (Ход белых): Найдите матовый ход ладьёй."
       },
       "fen": "3q2k1/5ppp/8/8/8/8/5QPP/3R2K1 w - - 0 1",
-      "solution_uci": "d1d8"
+      "solution_uci": "d1d8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_12",
@@ -2690,7 +3033,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте спёртый мат конём."
       },
       "fen": "6rk/6pp/8/4N3/8/8/8/6K1 w - - 0 1",
-      "solution_uci": "e5f7"
+      "solution_uci": "e5f7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_13",
@@ -2704,7 +3052,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат ладьёй при поддержке короля."
       },
       "fen": "k7/8/1K6/8/8/8/8/2R5 w - - 0 1",
-      "solution_uci": "c1c8"
+      "solution_uci": "c1c8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_14",
@@ -2718,7 +3071,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат взаимодействием короля и ферзя."
       },
       "fen": "4r2k/5p1p/5K2/8/8/6Q1/8/8 w - - 0 1",
-      "solution_uci": "g3g7"
+      "solution_uci": "g3g7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_15",
@@ -2732,7 +3090,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат ладьёй по 8-й горизонтали."
       },
       "fen": "4k3/8/4K3/8/8/8/8/7R w - - 0 1",
-      "solution_uci": "h1h8"
+      "solution_uci": "h1h8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_16",
@@ -2746,7 +3109,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат батареей ферзя и слона."
       },
       "fen": "r4rk1/pb3ppp/8/8/8/2Q5/1B3PPP/6K1 w - - 0 1",
-      "solution_uci": "c3g7"
+      "solution_uci": "c3g7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_17",
@@ -2760,7 +3128,12 @@
         "ru": "Мат в 1 ход (Ход белых): Завершите классический детский мат."
       },
       "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
-      "solution_uci": "f3f7"
+      "solution_uci": "f3f7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_18",
@@ -2774,7 +3147,12 @@
         "ru": "Мат в 1 ход (Ход белых): Найдите мат по последней горизонтали."
       },
       "fen": "3r2k1/5ppp/8/8/8/8/2Q2PPP/3R2K1 w - - 0 1",
-      "solution_uci": "d1d8"
+      "solution_uci": "d1d8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_19",
@@ -2788,7 +3166,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Опустите ладью на первую горизонталь белых."
       },
       "fen": "3r2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1",
-      "solution_uci": "d8d1"
+      "solution_uci": "d8d1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_20",
@@ -2802,7 +3185,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Поставьте ферзём мат по первой горизонтали."
       },
       "fen": "6k1/5ppp/8/8/8/1Nq5/5PPP/6K1 b - - 0 1",
-      "solution_uci": "c3e1"
+      "solution_uci": "c3e1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_61",
@@ -2835,7 +3223,12 @@
           "Фрэнсис Бэкон"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_62",
@@ -2868,7 +3261,12 @@
           "1688"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_63",
@@ -2901,7 +3299,12 @@
           "Орхан Гази"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_64",
@@ -2934,7 +3337,12 @@
           "Лён"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_65",
@@ -2967,7 +3375,12 @@
           "Нотр-Дам"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_66",
@@ -3000,7 +3413,12 @@
           "Рим"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_67",
@@ -3033,7 +3451,12 @@
           "Джон Адамс"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_68",
@@ -3066,7 +3489,12 @@
           "Майкл Коллинз"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_69",
@@ -3099,7 +3527,12 @@
           "Юнлэ"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_70",
@@ -3132,7 +3565,12 @@
           "1993"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_71",
@@ -3165,7 +3603,12 @@
           "Боливия"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_72",
@@ -3198,7 +3641,12 @@
           "1969"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_73",
@@ -3231,7 +3679,12 @@
           "Бурса"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_74",
@@ -3264,7 +3717,12 @@
           "Урарту"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_75",
@@ -3297,7 +3755,12 @@
           "Скандинавию и Сахару"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_76",
@@ -3330,7 +3793,12 @@
           "Акрополь"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_77",
@@ -3364,7 +3832,12 @@
         ]
       },
       "correct_index": 0,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_78",
@@ -3398,7 +3871,12 @@
         ]
       },
       "correct_index": 0,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "mc_79",
@@ -3431,7 +3909,12 @@
           "Северный Ледовитый океан"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_80",
@@ -3464,7 +3947,12 @@
           "Квинстаун"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_81",
@@ -3497,7 +3985,12 @@
           "Базель"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_82",
@@ -3530,7 +4023,12 @@
           "Драконовы горы"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_83",
@@ -3563,7 +4061,12 @@
           "Английский"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_84",
@@ -3596,7 +4099,12 @@
           "Китай"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_85",
@@ -3629,7 +4137,12 @@
           "Тбилиси"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_86",
@@ -3662,7 +4175,12 @@
           "Асо"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_87",
@@ -3695,7 +4213,12 @@
           "Европа"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_88",
@@ -3728,7 +4251,12 @@
           "Балтийское и Северное"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_89",
@@ -3761,7 +4289,12 @@
           "Лихтенштейн"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_90",
@@ -3794,7 +4327,12 @@
           "Атакама"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_91",
@@ -3827,7 +4365,12 @@
           "Северное море"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_92",
@@ -3860,7 +4403,12 @@
           "Копенгаген"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_93",
@@ -3893,7 +4441,12 @@
           "Европа"
         ]
       },
-      "correct_index": 3
+      "correct_index": 3,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_94",
@@ -3926,7 +4479,12 @@
           "Тихий и Северный Ледовитый"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_95",
@@ -3960,7 +4518,12 @@
         ]
       },
       "correct_index": 1,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_96",
@@ -3994,7 +4557,12 @@
         ]
       },
       "correct_index": 2,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "mc_97",
@@ -4027,7 +4595,12 @@
           "Аргон"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_98",
@@ -4060,7 +4633,12 @@
           "Земля"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_99",
@@ -4093,7 +4671,12 @@
           "NaCl"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_100",
@@ -4126,7 +4709,12 @@
           "Осмос"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_101",
@@ -4159,7 +4747,12 @@
           "Ом"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_102",
@@ -4192,7 +4785,12 @@
           "Фермий"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_103",
@@ -4225,7 +4823,12 @@
           "Эдвард Дженнер"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_104",
@@ -4258,7 +4861,12 @@
           "Ключица"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_105",
@@ -4291,7 +4899,12 @@
           "Натрий"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_106",
@@ -4324,7 +4937,12 @@
           "Нептун"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_107",
@@ -4357,7 +4975,12 @@
           "Герц"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_108",
@@ -4390,7 +5013,12 @@
           "Грегор Мендель"
         ]
       },
-      "correct_index": 3
+      "correct_index": 3,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_109",
@@ -4423,7 +5051,12 @@
           "Вакуум"
         ]
       },
-      "correct_index": 3
+      "correct_index": 3,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_110",
@@ -4456,7 +5089,12 @@
           "Макс Планк"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_111",
@@ -4489,7 +5127,12 @@
           "Кератин"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_112",
@@ -4522,7 +5165,12 @@
           "Топаз"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_113",
@@ -4556,7 +5204,12 @@
         ]
       },
       "correct_index": 2,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_114",
@@ -4590,7 +5243,12 @@
         ]
       },
       "correct_index": 2,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "mc_115",
@@ -4623,7 +5281,12 @@
           "Сальвадор Дали"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_116",
@@ -4656,7 +5319,12 @@
           "Иван Тургенев"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_117",
@@ -4689,7 +5357,12 @@
           "Франц Шуберт"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_118",
@@ -4722,7 +5395,12 @@
           "Король Лир"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_119",
@@ -4755,7 +5433,12 @@
           "Галерея Уффици"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_120",
@@ -4788,7 +5471,12 @@
           "Аполлон"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_121",
@@ -4821,7 +5509,12 @@
           "92"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_122",
@@ -4854,7 +5547,12 @@
           "Франция"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_123",
@@ -4887,7 +5585,12 @@
           "Пабло Пикассо"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_124",
@@ -4920,7 +5623,12 @@
           "Кинцуги"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_125",
@@ -4953,7 +5661,12 @@
           "Герберт Уэллс"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_126",
@@ -4986,7 +5699,12 @@
           "Дмитрий Шостакович"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_127",
@@ -5019,7 +5737,12 @@
           "Милан"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_128",
@@ -5052,7 +5775,12 @@
           "Ода"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_129",
@@ -5086,7 +5814,12 @@
         ]
       },
       "correct_index": 1,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_130",
@@ -5120,7 +5853,12 @@
         ]
       },
       "correct_index": 1,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "mc_131",
@@ -5153,7 +5891,12 @@
           "12"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_132",
@@ -5186,7 +5929,12 @@
           "1"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_133",
@@ -5219,7 +5967,12 @@
           "Australian Open"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_134",
@@ -5252,7 +6005,12 @@
           "Тайсон Гэй"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_135",
@@ -5285,7 +6043,12 @@
           "15"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_136",
@@ -5318,7 +6081,12 @@
           "12"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_137",
@@ -5351,7 +6119,12 @@
           "Коби Брайант"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_138",
@@ -5384,7 +6157,12 @@
           "Бразилия"
         ]
       },
-      "correct_index": 3
+      "correct_index": 3,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_139",
@@ -5417,7 +6195,12 @@
           "Джо Фрейзер"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_140",
@@ -5450,7 +6233,12 @@
           "Академическая гребля"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_141",
@@ -5483,7 +6271,12 @@
           "Макс Ферстаппен"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_142",
@@ -5516,7 +6309,12 @@
           "100 метров"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_143",
@@ -5549,7 +6347,12 @@
           "Симона Байлз"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_144",
@@ -5582,7 +6385,12 @@
           "50,0 км"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_145",
@@ -5616,7 +6424,12 @@
         ]
       },
       "correct_index": 3,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_146",
@@ -5650,7 +6463,12 @@
         ]
       },
       "correct_index": 1,
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "mc_147",
@@ -5683,7 +6501,12 @@
           "4 клетки"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_148",
@@ -5716,7 +6539,12 @@
           "Ферзь"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_149",
@@ -5749,7 +6577,12 @@
           "Ладья"
         ]
       },
-      "correct_index": 2
+      "correct_index": 2,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_150",
@@ -5782,7 +6615,12 @@
           "Король"
         ]
       },
-      "correct_index": 3
+      "correct_index": 3,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_151",
@@ -5815,7 +6653,12 @@
           "Взятие на проходе"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_152",
@@ -5848,7 +6691,12 @@
           "Ферзь"
         ]
       },
-      "correct_index": 3
+      "correct_index": 3,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_153",
@@ -5881,7 +6729,12 @@
           "Ферзь против Короля"
         ]
       },
-      "correct_index": 1
+      "correct_index": 1,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_154",
@@ -5914,7 +6767,12 @@
           "Михаил Таль"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mc_155",
@@ -5947,7 +6805,12 @@
           "Олимпийский шахматный совет"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "num_29",
@@ -5966,6 +6829,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -5985,6 +6853,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -6004,6 +6877,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -6023,6 +6901,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -6042,6 +6925,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -6062,7 +6950,12 @@
         "en": "year",
         "ru": "год"
       },
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "num_35",
@@ -6081,6 +6974,11 @@
         "tr": "saat dilimi",
         "en": "time zones",
         "ru": "часовых поясов"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -6100,6 +6998,11 @@
         "tr": "metre",
         "en": "meters",
         "ru": "метров"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -6119,6 +7022,11 @@
         "tr": "ülke",
         "en": "countries",
         "ru": "стран"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -6138,6 +7046,11 @@
         "tr": "derece",
         "en": "degrees",
         "ru": "градусов"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -6157,6 +7070,11 @@
         "tr": "bölge",
         "en": "regions",
         "ru": "регионов"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -6177,7 +7095,12 @@
         "en": "thousand km",
         "ru": "тыс. км"
       },
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "num_41",
@@ -6196,6 +7119,11 @@
         "tr": "°C",
         "en": "°C",
         "ru": "°C"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -6215,6 +7143,11 @@
         "tr": "diş",
         "en": "teeth",
         "ru": "зубов"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -6234,6 +7167,11 @@
         "tr": "kromozom",
         "en": "chromosomes",
         "ru": "хромосом"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -6253,6 +7191,11 @@
         "tr": "saat",
         "en": "hours",
         "ru": "часов"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -6272,6 +7215,11 @@
         "tr": "dakika",
         "en": "minutes",
         "ru": "минут"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -6292,7 +7240,12 @@
         "en": "°C",
         "ru": "°C"
       },
-      "is_final": true
+      "is_final": true,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "num_47",
@@ -6311,6 +7264,11 @@
         "tr": "nota",
         "en": "notes",
         "ru": "нот"
+      },
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
       }
     },
     {
@@ -6330,6 +7288,11 @@
         "tr": "tel",
         "en": "strings",
         "ru": "струн"
+      },
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
       }
     },
     {
@@ -6349,6 +7312,11 @@
         "tr": "kişi",
         "en": "people",
         "ru": "человек"
+      },
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
       }
     },
     {
@@ -6368,6 +7336,11 @@
         "tr": "gün",
         "en": "days",
         "ru": "дней"
+      },
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
       }
     },
     {
@@ -6387,6 +7360,11 @@
         "tr": "dakika",
         "en": "minutes",
         "ru": "минут"
+      },
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
       }
     },
     {
@@ -6406,6 +7384,11 @@
         "tr": "dakika",
         "en": "minutes",
         "ru": "минут"
+      },
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
       }
     },
     {
@@ -6425,6 +7408,11 @@
         "tr": "delik",
         "en": "holes",
         "ru": "лунок"
+      },
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
       }
     },
     {
@@ -6444,6 +7432,11 @@
         "tr": "puan",
         "en": "points",
         "ru": "очков"
+      },
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
       }
     },
     {
@@ -6463,6 +7456,11 @@
         "tr": "kare",
         "en": "squares",
         "ru": "клеток"
+      },
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
       }
     },
     {
@@ -6482,6 +7480,11 @@
         "tr": "taş",
         "en": "pieces",
         "ru": "фигур"
+      },
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
       }
     },
     {
@@ -6501,6 +7504,11 @@
         "tr": "piyon",
         "en": "pawns",
         "ru": "пешек"
+      },
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
       }
     },
     {
@@ -6520,6 +7528,11 @@
         "tr": "kare",
         "en": "squares",
         "ru": "клеток"
+      },
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
       }
     },
     {
@@ -6534,7 +7547,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат ладьёй по 8-й горизонтали."
       },
       "fen": "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
-      "solution_uci": "d1d8"
+      "solution_uci": "d1d8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_22",
@@ -6548,7 +7566,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Поставьте мат ладьёй по 1-й горизонтали."
       },
       "fen": "3r2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1",
-      "solution_uci": "d8d1"
+      "solution_uci": "d8d1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_23",
@@ -6562,7 +7585,12 @@
         "ru": "Мат в 1 ход (Ход белых): Мат ферзём при поддержке слона."
       },
       "fen": "6nk/6pp/8/8/8/8/1B6/Q5K1 w - - 0 1",
-      "solution_uci": "b2g7"
+      "solution_uci": "b2g7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_24",
@@ -6576,7 +7604,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Мат ферзём при поддержке слона."
       },
       "fen": "q5k1/1b6/8/8/8/8/6PP/6NK b - - 0 1",
-      "solution_uci": "b7g2"
+      "solution_uci": "b7g2",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_25",
@@ -6590,7 +7623,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте спёртый мат конём."
       },
       "fen": "6rk/6pp/7N/8/8/8/8/6K1 w - - 0 1",
-      "solution_uci": "h6f7"
+      "solution_uci": "h6f7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_26",
@@ -6604,7 +7642,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Поставьте спёртый мат конём."
       },
       "fen": "6k1/8/8/8/8/7n/6PP/6RK b - - 0 1",
-      "solution_uci": "h3f2"
+      "solution_uci": "h3f2",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_27",
@@ -6618,7 +7661,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте «арабский мат» ладьёй и конём."
       },
       "fen": "7k/8/5N2/8/8/8/6R1/6K1 w - - 0 1",
-      "solution_uci": "g2g8"
+      "solution_uci": "g2g8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_28",
@@ -6632,7 +7680,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Поставьте «арабский мат» ладьёй и конём."
       },
       "fen": "6k1/6r1/8/8/8/5n2/8/7K b - - 0 1",
-      "solution_uci": "g7g1"
+      "solution_uci": "g7g1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_29",
@@ -6646,7 +7699,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте линейный мат двумя ладьями."
       },
       "fen": "3k4/R7/8/8/8/8/1R6/6K1 w - - 0 1",
-      "solution_uci": "b2b8"
+      "solution_uci": "b2b8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_30",
@@ -6660,7 +7718,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Поставьте линейный мат двумя ладьями."
       },
       "fen": "6k1/1r6/8/8/8/8/r7/3K4 b - - 0 1",
-      "solution_uci": "b7b1"
+      "solution_uci": "b7b1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_31",
@@ -6674,7 +7737,12 @@
         "ru": "Мат в 1 ход (Ход белых): Мат ферзём при поддержке коня."
       },
       "fen": "6rk/6pp/5N2/8/8/8/7Q/6K1 w - - 0 1",
-      "solution_uci": "h2h7"
+      "solution_uci": "h2h7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_32",
@@ -6688,7 +7756,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Мат ферзём при поддержке коня."
       },
       "fen": "6k1/7q/8/8/8/5n2/6PP/6RK b - - 0 1",
-      "solution_uci": "h7h2"
+      "solution_uci": "h7h2",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_33",
@@ -6702,7 +7775,12 @@
         "ru": "Мат в 1 ход (Ход белых): Мат ферзём при поддержке пешки."
       },
       "fen": "5rk1/5ppp/6P1/8/8/8/7Q/6K1 w - - 0 1",
-      "solution_uci": "h2h7"
+      "solution_uci": "h2h7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_34",
@@ -6716,7 +7794,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Мат ферзём при поддержке пешки."
       },
       "fen": "6k1/7q/8/8/8/6p1/5PPP/5RK1 b - - 0 1",
-      "solution_uci": "h7h2"
+      "solution_uci": "h7h2",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_35",
@@ -6730,7 +7813,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат двумя слонами."
       },
       "fen": "6nk/6pp/8/8/3B4/2B5/8/6K1 w - - 0 1",
-      "solution_uci": "d4g7"
+      "solution_uci": "d4g7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_36",
@@ -6744,7 +7832,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат королём и ладьёй на краю доски."
       },
       "fen": "4k3/8/4K3/8/8/8/8/R7 w - - 0 1",
-      "solution_uci": "a1a8"
+      "solution_uci": "a1a8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_37",
@@ -6758,7 +7851,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Поставьте мат королём и ладьёй на краю доски."
       },
       "fen": "r7/8/8/8/8/4k3/8/4K3 b - - 0 1",
-      "solution_uci": "a8a1"
+      "solution_uci": "a8a1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_38",
@@ -6772,7 +7870,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат королём и ферзём на краю доски."
       },
       "fen": "4k3/8/4K3/8/8/8/7Q/8 w - - 0 1",
-      "solution_uci": "h2h8"
+      "solution_uci": "h2h8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_39",
@@ -6786,7 +7889,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Поставьте мат королём и ферзём на краю доски."
       },
       "fen": "8/7q/8/8/8/4k3/8/4K3 b - - 0 1",
-      "solution_uci": "h7h1"
+      "solution_uci": "h7h1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_40",
@@ -6800,7 +7908,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат ферзём по 8-й горизонтали."
       },
       "fen": "6k1/5ppp/8/8/8/4B3/3Q4/6K1 w - - 0 1",
-      "solution_uci": "d2d8"
+      "solution_uci": "d2d8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_41",
@@ -6814,7 +7927,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Поставьте мат ферзём по 1-й горизонтали."
       },
       "fen": "6k1/3q4/4b3/8/8/8/5PPP/6K1 b - - 0 1",
-      "solution_uci": "d7d1"
+      "solution_uci": "d7d1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_42",
@@ -6828,7 +7946,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте угловой мат ладьёй и слоном."
       },
       "fen": "7k/6pp/8/8/8/2B5/8/R5K1 w - - 0 1",
-      "solution_uci": "a1a8"
+      "solution_uci": "a1a8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_43",
@@ -6842,7 +7965,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Поставьте угловой мат ладьёй и слоном."
       },
       "fen": "r5k1/8/2b5/8/8/8/6PP/7K b - - 0 1",
-      "solution_uci": "a8a1"
+      "solution_uci": "a8a1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_44",
@@ -6856,7 +7984,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат ферзём и ладьёй."
       },
       "fen": "5rk1/6pp/8/8/8/8/5Q2/5RK1 w - - 0 1",
-      "solution_uci": "f2f8"
+      "solution_uci": "f2f8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_45",
@@ -6870,7 +8003,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Поставьте мат ферзём и ладьёй."
       },
       "fen": "5rk1/5q2/8/8/8/8/6PP/5RK1 b - - 0 1",
-      "solution_uci": "f7f1"
+      "solution_uci": "f7f1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_46",
@@ -6884,7 +8022,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте мат ферзём и слоном по большой диагонали."
       },
       "fen": "7k/6pp/8/8/8/8/1Q6/B5K1 w - - 0 1",
-      "solution_uci": "b2g7"
+      "solution_uci": "b2g7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_47",
@@ -6898,7 +8041,12 @@
         "ru": "Мат в 1 ход (Ход белых): Поставьте спёртый мат конём."
       },
       "fen": "r5rk/6pp/7N/8/8/8/8/6K1 w - - 0 1",
-      "solution_uci": "h6f7"
+      "solution_uci": "h6f7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "mate_48",
@@ -6912,7 +8060,12 @@
         "ru": "Мат в 1 ход (Ход чёрных): Поставьте мат ладьёй в запертом углу."
       },
       "fen": "3r2k1/8/8/8/8/8/6PP/7K b - - 0 1",
-      "solution_uci": "d8d1"
+      "solution_uci": "d8d1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "v11_mc_01",
@@ -6945,7 +8098,12 @@
           "Нантский эдикт"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "v11_mc_02",
@@ -6978,7 +8136,12 @@
           "Битва при Каркемише"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "v11_mc_03",
@@ -7011,7 +8174,12 @@
           "Вестминстерский статут"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "v11_mc_04",
@@ -7044,7 +8212,12 @@
           "Потсдамская конференция"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "v11_mc_05",
@@ -7077,7 +8250,12 @@
           "Севильский договор"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "v11_mc_06",
@@ -7110,7 +8288,12 @@
           "Эллинистический период (ок. 300-100 до н.э.)"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "v11_mc_07",
@@ -7143,7 +8326,12 @@
           "Карсский договор"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "v11_mc_08",
@@ -7176,7 +8364,12 @@
           "Конференция в Думбартон-Оксе"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "v11_mc_09",
@@ -7209,7 +8402,12 @@
           "Караханидское государство"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
+      }
     },
     {
       "id": "v11_mc_10",
@@ -7242,7 +8440,12 @@
           "Бездна Милуоки"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "v11_mc_11",
@@ -7275,7 +8478,12 @@
           "Магелланов пролив"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "v11_mc_12",
@@ -7308,7 +8516,12 @@
           "Канада"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "v11_mc_13",
@@ -7341,7 +8554,12 @@
           "Нигер"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "v11_mc_14",
@@ -7374,7 +8592,12 @@
           "Торресов пролив"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "v11_mc_15",
@@ -7407,7 +8630,12 @@
           "Гайана"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "v11_mc_16",
@@ -7440,7 +8668,12 @@
           "Пролив Отранто"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "v11_mc_17",
@@ -7473,7 +8706,12 @@
           "Китай и Россия"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "v11_mc_18",
@@ -7506,7 +8744,12 @@
           "Уганда"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
+      }
     },
     {
       "id": "v11_mc_19",
@@ -7539,7 +8782,12 @@
           "Вернер Гейзенберг"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "v11_mc_20",
@@ -7572,7 +8820,12 @@
           "Лиза Мейтнер"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "v11_mc_21",
@@ -7605,7 +8858,12 @@
           "Ртуть (Hg)"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "v11_mc_22",
@@ -7638,7 +8896,12 @@
           "Закон Планка"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "v11_mc_23",
@@ -7671,7 +8934,12 @@
           "Эдвард Дженнер"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "v11_mc_24",
@@ -7704,7 +8972,12 @@
           "Уран"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "v11_mc_25",
@@ -7737,7 +9010,12 @@
           "Фредерик Сенгер"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "v11_mc_26",
@@ -7770,7 +9048,12 @@
           "Синхротронное излучение"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "v11_mc_27",
@@ -7803,7 +9086,12 @@
           "Селезёнка"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
+      }
     },
     {
       "id": "v11_mc_28",
@@ -7836,7 +9124,12 @@
           "Бесы"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "v11_mc_29",
@@ -7869,7 +9162,12 @@
           "Мечеть Михримах Султан"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "v11_mc_30",
@@ -7902,7 +9200,12 @@
           "Робинзон Крузо"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "v11_mc_31",
@@ -7935,7 +9238,12 @@
           "Плачущая женщина"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "v11_mc_32",
@@ -7968,7 +9276,12 @@
           "Медея"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "v11_mc_33",
@@ -8001,7 +9314,12 @@
           "3-я симфония (Героическая)"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "v11_mc_34",
@@ -8034,7 +9352,12 @@
           "Гордость и предубеждение"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "v11_mc_35",
@@ -8067,7 +9390,12 @@
           "Большая волна в Канагаве"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "v11_mc_36",
@@ -8100,7 +9428,12 @@
           "Хаджи-Мурат"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
+      }
     },
     {
       "id": "v11_mc_37",
@@ -8133,7 +9466,12 @@
           "Сент-Луис"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "v11_mc_38",
@@ -8166,7 +9504,12 @@
           "Аргентина"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "v11_mc_39",
@@ -8199,7 +9542,12 @@
           "Роджер Федерер"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "v11_mc_40",
@@ -8232,7 +9580,12 @@
           "Ники Лауда и Хуан Мануэль Фанхио"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "v11_mc_41",
@@ -8265,7 +9618,12 @@
           "9.72 с"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "v11_mc_42",
@@ -8298,7 +9656,12 @@
           "Карл Мэлоун"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "v11_mc_43",
@@ -8331,7 +9694,12 @@
           "Райан Лохте"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "v11_mc_44",
@@ -8364,7 +9732,12 @@
           "Ливерпуль"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
+      }
     },
     {
       "id": "v11_num_01",
@@ -8383,6 +9756,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -8402,6 +9780,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -8421,6 +9804,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -8440,6 +9828,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+        "en": "Chronology reveals how empires, inventions, and ideas shaped later civilizations.",
+        "ru": "Хронология помогает понять, как события и идеи прошлого сформировали современный мир."
       }
     },
     {
@@ -8459,6 +9852,11 @@
         "tr": "m",
         "en": "m",
         "ru": "м"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -8478,6 +9876,11 @@
         "tr": "km",
         "en": "km",
         "ru": "км"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -8497,6 +9900,11 @@
         "tr": "m",
         "en": "m",
         "ru": "м"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -8516,6 +9924,11 @@
         "tr": "km",
         "en": "km",
         "ru": "км"
+      },
+      "fact": {
+        "tr": "Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+        "en": "Geography and climate have guided trade routes and settlements for millennia.",
+        "ru": "География и климат тысячелетиями определяли торговые пути и развитие городов."
       }
     },
     {
@@ -8535,6 +9948,11 @@
         "tr": "bin km/sn",
         "en": "k km/s",
         "ru": "тыс. км/с"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -8554,6 +9972,11 @@
         "tr": "°C",
         "en": "°C",
         "ru": "°C"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -8573,6 +9996,11 @@
         "tr": "kemik",
         "en": "bones",
         "ru": "костей"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -8592,6 +10020,11 @@
         "tr": "dk",
         "en": "min",
         "ru": "мин"
+      },
+      "fact": {
+        "tr": "Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+        "en": "Scientific breakthroughs build step by step on careful observation and experiment.",
+        "ru": "Научные открытия шаг за шагом опираются на точные наблюдения и эксперименты."
       }
     },
     {
@@ -8611,6 +10044,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
       }
     },
     {
@@ -8630,6 +10068,11 @@
         "tr": "tuş",
         "en": "keys",
         "ru": "клавиш"
+      },
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
       }
     },
     {
@@ -8649,6 +10092,11 @@
         "tr": "cm",
         "en": "cm",
         "ru": "см"
+      },
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
       }
     },
     {
@@ -8668,6 +10116,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+        "en": "Literature and art preserve the cultural spirit and ideas of their era.",
+        "ru": "Искусство и литература сохраняют дух и идеи своей эпохи для будущих поколений."
       }
     },
     {
@@ -8687,6 +10140,11 @@
         "tr": "m",
         "en": "m",
         "ru": "м"
+      },
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
       }
     },
     {
@@ -8706,6 +10164,11 @@
         "tr": "halka",
         "en": "rings",
         "ru": "колец"
+      },
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
       }
     },
     {
@@ -8725,6 +10188,11 @@
         "tr": "dk",
         "en": "min",
         "ru": "мин"
+      },
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
       }
     },
     {
@@ -8744,6 +10212,11 @@
         "tr": "yıl",
         "en": "year",
         "ru": "год"
+      },
+      "fact": {
+        "tr": "Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+        "en": "International tournaments unite tactical discipline with peak athletic endurance.",
+        "ru": "Международные турниры объединяют тактическую дисциплину и спортивное мастерство."
       }
     },
     {
@@ -8758,7 +10231,12 @@
         "ru": "Ход белых: поставьте коневую вилку на короля и ферзя."
       },
       "fen": "8/2q1k3/8/8/8/2N5/8/4K3 w - - 0 1",
-      "solution_uci": "c3d5"
+      "solution_uci": "c3d5",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_02",
@@ -8772,7 +10250,12 @@
         "ru": "Ход белых: поставьте коневую вилку на короля и ферзя."
       },
       "fen": "8/4k1q1/8/8/8/6N1/8/4K3 w - - 0 1",
-      "solution_uci": "g3f5"
+      "solution_uci": "g3f5",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_03",
@@ -8786,7 +10269,12 @@
         "ru": "Ход белых: поставьте коневую вилку на короля и ферзя."
       },
       "fen": "1k1q4/8/8/8/1N6/8/8/4K3 w - - 0 1",
-      "solution_uci": "b4c6"
+      "solution_uci": "b4c6",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_04",
@@ -8800,7 +10288,12 @@
         "ru": "Ход белых: поставьте коневую вилку на короля и ладью."
       },
       "fen": "8/3k1r2/8/8/8/5N2/8/4K3 w - - 0 1",
-      "solution_uci": "f3e5"
+      "solution_uci": "f3e5",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_05",
@@ -8814,7 +10307,12 @@
         "ru": "Ход чёрных: поставьте коневую вилку на короля и ферзя."
       },
       "fen": "4k3/8/2n5/8/8/8/2Q1K3/8 b - - 0 1",
-      "solution_uci": "c6d4"
+      "solution_uci": "c6d4",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_06",
@@ -8828,7 +10326,12 @@
         "ru": "Ход чёрных: поставьте коневую вилку на короля и ладью."
       },
       "fen": "4k3/8/5n2/8/8/8/3K1R2/8 b - - 0 1",
-      "solution_uci": "f6e4"
+      "solution_uci": "f6e4",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_07",
@@ -8842,7 +10345,12 @@
         "ru": "Ход белых: объявите шах ферзём и заберите ладью (вилка)."
       },
       "fen": "3k4/8/8/r7/8/8/8/4K2Q w - - 0 1",
-      "solution_uci": "h1d5"
+      "solution_uci": "h1d5",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_08",
@@ -8856,7 +10364,12 @@
         "ru": "Ход белых: выиграйте ладью вилкой ферзя."
       },
       "fen": "4k3/8/8/r7/8/8/8/Q3K3 w - - 0 1",
-      "solution_uci": "a1e5"
+      "solution_uci": "a1e5",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_09",
@@ -8870,7 +10383,12 @@
         "ru": "Ход белых: поставьте ферзевую вилку на короля и ладью."
       },
       "fen": "2k5/8/6r1/8/8/8/6Q1/4K3 w - - 0 1",
-      "solution_uci": "g2c6"
+      "solution_uci": "g2c6",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_10",
@@ -8884,7 +10402,12 @@
         "ru": "Ход чёрных: поставьте ферзевую вилку на короля и ладью."
       },
       "fen": "4k2q/8/8/8/7R/8/8/3K4 b - - 0 1",
-      "solution_uci": "h8d4"
+      "solution_uci": "h8d4",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_11",
@@ -8898,7 +10421,12 @@
         "ru": "Ход белых: поставьте ферзевую вилку на короля и ладью."
       },
       "fen": "6k1/8/8/r7/8/8/8/3QK3 w - - 0 1",
-      "solution_uci": "d1d5"
+      "solution_uci": "d1d5",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_12",
@@ -8912,7 +10440,12 @@
         "ru": "Ход белых: поставьте ферзевую вилку на короля и ладью."
       },
       "fen": "2k5/8/4r3/8/8/8/4Q3/6K1 w - - 0 1",
-      "solution_uci": "e2a6"
+      "solution_uci": "e2a6",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_13",
@@ -8926,7 +10459,12 @@
         "ru": "Ход белых: примените линейный удар ладьёй и выиграйте ферзя."
       },
       "fen": "3k3q/8/8/8/8/8/8/R3K3 w - - 0 1",
-      "solution_uci": "a1a8"
+      "solution_uci": "a1a8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_14",
@@ -8940,7 +10478,12 @@
         "ru": "Ход белых: примените линейный удар ладьёй и заберите ладью."
       },
       "fen": "r3k3/8/8/8/8/8/8/4K2R w - - 0 1",
-      "solution_uci": "h1h8"
+      "solution_uci": "h1h8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_15",
@@ -8954,7 +10497,12 @@
         "ru": "Ход белых: примените линейный удар слоном против короля и ферзя."
       },
       "fen": "8/8/6q1/8/4k3/8/8/3BK3 w - - 0 1",
-      "solution_uci": "d1c2"
+      "solution_uci": "d1c2",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_16",
@@ -8968,7 +10516,12 @@
         "ru": "Ход белых: примените линейный удар слоном против короля и ладьи."
       },
       "fen": "8/1r6/8/3k4/8/8/4B3/4K3 w - - 0 1",
-      "solution_uci": "e2f3"
+      "solution_uci": "e2f3",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_17",
@@ -8982,7 +10535,12 @@
         "ru": "Ход чёрных: примените линейный удар ладьёй и выиграйте ферзя."
       },
       "fen": "r3k3/8/8/8/8/8/8/4K2Q b - - 0 1",
-      "solution_uci": "a8a1"
+      "solution_uci": "a8a1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_18",
@@ -8996,7 +10554,12 @@
         "ru": "Ход чёрных: примените линейный удар слоном против короля и ладьи."
       },
       "fen": "3bk3/8/8/4K3/8/6R1/8/8 b - - 0 1",
-      "solution_uci": "d8c7"
+      "solution_uci": "d8c7",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_19",
@@ -9010,7 +10573,12 @@
         "ru": "Ход белых: свяжите ферзя с королём ладьёй."
       },
       "fen": "4k3/8/8/4q3/8/8/8/3R2K1 w - - 0 1",
-      "solution_uci": "d1e1"
+      "solution_uci": "d1e1",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_20",
@@ -9024,7 +10592,12 @@
         "ru": "Ход белых: свяжите ферзя с королём слоном."
       },
       "fen": "8/5k2/8/3q4/B7/8/8/4K3 w - - 0 1",
-      "solution_uci": "a4b3"
+      "solution_uci": "a4b3",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_21",
@@ -9038,7 +10611,12 @@
         "ru": "Ход белых: свяжите ферзя с королём слоном."
       },
       "fen": "4k3/3q4/8/8/8/8/8/4KB2 w - - 0 1",
-      "solution_uci": "f1b5"
+      "solution_uci": "f1b5",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_22",
@@ -9052,7 +10630,12 @@
         "ru": "Ход белых: сделайте пешечную вилку на ладью и коня."
       },
       "fen": "4k3/8/3r1n2/8/4P3/8/8/4K3 w - - 0 1",
-      "solution_uci": "e4e5"
+      "solution_uci": "e4e5",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_23",
@@ -9066,7 +10649,12 @@
         "ru": "Ход белых: сделайте пешечную вилку на слона и коня."
       },
       "fen": "4k3/8/2b1n3/8/3P4/8/8/4K3 w - - 0 1",
-      "solution_uci": "d4d5"
+      "solution_uci": "d4d5",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
     },
     {
       "id": "tac_24",
@@ -9080,7 +10668,392 @@
         "ru": "Ход белых: заберите незащищённого ферзя."
       },
       "fen": "3qk3/8/8/8/8/8/8/3R2K1 w - - 0 1",
-      "solution_uci": "d1d8"
+      "solution_uci": "d1d8",
+      "fact": {
+        "tr": "Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+        "en": "Center control and piece coordination create the foundation for tactical breakthroughs.",
+        "ru": "Контроль центра и координация фигур создают основу для тактических комбинаций."
+      }
+    },
+    {
+      "id": "mc_cur_01",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 1,
+      "category": "sports",
+      "prompt": {
+        "tr": "Modern Olimpiyat Oyunları'nın 1896'daki ilk düzenlendiği şehir hangisidir?",
+        "en": "In which city were the first modern Olympic Games held in 1896?",
+        "ru": "В каком городе прошли первые современные Олимпийские игры в 1896 году?"
+      },
+      "options": {
+        "tr": [
+          "Atina",
+          "Paris",
+          "Londra",
+          "Roma"
+        ],
+        "en": [
+          "Athens",
+          "Paris",
+          "London",
+          "Rome"
+        ],
+        "ru": [
+          "Афины",
+          "Париж",
+          "Лондон",
+          "Рим"
+        ]
+      },
+      "correct_index": 0,
+      "fact": {
+        "tr": "1896 Atina Olimpiyatları'na 14 ülkeden 241 sporcu katılmış, kadınlar ise ilk kez 1900 Paris'te yarışmıştır.",
+        "en": "241 athletes from 14 nations competed in Athens 1896; women first competed at Paris 1900.",
+        "ru": "В Играх 1896 года в Афинах участвовал 241 атлет из 14 стран, а женщины впервые выступили в 1900 году в Париже."
+      }
+    },
+    {
+      "id": "mc_cur_02",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "sports",
+      "prompt": {
+        "tr": "FIFA Dünya Kupası tarihinde kupayı en fazla kazanan milli takım hangisidir?",
+        "en": "Which national team has won the FIFA World Cup the most times?",
+        "ru": "Какая сборная выигрывала чемпионат мира по футболу ФИФА больше всего раз?"
+      },
+      "options": {
+        "tr": [
+          "Brezilya",
+          "Almanya",
+          "İtalya",
+          "Arjantin"
+        ],
+        "en": [
+          "Brazil",
+          "Germany",
+          "Italy",
+          "Argentina"
+        ],
+        "ru": [
+          "Бразилия",
+          "Германия",
+          "Италия",
+          "Аргентина"
+        ]
+      },
+      "correct_index": 0,
+      "fact": {
+        "tr": "Brezilya 1958, 1962, 1970, 1994 ve 2002 yıllarında toplam 5 kez Dünya Kupası'nı kazanmıştır.",
+        "en": "Brazil has won 5 World Cups: in 1958, 1962, 1970, 1994, and 2002.",
+        "ru": "Бразилия завоевала 5 титулов чемпиона мира: в 1958, 1962, 1970, 1994 и 2002 годах."
+      }
+    },
+    {
+      "id": "mc_cur_03",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "science",
+      "prompt": {
+        "tr": "James Webb Uzay Teleskobu ağırlıklı olarak hangi dalga boyunda gözlem yapar?",
+        "en": "In which wavelength band does the James Webb Space Telescope primarily observe?",
+        "ru": "В каком диапазоне волн преимущественно ведёт наблюдения телескоп «Джеймс Уэбб»?"
+      },
+      "options": {
+        "tr": [
+          "Kızılötesi",
+          "X-ışını",
+          "Gama ışını",
+          "Ultraviyole"
+        ],
+        "en": [
+          "Infrared",
+          "X-ray",
+          "Gamma-ray",
+          "Ultraviolet"
+        ],
+        "ru": [
+          "Инфракрасный",
+          "Рентгеновский",
+          "Гамма-лучи",
+          "Ультрафиолетовый"
+        ]
+      },
+      "correct_index": 0,
+      "fact": {
+        "tr": "Kızılötesi gözlem sayesinde toz bulutlarının arkasındaki ilk galaksilerden gelen ışığı yakalayabilir.",
+        "en": "Infrared imaging lets it peer through cosmic dust to capture light from the earliest galaxies.",
+        "ru": "Инфракрасный диапазон позволяет видеть сквозь космическую пыль свет самых ранних галактик."
+      }
+    },
+    {
+      "id": "mc_cur_04",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "science",
+      "prompt": {
+        "tr": "DNA'nın çift sarmal yapısını 1953'te X-ışını kırınımı (Fotoğraf 51) ile kanıtlayan bilim insanı kimdir?",
+        "en": "Which scientist's X-ray diffraction image (Photo 51) was key to proving DNA's double-helix structure in 1953?",
+        "ru": "Чья рентгенограмма (Фотография 51) в 1953 году помогла доказать двойную спираль ДНК?"
+      },
+      "options": {
+        "tr": [
+          "Rosalind Franklin",
+          "Marie Curie",
+          "Ada Lovelace",
+          "Lise Meitner"
+        ],
+        "en": [
+          "Rosalind Franklin",
+          "Marie Curie",
+          "Ada Lovelace",
+          "Lise Meitner"
+        ],
+        "ru": [
+          "Розалинд Франклин",
+          "Мария Кюри",
+          "Ада Лавлейс",
+          "Лиза Мейтнер"
+        ]
+      },
+      "correct_index": 0,
+      "fact": {
+        "tr": "Rosalind Franklin'in Fotoğraf 51'i, DNA molekülünün sarmal geometrisini doğrudan ortaya koymuştur.",
+        "en": "Rosalind Franklin's Photo 51 provided the crucial X-ray evidence of DNA's helical geometry.",
+        "ru": "Фотография 51 Розалинд Франклин дала ключевое рентгеновское подтверждение спиральной структуры ДНК."
+      }
+    },
+    {
+      "id": "mc_cur_05",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "geography",
+      "prompt": {
+        "tr": "Dünyanın en uzun sıradağ zinciri olan And Dağları hangi kıtadadır?",
+        "en": "On which continent is the Andes, the longest continental mountain range in the world, located?",
+        "ru": "На каком континенте расположены Анды — самая длинная горная цепь на Земле?"
+      },
+      "options": {
+        "tr": [
+          "Güney Amerika",
+          "Asya",
+          "Kuzey Amerika",
+          "Afrika"
+        ],
+        "en": [
+          "South America",
+          "Asia",
+          "North America",
+          "Africa"
+        ],
+        "ru": [
+          "Южная Америка",
+          "Азия",
+          "Северная Америка",
+          "Африка"
+        ]
+      },
+      "correct_index": 0,
+      "fact": {
+        "tr": "And Dağları 7 Güney Amerika ülkesinden geçerek yaklaşık 7.000 km boyunca uzanır.",
+        "en": "The Andes stretch roughly 7,000 km across seven South American countries.",
+        "ru": "Анды протянулись примерно на 7 000 км через семь стран Южной Америки."
+      }
+    },
+    {
+      "id": "mc_cur_06",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "geography",
+      "prompt": {
+        "tr": "Hem Avrupa hem de Asya kıtalarında toprağı bulunan ve başkenti Ankara olan ülke hangisidir?",
+        "en": "Which transcontinental country spans both Europe and Asia with Ankara as its capital?",
+        "ru": "Какая страна расположена одновременно в Европе и Азии со столицей в Анкаре?"
+      },
+      "options": {
+        "tr": [
+          "Türkiye",
+          "Yunanistan",
+          "Bulgaristan",
+          "Gürcistan"
+        ],
+        "en": [
+          "Türkiye",
+          "Greece",
+          "Bulgaria",
+          "Georgia"
+        ],
+        "ru": [
+          "Турция",
+          "Греция",
+          "Болгария",
+          "Грузия"
+        ]
+      },
+      "correct_index": 0,
+      "fact": {
+        "tr": "İstanbul Boğazı ve Çanakkale Boğazı, Karadeniz'i Akdeniz'e bağlayan stratejik su yollarıdır.",
+        "en": "The Bosphorus and Dardanelles straits link the Black Sea to the Mediterranean.",
+        "ru": "Проливы Босфор и Дарданеллы соединяют Чёрное море со Средиземным."
+      }
+    },
+    {
+      "id": "mc_cur_07",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "history",
+      "prompt": {
+        "tr": "Antik Yunan'da 'Tarihin Babası' olarak anılan ve Pers Savaşları'nı kaleme alan tarihçi kimdir?",
+        "en": "Who is known as the 'Father of History' in Ancient Greece for chronicling the Greco-Persian Wars?",
+        "ru": "Кого в Древней Греции называли «отцом истории» за труд о греко-персидских войнах?"
+      },
+      "options": {
+        "tr": [
+          "Herodotos",
+          "Thukydides",
+          "Platon",
+          "Aristoteles"
+        ],
+        "en": [
+          "Herodotus",
+          "Thucydides",
+          "Plato",
+          "Aristotle"
+        ],
+        "ru": [
+          "Геродот",
+          "Фукидид",
+          "Платон",
+          "Аристотель"
+        ]
+      },
+      "correct_index": 0,
+      "fact": {
+        "tr": "Bodrum (Halikarnassos) doğumlu Herodotos, olayları neden-sonuç ilişkisiyle inceleyen ilk tarihçidir.",
+        "en": "Born in Halicarnassus (modern Bodrum), Herodotus pioneered systematic historical inquiry.",
+        "ru": "Уроженец Галикарнаса Геродот первым стал систематически исследовать причины исторических событий."
+      }
+    },
+    {
+      "id": "mc_cur_08",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 2,
+      "category": "culture",
+      "prompt": {
+        "tr": "UNESCO Dünya Mirası Listesi'nde yer alan ve 'tarihin sıfır noktası' sayılan Göbeklitepe hangi ilimizdedir?",
+        "en": "In which Turkish province is Göbeklitepe, one of the oldest known megalithic sites, located?",
+        "ru": "В какой провинции Турции находится Гёбекли-Тепе — древнейший мегалитический комплекс?"
+      },
+      "options": {
+        "tr": [
+          "Şanlıurfa",
+          "Mardin",
+          "Gaziantep",
+          "Adıyaman"
+        ],
+        "en": [
+          "Şanlıurfa",
+          "Mardin",
+          "Gaziantep",
+          "Adıyaman"
+        ],
+        "ru": [
+          "Шанлыурфа",
+          "Мардин",
+          "Газиантеп",
+          "Адыяман"
+        ]
+      },
+      "correct_index": 0,
+      "fact": {
+        "tr": "Göbeklitepe'deki T biçimli dikilitaşlar günümüzden yaklaşık 11.600 yıl öncesine tarihlenir.",
+        "en": "Göbeklitepe's T-shaped limestone pillars date back roughly 11,600 years.",
+        "ru": "Т-образные известняковые столбы Гёбекли-Тепе датируются примерно 9600 годом до н. э."
+      }
+    },
+    {
+      "id": "mc_cur_09",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "culture",
+      "prompt": {
+        "tr": "19. yüzyıl Rus edebiyatının başyapıtlarından 'Suç ve Ceza' romanının yazarı kimdir?",
+        "en": "Who wrote the 19th-century Russian literary classic 'Crime and Punishment'?",
+        "ru": "Кто написал классический русский роман XIX века «Преступление и наказание»?"
+      },
+      "options": {
+        "tr": [
+          "Fyodor Dostoyevski",
+          "Lev Tolstoy",
+          "Anton Çehov",
+          "İvan Turgenyev"
+        ],
+        "en": [
+          "Fyodor Dostoevsky",
+          "Leo Tolstoy",
+          "Anton Chekhov",
+          "Ivan Turgenev"
+        ],
+        "ru": [
+          "Фёдор Достоевский",
+          "Лев Толстой",
+          "Антон Чехов",
+          "Иван Тургенев"
+        ]
+      },
+      "correct_index": 0,
+      "fact": {
+        "tr": "1866'da yayımlanan roman, St. Petersburg sokaklarında geçen psikolojik gerilimiyle ünlüdür.",
+        "en": "Published in 1866, the novel is renowned for its psychological portrait of St. Petersburg.",
+        "ru": "Опубликованный в 1866 году роман знаменит глубоким психологизмом и атмосферой Петербурга."
+      }
+    },
+    {
+      "id": "mc_cur_10",
+      "tile_color": "white",
+      "type": "multiple_choice",
+      "difficulty": 3,
+      "category": "science",
+      "prompt": {
+        "tr": "Periyodik tabloyu elementlerin atom ağırlıklarına ve kimyasal özelliklerine göre 1869'da düzenleyen kimyager kimdir?",
+        "en": "Which chemist formulated the Periodic Table in 1869, leaving gaps for undiscovered elements?",
+        "ru": "Какой учёный в 1869 году сформулировал периодический закон и оставил места для ещё не открытых элементов?"
+      },
+      "options": {
+        "tr": [
+          "Dmitri Mendeleyev",
+          "Antoine Lavoisier",
+          "John Dalton",
+          "Niels Bohr"
+        ],
+        "en": [
+          "Dmitri Mendeleev",
+          "Antoine Lavoisier",
+          "John Dalton",
+          "Niels Bohr"
+        ],
+        "ru": [
+          "Дмитрий Менделеев",
+          "Антуан Лавуазье",
+          "Джон Дальтон",
+          "Нильс Бор"
+        ]
+      },
+      "correct_index": 0,
+      "fact": {
+        "tr": "Mendeleyev'in boş bıraktığı yerler daha sonra galyum, skandiyum ve germanyumun keşfiyle doğrulandı.",
+        "en": "Mendeleev's predicted gaps were later confirmed by the discoveries of gallium, scandium, and germanium.",
+        "ru": "Предсказанные Менделеевым пустые клетки подтвердились открытием галлия, скандия и германия."
+      }
     }
   ]
 }

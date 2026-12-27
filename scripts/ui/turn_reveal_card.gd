@@ -17,6 +17,7 @@ var _outcome_label: Label
 var _risk_banner: PanelContainer
 var _risk_label: Label
 var _correct_answer_label: Label
+var _fact_label: Label
 var _alpha_col: VBoxContainer
 var _bravo_col: VBoxContainer
 var _scores_panel: PanelContainer
@@ -113,6 +114,13 @@ func open_reveal(
 	var q_type_hint: String = str(reveal_data.get("question_type", ""))
 	var correct_text: String = _format_answer_text(active_bank, q_id, reveal_data.get("correct_answer", null), true, q_type_hint)
 	_correct_answer_label.text = TranslationServer.translate("REVEAL_CORRECT_ANSWER") % correct_text
+	if _fact_label != null:
+		var fact_str: String = active_bank.get_question_fact(q_id) if active_bank != null and active_bank.has_method("get_question_fact") else ""
+		if fact_str.is_empty():
+			_fact_label.visible = false
+		else:
+			_fact_label.text = TranslationServer.translate("REVEAL_FACT_PREFIX") % fact_str
+			_fact_label.visible = true
 
 	# Populate Alpha (left) & Bravo (right) columns.
 	_clear_container(_alpha_col)
@@ -222,12 +230,12 @@ func _build_ui() -> void:
 	scroll.add_child(center)
 
 	_card_panel = PanelContainer.new()
-	_card_panel.custom_minimum_size = Vector2(860, 0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 22, 18))
+	_card_panel.custom_minimum_size = Vector2(620, 0)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 16, 12))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.add_theme_constant_override("separation", 8)
 	_card_panel.add_child(vbox)
 
 	_title_label = Label.new()
@@ -261,16 +269,28 @@ func _build_ui() -> void:
 	var ans_box := PanelContainer.new()
 	ans_box.add_theme_stylebox_override(
 		"panel",
-		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET.lerp(UiStyle.SUCCESS, 0.16), UiStyle.SUCCESS, UiStyle.RADIUS_SM, 1, 14, 10)
+		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET.lerp(UiStyle.SUCCESS, 0.16), UiStyle.SUCCESS, UiStyle.RADIUS_SM, 1, 12, 8)
 	)
 	vbox.add_child(ans_box)
 
+	var ans_vbox := VBoxContainer.new()
+	ans_vbox.add_theme_constant_override("separation", 3)
+	ans_box.add_child(ans_vbox)
+
 	_correct_answer_label = Label.new()
-	_correct_answer_label.add_theme_font_size_override("font_size", 18)
+	_correct_answer_label.add_theme_font_size_override("font_size", 16)
 	_correct_answer_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_correct_answer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_correct_answer_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ans_box.add_child(_correct_answer_label)
+	ans_vbox.add_child(_correct_answer_label)
+
+	_fact_label = Label.new()
+	_fact_label.add_theme_font_size_override("font_size", 12)
+	_fact_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	_fact_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fact_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_fact_label.visible = false
+	ans_vbox.add_child(_fact_label)
 
 	var cols_row := HBoxContainer.new()
 	cols_row.add_theme_constant_override("separation", 16)
@@ -330,10 +350,10 @@ func _build_ui() -> void:
 	vbox.add_child(_progress_bar)
 
 	_continue_button = Button.new()
-	_continue_button.custom_minimum_size = Vector2(0, 44)
+	_continue_button.custom_minimum_size = Vector2(0, 38)
 	_continue_button.clip_text = false
-	_continue_button.add_theme_font_size_override("font_size", 16)
-	UiStyle.style_primary_button(_continue_button, 5, 18, 8)
+	_continue_button.add_theme_font_size_override("font_size", 14)
+	UiStyle.style_primary_button(_continue_button, 5, 16, 6)
 	_continue_button.pressed.connect(func() -> void: continue_requested.emit())
 	vbox.add_child(_continue_button)
 
@@ -475,8 +495,8 @@ func _apply_full_rect(ctrl: Control) -> void:
 func _update_card_width() -> void:
 	if _card_panel == null:
 		return
-	var target_w: float = minf(860.0, floorf(size.x * 0.90)) if size.x > 0.0 else 860.0
-	_card_panel.custom_minimum_size = Vector2(maxf(320.0, target_w), 0.0)
+	var target_w: float = minf(620.0, floorf(size.x * 0.88)) if size.x > 0.0 else 620.0
+	_card_panel.custom_minimum_size = Vector2(maxf(300.0, target_w), 0.0)
 
 
 func _team_label(team: int) -> String:

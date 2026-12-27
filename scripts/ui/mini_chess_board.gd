@@ -41,6 +41,12 @@ func _ready() -> void:
 	resized.connect(queue_redraw)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_RESIZED:
+		if is_visible_in_tree():
+			queue_redraw()
+
+
 static func is_valid_square(coord: Vector2i) -> bool:
 	return coord.x >= 0 and coord.x < 8 and coord.y >= 0 and coord.y < 8
 
@@ -337,8 +343,10 @@ func _compute_board_metrics() -> void:
 	var pad_bottom: float = 28.0
 	var pad_right: float = 10.0
 	var pad_top: float = 10.0
-	var avail_w: float = maxf(120.0, size.x - pad_left - pad_right)
-	var avail_h: float = maxf(120.0, size.y - pad_top - pad_bottom)
+	var draw_w: float = maxf(size.x, custom_minimum_size.x)
+	var draw_h: float = maxf(size.y, custom_minimum_size.y)
+	var avail_w: float = maxf(120.0, draw_w - pad_left - pad_right)
+	var avail_h: float = maxf(120.0, draw_h - pad_top - pad_bottom)
 	_tile_size = floorf(minf(avail_w, avail_h) / 8.0)
 	_tile_size = maxf(18.0, _tile_size)
 
@@ -346,8 +354,8 @@ func _compute_board_metrics() -> void:
 	var total_w: float = pad_left + board_side + pad_right
 	var total_h: float = pad_top + board_side + pad_bottom
 	_board_origin = Vector2(
-		floorf((size.x - total_w) * 0.5) + pad_left,
-		floorf((size.y - total_h) * 0.5) + pad_top
+		floorf((draw_w - total_w) * 0.5) + pad_left,
+		floorf((draw_h - total_h) * 0.5) + pad_top
 	)
 
 

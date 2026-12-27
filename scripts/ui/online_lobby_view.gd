@@ -1453,6 +1453,10 @@ func _on_connection_succeeded(is_host_flag: bool) -> void:
 			_set_status("LOBBY_STATUS_CONNECTED", [_network_manager.get_host_address(), _network_manager.get_host_port()])
 	_update_view_mode()
 	refresh_texts()
+	if _network_manager != null and _network_manager.can_local_start_match():
+		if _selected_format_preset != GameTypes.LobbyFormatPreset.FORMAT_3V3:
+			_network_manager.request_apply_format_preset(_selected_format_preset)
+		_network_manager.request_update_match_settings(_current_match_settings)
 
 
 func _on_connection_failed(reason_key: String) -> void:

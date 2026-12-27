@@ -132,6 +132,15 @@ func open_question(
 		_mini_board.set_fen(str(_current_payload.get("fen", "")))
 	_render_question()
 	_update_card_width()
+	call_deferred("_refresh_layout_after_open")
+
+
+func _refresh_layout_after_open() -> void:
+	if not visible:
+		return
+	_update_card_width()
+	if _mini_board != null and _board_col != null and _board_col.visible:
+		_mini_board.queue_redraw()
 
 
 func apply_bishop_elimination(eliminated_indices: Array) -> void:
@@ -189,16 +198,16 @@ func _update_card_width() -> void:
 	var is_chess: bool = _is_chess_puzzle_type(q_type) and not str(_current_payload.get("fen", "")).is_empty()
 
 	var max_w: float = floorf(vp.x * 0.82)
-	var max_h: float = floorf(vp.y * 0.82)
+	var max_h: float = floorf(vp.y * (0.72 if is_chess else 0.78))
 
 	var target_w: float = max_w
 	if is_landscape:
 		if is_chess:
-			target_w = minf(920.0, max_w)
+			target_w = minf(740.0, max_w)
 		elif q_type == "numeric_estimation":
-			target_w = minf(660.0, max_w)
+			target_w = minf(600.0, max_w)
 		else:
-			target_w = minf(780.0, max_w)
+			target_w = minf(660.0, max_w)
 	else:
 		target_w = maxf(260.0, minf(floorf(vp.x * 0.90), max_w))
 
@@ -209,15 +218,15 @@ func _update_card_width() -> void:
 
 	if _body_split != null:
 		_body_split.vertical = not is_landscape
-		_body_split.add_theme_constant_override("separation", 20 if is_landscape else 10)
+		_body_split.add_theme_constant_override("separation", 16 if is_landscape else 10)
 
 	if _board_col != null:
 		_board_col.visible = is_chess
 
+	var board_side: float = 320.0
 	if _mini_board != null and is_chess:
-		var board_side: float = 360.0
 		if is_landscape:
-			board_side = clampf(floorf(minf(vp.y * 0.56, 400.0)), 220.0, 400.0)
+			board_side = clampf(floorf(minf(vp.y * 0.46, 336.0)), 220.0, 340.0)
 		else:
 			board_side = clampf(floorf(minf(vp.x * 0.68, vp.y * 0.30)), 170.0, 250.0)
 		_mini_board.custom_minimum_size = Vector2(board_side, board_side)
@@ -226,19 +235,21 @@ func _update_card_width() -> void:
 		_mc_container.columns = 2 if is_landscape else 1
 		for btn: Button in _mc_buttons:
 			if btn != null:
-				btn.custom_minimum_size = Vector2(0, 56 if is_landscape else 46)
-				btn.add_theme_font_size_override("font_size", 15 if is_landscape else 14)
+				btn.custom_minimum_size = Vector2(0, 46 if is_landscape else 42)
+				btn.add_theme_font_size_override("font_size", 14)
 
 	if _mate_side_label != null:
 		_mate_side_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if is_landscape else HORIZONTAL_ALIGNMENT_CENTER
 
 	if _prompt_label != null:
-		var prompt_sz: int = 18 if (q_type == "multiple_choice" and is_landscape) else (16 if is_landscape else 15)
+		var prompt_sz: int = 16 if (q_type == "multiple_choice" and is_landscape) else (15 if is_landscape else 14)
 		_prompt_label.add_theme_font_size_override("font_size", prompt_sz)
 
 	if _outer_scroll != null and _body_split != null:
 		var content_h: float = _body_split.get_combined_minimum_size().y
-		_outer_scroll.custom_minimum_size = Vector2(0.0, minf(content_h, maxf(180.0, max_h - 38.0)))
+		if is_chess:
+			content_h = maxf(content_h, board_side + 16.0)
+		_outer_scroll.custom_minimum_size = Vector2(0.0, minf(content_h, maxf(180.0, max_h - 32.0)))
 
 
 func _build_ui() -> void:
@@ -252,8 +263,8 @@ func _build_ui() -> void:
 	_apply_full_rect(center)
 
 	_card_panel = PanelContainer.new()
-	_card_panel.custom_minimum_size = Vector2(780, 0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 22, 18))
+	_card_panel.custom_minimum_size = Vector2(660, 0)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 18, 14))
 	center.add_child(_card_panel)
 
 	_outer_scroll = ScrollContainer.new()
@@ -285,7 +296,7 @@ func _build_ui() -> void:
 	_info_col = VBoxContainer.new()
 	_info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_info_col.add_theme_constant_override("separation", 10)
+	_info_col.add_theme_constant_override("separation", 8)
 	_body_split.add_child(_info_col)
 
 	# Header + Lang + Timer

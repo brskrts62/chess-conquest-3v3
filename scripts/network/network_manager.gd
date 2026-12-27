@@ -74,6 +74,7 @@ var _room_code_required: bool = false
 var _ws_url: String = DEFAULT_WS_URL
 var _client_connected_ws_url: String = ""
 var _is_dedicated_server: bool = false
+var _allow_dynamic_rooms: bool = false
 var _room_owner_peer_id: int = 1
 var _room_owner_session_token: String = ""
 var _connection_state: int = ConnectionState.OFFLINE
@@ -592,6 +593,7 @@ func host_game(
 	_host_port = port
 	_transport_mode = transport_mode
 	_is_dedicated_server = dedicated
+	_allow_dynamic_rooms = false
 	_room_owner_peer_id = 0 if dedicated else 1
 	_room_owner_session_token = ""
 
@@ -608,6 +610,7 @@ func host_game(
 			resolved_code = normalize_room_code(room_code)
 		_room_code = resolved_code
 		_room_code_required = true
+		_allow_dynamic_rooms = dedicated and (resolved_code == DEFAULT_PRODUCTION_ROOM_CODE or room_code.strip_edges().is_empty())
 		_ws_url = "ws://%s:%d" % [DEFAULT_HOST, port]
 
 		var ws_peer := WebSocketMultiplayerPeer.new()
@@ -625,6 +628,7 @@ func host_game(
 	else:
 		_room_code = normalize_room_code(room_code)
 		_room_code_required = not _room_code.is_empty()
+		_allow_dynamic_rooms = false
 
 		var enet_peer := ENetMultiplayerPeer.new()
 		var enet_err: Error = enet_peer.create_server(port, MAX_PLAYERS - 1)
@@ -707,6 +711,7 @@ func join_game(
 		_host_port = port
 		_room_code = normalize_room_code(room_code)
 		_room_code_required = not _room_code.is_empty()
+		_allow_dynamic_rooms = false
 
 		var enet_peer := ENetMultiplayerPeer.new()
 		var enet_err: Error = enet_peer.create_client(clean_addr, port)
@@ -878,6 +883,7 @@ func configure_server_room_for_test(
 	_room_code = normalize_room_code(room_code)
 	_room_code_required = not _room_code.is_empty()
 	_is_dedicated_server = dedicated
+	_allow_dynamic_rooms = false
 	_room_owner_peer_id = 0 if dedicated else 1
 	_room_owner_session_token = ""
 	_is_host = true
@@ -943,11 +949,17 @@ func reset_room_for_rematch() -> void:
 	_broadcast_lobby_state()
 
 
+func set_allow_dynamic_rooms(enabled: bool) -> void:
+	_allow_dynamic_rooms = enabled
+
+
 func reset_room_to_clean_default() -> void:
 	_in_match = false
 	_reserved_seats.clear()
 	_room_owner_peer_id = 0 if _is_dedicated_server else 1
 	_room_owner_session_token = ""
+	if _is_dedicated_server and _allow_dynamic_rooms:
+		_room_code = DEFAULT_PRODUCTION_ROOM_CODE
 	_match_settings = GameTypes.get_default_match_settings()
 	init_empty_seats()
 	_broadcast_lobby_state()
@@ -966,8 +978,12 @@ func server_register_player(
 		init_empty_seats()
 
 	if _room_code_required and peer_id != 1:
-		if normalize_room_code(room_code) != _room_code:
-			return {"ok": false, "reason": "ERR_ROOM_CODE_MISMATCH"}
+		var clean_code: String = normalize_room_code(room_code)
+		if clean_code != _room_code:
+			if _is_dedicated_server and _allow_dynamic_rooms and is_valid_room_code(clean_code) and _players.is_empty() and _reserved_seats.is_empty() and not _in_match:
+				_room_code = clean_code
+			else:
+				return {"ok": false, "reason": "ERR_ROOM_CODE_MISMATCH"}
 
 	if _players.has(peer_id):
 		return {"ok": true, "seat": _players[peer_id]}

@@ -75,13 +75,28 @@ func setup_default_board(
 	_reset_internal_state()
 
 	var white_cat_idx: int = 0
+	var black_trivia_idx: int = 0
+	var black_chess_targets: Array[Vector2i] = [
+		Vector2i(1, 1), Vector2i(5, 1),
+		Vector2i(2, 2), Vector2i(6, 2),
+		Vector2i(1, 3), Vector2i(3, 3), Vector2i(7, 3),
+		Vector2i(0, 4), Vector2i(4, 4),
+		Vector2i(1, 5), Vector2i(5, 5),
+		Vector2i(0, 6), Vector2i(4, 6), Vector2i(6, 6),
+		Vector2i(1, 7), Vector2i(5, 7),
+		Vector2i(2, 8), Vector2i(6, 8),
+	]
 	for y in range(GameTypes.BOARD_HEIGHT):
 		for x in range(GameTypes.BOARD_WIDTH):
 			var coord := Vector2i(x, y)
 			var base_color: int = GameTypes.get_base_color_type(coord)
 			var tile := BoardTile.new(coord, base_color)
 			if base_color == GameTypes.TileType.BLACK:
-				tile.category = GameTypes.BLACK_TILE_CATEGORY
+				if coord in black_chess_targets:
+					tile.category = GameTypes.BLACK_TILE_CATEGORY
+				else:
+					tile.category = GameTypes.WHITE_TILE_CATEGORIES[black_trivia_idx % GameTypes.WHITE_TILE_CATEGORIES.size()]
+					black_trivia_idx += 1
 			elif y >= 1 and y <= 8 and not (coord in GameTypes.POWER_STAR_COORDS):
 				tile.category = GameTypes.WHITE_TILE_CATEGORIES[white_cat_idx % GameTypes.WHITE_TILE_CATEGORIES.size()]
 				white_cat_idx += 1

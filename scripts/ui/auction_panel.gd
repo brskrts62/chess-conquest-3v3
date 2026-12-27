@@ -315,10 +315,10 @@ func _apply_full_rect(ctrl: Control) -> void:
 func _update_card_width() -> void:
 	if _card_panel == null:
 		return
-	var target_w: float = 520.0
+	var target_w: float = 480.0
 	if size.x > 0.0:
 		if size.x >= 720.0:
-			target_w = minf(540.0, floorf(size.x * 0.48))
+			target_w = minf(480.0, floorf(size.x * 0.44))
 		else:
-			target_w = minf(540.0, maxf(280.0, floorf(size.x * 0.92)))
+			target_w = minf(480.0, maxf(280.0, floorf(size.x * 0.90)))
 	_card_panel.custom_minimum_size = Vector2(target_w, 0.0)

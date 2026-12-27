@@ -70,15 +70,17 @@ func _test_tile_categories_and_center_control() -> void:
 	board.setup_default_board()
 
 	var white_cats: Dictionary = {}
-	var black_all_chess: bool = true
+	var black_chess_count: int = 0
+	var trivia_count: int = 0
 	for tile: BoardTile in board.get_all_tiles():
-		if tile.base_color_type == GameTypes.TileType.BLACK:
-			if tile.category != "chess":
-				black_all_chess = false
+		if tile.category == "chess":
+			black_chess_count += 1
 		else:
-			white_cats[tile.category] = true
+			trivia_count += 1
+			if tile.base_color_type == GameTypes.TileType.WHITE:
+				white_cats[tile.category] = true
 
-	_assert_true(black_all_chess, "All black tiles are assigned 'chess' category")
+	_assert_true(black_chess_count == 18 and trivia_count == 62, "Tactical black tiles (18) are 'chess' and majority (62) are general knowledge")
 	_assert_true(white_cats.size() == 5, "White tiles distribute across all 5 general categories")
 
 	var roundtrip := BoardState.new()

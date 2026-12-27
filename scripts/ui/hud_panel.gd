@@ -73,12 +73,16 @@ var _menu_button: Button
 var _phase_label: Label
 var _timer_label: Label
 var _timer_bar: ProgressBar
+var _alpha_hp_card: PanelContainer
 var _alpha_hp_label: Label
 var _alpha_hp_bar: ProgressBar
 var _alpha_score_label: Label
+var _bravo_hp_card: PanelContainer
 var _bravo_hp_label: Label
 var _bravo_hp_bar: ProgressBar
 var _bravo_score_label: Label
+var _turn_banner_panel: PanelContainer
+var _turn_banner_label: Label
 
 var _stage_info_row: HBoxContainer
 var _stage_actor_label: Label
@@ -321,10 +325,15 @@ func create_top_panel() -> PanelContainer:
 	_hp_container.add_theme_constant_override("separation", 12)
 	_top_portrait_vbox.add_child(_hp_container)
 
+	_alpha_hp_card = PanelContainer.new()
+	_alpha_hp_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_alpha_hp_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 8, 5))
+	_hp_container.add_child(_alpha_hp_card)
+
 	var alpha_box := VBoxContainer.new()
 	alpha_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	alpha_box.add_theme_constant_override("separation", 4)
-	_hp_container.add_child(alpha_box)
+	_alpha_hp_card.add_child(alpha_box)
 
 	var alpha_hdr := HBoxContainer.new()
 	alpha_hdr.add_theme_constant_override("separation", 8)
@@ -346,10 +355,15 @@ func create_top_panel() -> PanelContainer:
 	_alpha_hp_bar = _make_progress_bar(8, float(GameTypes.KING_INITIAL_HP), UiStyle.TEAM_ALPHA)
 	alpha_box.add_child(_alpha_hp_bar)
 
+	_bravo_hp_card = PanelContainer.new()
+	_bravo_hp_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bravo_hp_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 8, 5))
+	_hp_container.add_child(_bravo_hp_card)
+
 	var bravo_box := VBoxContainer.new()
 	bravo_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bravo_box.add_theme_constant_override("separation", 4)
-	_hp_container.add_child(bravo_box)
+	_bravo_hp_card.add_child(bravo_box)
 
 	var bravo_hdr := HBoxContainer.new()
 	bravo_hdr.add_theme_constant_override("separation", 8)
@@ -939,6 +953,101 @@ func _get_status_color(status_key: String) -> Color:
 	return Color(0.85, 0.92, 0.98, 1.0)
 
 
+func create_board_turn_banner() -> PanelContainer:
+	_turn_banner_panel = PanelContainer.new()
+	_turn_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_turn_banner_panel.anchor_left = 0.5
+	_turn_banner_panel.anchor_right = 0.5
+	_turn_banner_panel.anchor_top = 0.0
+	_turn_banner_panel.anchor_bottom = 0.0
+	_turn_banner_panel.offset_left = -210.0
+	_turn_banner_panel.offset_right = 210.0
+	_turn_banner_panel.offset_top = 10.0
+	_turn_banner_panel.offset_bottom = 44.0
+	_turn_banner_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_turn_banner_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(Color(0.067, 0.063, 0.059, 0.88), UiStyle.BORDER_GOLD, 999, 2, 16, 6))
+
+	_turn_banner_label = Label.new()
+	_turn_banner_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_turn_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_turn_banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_turn_banner_label.add_theme_font_size_override("font_size", 13)
+	_turn_banner_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	_turn_banner_panel.add_child(_turn_banner_label)
+	return _turn_banner_panel
+
+
+func get_turn_banner_text() -> String:
+	return _turn_banner_label.text if _turn_banner_label != null else ""
+
+
+func set_active_turn_banner(active_team: int, is_local_turn: bool, actor_name: String = "") -> void:
+	if _alpha_hp_card != null and _bravo_hp_card != null:
+		var a_active: bool = (active_team == GameTypes.Team.ALPHA)
+		var b_active: bool = (active_team == GameTypes.Team.BRAVO)
+		_alpha_hp_card.modulate = Color(1.0, 1.0, 1.0, 1.0) if (a_active or active_team == GameTypes.Team.NONE) else Color(1.0, 1.0, 1.0, 0.60)
+		_bravo_hp_card.modulate = Color(1.0, 1.0, 1.0, 1.0) if (b_active or active_team == GameTypes.Team.NONE) else Color(1.0, 1.0, 1.0, 0.60)
+		_alpha_hp_card.add_theme_stylebox_override(
+			"panel",
+			UiStyle.make_panel(
+				UiStyle.BG_SURFACE_INSET.lerp(UiStyle.TEAM_ALPHA, 0.14 if a_active else 0.0),
+				UiStyle.TEAM_ALPHA if a_active else UiStyle.BORDER_SUBTLE,
+				UiStyle.RADIUS_SM,
+				2 if a_active else 1,
+				8,
+				5
+			)
+		)
+		_bravo_hp_card.add_theme_stylebox_override(
+			"panel",
+			UiStyle.make_panel(
+				UiStyle.BG_SURFACE_INSET.lerp(UiStyle.TEAM_BRAVO, 0.14 if b_active else 0.0),
+				UiStyle.TEAM_BRAVO if b_active else UiStyle.BORDER_SUBTLE,
+				UiStyle.RADIUS_SM,
+				2 if b_active else 1,
+				8,
+				5
+			)
+		)
+
+	if _turn_banner_panel == null or _turn_banner_label == null:
+		return
+
+	var banner_text: String = ""
+	var border_col: Color = UiStyle.BORDER_GOLD
+	var bg_col: Color = Color(0.067, 0.063, 0.059, 0.88)
+	var text_col: Color = UiStyle.TEXT_PRIMARY
+
+	if is_local_turn:
+		if active_team == GameTypes.Team.BRAVO:
+			banner_text = TranslationServer.translate("TURN_BANNER_YOUR_TURN_BRAVO")
+			border_col = UiStyle.TEAM_BRAVO.lerp(UiStyle.ACCENT_GOLD, 0.35)
+			bg_col = Color(0.14, 0.07, 0.07, 0.90)
+		else:
+			banner_text = TranslationServer.translate("TURN_BANNER_YOUR_TURN_ALPHA")
+			border_col = UiStyle.TEAM_ALPHA.lerp(UiStyle.ACCENT_GOLD, 0.35)
+			bg_col = Color(0.07, 0.10, 0.15, 0.90)
+		text_col = UiStyle.ACCENT_GOLD
+	elif active_team == GameTypes.Team.ALPHA:
+		var actor_disp: String = actor_name if not actor_name.is_empty() else TranslationServer.translate("TEAM_ALPHA")
+		banner_text = TranslationServer.translate("TURN_BANNER_ALPHA_PLAYING") % actor_disp
+		border_col = UiStyle.TEAM_ALPHA
+		bg_col = Color(0.07, 0.10, 0.15, 0.88)
+	elif active_team == GameTypes.Team.BRAVO:
+		var actor_disp_b: String = actor_name if not actor_name.is_empty() else TranslationServer.translate("TEAM_BRAVO")
+		banner_text = TranslationServer.translate("TURN_BANNER_BRAVO_PLAYING") % actor_disp_b
+		border_col = UiStyle.TEAM_BRAVO
+		bg_col = Color(0.14, 0.07, 0.07, 0.88)
+	else:
+		_turn_banner_panel.visible = false
+		return
+
+	_turn_banner_label.text = banner_text
+	_turn_banner_label.add_theme_color_override("font_color", text_col)
+	_turn_banner_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(bg_col, border_col, 999, 2, 16, 6))
+	_turn_banner_panel.visible = true
+
+
 func update_stage_hud(stage_info: Dictionary) -> void:
 	_stage_info = stage_info.duplicate(true)
 	_refresh_stage_hud_texts()
@@ -1421,6 +1530,22 @@ func _refresh_stage_hud_texts() -> void:
 	var active_pid: String = str(_stage_info.get("active_piece_id", ""))
 	var atk_team: int = int(_stage_info.get("attacking_team", GameTypes.Team.NONE))
 	var atk_cap: String = str(captains.get(atk_team, captains.get(str(atk_team), "")))
+
+	var banner_team: int = atk_team
+	if banner_team == GameTypes.Team.NONE and not active_pid.is_empty():
+		banner_team = GameTypes.Team.ALPHA if active_pid.begins_with("alpha") else GameTypes.Team.BRAVO
+	var is_local_turn: bool = false
+	var actor_label: String = ""
+	if act == GameTypes.MatchAct.ACT_1_OPENING:
+		is_local_turn = (not active_pid.is_empty() and active_pid == local_pid)
+		actor_label = format_seat_label(active_pid, _stage_info) if not active_pid.is_empty() else ""
+	elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+		is_local_turn = (banner_team != GameTypes.Team.NONE and banner_team == local_team)
+		actor_label = format_seat_label(atk_cap, _stage_info) if not atk_cap.is_empty() else ""
+	elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL or act == GameTypes.MatchAct.OVERTIME:
+		is_local_turn = true
+		banner_team = local_team
+	set_active_turn_banner(banner_team, is_local_turn, actor_label)
 
 	var team_sizes: Dictionary = _stage_info.get("team_sizes", {})
 	var my_team_size: int = int(team_sizes.get(local_team, team_sizes.get(str(local_team), GameTypes.TEAM_SIZE)))

@@ -352,6 +352,9 @@ func _build_scene_tree() -> void:
 	_board_stage.add_child(_board_view_3d)
 	_apply_full_rect(_board_view_3d)
 
+	var turn_banner := _hud.create_board_turn_banner()
+	_board_stage.add_child(turn_banner)
+
 	set_board_3d_mode(_is_3d_board_mode)
 
 	_side_panel = _hud.create_side_command_panel()
@@ -652,7 +655,7 @@ func _build_match_over_overlay() -> void:
 	answers_vbox.add_child(_wrong_only_toggle)
 
 	_answers_scroll = ScrollContainer.new()
-	_answers_scroll.custom_minimum_size = Vector2(0, 220)
+	_answers_scroll.custom_minimum_size = Vector2(0, 200)
 	_answers_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_answers_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_answers_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -766,8 +769,8 @@ func _update_match_over_card_width() -> void:
 	var vp_w: float = size.x if size.x > 0.0 else 1280.0
 	var vp_h: float = size.y if size.y > 0.0 else 720.0
 	if _match_over_card != null:
-		var target_w: float = minf(860.0, maxf(300.0, floorf(vp_w * 0.90)))
-		var target_h: float = clampf(floorf(vp_h * 0.84), 420.0, 620.0)
+		var target_w: float = minf(760.0, maxf(300.0, floorf(vp_w * 0.88)))
+		var target_h: float = clampf(floorf(vp_h * 0.76), 400.0, 560.0)
 		_match_over_card.custom_minimum_size = Vector2(target_w, target_h)
 		_match_over_card.size = Vector2(target_w, target_h)
 	if _surrender_confirm_panel != null:

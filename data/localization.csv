@@ -401,3 +401,8 @@ HUD_MATCH_FEED_TURN_FMT,Tur %d,Turn %d,Ход %d
 LOBBY_BTN_SERVER_SETTINGS,Sunucu,Server,Сервер
 LOBBY_SERVER_SETTINGS_TITLE,Sunucu Ayarı,Server Settings,Настройки сервера
 LOBBY_STATUS_CONNECT_CANCELLED,Bağlantı iptal edildi.,Connection cancelled.,Подключение отменено.
+TURN_BANNER_YOUR_TURN_ALPHA,SENİN SIRAN • Alfa Takımı,YOUR TURN • Alpha Team,ВАШ ХОД • Команда Альфа
+TURN_BANNER_YOUR_TURN_BRAVO,SENİN SIRAN • Bravo Takımı,YOUR TURN • Bravo Team,ВАШ ХОД • Команда Браво
+TURN_BANNER_ALPHA_PLAYING,ALFA TAKIMI OYNUYOR • %s,ALPHA TEAM PLAYING • %s,ХОДИТ АЛЬФА • %s
+TURN_BANNER_BRAVO_PLAYING,BRAVO TAKIMI OYNUYOR • %s,BRAVO TEAM PLAYING • %s,ХОДИТ БРАВО • %s
+REVEAL_FACT_PREFIX,Bilgi: %s,Fact: %s,Факт: %s

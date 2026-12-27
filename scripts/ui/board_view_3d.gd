@@ -16,8 +16,10 @@ const DEFAULT_CAMERA_PITCH_DEG: float = 40.5
 const MIN_ORBIT_PITCH_DEG: float = 34.0
 const MAX_ORBIT_PITCH_DEG: float = 62.0
 const MAX_ORBIT_YAW_DEG: float = 22.0
-const MOVE_ANIM_DURATION: float = 0.38
+const MOVE_ANIM_DURATION: float = 0.28
 const KNIGHT_JUMP_HEIGHT: float = 1.25
+const DRAG_THRESHOLD_PX: float = 8.0
+const DRAG_LIFT_HEIGHT: float = 0.40
 const KING_HIT_SHAKE_DURATION: float = 0.25
 const PROMOTION_PILLAR_DURATION: float = 0.60
 const SHIELD_BREAK_DURATION: float = 0.45
@@ -59,6 +61,12 @@ var _orbit_yaw_deg: float = 0.0
 var _orbit_pitch_deg: float = DEFAULT_CAMERA_PITCH_DEG
 var _is_orbit_dragging: bool = false
 var _last_orbit_mouse: Vector2 = Vector2.ZERO
+var _drag_candidate_piece_id: String = ""
+var _drag_start_mouse: Vector2 = Vector2.ZERO
+var _drag_origin_coord: Vector2i = Vector2i(-1, -1)
+var _is_piece_dragging: bool = false
+var _drag_piece_id: String = ""
+var _drag_hover_coord: Vector2i = Vector2i(-1, -1)
 
 var _viewport_container: SubViewportContainer = null
 var _viewport: SubViewport = null
@@ -207,6 +215,15 @@ func _process(delta: float) -> void:
 	for pid: String in _piece_nodes.keys():
 		var p_node: Node3D = _piece_nodes[pid]
 		if not is_instance_valid(p_node):
+			continue
+		var ring_node := p_node.get_node_or_null("SelectionRing") as MeshInstance3D
+		if ring_node != null:
+			var ring_pulse: float = 1.0 + 0.08 * sin(_pulse_time * 4.5)
+			ring_node.scale = Vector3(ring_pulse, 1.0, ring_pulse)
+			var ring_mat := ring_node.material_override as StandardMaterial3D
+			if ring_mat != null:
+				ring_mat.albedo_color.a = 0.72 + 0.26 * sin(_pulse_time * 4.5)
+		if _is_piece_dragging and pid == _drag_piece_id:
 			continue
 		var body := p_node.get_node_or_null("PieceBody") as Node3D
 		if body == null:
@@ -1212,6 +1229,7 @@ func _spawn_piece_node(piece: BoardState.PieceState) -> void:
 		ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		ring_mat.albedo_color = Color(0.32, 0.94, 0.98, 1.0)
 		var ring_inst := MeshInstance3D.new()
+		ring_inst.name = "SelectionRing"
 		ring_inst.mesh = ring_mesh
 		ring_inst.material_override = ring_mat
 		ring_inst.position = Vector3(0.0, 0.015, 0.0)
@@ -1634,6 +1652,88 @@ func is_shield_break_active() -> bool:
 	return _active_shield_breaks > 0
 
 
+func screen_point_to_board_world(screen_pos: Vector2) -> Vector3:
+	if _camera == null or _viewport == null:
+		return Vector3.ZERO
+	var vp_pos: Vector2 = _control_to_viewport_pos(screen_pos)
+	var ray_origin: Vector3 = _camera.project_ray_origin(vp_pos)
+	var ray_dir: Vector3 = _camera.project_ray_normal(vp_pos)
+	if absf(ray_dir.y) < 0.0001:
+		return Vector3.ZERO
+	var t: float = (_piece_base_y - ray_origin.y) / ray_dir.y
+	if t <= 0.0:
+		return Vector3.ZERO
+	return ray_origin + ray_dir * t
+
+
+func is_piece_dragging() -> bool:
+	return _is_piece_dragging
+
+
+func begin_piece_drag(piece_id: String) -> bool:
+	if not _interactive or _board == null or piece_id.is_empty():
+		return false
+	var piece: BoardState.PieceState = _board.get_piece(piece_id)
+	if piece == null:
+		return false
+	var is_movable: bool = false
+	if _selectable_team != GameTypes.Team.NONE and piece.team == _selectable_team:
+		is_movable = true
+	elif piece_id == _human_piece_id:
+		is_movable = true
+	if not is_movable:
+		return false
+	_is_piece_dragging = true
+	_drag_piece_id = piece_id
+	_drag_origin_coord = piece.coord
+	_drag_hover_coord = piece.coord
+	_selected_piece_id = piece_id
+	_show_valid_moves = true
+	if _selectable_team != GameTypes.Team.NONE:
+		ally_piece_selected.emit(piece_id)
+	return true
+
+
+func update_piece_drag_world(world_pos: Vector3, hover_coord: Vector2i) -> void:
+	if not _is_piece_dragging or _drag_piece_id.is_empty():
+		return
+	var p_node: Node3D = _piece_nodes.get(_drag_piece_id, null)
+	if p_node != null and is_instance_valid(p_node):
+		p_node.position = Vector3(world_pos.x, _piece_base_y + DRAG_LIFT_HEIGHT, world_pos.z)
+	if GameTypes.is_valid_coord(hover_coord) and hover_coord in _valid_moves:
+		_drag_hover_coord = hover_coord
+		set_hovered_coord(hover_coord)
+	else:
+		_drag_hover_coord = Vector2i(-1, -1)
+
+
+func end_piece_drag(drop_coord: Vector2i) -> Dictionary:
+	var piece_id: String = _drag_piece_id
+	var origin: Vector2i = _drag_origin_coord
+	_is_piece_dragging = false
+	_drag_piece_id = ""
+	_drag_candidate_piece_id = ""
+	_drag_hover_coord = Vector2i(-1, -1)
+
+	var p_node: Node3D = _piece_nodes.get(piece_id, null)
+	if GameTypes.is_valid_coord(drop_coord) and drop_coord in _valid_moves:
+		if p_node != null and is_instance_valid(p_node):
+			var target_pos: Vector3 = grid_to_world(drop_coord, _piece_base_y)
+			var tw: Tween = create_tween()
+			tw.tween_property(p_node, "position", target_pos, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		if _selectable_team != GameTypes.Team.NONE:
+			team_vote_selected.emit(piece_id, drop_coord)
+		else:
+			move_selected.emit(piece_id, drop_coord)
+		return {"accepted": true, "coord": drop_coord}
+
+	if p_node != null and is_instance_valid(p_node) and GameTypes.is_valid_coord(origin):
+		var home_pos: Vector3 = grid_to_world(origin, _piece_base_y)
+		var tw_back: Tween = create_tween()
+		tw_back.tween_property(p_node, "position", home_pos, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return {"accepted": false, "returned_to": origin}
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
@@ -1641,6 +1741,14 @@ func _gui_input(event: InputEvent) -> void:
 			var delta_m: Vector2 = mm.position - _last_orbit_mouse
 			_last_orbit_mouse = mm.position
 			set_camera_orbit(_orbit_yaw_deg - delta_m.x * 0.18, _orbit_pitch_deg + delta_m.y * 0.16)
+			return
+		if not _drag_candidate_piece_id.is_empty() and not _is_piece_dragging:
+			if (mm.position - _drag_start_mouse).length() > DRAG_THRESHOLD_PX:
+				begin_piece_drag(_drag_candidate_piece_id)
+		if _is_piece_dragging:
+			var world_pt: Vector3 = screen_point_to_board_world(mm.position)
+			var hover_c: Vector2i = screen_point_to_grid(mm.position)
+			update_piece_drag_world(world_pt, hover_c)
 			return
 		var hover_coord: Vector2i = screen_point_to_grid(mm.position)
 		if hover_coord != _hovered_coord:
@@ -1654,10 +1762,28 @@ func _gui_input(event: InputEvent) -> void:
 			_is_orbit_dragging = mb.pressed
 			_last_orbit_mouse = mb.position
 			return
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			var clicked: Vector2i = screen_point_to_grid(mb.position)
-			if GameTypes.is_valid_coord(clicked):
-				_handle_coord_pressed(clicked)
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				var clicked: Vector2i = screen_point_to_grid(mb.position)
+				if _interactive and _board != null and GameTypes.is_valid_coord(clicked):
+					var p_at: BoardState.PieceState = _board.get_piece_at(clicked)
+					if p_at != null and ((_selectable_team != GameTypes.Team.NONE and p_at.team == _selectable_team) or p_at.piece_id == _human_piece_id):
+						_drag_candidate_piece_id = p_at.piece_id
+						_drag_start_mouse = mb.position
+						_drag_origin_coord = clicked
+						return
+					_drag_candidate_piece_id = ""
+					_handle_coord_pressed(clicked)
+			else:
+				if _is_piece_dragging:
+					var drop_c: Vector2i = screen_point_to_grid(mb.position)
+					end_piece_drag(drop_c)
+					return
+				if not _drag_candidate_piece_id.is_empty():
+					var orig_c: Vector2i = _drag_origin_coord
+					_drag_candidate_piece_id = ""
+					if GameTypes.is_valid_coord(orig_c):
+						_handle_coord_pressed(orig_c)
 
 
 func _handle_coord_pressed(coord: Vector2i) -> void:
