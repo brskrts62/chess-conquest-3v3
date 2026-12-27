@@ -268,6 +268,7 @@ func _build_ui() -> void:
 
 	# Flexible spacer pushes compact theme switcher toward bottom of left column
 	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	spacer.custom_minimum_size = Vector2(0, 8)
 	_column_vbox.add_child(spacer)

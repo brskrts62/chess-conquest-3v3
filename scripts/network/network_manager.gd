@@ -352,6 +352,7 @@ func prewarm_server(ws_url: String = DEFAULT_PRODUCTION_WSS_URL) -> bool:
 	if DisplayServer.get_name() == "headless" or not is_inside_tree():
 		return true
 	var http := HTTPRequest.new()
+	http.use_threads = false
 	http.timeout = 15.0
 	add_child(http)
 	http.request_completed.connect(

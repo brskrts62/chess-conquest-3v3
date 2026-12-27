@@ -161,11 +161,15 @@ func _ready() -> void:
 	resized.connect(apply_responsive_layout)
 	apply_responsive_layout()
 	_show_screen(ScreenState.MAIN_MENU)
+	call_deferred("_run_deferred_startup")
+
+
+func _run_deferred_startup() -> void:
 	var prewarm_ws_url: String = NetworkManager.DEFAULT_PRODUCTION_WSS_URL
 	if OnlineLobbyView.is_web_platform():
-		var raw_search: Variant = JavaScriptBridge.eval("window.location.search", true)
+		var raw_search: Variant = JavaScriptBridge.eval("try{return String(window.location.search||'');}catch(e){return '';}", true)
 		var search_str: String = "" if raw_search == null or str(raw_search) == "null" else str(raw_search)
-		var raw_proto: Variant = JavaScriptBridge.eval("window.location.protocol", true)
+		var raw_proto: Variant = JavaScriptBridge.eval("try{return String(window.location.protocol||'');}catch(e){return '';}", true)
 		var proto_str: String = "" if raw_proto == null or str(raw_proto) == "null" else str(raw_proto)
 		apply_startup_invite_query(search_str, proto_str)
 		var parsed_startup: Dictionary = NetworkManager.parse_invite_query(search_str, proto_str)
@@ -298,6 +302,7 @@ func _apply_full_rect(ctrl: Control) -> void:
 func _build_scene_tree() -> void:
 	var bg := ColorRect.new()
 	bg.color = UiStyle.BG_CANVAS
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	_apply_full_rect(bg)
 
@@ -491,12 +496,14 @@ func _build_match_over_overlay() -> void:
 	_apply_full_rect(backdrop)
 
 	var scroll := ScrollContainer.new()
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_match_over_overlay.add_child(scroll)
 	_apply_full_rect(scroll)
 
 	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_PASS
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)

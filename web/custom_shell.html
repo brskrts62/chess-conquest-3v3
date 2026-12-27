@@ -35,6 +35,9 @@ body {
 
 #canvas {
 	display: block;
+	pointer-events: auto;
+	position: relative;
+	z-index: 1;
 }
 
 #canvas:focus {
@@ -214,12 +217,20 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 		if (mode === 'hidden') {
 			initializing = false;
-			statusOverlay.classList.add('fade-out');
-			setTimeout(() => {
-				if (statusOverlay && statusOverlay.parentNode) {
+			if (statusOverlay) {
+				statusOverlay.classList.add('fade-out');
+				statusOverlay.style.pointerEvents = 'none';
+				statusOverlay.style.display = 'none';
+				statusOverlay.style.visibility = 'hidden';
+				if (statusOverlay.parentNode) {
 					statusOverlay.remove();
 				}
-			}, 340);
+			}
+			const canvasEl = document.getElementById('canvas');
+			if (canvasEl) {
+				canvasEl.style.pointerEvents = 'auto';
+				canvasEl.focus();
+			}
 			return;
 		}
 		statusOverlay.style.visibility = 'visible';
@@ -257,7 +268,18 @@ const engine = new Engine(GODOT_CONFIG);
 	function hasWebGL2Support() {
 		try {
 			const testCanvas = document.createElement('canvas');
-			return !!(window.WebGL2RenderingContext && testCanvas.getContext('webgl2'));
+			if (!window.WebGL2RenderingContext) {
+				return false;
+			}
+			const gl = testCanvas.getContext('webgl2');
+			if (gl) {
+				const ext = gl.getExtension('WEBGL_lose_context');
+				if (ext) {
+					ext.loseContext();
+				}
+				return true;
+			}
+			return false;
 		} catch (e) {
 			return false;
 		}

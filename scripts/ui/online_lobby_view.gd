@@ -120,6 +120,7 @@ var _switch_team_button: Button
 var _role_pick_label: Label
 var _role_buttons: Dictionary = {}
 var _current_match_settings: Dictionary = GameTypes.get_default_match_settings()
+var _selected_format_preset: int = GameTypes.LobbyFormatPreset.FORMAT_3V3
 var _settings_panel: PanelContainer
 var _settings_title_label: Label
 var _settings_readonly_label: Label
@@ -228,6 +229,7 @@ func _on_cold_start_waiting(elapsed_sec: int, attempt: int) -> void:
 func reset_to_idle(entry_mode: int = LobbyEntryMode.PUBLIC) -> void:
 	_is_connected_view = false
 	_is_connecting = false
+	_selected_format_preset = GameTypes.LobbyFormatPreset.FORMAT_3V3
 	_room_entry_mode = LobbyEntryMode.PRIVATE if entry_mode == LobbyEntryMode.PRIVATE else LobbyEntryMode.PUBLIC
 	_invite_copied_feedback_remaining = 0.0
 	_invite_msg_copied_feedback_remaining = 0.0
@@ -604,6 +606,7 @@ func _build_ui() -> void:
 	header_row.add_child(_back_button)
 
 	var left_spacer := Control.new()
+	left_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(left_spacer)
 
@@ -627,6 +630,7 @@ func _build_ui() -> void:
 	tabs_box.add_child(_private_room_mode_button)
 
 	var right_spacer := Control.new()
+	right_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(right_spacer)
 
@@ -837,6 +841,7 @@ func _build_ui() -> void:
 	_build_room_settings_panel(c_vbox)
 
 	var left_spacer_v := Control.new()
+	left_spacer_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left_spacer_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	c_vbox.add_child(left_spacer_v)
 
@@ -1453,6 +1458,7 @@ func _on_connection_succeeded(is_host_flag: bool) -> void:
 func _on_connection_failed(reason_key: String) -> void:
 	_is_connected_view = false
 	_is_connecting = false
+	_selected_format_preset = GameTypes.LobbyFormatPreset.FORMAT_3V3
 	if _join_button != null:
 		_join_button.disabled = false
 	if _cancel_connect_button != null:
@@ -1466,6 +1472,7 @@ func _on_connection_failed(reason_key: String) -> void:
 func _on_connection_lost(reason_key: String) -> void:
 	_is_connected_view = false
 	_is_connecting = false
+	_selected_format_preset = GameTypes.LobbyFormatPreset.FORMAT_3V3
 	if _join_button != null:
 		_join_button.disabled = false
 	if _cancel_connect_button != null:
@@ -1489,7 +1496,10 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 	var local_role: int = _network_manager.get_local_role() if _network_manager != null else GameTypes.PieceRole.KNIGHT
 	var is_owner: bool = are_settings_editable()
 	var counts: Dictionary = _network_manager.get_active_participant_counts() if _network_manager != null else {"humans": 0, "bots": 0, "format_label": "3v3"}
-	var cur_fmt: int = int(snapshot.get("format_preset", _network_manager.get_lobby_format_preset() if _network_manager != null else GameTypes.LobbyFormatPreset.FORMAT_3V3))
+	var cur_fmt: int = _selected_format_preset
+	if _is_connected_view:
+		cur_fmt = int(snapshot.get("format_preset", _network_manager.get_lobby_format_preset() if _network_manager != null else _selected_format_preset))
+		_selected_format_preset = cur_fmt
 	var preset_label: String = GameTypes.get_preset_short_label(cur_fmt)
 	if preset_label.is_empty():
 		preset_label = tr("LOBBY_FORMAT_CUSTOM")
@@ -1617,10 +1627,11 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 		btn.disabled = not _is_connected_view
 		UiStyle.style_chip_button(btn, r_id == local_role, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 10, 6)
 
-	if snapshot.has("match_settings") and typeof(snapshot["match_settings"]) == TYPE_DICTIONARY:
-		_current_match_settings = GameTypes.sanitize_match_settings(snapshot["match_settings"] as Dictionary)
-	elif _network_manager != null:
-		_current_match_settings = _network_manager.get_match_settings()
+	if _is_connected_view:
+		if snapshot.has("match_settings") and typeof(snapshot["match_settings"]) == TYPE_DICTIONARY:
+			_current_match_settings = GameTypes.sanitize_match_settings(snapshot["match_settings"] as Dictionary)
+		elif _network_manager != null:
+			_current_match_settings = _network_manager.get_match_settings()
 	_refresh_settings_visuals()
 
 
@@ -1808,9 +1819,17 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 
 
 func _on_format_preset_pressed(preset: int) -> void:
-	if not are_settings_editable() or _network_manager == null:
+	if _is_connected_view and not are_settings_editable():
 		return
-	_network_manager.request_apply_format_preset(preset)
+	_selected_format_preset = preset
+	if _is_connected_view and are_settings_editable() and _network_manager != null:
+		_network_manager.request_apply_format_preset(preset)
+		return
+	for k: Variant in _format_buttons.keys():
+		var f_btn: Button = _format_buttons[k] as Button
+		UiStyle.style_chip_button(f_btn, int(k) == _selected_format_preset, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
+	if _custom_format_hint_label != null:
+		_custom_format_hint_label.visible = (_selected_format_preset == GameTypes.LobbyFormatPreset.FORMAT_CUSTOM)
 
 
 func _on_fill_bots_pressed() -> void:
@@ -1827,13 +1846,13 @@ func _on_seat_pressed(seat_id: String) -> void:
 
 
 func _on_setting_changed(key: String, val: int) -> void:
-	if not are_settings_editable():
+	if _is_connected_view and not are_settings_editable():
 		return
 	var updated: Dictionary = _current_match_settings.duplicate(true)
 	updated[key] = val
 	_current_match_settings = GameTypes.sanitize_match_settings(updated)
 	_refresh_settings_visuals()
-	if _network_manager != null:
+	if _is_connected_view and are_settings_editable() and _network_manager != null:
 		_network_manager.request_update_match_settings(_current_match_settings)
 
 
