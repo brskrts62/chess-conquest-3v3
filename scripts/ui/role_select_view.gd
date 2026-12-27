@@ -1,13 +1,15 @@
 class_name RoleSelectView
 extends Control
-## Pre-match 5-Piece Role Selection screen for Chess Conquest 3v3 (1080x1920 portrait).
-## Player chooses one of Knight, Rook, Bishop, Queen, or Pawn as Alpha Player 1.
+## Pre-match 5-Piece Role Selection screen for LoreConquest (Obsidyen & Antik Altın).
+## Desktop 2-column layout (52% Role Cards | 48% Match Settings & Start) over a live 3D board backdrop,
+## with a clean single-column scrollable fallback on portrait screens.
 
 signal role_confirmed(selected_role: int)
 signal back_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
+const BoardView3D = preload("res://scripts/ui/board_view_3d.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 const ROLE_DEFS: Array[Dictionary] = [
@@ -49,7 +51,18 @@ const ROLE_DEFS: Array[Dictionary] = [
 ]
 
 var _selected_role: int = GameTypes.PieceRole.KNIGHT
+var _hovered_role: int = -1
 var _selected_match_settings: Dictionary = GameTypes.get_default_match_settings()
+
+var _backdrop_3d: BoardView3D
+var _top_bar: PanelContainer
+var _top_right_spacer: Control
+var _outer_scroll: ScrollContainer
+var _root_margin: MarginContainer
+var _columns: BoxContainer
+var _roles_panel: PanelContainer
+var _settings_panel: PanelContainer
+
 var _back_button: Button
 var _title_label: Label
 var _subtitle_label: Label
@@ -70,14 +83,26 @@ func _ready() -> void:
 	_apply_full_rect(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
+	if not resized.is_connected(_apply_responsive_layout):
+		resized.connect(_apply_responsive_layout)
+	_apply_responsive_layout()
 
 	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
 	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
 		if not locale_mgr.is_connected("locale_changed", Callable(self, "_on_locale_changed")):
 			locale_mgr.connect("locale_changed", Callable(self, "_on_locale_changed"))
+	var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+	if theme_mgr != null and theme_mgr.has_signal("theme_changed"):
+		if not theme_mgr.is_connected("theme_changed", Callable(self, "_on_theme_changed")):
+			theme_mgr.connect("theme_changed", Callable(self, "_on_theme_changed"))
 
 	refresh_texts()
 	_update_selection_visuals()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _backdrop_3d != null:
+		_backdrop_3d.set_render_active(is_visible_in_tree())
 
 
 func get_selected_role() -> int:
@@ -116,157 +141,208 @@ func refresh_texts() -> void:
 
 
 func _build_ui() -> void:
+	# Layer 0: Obsidian canvas + live 3D board backdrop + dark translucent scrim
 	var bg := ColorRect.new()
-	bg.color = Color(0.06, 0.07, 0.09, 1.0)
+	bg.color = UiStyle.BG_CANVAS
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	_apply_full_rect(bg)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
-	add_child(margin)
-	_apply_full_rect(margin)
+	_backdrop_3d = BoardView3D.new()
+	_backdrop_3d.name = "RoleSelectBackdrop3D"
+	add_child(_backdrop_3d)
+	_apply_full_rect(_backdrop_3d)
+	_backdrop_3d.set_menu_backdrop_mode(true)
+
+	var scrim := ColorRect.new()
+	scrim.color = Color(0.067, 0.063, 0.059, 0.84)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(scrim)
+	_apply_full_rect(scrim)
+
+	# Root Shell: Slim Top Bar + 2-Column Body
+	var shell_vbox := VBoxContainer.new()
+	shell_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shell_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shell_vbox.add_theme_constant_override("separation", 0)
+	add_child(shell_vbox)
+	_apply_full_rect(shell_vbox)
+
+	# 1. Slim Top Bar
+	_top_bar = PanelContainer.new()
+	_top_bar.custom_minimum_size = Vector2(0, 52)
+	_top_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_top_bar.add_theme_stylebox_override("panel", UiStyle.make_docked_bar(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 20, 6))
+	shell_vbox.add_child(_top_bar)
+
+	var header_row := HBoxContainer.new()
+	header_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_theme_constant_override("separation", 12)
+	_top_bar.add_child(header_row)
+
+	_back_button = Button.new()
+	_back_button.custom_minimum_size = Vector2(0, 32)
+	_back_button.clip_text = false
+	_back_button.add_theme_font_size_override("font_size", 14)
+	UiStyle.style_ghost_button(_back_button, UiStyle.RADIUS_SM, 10, 4)
+	_back_button.pressed.connect(func() -> void: back_requested.emit())
+	header_row.add_child(_back_button)
+
+	var title_vbox := VBoxContainer.new()
+	title_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_vbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_vbox.add_theme_constant_override("separation", 1)
+	header_row.add_child(title_vbox)
+
+	_title_label = Label.new()
+	_title_label.add_theme_font_size_override("font_size", 18)
+	_title_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_vbox.add_child(_title_label)
+
+	_subtitle_label = Label.new()
+	_subtitle_label.add_theme_font_size_override("font_size", 12)
+	_subtitle_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_vbox.add_child(_subtitle_label)
+
+	_top_right_spacer = Control.new()
+	_top_right_spacer.custom_minimum_size = Vector2(90, 0)
+	header_row.add_child(_top_right_spacer)
+
+	# 2. Body Area (2-column landscape, 1-column portrait scroll)
+	_outer_scroll = ScrollContainer.new()
+	_outer_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_outer_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_outer_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_outer_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	shell_vbox.add_child(_outer_scroll)
+
+	_root_margin = MarginContainer.new()
+	_root_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_root_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_root_margin.add_theme_constant_override("margin_left", 20)
+	_root_margin.add_theme_constant_override("margin_right", 20)
+	_root_margin.add_theme_constant_override("margin_top", 14)
+	_root_margin.add_theme_constant_override("margin_bottom", 14)
+	_outer_scroll.add_child(_root_margin)
 
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	margin.add_child(center)
+	_root_margin.add_child(center)
 
-	var studio_card := PanelContainer.new()
-	studio_card.custom_minimum_size = Vector2(960, 0)
-	studio_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	studio_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	studio_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 22, 20))
-	center.add_child(studio_card)
-	resized.connect(func() -> void:
-		var target_w: float = minf(1020.0, maxf(280.0, floorf(size.x - 48.0))) if size.x > 0.0 else 960.0
-		var target_h: float = maxf(300.0, floorf(size.y - 40.0)) if size.y > 0.0 else 640.0
-		studio_card.custom_minimum_size = Vector2(target_w, target_h)
-	)
+	_columns = BoxContainer.new()
+	_columns.vertical = false
+	_columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_columns.add_theme_constant_override("separation", 16)
+	center.add_child(_columns)
 
-	var root_vbox := VBoxContainer.new()
-	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_vbox.add_theme_constant_override("separation", 14)
-	studio_card.add_child(root_vbox)
-
-	# Header Row
-	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 14)
-	root_vbox.add_child(header_row)
-
-	_back_button = Button.new()
-	_back_button.custom_minimum_size = Vector2(150, 72)
-	_back_button.add_theme_font_size_override("font_size", 26)
-	_back_button.pressed.connect(func() -> void: back_requested.emit())
-	header_row.add_child(_back_button)
-
-	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 38)
-	_title_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25, 1.0))
-	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	header_row.add_child(_title_label)
-
-	_subtitle_label = Label.new()
-	_subtitle_label.add_theme_font_size_override("font_size", 24)
-	_subtitle_label.add_theme_color_override("font_color", Color(0.78, 0.84, 0.94, 1.0))
-	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root_vbox.add_child(_subtitle_label)
-
-	# Scrollable Role Cards
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_vbox.add_child(scroll)
+	# --- LEFT COLUMN (52%): 5 Piece Role Cards ---
+	_roles_panel = PanelContainer.new()
+	_roles_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_roles_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_roles_panel.size_flags_stretch_ratio = 0.52
+	_roles_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 16, 14))
+	_columns.add_child(_roles_panel)
 
 	var cards_vbox := VBoxContainer.new()
 	cards_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cards_vbox.add_theme_constant_override("separation", 14)
-	scroll.add_child(cards_vbox)
+	cards_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cards_vbox.add_theme_constant_override("separation", 8)
+	_roles_panel.add_child(cards_vbox)
 
 	for def: Dictionary in ROLE_DEFS:
 		var role_id: int = int(def["role"])
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size = Vector2(0, 74)
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		card.gui_input.connect(func(ev: InputEvent) -> void:
 			_on_card_gui_input(ev, role_id)
+		)
+		card.mouse_entered.connect(func() -> void:
+			_hovered_role = role_id
+			_update_selection_visuals()
+		)
+		card.mouse_exited.connect(func() -> void:
+			if _hovered_role == role_id:
+				_hovered_role = -1
+				_update_selection_visuals()
 		)
 		cards_vbox.add_child(card)
 
 		var hbox := HBoxContainer.new()
 		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hbox.add_theme_constant_override("separation", 18)
+		hbox.add_theme_constant_override("separation", 12)
 		card.add_child(hbox)
 
-		# Left Piece Code Badge
 		var badge_panel := PanelContainer.new()
-		badge_panel.custom_minimum_size = Vector2(88, 88)
+		badge_panel.custom_minimum_size = Vector2(44, 44)
 		badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var b_style := StyleBoxFlat.new()
-		b_style.bg_color = Color(0.16, 0.44, 0.88, 1.0)
-		b_style.border_color = Color(0.85, 0.92, 1.0, 0.9)
-		b_style.set_border_width_all(2)
-		b_style.set_corner_radius_all(44)
-		badge_panel.add_theme_stylebox_override("panel", b_style)
 		hbox.add_child(badge_panel)
 
 		var piece_icon := ChessPieceIcons.PieceIconControl.new()
-		piece_icon.custom_minimum_size = Vector2(72, 72)
+		piece_icon.custom_minimum_size = Vector2(30, 30)
 		piece_icon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		piece_icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		piece_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		piece_icon.configure(
 			ChessPieceIcons.role_to_kind(role_id),
-			Color(0.98, 0.99, 1.0, 1.0),
-			Color(0.08, 0.12, 0.20, 0.96)
+			UiStyle.TEXT_PRIMARY,
+			UiStyle.BG_CANVAS
 		)
 		badge_panel.add_child(piece_icon)
 
-		# Center Text Column
 		var text_vbox := VBoxContainer.new()
 		text_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_vbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		text_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		text_vbox.add_theme_constant_override("separation", 6)
+		text_vbox.add_theme_constant_override("separation", 2)
 		hbox.add_child(text_vbox)
 
 		var top_line := HBoxContainer.new()
 		top_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		top_line.add_theme_constant_override("separation", 10)
+		top_line.add_theme_constant_override("separation", 8)
 		text_vbox.add_child(top_line)
 
 		var name_lbl := Label.new()
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		name_lbl.add_theme_font_size_override("font_size", 32)
+		name_lbl.add_theme_font_size_override("font_size", 15)
+		name_lbl.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top_line.add_child(name_lbl)
 
 		var sel_badge := Label.new()
 		sel_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sel_badge.add_theme_font_size_override("font_size", 22)
-		sel_badge.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25, 1.0))
+		sel_badge.add_theme_font_size_override("font_size", 11)
+		sel_badge.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 		top_line.add_child(sel_badge)
 
 		var move_lbl := Label.new()
 		move_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		move_lbl.add_theme_font_size_override("font_size", 23)
-		move_lbl.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0, 1.0))
+		move_lbl.add_theme_font_size_override("font_size", 12)
+		move_lbl.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 		move_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text_vbox.add_child(move_lbl)
 
 		var skill_lbl := Label.new()
 		skill_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		skill_lbl.add_theme_font_size_override("font_size", 22)
-		skill_lbl.add_theme_color_override("font_color", Color(0.86, 0.89, 0.94, 1.0))
+		skill_lbl.add_theme_font_size_override("font_size", 12)
+		skill_lbl.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 		skill_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text_vbox.add_child(skill_lbl)
 
 		_role_cards.append({
 			"role": role_id,
 			"card": card,
+			"badge_panel": badge_panel,
 			"name_key": def["name_key"],
 			"move_key": def["move_key"],
 			"skill_key": def["skill_key"],
@@ -276,16 +352,34 @@ func _build_ui() -> void:
 			"badge_label": sel_badge,
 		})
 
-	# Compact Match Settings Card
-	_build_local_settings_card(root_vbox)
+	# --- RIGHT COLUMN (48%): Match Settings & Start Match ---
+	_settings_panel = PanelContainer.new()
+	_settings_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_settings_panel.size_flags_stretch_ratio = 0.48
+	_settings_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 18, 16))
+	_columns.add_child(_settings_panel)
 
-	# Bottom Start Match Button
+	var right_vbox := VBoxContainer.new()
+	right_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_vbox.add_theme_constant_override("separation", 10)
+	_settings_panel.add_child(right_vbox)
+
+	_build_local_settings_card(right_vbox)
+
+	var right_spacer := Control.new()
+	right_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_vbox.add_child(right_spacer)
+
 	_start_button = Button.new()
-	_start_button.custom_minimum_size = Vector2(0, 88)
-	_start_button.add_theme_font_size_override("font_size", 32)
-	_apply_primary_button_style(_start_button)
+	_start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_start_button.custom_minimum_size = Vector2(0, 48)
+	_start_button.clip_text = false
+	_start_button.add_theme_font_size_override("font_size", 16)
+	UiStyle.style_primary_button(_start_button, 5, 16, 10)
 	_start_button.pressed.connect(func() -> void: role_confirmed.emit(_selected_role))
-	root_vbox.add_child(_start_button)
+	right_vbox.add_child(_start_button)
 
 
 func _on_card_gui_input(event: InputEvent, role_id: int) -> void:
@@ -309,103 +403,121 @@ func _select_role(role_id: int) -> void:
 
 func _update_selection_visuals() -> void:
 	for card_info: Dictionary in _role_cards:
-		var is_selected: bool = int(card_info["role"]) == _selected_role
+		var role_id: int = int(card_info["role"])
+		var is_selected: bool = (role_id == _selected_role)
+		var is_hovered: bool = (role_id == _hovered_role)
 		var card: PanelContainer = card_info["card"]
+		var badge_panel: PanelContainer = card_info["badge_panel"]
 		var badge_lbl: Label = card_info["badge_label"]
 		badge_lbl.visible = is_selected
 
-		var style := StyleBoxFlat.new()
-		style.set_corner_radius_all(16)
-		style.set_content_margin_all(18)
 		if is_selected:
-			style.bg_color = Color(0.15, 0.22, 0.34, 1.0)
-			style.border_color = Color(1.0, 0.84, 0.25, 1.0)
-			style.set_border_width_all(3)
+			card.add_theme_stylebox_override(
+				"panel",
+				UiStyle.make_panel(
+					UiStyle.BG_ELEVATED.lerp(UiStyle.ACCENT_GOLD, 0.13),
+					UiStyle.ACCENT_GOLD,
+					UiStyle.RADIUS_MD,
+					2,
+					12,
+					8
+				)
+			)
+			badge_panel.add_theme_stylebox_override(
+				"panel",
+				UiStyle.make_panel(UiStyle.BG_ELEVATED, UiStyle.BORDER_GOLD, 22, 1, 6, 6)
+			)
+		elif is_hovered:
+			card.add_theme_stylebox_override(
+				"panel",
+				UiStyle.make_panel(UiStyle.BG_ELEVATED, UiStyle.BORDER_HOVER, UiStyle.RADIUS_MD, 1, 12, 8)
+			)
+			badge_panel.add_theme_stylebox_override(
+				"panel",
+				UiStyle.make_panel(UiStyle.BG_ELEVATED, UiStyle.BORDER_HOVER, 22, 1, 6, 6)
+			)
 		else:
-			style.bg_color = Color(0.11, 0.13, 0.18, 0.96)
-			style.border_color = Color(0.24, 0.28, 0.38, 1.0)
-			style.set_border_width_all(2)
-		card.add_theme_stylebox_override("panel", style)
+			card.add_theme_stylebox_override(
+				"panel",
+				UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 12, 8)
+			)
+			badge_panel.add_theme_stylebox_override(
+				"panel",
+				UiStyle.make_panel(UiStyle.BG_ELEVATED, UiStyle.BORDER_SUBTLE, 22, 1, 6, 6)
+			)
 	_refresh_settings_visuals()
 
 
 func _build_local_settings_card(parent: VBoxContainer) -> void:
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.11, 0.13, 0.18, 0.96)
-	st.border_color = Color(0.24, 0.30, 0.42, 1.0)
-	st.set_border_width_all(2)
-	st.set_corner_radius_all(12)
-	st.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", st)
-	parent.add_child(panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	panel.add_child(vbox)
-
 	_settings_title_label = Label.new()
-	_settings_title_label.add_theme_font_size_override("font_size", 20)
-	_settings_title_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28, 1.0))
-	vbox.add_child(_settings_title_label)
+	_settings_title_label.add_theme_font_size_override("font_size", 16)
+	_settings_title_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+	parent.add_child(_settings_title_label)
 
 	_bot_diff_label = Label.new()
-	_bot_diff_label.add_theme_font_size_override("font_size", 17)
-	vbox.add_child(_bot_diff_label)
+	_bot_diff_label.add_theme_font_size_override("font_size", 13)
+	_bot_diff_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	parent.add_child(_bot_diff_label)
 	var diff_row := HBoxContainer.new()
 	diff_row.add_theme_constant_override("separation", 6)
-	vbox.add_child(diff_row)
+	parent.add_child(diff_row)
 	for diff_id: int in [GameTypes.BotDifficulty.EASY, GameTypes.BotDifficulty.MEDIUM, GameTypes.BotDifficulty.MASTER]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 42)
-		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(0, 36)
+		b.clip_text = false
+		b.add_theme_font_size_override("font_size", 13)
 		b.pressed.connect(func() -> void: _on_local_setting_changed("bot_difficulty", diff_id))
 		diff_row.add_child(b)
 		_bot_diff_buttons[diff_id] = b
 
 	_match_len_label = Label.new()
-	_match_len_label.add_theme_font_size_override("font_size", 17)
-	vbox.add_child(_match_len_label)
+	_match_len_label.add_theme_font_size_override("font_size", 13)
+	_match_len_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	parent.add_child(_match_len_label)
 	var len_row := HBoxContainer.new()
 	len_row.add_theme_constant_override("separation", 6)
-	vbox.add_child(len_row)
+	parent.add_child(len_row)
 	for len_id: int in [GameTypes.MatchLengthPreset.FAST_11, GameTypes.MatchLengthPreset.STANDARD_19]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 42)
-		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(0, 36)
+		b.clip_text = false
+		b.add_theme_font_size_override("font_size", 13)
 		b.pressed.connect(func() -> void: _on_local_setting_changed("match_length", len_id))
 		len_row.add_child(b)
 		_match_len_buttons[len_id] = b
 
 	_timer_preset_label = Label.new()
-	_timer_preset_label.add_theme_font_size_override("font_size", 17)
-	vbox.add_child(_timer_preset_label)
+	_timer_preset_label.add_theme_font_size_override("font_size", 13)
+	_timer_preset_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	parent.add_child(_timer_preset_label)
 	var timer_row := HBoxContainer.new()
 	timer_row.add_theme_constant_override("separation", 6)
-	vbox.add_child(timer_row)
+	parent.add_child(timer_row)
 	for t_id: int in [GameTypes.QuestionTimerPreset.FAST, GameTypes.QuestionTimerPreset.STANDARD, GameTypes.QuestionTimerPreset.RELAXED]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 42)
-		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(0, 36)
+		b.clip_text = false
+		b.add_theme_font_size_override("font_size", 13)
 		b.pressed.connect(func() -> void: _on_local_setting_changed("question_timer", t_id))
 		timer_row.add_child(b)
 		_timer_preset_buttons[t_id] = b
 
 	_team_size_label = Label.new()
-	_team_size_label.add_theme_font_size_override("font_size", 17)
-	vbox.add_child(_team_size_label)
+	_team_size_label.add_theme_font_size_override("font_size", 13)
+	_team_size_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	parent.add_child(_team_size_label)
 	var size_row := HBoxContainer.new()
 	size_row.add_theme_constant_override("separation", 6)
-	vbox.add_child(size_row)
+	parent.add_child(size_row)
 	for sz: int in [1, 2, 3]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 42)
-		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(0, 36)
+		b.clip_text = false
+		b.add_theme_font_size_override("font_size", 13)
 		var captured_sz: int = sz
 		b.pressed.connect(func() -> void: _on_local_setting_changed("team_size", captured_sz))
 		size_row.add_child(b)
@@ -482,12 +594,41 @@ func _apply_setting_button_style(btn: Button, is_active: bool) -> void:
 	UiStyle.style_chip_button(btn, is_active, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 10, 6)
 
 
+func _apply_responsive_layout() -> void:
+	if _root_margin == null or _columns == null:
+		return
+	var vp: Vector2 = size if (size.x > 0.0 and size.y > 0.0) else Vector2(1280.0, 720.0)
+	var is_landscape: bool = (vp.x >= vp.y)
+	var compact: bool = (vp.x <= 460.0)
+	var h_margin: int = 10 if compact else 20
+	var v_margin: int = 10 if compact else 14
+
+	_root_margin.add_theme_constant_override("margin_left", h_margin)
+	_root_margin.add_theme_constant_override("margin_right", h_margin)
+	_root_margin.add_theme_constant_override("margin_top", v_margin)
+	_root_margin.add_theme_constant_override("margin_bottom", v_margin)
+
+	if _top_right_spacer != null:
+		_top_right_spacer.custom_minimum_size = Vector2(0.0 if compact else 90.0, 0.0)
+
+	_columns.vertical = not is_landscape
+	_columns.add_theme_constant_override("separation", 16 if is_landscape else 12)
+	if is_landscape:
+		var col_w: float = minf(1220.0, maxf(640.0, floorf(vp.x - float(h_margin * 2))))
+		var col_h: float = clampf(floorf(vp.y - 84.0), 480.0, 660.0)
+		_columns.custom_minimum_size = Vector2(col_w, col_h)
+	else:
+		var port_w: float = maxf(280.0, floorf(vp.x - float(h_margin * 2)))
+		_columns.custom_minimum_size = Vector2(port_w, 0.0)
+
+
 func _on_locale_changed(_new_locale: String) -> void:
 	refresh_texts()
 
 
-func _apply_primary_button_style(btn: Button) -> void:
-	UiStyle.style_primary_button(btn, 5, 16, 8)
+func _on_theme_changed(new_theme_id: String) -> void:
+	if _backdrop_3d != null:
+		_backdrop_3d.set_board_theme(new_theme_id)
 
 
 func _apply_full_rect(ctrl: Control) -> void:

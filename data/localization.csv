@@ -105,7 +105,7 @@ LOBBY_BTN_JOIN,Odaya Katıl,Join Room,Войти в комнату
 LOBBY_BTN_LEAVE,Odadan Ayrıl,Leave Room,Покинуть комнату
 LOBBY_BTN_SWITCH_TEAM,Takım Değiştir,Switch Team,Сменить команду
 LOBBY_BTN_START_MATCH,Maçı Başlat (Boş Koltuklar Botla Dolar),Start Match (Bots Fill Empty Seats),Начать матч (пустые места займут боты)
-LOBBY_STATUS_IDLE,Oda kurun veya IP:Port ile katılın.,Host a room or join with IP:Port.,Создайте комнату или подключитесь по IP:Port.
+LOBBY_STATUS_IDLE,Oda kodu veya davet linkiyle hemen katılın.,Join instantly with a room code or invite link.,Присоединяйтесь по коду комнаты или ссылке-приглашению.
 LOBBY_STATUS_HOSTING,Oda kuruldu (%s:%d). Oyuncular bekleniyor...,Room hosted (%s:%d). Waiting for players...,Комната создана (%s:%d). Ожидание игроков...
 LOBBY_STATUS_CONNECTING,Bağlanılıyor (%s:%d)...,Connecting to (%s:%d)...,Подключение к (%s:%d)...
 LOBBY_STATUS_CONNECTED,Odaya bağlanıldı (%s:%d).,Connected to room (%s:%d).,Подключено к комнате (%s:%d).
@@ -159,7 +159,7 @@ STATS_COL_DMG,Hasar,Dmg,Урон
 STATS_COL_MVP,MVP,MVP,MVP
 STATS_BOT_LABEL,Bot,Bot,Бот
 STATS_YOU_LABEL,Sen,You,Вы
-LOBBY_STATUS_IDLE_WEB,WebSocket sunucu URL'si ve 4 haneli oda kodu ile katılın.,Join using a WebSocket server URL and 4-char room code.,Войдите по URL WebSocket-сервера и 4-символьному коду комнаты.
+LOBBY_STATUS_IDLE_WEB,Oda kodu veya davet linkiyle hemen katılın.,Join instantly with a room code or invite link.,Присоединяйтесь по коду комнаты или ссылке-приглашению.
 LOBBY_BTN_EDIT,Düzenle,Edit,Изм.
 REVIEW_TAB_STATS,İstatistikler,Statistics,Статистика
 REVIEW_TAB_ANSWERS,Cevaplarım (%d/%d),My Answers (%d/%d),Мои ответы (%d/%d)
@@ -209,6 +209,9 @@ REVEAL_NO_ANSWER,Cevap Yok,No Answer,Нет ответа
 REVEAL_TILE_CAPTURED,%s %s karesini aldı!,%s captured %s!,%s захватила %s!
 REVEAL_ATTACK_BLOCKED,Savunma saldırıyı durdurdu!,Defense blocked the attack!,Защита отбила атаку!
 REVEAL_RISK_SUMMARY,Risk Çarpanları — Alfa: x%d | Bravo: x%d,Risk Multipliers — Alpha: x%d | Bravo: x%d,Множители риска — Альфа: x%d | Браво: x%d
+REVEAL_BADGE_CORRECT,✓ Doğru,✓ Correct,✓ Верно
+REVEAL_BADGE_WRONG,✗ Yanlış,✗ Wrong,✗ Неверно
+REVEAL_BADGE_NONE,— Cevapsız,— No Answer,— Нет ответа
 GOLDEN_FINAL_TITLE,3. Perde — Altın Final,Act 3 — Golden Final,Акт 3 — Золотой финал
 GOLDEN_FINAL_CATEGORY_FMT,Açık Kategori: %s,Open Category: %s,Открытая категория: %s
 GOLDEN_FINAL_GAP_FMT,Alfa: %d  |  Bravo: %d  (Fark: %s),Alpha: %d  |  Bravo: %d  (Gap: %s),Альфа: %d  |  Браво: %d  (Разница: %s)

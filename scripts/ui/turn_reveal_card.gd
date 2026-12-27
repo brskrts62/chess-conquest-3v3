@@ -1,7 +1,7 @@
 class_name TurnRevealCard
 extends Control
 ## High-contrast 6-player Open Answer & Turn Result Card shown for 4-6s after each question.
-## Displays exact correct answer, Alpha (left) vs Bravo (right) answers & correctness,
+## Displays exact correct answer, Alpha (left) vs Bravo (right) answers & correctness badges,
 ## tile capture/defense outcome, Center +5 bonus, Golden Final risk multipliers, and auto-progress bar.
 
 signal continue_requested
@@ -19,10 +19,14 @@ var _risk_label: Label
 var _correct_answer_label: Label
 var _alpha_col: VBoxContainer
 var _bravo_col: VBoxContainer
+var _scores_panel: PanelContainer
+var _alpha_score_label: Label
+var _bravo_score_label: Label
 var _scores_label: Label
 var _progress_bar: ProgressBar
 var _continue_button: Button
 
+var _fallback_question_bank: QuestionBank = null
 var _last_reveal_data: Dictionary = {}
 var _displayed_rows: Dictionary = {
 	GameTypes.Team.ALPHA: [],
@@ -53,6 +57,7 @@ func open_reveal(
 		GameTypes.Team.BRAVO: [],
 	}
 
+	var active_bank: QuestionBank = _resolve_question_bank(question_bank)
 	var turn_num: int = int(reveal_data.get("turn", 1))
 	var cat_key: String = QuestionBank.get_category_localization_key(str(reveal_data.get("category", "")))
 	var turn_seg: String = (
@@ -105,14 +110,15 @@ func open_reveal(
 
 	# Exact correct answer.
 	var q_id: String = str(reveal_data.get("question_id", ""))
-	var correct_text: String = _format_answer_text(question_bank, q_id, reveal_data.get("correct_answer", null), true)
+	var q_type_hint: String = str(reveal_data.get("question_type", ""))
+	var correct_text: String = _format_answer_text(active_bank, q_id, reveal_data.get("correct_answer", null), true, q_type_hint)
 	_correct_answer_label.text = TranslationServer.translate("REVEAL_CORRECT_ANSWER") % correct_text
 
 	# Populate Alpha (left) & Bravo (right) columns.
 	_clear_container(_alpha_col)
 	_clear_container(_bravo_col)
-	_add_column_header(_alpha_col, TranslationServer.translate("TEAM_ALPHA"), Color(0.45, 0.78, 1.0, 1.0))
-	_add_column_header(_bravo_col, TranslationServer.translate("TEAM_BRAVO"), Color(1.0, 0.45, 0.45, 1.0))
+	_add_column_header(_alpha_col, TranslationServer.translate("TEAM_ALPHA"), UiStyle.TEAM_ALPHA)
+	_add_column_header(_bravo_col, TranslationServer.translate("TEAM_BRAVO"), UiStyle.TEAM_BRAVO)
 
 	var seats_data: Dictionary = reveal_data.get("seats", {})
 	for seat_id: String in MatchStats.SEAT_IDS:
@@ -132,7 +138,7 @@ func open_reveal(
 		var p_name: String = MatchStats.format_seat_display_name(seat_id, meta, _get_piece_name(role_id), local_piece_id, is_local_match)
 		var answered: bool = bool(s_entry.get("answered", false))
 		var ans_str: String = (
-			_format_answer_text(question_bank, q_id, s_entry.get("player_answer", null), false)
+			_format_answer_text(active_bank, q_id, s_entry.get("player_answer", null), false, q_type_hint)
 			if answered
 			else TranslationServer.translate("REVEAL_NO_ANSWER")
 		)
@@ -155,10 +161,14 @@ func open_reveal(
 	var a_aft: int = int(after_map.get(GameTypes.Team.ALPHA, after_map.get(str(GameTypes.Team.ALPHA), 0)))
 	var b_bef: int = int(before_map.get(GameTypes.Team.BRAVO, before_map.get(str(GameTypes.Team.BRAVO), 0)))
 	var b_aft: int = int(after_map.get(GameTypes.Team.BRAVO, after_map.get(str(GameTypes.Team.BRAVO), 0)))
-	_scores_label.text = "%s: %d -> %d   |   %s: %d -> %d" % [
-		TranslationServer.translate("TEAM_ALPHA"), a_bef, a_aft,
-		TranslationServer.translate("TEAM_BRAVO"), b_bef, b_aft,
-	]
+	var a_text: String = _format_team_score_change(TranslationServer.translate("TEAM_ALPHA"), a_bef, a_aft)
+	var b_text: String = _format_team_score_change(TranslationServer.translate("TEAM_BRAVO"), b_bef, b_aft)
+	if _alpha_score_label != null:
+		_alpha_score_label.text = a_text
+	if _bravo_score_label != null:
+		_bravo_score_label.text = b_text
+	if _scores_label != null:
+		_scores_label.text = "%s   |   %s" % [a_text, b_text]
 
 	_continue_button.text = TranslationServer.translate("UI_BTN_CONTINUE")
 	_progress_bar.value = 100.0
@@ -196,101 +206,134 @@ func _ensure_built() -> void:
 
 func _build_ui() -> void:
 	var backdrop := ColorRect.new()
-	backdrop.color = Color(0.03, 0.04, 0.07, 0.84)
+	backdrop.color = Color(0.04, 0.04, 0.035, 0.84)
 	add_child(backdrop)
 	_apply_full_rect(backdrop)
 
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	add_child(scroll)
+	_apply_full_rect(scroll)
+
 	var center := CenterContainer.new()
-	add_child(center)
-	_apply_full_rect(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 
 	_card_panel = PanelContainer.new()
-	_card_panel.custom_minimum_size = Vector2(880, 0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 24, 20))
+	_card_panel.custom_minimum_size = Vector2(860, 0)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 22, 18))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 16)
+	vbox.add_theme_constant_override("separation", 12)
 	_card_panel.add_child(vbox)
 
 	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 30)
-	_title_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.36, 1.0))
+	_title_label.add_theme_font_size_override("font_size", 22)
+	_title_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_title_label)
 
 	_outcome_label = Label.new()
-	_outcome_label.add_theme_font_size_override("font_size", 24)
-	_outcome_label.add_theme_color_override("font_color", Color(0.84, 0.92, 1.0, 1.0))
+	_outcome_label.add_theme_font_size_override("font_size", 15)
+	_outcome_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_outcome_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_outcome_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_outcome_label)
 
 	_risk_banner = PanelContainer.new()
 	_risk_banner.visible = false
-	var r_style := StyleBoxFlat.new()
-	r_style.bg_color = Color(0.24, 0.18, 0.06, 0.96)
-	r_style.border_color = Color(1.0, 0.80, 0.24, 1.0)
-	r_style.set_border_width_all(2)
-	r_style.set_corner_radius_all(10)
-	r_style.set_content_margin_all(10)
-	_risk_banner.add_theme_stylebox_override("panel", r_style)
+	_risk_banner.add_theme_stylebox_override(
+		"panel",
+		UiStyle.make_panel(UiStyle.BG_ELEVATED.lerp(UiStyle.ACCENT_GOLD, 0.14), UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 1, 12, 8)
+	)
 	vbox.add_child(_risk_banner)
 
 	_risk_label = Label.new()
-	_risk_label.add_theme_font_size_override("font_size", 22)
-	_risk_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0))
+	_risk_label.add_theme_font_size_override("font_size", 14)
+	_risk_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_risk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_risk_banner.add_child(_risk_label)
 
 	var ans_box := PanelContainer.new()
-	var a_style := StyleBoxFlat.new()
-	a_style.bg_color = Color(0.10, 0.24, 0.16, 0.96)
-	a_style.border_color = Color(0.28, 0.86, 0.48, 0.95)
-	a_style.set_border_width_all(2)
-	a_style.set_corner_radius_all(12)
-	a_style.set_content_margin_all(14)
-	ans_box.add_theme_stylebox_override("panel", a_style)
+	ans_box.add_theme_stylebox_override(
+		"panel",
+		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET.lerp(UiStyle.SUCCESS, 0.16), UiStyle.SUCCESS, UiStyle.RADIUS_SM, 1, 14, 10)
+	)
 	vbox.add_child(ans_box)
 
 	_correct_answer_label = Label.new()
-	_correct_answer_label.add_theme_font_size_override("font_size", 26)
-	_correct_answer_label.add_theme_color_override("font_color", Color(0.88, 1.0, 0.90, 1.0))
+	_correct_answer_label.add_theme_font_size_override("font_size", 18)
+	_correct_answer_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_correct_answer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_correct_answer_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ans_box.add_child(_correct_answer_label)
 
 	var cols_row := HBoxContainer.new()
-	cols_row.add_theme_constant_override("separation", 18)
+	cols_row.add_theme_constant_override("separation", 16)
 	vbox.add_child(cols_row)
 
 	_alpha_col = VBoxContainer.new()
 	_alpha_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_alpha_col.add_theme_constant_override("separation", 8)
+	_alpha_col.add_theme_constant_override("separation", 6)
 	cols_row.add_child(_alpha_col)
 
 	_bravo_col = VBoxContainer.new()
 	_bravo_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bravo_col.add_theme_constant_override("separation", 8)
+	_bravo_col.add_theme_constant_override("separation", 6)
 	cols_row.add_child(_bravo_col)
 
+	_scores_panel = PanelContainer.new()
+	_scores_panel.add_theme_stylebox_override(
+		"panel",
+		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 16, 8)
+	)
+	vbox.add_child(_scores_panel)
+
+	var scores_hbox := HBoxContainer.new()
+	scores_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	scores_hbox.add_theme_constant_override("separation", 16)
+	_scores_panel.add_child(scores_hbox)
+
+	_alpha_score_label = Label.new()
+	_alpha_score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_alpha_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_alpha_score_label.add_theme_font_size_override("font_size", 16)
+	_alpha_score_label.add_theme_color_override("font_color", UiStyle.TEAM_ALPHA)
+	scores_hbox.add_child(_alpha_score_label)
+
+	var score_div := Label.new()
+	score_div.text = "|"
+	score_div.add_theme_font_size_override("font_size", 16)
+	score_div.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
+	scores_hbox.add_child(score_div)
+
+	_bravo_score_label = Label.new()
+	_bravo_score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bravo_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_bravo_score_label.add_theme_font_size_override("font_size", 16)
+	_bravo_score_label.add_theme_color_override("font_color", UiStyle.TEAM_BRAVO)
+	scores_hbox.add_child(_bravo_score_label)
+
+	# Keep _scores_label as a hidden summary label for API/test compatibility.
 	_scores_label = Label.new()
-	_scores_label.add_theme_font_size_override("font_size", 26)
-	_scores_label.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
-	_scores_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_scores_label.visible = false
 	vbox.add_child(_scores_label)
 
 	_progress_bar = ProgressBar.new()
-	_progress_bar.custom_minimum_size = Vector2(0, 12)
 	_progress_bar.max_value = 100.0
 	_progress_bar.value = 100.0
-	_progress_bar.show_percentage = false
+	UiStyle.style_progress_bar(_progress_bar, 6, UiStyle.ACCENT_GOLD, 3)
 	vbox.add_child(_progress_bar)
 
 	_continue_button = Button.new()
-	_continue_button.custom_minimum_size = Vector2(0, 64)
-	_continue_button.add_theme_font_size_override("font_size", 24)
+	_continue_button.custom_minimum_size = Vector2(0, 44)
+	_continue_button.clip_text = false
+	_continue_button.add_theme_font_size_override("font_size", 16)
+	UiStyle.style_primary_button(_continue_button, 5, 18, 8)
 	_continue_button.pressed.connect(func() -> void: continue_requested.emit())
 	vbox.add_child(_continue_button)
 
@@ -298,38 +341,53 @@ func _build_ui() -> void:
 func _add_column_header(col: VBoxContainer, title: String, color: Color) -> void:
 	var lbl := Label.new()
 	lbl.text = title
-	lbl.add_theme_font_size_override("font_size", 24)
+	lbl.add_theme_font_size_override("font_size", 15)
 	lbl.add_theme_color_override("font_color", color)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(lbl)
 
 
 func _add_seat_row(col: VBoxContainer, player_name: String, ans_str: String, is_ok: bool, answered: bool) -> void:
+	var accent: Color = UiStyle.SUCCESS if is_ok else (UiStyle.DANGER if answered else UiStyle.TEXT_MUTED)
+	var border_col: Color = Color(accent.r, accent.g, accent.b, 0.55) if (is_ok or answered) else UiStyle.BORDER_SUBTLE
 	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.14, 0.17, 0.24, 0.95)
-	sb.border_color = Color(0.24, 0.84, 0.44, 0.95) if is_ok else (Color(0.86, 0.30, 0.30, 0.88) if answered else Color(0.32, 0.36, 0.44, 0.80))
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(10)
-	panel.add_theme_stylebox_override("panel", sb)
+	panel.add_theme_stylebox_override(
+		"panel",
+		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, border_col, UiStyle.RADIUS_SM, 1, 10, 7)
+	)
 
 	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 8)
+	hbox.add_theme_constant_override("separation", 10)
 	panel.add_child(hbox)
 
 	var name_lbl := Label.new()
 	name_lbl.text = player_name
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_lbl.add_theme_font_size_override("font_size", 20)
+	name_lbl.add_theme_font_size_override("font_size", 14)
+	name_lbl.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	hbox.add_child(name_lbl)
 
 	var ans_lbl := Label.new()
-	var mark: String = "[OK]" if is_ok else ("[X]" if answered else "[-]")
-	ans_lbl.text = "%s %s" % [ans_str, mark]
-	ans_lbl.add_theme_font_size_override("font_size", 20)
-	ans_lbl.add_theme_color_override("font_color", Color(0.45, 0.95, 0.55, 1.0) if is_ok else (Color(1.0, 0.50, 0.50, 1.0) if answered else Color(0.68, 0.72, 0.80, 1.0)))
+	ans_lbl.text = ans_str
+	ans_lbl.add_theme_font_size_override("font_size", 14)
+	ans_lbl.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY if answered else UiStyle.TEXT_MUTED)
+	ans_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hbox.add_child(ans_lbl)
+
+	var badge_panel := PanelContainer.new()
+	badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge_panel.add_theme_stylebox_override(
+		"panel",
+		UiStyle.make_panel(UiStyle.BG_ELEVATED.lerp(accent, 0.18), Color(accent.r, accent.g, accent.b, 0.72), UiStyle.RADIUS_SM, 1, 8, 2)
+	)
+	hbox.add_child(badge_panel)
+
+	var badge_lbl := Label.new()
+	var badge_key: String = "REVEAL_BADGE_CORRECT" if is_ok else ("REVEAL_BADGE_WRONG" if answered else "REVEAL_BADGE_NONE")
+	badge_lbl.text = TranslationServer.translate(badge_key)
+	badge_lbl.add_theme_font_size_override("font_size", 12)
+	badge_lbl.add_theme_color_override("font_color", accent.lightened(0.25) if (is_ok or answered) else UiStyle.TEXT_SECONDARY)
+	badge_panel.add_child(badge_lbl)
 
 	col.add_child(panel)
 
@@ -341,24 +399,62 @@ func _clear_container(ctrl: Control) -> void:
 		child.queue_free()
 
 
-func _format_answer_text(bank: QuestionBank, q_id: String, ans: Variant, _is_correct_val: bool) -> String:
+func _resolve_question_bank(bank: QuestionBank) -> QuestionBank:
+	if bank != null:
+		if bank.get_question_count() == 0:
+			bank.load_from_file()
+		return bank
+	if _fallback_question_bank == null:
+		_fallback_question_bank = QuestionBank.new()
+	if _fallback_question_bank.get_question_count() == 0:
+		_fallback_question_bank.load_from_file()
+	return _fallback_question_bank
+
+
+func _format_team_score_change(team_name: String, before_val: int, after_val: int) -> String:
+	var delta: int = after_val - before_val
+	if delta > 0:
+		return "%s  %d -> %d (+%d)" % [team_name, before_val, after_val, delta]
+	if delta < 0:
+		return "%s  %d -> %d (%d)" % [team_name, before_val, after_val, delta]
+	return "%s  %d -> %d" % [team_name, before_val, after_val]
+
+
+func _format_answer_text(
+	bank: QuestionBank,
+	q_id: String,
+	ans: Variant,
+	_is_correct_val: bool,
+	q_type_hint: String = ""
+) -> String:
 	if ans == null:
 		return TranslationServer.translate("REVEAL_NO_ANSWER")
 	if bank == null or q_id.is_empty():
 		return str(ans)
 	var raw_q: Dictionary = bank.get_question_raw(q_id)
-	var q_type: String = str(raw_q.get("type", ""))
+	var q_type: String = str(raw_q.get("type", q_type_hint))
 	if q_type == "multiple_choice":
-		var idx: int = int(ans)
+		var idx: int = -1
+		if typeof(ans) == TYPE_INT or typeof(ans) == TYPE_FLOAT:
+			idx = int(ans)
+		elif str(ans).strip_edges().is_valid_int():
+			idx = str(ans).strip_edges().to_int()
 		var loc_q: Dictionary = bank.get_localized_question(q_id, TranslationServer.get_locale())
 		var opts: Array = loc_q.get("options", [])
 		if idx >= 0 and idx < opts.size():
 			return "%s) %s" % ["ABCD".substr(idx, 1), str(opts[idx])]
-		return str(idx)
+		if idx >= 0 and idx < 4:
+			return "ABCD".substr(idx, 1)
+		return str(ans)
 	if q_type == "numeric_estimation":
 		var loc_q: Dictionary = bank.get_localized_question(q_id, TranslationServer.get_locale())
-		var unit_str: String = str(loc_q.get("unit", ""))
-		var num_str: String = str(snappedf(float(ans), 0.01))
+		var unit_str: String = str(loc_q.get("unit", "")).strip_edges()
+		var num_val: float = float(ans)
+		var num_str: String = (
+			str(int(roundf(num_val)))
+			if is_equal_approx(num_val, roundf(num_val))
+			else str(snappedf(num_val, 0.01))
+		)
 		if num_str.ends_with(".0"):
 			num_str = num_str.left(num_str.length() - 2)
 		return ("%s %s" % [num_str, unit_str]).strip_edges()
@@ -379,7 +475,7 @@ func _apply_full_rect(ctrl: Control) -> void:
 func _update_card_width() -> void:
 	if _card_panel == null:
 		return
-	var target_w: float = floorf(size.x * 0.92) if size.x > 0.0 else 960.0
+	var target_w: float = minf(860.0, floorf(size.x * 0.90)) if size.x > 0.0 else 860.0
 	_card_panel.custom_minimum_size = Vector2(maxf(320.0, target_w), 0.0)
 
 

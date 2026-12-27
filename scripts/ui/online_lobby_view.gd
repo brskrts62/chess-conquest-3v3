@@ -904,6 +904,7 @@ func _build_ui() -> void:
 		btn.custom_minimum_size = Vector2(0, 40)
 		btn.clip_text = false
 		btn.add_theme_font_size_override("font_size", 13)
+		UiStyle.style_chip_button(btn, false, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 10, 6)
 		btn.pressed.connect(func() -> void: _on_role_selected(role_id))
 		role_row.add_child(btn)
 		_role_buttons[role_id] = btn
@@ -1565,7 +1566,7 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 	for r_id: int in _role_buttons.keys():
 		var btn: Button = _role_buttons[r_id]
 		btn.disabled = not _is_connected_view
-		UiStyle.style_chip_button(btn, r_id == local_role, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
+		UiStyle.style_chip_button(btn, r_id == local_role, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 10, 6)
 
 	if snapshot.has("match_settings") and typeof(snapshot["match_settings"]) == TYPE_DICTIONARY:
 		_current_match_settings = GameTypes.sanitize_match_settings(snapshot["match_settings"] as Dictionary)

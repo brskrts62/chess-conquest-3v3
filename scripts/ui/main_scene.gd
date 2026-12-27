@@ -476,7 +476,7 @@ func _build_match_over_overlay() -> void:
 	_apply_full_rect(_match_over_overlay)
 
 	var backdrop := ColorRect.new()
-	backdrop.color = Color(0.03, 0.04, 0.07, 0.85)
+	backdrop.color = Color(0.04, 0.04, 0.035, 0.85)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_match_over_overlay.add_child(backdrop)
 	_apply_full_rect(backdrop)
@@ -494,67 +494,62 @@ func _build_match_over_overlay() -> void:
 
 	_match_over_card = PanelContainer.new()
 	_match_over_card.custom_minimum_size = Vector2(820, 0)
-	_match_over_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 28, 24))
+	_match_over_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 24, 20))
 	center.add_child(_match_over_card)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 24)
+	vbox.add_theme_constant_override("separation", 14)
 	_match_over_card.add_child(vbox)
 
 	_winner_label = Label.new()
-	_winner_label.add_theme_font_size_override("font_size", 42)
+	_winner_label.add_theme_font_size_override("font_size", 32)
 	_winner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_winner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_winner_label)
 
 	_match_over_reason_label = Label.new()
-	_match_over_reason_label.add_theme_font_size_override("font_size", 28)
-	_match_over_reason_label.add_theme_color_override("font_color", Color(1.0, 0.80, 0.36, 1.0))
+	_match_over_reason_label.add_theme_font_size_override("font_size", 18)
+	_match_over_reason_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_match_over_reason_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_match_over_reason_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_match_over_reason_label.visible = false
 	vbox.add_child(_match_over_reason_label)
 
 	_summary_label = Label.new()
-	_summary_label.add_theme_font_size_override("font_size", 30)
+	_summary_label.add_theme_font_size_override("font_size", 20)
+	_summary_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_summary_label)
 
 	_series_score_label = Label.new()
-	_series_score_label.add_theme_font_size_override("font_size", 24)
-	_series_score_label.add_theme_color_override("font_color", Color(0.68, 0.88, 1.0, 1.0))
+	_series_score_label.add_theme_font_size_override("font_size", 16)
+	_series_score_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	_series_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_series_score_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_series_score_label.visible = false
 	vbox.add_child(_series_score_label)
 
 	_mvp_panel = PanelContainer.new()
-	var mvp_style := StyleBoxFlat.new()
-	mvp_style.bg_color = Color(0.24, 0.19, 0.06, 0.96)
-	mvp_style.border_color = Color(1.0, 0.84, 0.25, 1.0)
-	mvp_style.set_border_width_all(2)
-	mvp_style.set_corner_radius_all(12)
-	mvp_style.set_content_margin_all(14)
-	_mvp_panel.add_theme_stylebox_override("panel", mvp_style)
+	_mvp_panel.add_theme_stylebox_override(
+		"panel",
+		UiStyle.make_panel(UiStyle.BG_ELEVATED.lerp(UiStyle.ACCENT_GOLD, 0.14), UiStyle.BORDER_GOLD, UiStyle.RADIUS_SM, 1, 14, 10)
+	)
 	_mvp_panel.visible = false
 	vbox.add_child(_mvp_panel)
 
 	_mvp_label = Label.new()
-	_mvp_label.add_theme_font_size_override("font_size", 26)
-	_mvp_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0))
+	_mvp_label.add_theme_font_size_override("font_size", 18)
+	_mvp_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_mvp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_mvp_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_mvp_panel.add_child(_mvp_label)
 
 	_turning_point_panel = PanelContainer.new()
-	var tp_style := StyleBoxFlat.new()
-	tp_style.bg_color = Color(0.11, 0.19, 0.24, 0.96)
-	tp_style.border_color = Color(0.32, 0.82, 0.92, 1.0)
-	tp_style.set_border_width_all(2)
-	tp_style.set_corner_radius_all(12)
-	tp_style.set_content_margin_all(12)
-	_turning_point_panel.add_theme_stylebox_override("panel", tp_style)
+	_turning_point_panel.add_theme_stylebox_override(
+		"panel",
+		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 14, 10)
+	)
 	_turning_point_panel.visible = false
 	vbox.add_child(_turning_point_panel)
 
@@ -563,47 +558,44 @@ func _build_match_over_overlay() -> void:
 	_turning_point_panel.add_child(tp_vbox)
 
 	_turning_point_header_label = Label.new()
-	_turning_point_header_label.add_theme_font_size_override("font_size", 20)
-	_turning_point_header_label.add_theme_color_override("font_color", Color(0.45, 0.90, 1.0, 1.0))
+	_turning_point_header_label.add_theme_font_size_override("font_size", 14)
+	_turning_point_header_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_turning_point_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_turning_point_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tp_vbox.add_child(_turning_point_header_label)
 
 	_turning_point_desc_label = Label.new()
-	_turning_point_desc_label.add_theme_font_size_override("font_size", 22)
-	_turning_point_desc_label.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
+	_turning_point_desc_label.add_theme_font_size_override("font_size", 16)
+	_turning_point_desc_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_turning_point_desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_turning_point_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tp_vbox.add_child(_turning_point_desc_label)
 
 	_match_over_tab_row = HBoxContainer.new()
-	_match_over_tab_row.add_theme_constant_override("separation", 12)
+	_match_over_tab_row.add_theme_constant_override("separation", 10)
 	_match_over_tab_row.visible = false
 	vbox.add_child(_match_over_tab_row)
 
 	_tab_stats_button = Button.new()
 	_tab_stats_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tab_stats_button.custom_minimum_size = Vector2(0, 56)
-	_tab_stats_button.add_theme_font_size_override("font_size", 22)
+	_tab_stats_button.custom_minimum_size = Vector2(0, 40)
+	_tab_stats_button.clip_text = false
+	_tab_stats_button.add_theme_font_size_override("font_size", 15)
 	_tab_stats_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tab_stats_button.pressed.connect(func() -> void: _select_match_over_tab(0))
 	_match_over_tab_row.add_child(_tab_stats_button)
 
 	_tab_answers_button = Button.new()
 	_tab_answers_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tab_answers_button.custom_minimum_size = Vector2(0, 56)
-	_tab_answers_button.add_theme_font_size_override("font_size", 22)
+	_tab_answers_button.custom_minimum_size = Vector2(0, 40)
+	_tab_answers_button.clip_text = false
+	_tab_answers_button.add_theme_font_size_override("font_size", 15)
 	_tab_answers_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tab_answers_button.pressed.connect(func() -> void: _select_match_over_tab(1))
 	_match_over_tab_row.add_child(_tab_answers_button)
 
 	_stats_panel = PanelContainer.new()
-	var st_style := StyleBoxFlat.new()
-	st_style.bg_color = Color(0.09, 0.11, 0.16, 0.95)
-	st_style.border_color = Color(0.26, 0.34, 0.48, 1.0)
-	st_style.set_border_width_all(2)
-	st_style.set_corner_radius_all(12)
-	st_style.set_content_margin_all(14)
+	var st_style := UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 14, 12)
 	_stats_panel.add_theme_stylebox_override("panel", st_style)
 	_stats_panel.visible = false
 	vbox.add_child(_stats_panel)
@@ -622,13 +614,13 @@ func _build_match_over_overlay() -> void:
 	_answers_panel.add_child(answers_vbox)
 
 	_wrong_only_toggle = CheckButton.new()
-	_wrong_only_toggle.add_theme_font_size_override("font_size", 22)
-	_wrong_only_toggle.custom_minimum_size = Vector2(0, 48)
+	_wrong_only_toggle.add_theme_font_size_override("font_size", 15)
+	_wrong_only_toggle.custom_minimum_size = Vector2(0, 36)
 	_wrong_only_toggle.toggled.connect(_on_review_wrong_only_toggled)
 	answers_vbox.add_child(_wrong_only_toggle)
 
 	_answers_scroll = ScrollContainer.new()
-	_answers_scroll.custom_minimum_size = Vector2(0, 420)
+	_answers_scroll.custom_minimum_size = Vector2(0, 260)
 	_answers_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_answers_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_answers_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -636,53 +628,51 @@ func _build_match_over_overlay() -> void:
 
 	_answers_list = VBoxContainer.new()
 	_answers_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_answers_list.add_theme_constant_override("separation", 10)
+	_answers_list.add_theme_constant_override("separation", 8)
 	_answers_scroll.add_child(_answers_list)
 
 	_share_result_button = Button.new()
-	_share_result_button.custom_minimum_size = Vector2(0, 74)
-	_share_result_button.add_theme_font_size_override("font_size", 28)
+	_share_result_button.custom_minimum_size = Vector2(0, 44)
+	_share_result_button.clip_text = false
+	_share_result_button.add_theme_font_size_override("font_size", 15)
 	_share_result_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var share_sb := StyleBoxFlat.new()
-	share_sb.bg_color = Color(0.18, 0.36, 0.64, 1.0)
-	share_sb.border_color = Color(0.45, 0.76, 1.0, 1.0)
-	share_sb.set_border_width_all(2)
-	share_sb.set_corner_radius_all(12)
-	var share_hover := share_sb.duplicate() as StyleBoxFlat
-	share_hover.bg_color = share_sb.bg_color.lightened(0.08)
-	_share_result_button.add_theme_stylebox_override("normal", share_sb)
-	_share_result_button.add_theme_stylebox_override("hover", share_hover)
-	_share_result_button.add_theme_stylebox_override("pressed", share_hover)
+	UiStyle.style_secondary_button(_share_result_button, UiStyle.RADIUS_SM, 16, 8)
 	_share_result_button.pressed.connect(_on_share_result_pressed)
 	vbox.add_child(_share_result_button)
 
 	_play_again_button = Button.new()
-	_play_again_button.custom_minimum_size = Vector2(0, 80)
-	_play_again_button.add_theme_font_size_override("font_size", 30)
+	_play_again_button.custom_minimum_size = Vector2(0, 48)
+	_play_again_button.clip_text = false
+	_play_again_button.add_theme_font_size_override("font_size", 17)
 	_play_again_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.style_primary_button(_play_again_button, UiStyle.RADIUS_SM, 16, 10)
 	_play_again_button.pressed.connect(_on_play_again_pressed)
 	vbox.add_child(_play_again_button)
 
 	_return_lobby_button = Button.new()
-	_return_lobby_button.custom_minimum_size = Vector2(0, 76)
-	_return_lobby_button.add_theme_font_size_override("font_size", 28)
+	_return_lobby_button.custom_minimum_size = Vector2(0, 44)
+	_return_lobby_button.clip_text = false
+	_return_lobby_button.add_theme_font_size_override("font_size", 15)
 	_return_lobby_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_return_lobby_button.visible = false
+	UiStyle.style_secondary_button(_return_lobby_button, UiStyle.RADIUS_SM, 16, 8)
 	_return_lobby_button.pressed.connect(_on_return_lobby_pressed)
 	vbox.add_child(_return_lobby_button)
 
 	_match_over_waiting_label = Label.new()
-	_match_over_waiting_label.add_theme_font_size_override("font_size", 24)
-	_match_over_waiting_label.add_theme_color_override("font_color", Color(0.84, 0.90, 1.0, 0.95))
+	_match_over_waiting_label.add_theme_font_size_override("font_size", 15)
+	_match_over_waiting_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	_match_over_waiting_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_match_over_waiting_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_match_over_waiting_label.visible = false
 	vbox.add_child(_match_over_waiting_label)
 
 	_main_menu_button = Button.new()
-	_main_menu_button.custom_minimum_size = Vector2(0, 76)
-	_main_menu_button.add_theme_font_size_override("font_size", 28)
+	_main_menu_button.custom_minimum_size = Vector2(0, 44)
+	_main_menu_button.clip_text = false
+	_main_menu_button.add_theme_font_size_override("font_size", 15)
 	_main_menu_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.style_secondary_button(_main_menu_button, UiStyle.RADIUS_SM, 16, 8)
 	_main_menu_button.pressed.connect(_on_menu_requested)
 	vbox.add_child(_main_menu_button)
 
@@ -2043,9 +2033,9 @@ func _render_match_over_stats(stats_dict: Dictionary) -> void:
 			continue
 		var entry: Dictionary = seats[seat_id] as Dictionary
 		var is_alpha: bool = int(entry.get("team", GameTypes.Team.ALPHA)) == GameTypes.Team.ALPHA
-		var row_col: Color = Color(0.48, 0.78, 1.0, 1.0) if is_alpha else Color(1.0, 0.52, 0.52, 1.0)
+		var row_col: Color = UiStyle.TEAM_ALPHA if is_alpha else UiStyle.TEAM_BRAVO
 		if seat_id == mvp_id:
-			row_col = Color(1.0, 0.86, 0.35, 1.0)
+			row_col = UiStyle.ACCENT_GOLD
 
 		var label_name: String = _format_stats_player_name(seat_id, entry)
 		if seat_id == mvp_id:
@@ -2125,17 +2115,7 @@ func _update_match_over_tabs(stats_dict: Dictionary) -> void:
 
 
 func _apply_tab_button_style(btn: Button, is_active: bool) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.22, 0.34, 0.56, 1.0) if is_active else Color(0.12, 0.14, 0.20, 0.95)
-	sb.border_color = Color(0.55, 0.78, 1.0, 1.0) if is_active else Color(0.28, 0.34, 0.46, 1.0)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	btn.add_theme_stylebox_override("normal", sb)
-	var hover := sb.duplicate() as StyleBoxFlat
-	hover.bg_color = sb.bg_color.lightened(0.08)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", sb.duplicate() as StyleBoxFlat)
-	btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0) if is_active else Color(0.74, 0.80, 0.90, 1.0))
+	UiStyle.style_chip_button(btn, is_active, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 12, 6)
 
 
 func _get_review_question_bank() -> QuestionBank:
@@ -2967,7 +2947,7 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 	var reveal_data: Dictionary = summary.get("reveal_data", {})
 	if not str(reveal_data.get("question_id", "")).is_empty() and _turn_reveal_card != null:
 		var seats_meta: Dictionary = _online_bridge.get_seats_metadata()
-		_turn_reveal_card.open_reveal(reveal_data, _match_manager.get_question_bank(), seats_meta, _local_piece_id, false)
+		_turn_reveal_card.open_reveal(reveal_data, _get_review_question_bank(), seats_meta, _local_piece_id, false)
 		_visual_resolution_remaining = GameTypes.REVEAL_CARD_DURATION_SECONDS
 	else:
 		_visual_resolution_remaining = float(GameTypes.RESOLUTION_PHASE_SECONDS)

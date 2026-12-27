@@ -118,7 +118,7 @@ func refresh_texts() -> void:
 
 func _build_ui() -> void:
 	var backdrop := ColorRect.new()
-	backdrop.color = Color(0.03, 0.04, 0.07, 0.86)
+	backdrop.color = Color(0.04, 0.04, 0.035, 0.84)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
 	_apply_full_rect(backdrop)
@@ -129,16 +129,16 @@ func _build_ui() -> void:
 
 	_card_panel = PanelContainer.new()
 	_card_panel.custom_minimum_size = Vector2(820.0, 0.0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 22, 20))
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 22, 18))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 14)
+	vbox.add_theme_constant_override("separation", 12)
 	_card_panel.add_child(vbox)
 
 	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 34)
-	_title_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25, 1.0))
+	_title_label.add_theme_font_size_override("font_size", 24)
+	_title_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_title_label)
@@ -154,8 +154,9 @@ func _build_ui() -> void:
 		var tab_idx: int = i
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0.0, 52.0)
-		btn.add_theme_font_size_override("font_size", 20)
+		btn.custom_minimum_size = Vector2(0.0, 40.0)
+		btn.clip_text = false
+		btn.add_theme_font_size_override("font_size", 15)
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.pressed.connect(func() -> void: select_tab(tab_idx))
 		tab_grid.add_child(btn)
@@ -180,20 +181,21 @@ func _build_ui() -> void:
 	body_panel.add_child(body_vbox)
 
 	_section_title_label = Label.new()
-	_section_title_label.add_theme_font_size_override("font_size", 26)
-	_section_title_label.add_theme_color_override("font_color", Color(0.45, 0.80, 1.0, 1.0))
+	_section_title_label.add_theme_font_size_override("font_size", 18)
+	_section_title_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_section_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body_vbox.add_child(_section_title_label)
 
 	_section_body_label = Label.new()
-	_section_body_label.add_theme_font_size_override("font_size", 21)
-	_section_body_label.add_theme_color_override("font_color", Color(0.90, 0.92, 0.97, 1.0))
+	_section_body_label.add_theme_font_size_override("font_size", 15)
+	_section_body_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	_section_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body_vbox.add_child(_section_body_label)
 
 	_close_button = Button.new()
-	_close_button.custom_minimum_size = Vector2(0.0, 48.0)
-	_close_button.add_theme_font_size_override("font_size", 18)
+	_close_button.custom_minimum_size = Vector2(0.0, 44.0)
+	_close_button.clip_text = false
+	_close_button.add_theme_font_size_override("font_size", 16)
 	UiStyle.style_secondary_button(_close_button, UiStyle.RADIUS_SM, 16, 8)
 	_close_button.pressed.connect(close_modal)
 	vbox.add_child(_close_button)
