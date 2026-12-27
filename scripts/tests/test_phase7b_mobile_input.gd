@@ -167,10 +167,10 @@ func _test_web_mobile_keyboard_and_lobby_prompt() -> void:
 
 	lobby.set_web_mode_for_test(true, "https:", "play.example.org")
 	_assert_true(
-		lobby._name_edit_button.visible
-		and lobby._ws_url_edit_button.visible
-		and lobby._room_code_edit_button.visible,
-		"OnlineLobbyView shows Web edit buttons in Web mode"
+		not lobby._name_edit_button.visible
+		and not lobby._ws_url_edit_button.visible
+		and not lobby._room_code_edit_button.visible,
+		"OnlineLobbyView keeps legacy mobile Edit buttons hidden in Web-first v1.9 desktop lobby"
 	)
 
 	var applied_name: bool = lobby._apply_web_prompt_result(lobby._name_input, "  Baris  ", false)

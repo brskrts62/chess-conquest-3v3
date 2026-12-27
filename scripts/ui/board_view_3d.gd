@@ -169,8 +169,8 @@ func set_menu_backdrop_mode(enabled: bool) -> void:
 			var default_board := BoardState.new()
 			default_board.setup_default_board()
 			set_board_state(default_board, "alpha_0")
-		_orbit_yaw_deg = 20.0
-		_orbit_pitch_deg = 34.0
+		_orbit_yaw_deg = 17.5
+		_orbit_pitch_deg = 35.0
 		_update_camera_transform()
 	else:
 		_orbit_yaw_deg = 0.0
@@ -181,7 +181,7 @@ func set_menu_backdrop_mode(enabled: bool) -> void:
 func _process(delta: float) -> void:
 	_pulse_time += delta
 	if _menu_backdrop_mode:
-		_orbit_yaw_deg = 19.0 + 3.5 * sin(_pulse_time * 0.28)
+		_orbit_yaw_deg = 17.5 + 2.8 * sin(_pulse_time * 0.28)
 		_update_camera_transform()
 		return
 	if not _valid_move_nodes.is_empty():
@@ -244,27 +244,36 @@ func _build_3d_scene() -> void:
 	_env_node = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#12151C")
+	env.background_color = Color("#11100F")
 	var hdri_tex: Texture2D = null if OS.has_feature("web") else _load_tex(HDRI_PATH)
+	var sky := Sky.new()
 	if hdri_tex != null:
-		var sky := Sky.new()
 		var sky_mat := PanoramaSkyMaterial.new()
 		sky_mat.panorama = hdri_tex
 		sky.sky_material = sky_mat
-		env.sky = sky
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-		env.ambient_light_sky_contribution = 0.35
-		env.ambient_light_color = Color("#8D95A5")
-		env.ambient_light_energy = AMBIENT_ENERGY_HDRI
 	else:
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-		env.ambient_light_color = Color("#8D95A5")
-		env.ambient_light_energy = AMBIENT_ENERGY_WEB
+		# WebGL2-native studio softbox reflection dome
+		var proc_sky := ProceduralSkyMaterial.new()
+		proc_sky.sky_top_color = Color("#2A2622")
+		proc_sky.sky_horizon_color = Color("#42382D")
+		proc_sky.ground_bottom_color = Color("#141210")
+		proc_sky.ground_horizon_color = Color("#24201C")
+		proc_sky.sun_angle_max = 18.0
+		sky.sky_material = proc_sky
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.45
+	env.ambient_light_color = Color("#8D95A5")
+	env.ambient_light_energy = AMBIENT_ENERGY_HDRI if hdri_tex != null else AMBIENT_ENERGY_WEB
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = ENV_EXPOSURE_DEFAULT
 	env.tonemap_white = ENV_TONEMAP_WHITE
+	env.glow_enabled = true
+	env.glow_intensity = 0.25
+	env.glow_strength = 0.50
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 1.18
 	_env_node.environment = env
 	_world_root.add_child(_env_node)
 
@@ -273,9 +282,9 @@ func _build_3d_scene() -> void:
 	_key_light.light_energy = KEY_LIGHT_ENERGY
 	_key_light.light_cull_mask = 0xFFFFF
 	_key_light.shadow_enabled = true
-	_key_light.shadow_blur = 2.4
+	_key_light.shadow_blur = 2.8
 	_key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_key_light.rotation_degrees = Vector3(-46.0, 36.0, 0.0)
+	_key_light.rotation_degrees = Vector3(-48.0, 34.0, 0.0)
 	_world_root.add_child(_key_light)
 
 	_rim_light = DirectionalLight3D.new()
@@ -283,7 +292,7 @@ func _build_3d_scene() -> void:
 	_rim_light.light_energy = RIM_LIGHT_ENERGY
 	_rim_light.light_cull_mask = 0xFFFFF
 	_rim_light.shadow_enabled = false
-	_rim_light.rotation_degrees = Vector3(-26.0, -144.0, 0.0)
+	_rim_light.rotation_degrees = Vector3(-24.0, -142.0, 0.0)
 	_world_root.add_child(_rim_light)
 
 	_fill_light = DirectionalLight3D.new()
@@ -707,6 +716,8 @@ func _update_camera_transform() -> void:
 	var dist_near_v: float = half_board_d * (sin(pitch_rad) / maxf(0.08, tan_v * 0.90) + cos(pitch_rad))
 	var dist_far_v: float = (half_board_d * sin(pitch_rad) + 1.05 * cos(pitch_rad)) / maxf(0.08, tan_v * 0.90) - near_offset_z
 	var dist: float = maxf(dist_for_width, maxf(dist_near_v, dist_far_v))
+	if _menu_backdrop_mode and aspect >= 1.0:
+		dist *= 1.18
 
 	var y_pos: float = _board_top_y + dist * sin(pitch_rad)
 	var horiz_dist: float = dist * cos(pitch_rad)
@@ -719,7 +730,7 @@ func _update_camera_transform() -> void:
 	_camera.position = _camera_base_pos + _camera_shake_offset
 	var look_target := Vector3(0.0, _board_top_y + 0.08, 0.12 * z_sign)
 	if _menu_backdrop_mode and aspect >= 1.0:
-		look_target = Vector3(-1.35, _board_top_y + 0.12, 0.15)
+		look_target = Vector3(-1.85, _board_top_y + 0.10, 0.10)
 	elif _menu_backdrop_mode:
 		look_target = Vector3(0.0, _board_top_y + 0.12, 0.0)
 	_camera.look_at(look_target, Vector3.UP)
@@ -1067,6 +1078,12 @@ func _apply_theme_lighting(theme_id: String, animate: bool = false) -> void:
 	env.background_color = bg_col
 	env.tonemap_exposure = float(prof.get("exposure", ENV_EXPOSURE_DEFAULT))
 	env.tonemap_white = float(prof.get("tonemap_white", ENV_TONEMAP_WHITE))
+	if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
+		var proc_sky := env.sky.sky_material as ProceduralSkyMaterial
+		proc_sky.sky_top_color = prof.get("sky_top", Color("#2A2622"))
+		proc_sky.sky_horizon_color = prof.get("sky_horizon", Color("#42382D"))
+		proc_sky.ground_bottom_color = prof.get("sky_ground", Color("#141210"))
+		proc_sky.ground_horizon_color = prof.get("sky_ground", Color("#141210")).lightened(0.08)
 
 	if not animate or not is_inside_tree():
 		env.ambient_light_color = target_amb_color

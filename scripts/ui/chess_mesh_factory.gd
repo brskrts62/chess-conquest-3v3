@@ -173,11 +173,11 @@ static func get_piece_accent_mesh(kind: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_add_lathe_profile(st, [
-		Vector2(0.0, 0.008),
-		Vector2(radius, 0.008),
-		Vector2(radius + 0.012, 0.026),
-		Vector2(radius, 0.044),
-		Vector2(0.0, 0.044),
+		Vector2(0.0, 0.005),
+		Vector2(radius, 0.005),
+		Vector2(radius + 0.007, 0.015),
+		Vector2(radius, 0.025),
+		Vector2(0.0, 0.025),
 	], 28)
 	st.generate_normals()
 	var mesh: ArrayMesh = st.commit()
@@ -326,28 +326,32 @@ static func create_team_material(team: int, is_king: bool = false, theme_id: Str
 			mat.rim = 0.88
 			mat.rim_tint = 0.75
 		"sculpted_baroque":
-			# Warm matte ivory (Alpha) & deep matte obsidian (Bravo) with crisp baroque rim
+			# Warm porcelain ivory (Alpha) & deep obsidian (Bravo) with refined clearcoat & rim
 			if is_alpha:
-				mat.albedo_color = Color("#EFE7D8") if is_king else Color("#E8DFCE")
+				mat.albedo_color = Color("#F2EADF") if is_king else Color("#ECE3D3")
 			else:
-				mat.albedo_color = Color("#262A34") if is_king else Color("#1E2129")
-			mat.metallic = 0.08
-			mat.roughness = 0.34
-			mat.clearcoat_enabled = false
+				mat.albedo_color = Color("#242832") if is_king else Color("#1C1F27")
+			mat.metallic = 0.06
+			mat.roughness = 0.26
+			mat.clearcoat_enabled = true
+			mat.clearcoat = 0.45
+			mat.clearcoat_roughness = 0.18
 			mat.rim_enabled = true
-			mat.rim = 0.52
+			mat.rim = 0.48
 			mat.rim_tint = 0.42
 		_:
-			# royal_gold (default): Matte Ivory (Alpha) & Matte Obsidian (Bravo)
+			# royal_gold (default): Lustrous Porcelain Ivory (Alpha) & Deep Obsidian (Bravo)
 			if is_alpha:
-				mat.albedo_color = Color("#EAE2D3") if is_king else Color("#E2D8C6")
+				mat.albedo_color = Color("#EFE6D5") if is_king else Color("#E8DEC9")
 			else:
-				mat.albedo_color = Color("#282C36") if is_king else Color("#20232B")
-			mat.metallic = 0.06
-			mat.roughness = 0.36
-			mat.clearcoat_enabled = false
+				mat.albedo_color = Color("#262A34") if is_king else Color("#1E2128")
+			mat.metallic = 0.05
+			mat.roughness = 0.28
+			mat.clearcoat_enabled = true
+			mat.clearcoat = 0.40
+			mat.clearcoat_roughness = 0.20
 			mat.rim_enabled = true
-			mat.rim = 0.44
+			mat.rim = 0.42
 			mat.rim_tint = 0.38
 	return mat
 
@@ -356,28 +360,18 @@ static func create_accent_material(team: int, theme_id: String = "royal_gold") -
 	var mat := StandardMaterial3D.new()
 	var is_alpha: bool = (team == GameTypes.Team.ALPHA)
 	match theme_id:
-		"royal_gold", "sculpted_baroque":
-			# Distinct sapphire / burgundy team ring at base for instant 3v3 readability
-			mat.albedo_color = Color("#2E78E6") if is_alpha else Color("#C4304B")
-			mat.metallic = 0.65
-			mat.roughness = 0.24
 		"crystal_glass":
-			mat.albedo_color = Color("#BCE0FF") if is_alpha else Color("#F0B866")
-			mat.metallic = 0.88
-			mat.roughness = 0.16
-		"classic_walnut":
-			mat.albedo_color = Color("#3476D4") if is_alpha else Color("#B83248")
-			mat.metallic = 0.74
-			mat.roughness = 0.24
+			mat.albedo_color = Color("#A8D4FF") if is_alpha else Color("#E8AE5A")
+			mat.metallic = 0.90
+			mat.roughness = 0.14
 		_:
-			if is_alpha:
-				mat.albedo_color = Color("#3476D4")
-				mat.metallic = 0.82
-				mat.roughness = 0.22
-			else:
-				mat.albedo_color = Color("#C4364C")
-				mat.metallic = 0.82
-				mat.roughness = 0.22
+			# Slim brushed metallic Sapphire-Gold (Alpha) & Ruby-Gold (Bravo) collar
+			mat.albedo_color = Color("#3574C8") if is_alpha else Color("#B83248")
+			mat.metallic = 0.86
+			mat.roughness = 0.18
+			mat.emission_enabled = true
+			mat.emission = Color("#2A62B4") if is_alpha else Color("#9C2438")
+			mat.emission_energy_multiplier = 0.14
 	return mat
 
 

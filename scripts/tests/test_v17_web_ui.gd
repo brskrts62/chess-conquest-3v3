@@ -80,7 +80,7 @@ func _test_main_menu_studio_and_themes() -> void:
 	menu._update_card_widths()
 	await process_frame
 
-	_assert(menu.get_version_text() == "v1.8", "MainMenuView version label is v1.8")
+	_assert(menu.get_version_text() == "v1.9", "MainMenuView version label is v1.9")
 	_assert(menu.get_title_text() == "LoreConquest", "MainMenuView title is LoreConquest")
 	_assert(menu.get_backdrop_3d() != null and menu.get_backdrop_3d().visible, "MainMenuView has live 3D backdrop at 1280x720")
 

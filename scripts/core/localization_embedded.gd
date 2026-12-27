@@ -401,6 +401,8 @@ const TRANSLATIONS: Dictionary = {
 		"HUD_MATCH_FEED_TITLE": "MAÇ AKIŞI",
 		"HUD_MATCH_FEED_START": "Maç başladı — tahtadan ilk hamleni seç.",
 		"HUD_MATCH_FEED_TURN_FMT": "Tur %d",
+		"LOBBY_BTN_SERVER_SETTINGS": "Sunucu",
+		"LOBBY_SERVER_SETTINGS_TITLE": "Sunucu Ayarı",
 	},
 	"en": {
 		"GAME_TITLE": "LoreConquest",
@@ -799,6 +801,8 @@ const TRANSLATIONS: Dictionary = {
 		"HUD_MATCH_FEED_TITLE": "MATCH FEED",
 		"HUD_MATCH_FEED_START": "Match started — select your first move on the board.",
 		"HUD_MATCH_FEED_TURN_FMT": "Turn %d",
+		"LOBBY_BTN_SERVER_SETTINGS": "Server",
+		"LOBBY_SERVER_SETTINGS_TITLE": "Server Settings",
 	},
 	"ru": {
 		"GAME_TITLE": "LoreConquest",
@@ -1197,5 +1201,7 @@ const TRANSLATIONS: Dictionary = {
 		"HUD_MATCH_FEED_TITLE": "ХОД МАТЧА",
 		"HUD_MATCH_FEED_START": "Матч начался — выберите первый ход на доске.",
 		"HUD_MATCH_FEED_TURN_FMT": "Ход %d",
+		"LOBBY_BTN_SERVER_SETTINGS": "Сервер",
+		"LOBBY_SERVER_SETTINGS_TITLE": "Настройки сервера",
 	},
 }

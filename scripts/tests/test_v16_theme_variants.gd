@@ -94,7 +94,7 @@ func _test_board_view_3d_all_four_themes() -> void:
 		_assert(bv3d.get_board_theme() == t_id, "BoardView3D theme mismatch: expected '%s', got '%s'" % [t_id, bv3d.get_board_theme()])
 		_assert(bv3d.is_arena_glb_loaded(), "Arena GLB not loaded for theme '%s'" % t_id)
 		_assert(bv3d.get_arena_mesh_count() >= 10, "Expected >= 10 visible meshes for '%s', got %d" % [t_id, bv3d.get_arena_mesh_count()])
-		for part_name: String in ["Tabletop_Anthracite", "Board_Walnut_Frame", "Board_Tiles_Light", "Board_Tiles_Dark"]:
+		for part_name: String in ["Tabletop_Studio", "Board_Walnut_Frame", "Board_Tiles_Light", "Board_Tiles_Dark"]:
 			_assert(bv3d.has_arena_part(part_name), "Missing arena part '%s' in theme '%s'" % [part_name, t_id])
 
 		# Verify piece & king materials update cleanly
@@ -128,7 +128,7 @@ func _test_main_menu_free_theme_selector_and_version() -> void:
 	var menu := MainMenuView.new()
 	menu.size = Vector2(1080, 1920)
 	root.add_child(menu)
-	_assert(menu.get_version_text() == "v1.8", "Expected MainMenuView version 'v1.8', got '%s'" % menu.get_version_text())
+	_assert(menu.get_version_text() == "v1.9", "Expected MainMenuView version 'v1.9', got '%s'" % menu.get_version_text())
 	var btns: Dictionary = menu.get_theme_buttons()
 	_assert(btns.size() == 5, "Expected 5 free theme buttons in MainMenuView, got %d" % btns.size())
 	for t_id in btns.keys():

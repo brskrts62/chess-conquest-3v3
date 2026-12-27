@@ -301,20 +301,29 @@ func _build_ui() -> void:
 			theme_box.add_child(t_btn)
 		_theme_buttons[t_id] = t_btn
 
-	# Layer 4: Minimal Top-Right Controls (TR | EN | RU + Single-icon Sound)
+	# Layer 4 & 5: Safe-margin Overlay for Top-Right Controls and Bottom-Right Version Label
+	var overlay_margin := MarginContainer.new()
+	overlay_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay_margin.add_theme_constant_override("margin_left", 24)
+	overlay_margin.add_theme_constant_override("margin_right", 24)
+	overlay_margin.add_theme_constant_override("margin_top", 20)
+	overlay_margin.add_theme_constant_override("margin_bottom", 20)
+	add_child(overlay_margin)
+	_apply_full_rect(overlay_margin)
+
+	var overlay_vbox := VBoxContainer.new()
+	overlay_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	overlay_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	overlay_margin.add_child(overlay_vbox)
+
 	_top_right_bar = HBoxContainer.new()
-	_top_right_bar.anchor_left = 1.0
-	_top_right_bar.anchor_top = 0.0
-	_top_right_bar.anchor_right = 1.0
-	_top_right_bar.anchor_bottom = 0.0
-	_top_right_bar.offset_left = -200.0
-	_top_right_bar.offset_top = 18.0
-	_top_right_bar.offset_right = -20.0
-	_top_right_bar.offset_bottom = 54.0
-	_top_right_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_top_right_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_right_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_top_right_bar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_top_right_bar.alignment = BoxContainer.ALIGNMENT_END
 	_top_right_bar.add_theme_constant_override("separation", 8)
-	add_child(_top_right_bar)
+	overlay_vbox.add_child(_top_right_bar)
 
 	var lang_pill := PanelContainer.new()
 	lang_pill.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 4, 1, 4, 2))
@@ -356,22 +365,20 @@ func _build_ui() -> void:
 	_mute_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_mute_button.add_child(_mute_icon)
 
-	# Layer 5: Minimal Bottom-Right Version Label
+	var overlay_spacer := Control.new()
+	overlay_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	overlay_vbox.add_child(overlay_spacer)
+
 	_version_label = Label.new()
-	_version_label.text = "v1.8"
+	_version_label.text = "v1.9"
 	_version_label.add_theme_font_size_override("font_size", 13)
 	_version_label.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
 	_version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_version_label.anchor_left = 1.0
-	_version_label.anchor_top = 1.0
-	_version_label.anchor_right = 1.0
-	_version_label.anchor_bottom = 1.0
-	_version_label.offset_left = -80.0
-	_version_label.offset_top = -30.0
-	_version_label.offset_right = -20.0
-	_version_label.offset_bottom = -10.0
-	add_child(_version_label)
+	_version_label.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_version_label.size_flags_vertical = Control.SIZE_SHRINK_END
+	overlay_vbox.add_child(_version_label)
 
 
 func get_backdrop_3d() -> BoardView3D:

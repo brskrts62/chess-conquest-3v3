@@ -132,13 +132,7 @@ def build_baroque_board():
         "king_bravo": btv.make_scalar_material("Mat_King_Bravo", "#A4283E", metallic=0.22, roughness=0.26),
     }
 
-    table_obj = btv.create_box(
-        "Tabletop_Anthracite",
-        size_xyz=(72.0, 72.0, 0.20),
-        center_xyz=(0.0, 0.0, -0.28),
-        mat=materials["table"],
-        col=col_env,
-    )
+    table_obj = btv.create_studio_tabletop(col_env, materials["table"])
 
     btv.create_box(
         "Board_Grout_Bed",

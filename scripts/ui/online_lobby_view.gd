@@ -1,8 +1,8 @@
 class_name OnlineLobbyView
 extends Control
-## Pure GDScript Online 3v3 Lobby screen for Chess Conquest 3v3 (1080x1920 portrait).
-## Provides Host / Join (default 127.0.0.1:7777), Alpha vs Bravo 3-seat roster,
-## team switching, 5-piece role selection, and Host-only Start Match button.
+## Web-First Desktop 2-Column Online Lobby for LoreConquest (Obsidyen & Antik Altın).
+## Features a live 3D board backdrop, slim top bar, Left Room/Settings card,
+## Right Alpha vs Bravo Roster card, and an optional Server Settings modal.
 
 signal back_requested
 signal start_online_match_requested
@@ -15,6 +15,7 @@ enum LobbyEntryMode {
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
+const BoardView3D = preload("res://scripts/ui/board_view_3d.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const LOBBY_SETTINGS_PATH: String = "user://settings.cfg"
 const LOBBY_SETTINGS_SECTION: String = "online_lobby"
@@ -32,34 +33,52 @@ const ROLE_DEFS: Array[Dictionary] = [
 var _network_manager: NetworkManager = null
 var _is_connected_view: bool = false
 var _is_connecting: bool = false
-var _selected_transport_mode: int = NetworkManager.TransportMode.ENET
+var _selected_transport_mode: int = NetworkManager.TransportMode.WEBSOCKET
 var _room_entry_mode: int = LobbyEntryMode.PUBLIC
 var _web_mode_override: int = -1
 var _status_key: String = "LOBBY_STATUS_IDLE"
 var _status_args: Array = []
 
+var _backdrop_3d: BoardView3D
+var _outer_scroll: ScrollContainer
 var _root_margin: MarginContainer
 var _studio_center: CenterContainer
 var _studio_shell: VBoxContainer
+var _top_bar: PanelContainer
+var _lobby_columns: BoxContainer
+var _connect_card: PanelContainer
+var _roster_card: PanelContainer
+
 var _back_button: Button
 var _title_label: Label
 var _theme_button: Button
 var _lang_button: Button
 var _howto_button: Button
+var _server_settings_button: Button
 var _status_label: Label
 var _open_private_room_button: Button
 
-# Connection Section
-var _connect_card: PanelContainer
+# Connection / Room Entry Controls
 var _public_lobby_mode_button: Button
 var _private_room_mode_button: Button
 var _room_mode_hint_label: Label
-var _transport_label: Label
-var _enet_mode_button: Button
-var _ws_mode_button: Button
 var _name_label: Label
 var _name_input: LineEdit
 var _name_edit_button: Button
+var _room_code_label: Label
+var _room_code_input: LineEdit
+var _room_code_edit_button: Button
+var _join_button: Button
+var _leave_button: Button
+
+# Optional Server Settings Modal Controls
+var _server_settings_overlay: Control
+var _server_settings_panel: PanelContainer
+var _server_settings_title_label: Label
+var _server_settings_close_button: Button
+var _transport_label: Label
+var _enet_mode_button: Button
+var _ws_mode_button: Button
 var _enet_net_row: HBoxContainer
 var _ip_label: Label
 var _ip_input: LineEdit
@@ -69,14 +88,11 @@ var _ws_fields_vbox: VBoxContainer
 var _ws_url_label: Label
 var _ws_url_input: LineEdit
 var _ws_url_edit_button: Button
-var _room_code_label: Label
-var _room_code_input: LineEdit
-var _room_code_edit_button: Button
 var _host_button: Button
-var _join_button: Button
 
-# Room Section
+# Room & Roster Section
 var _room_vbox: VBoxContainer
+var _teams_grid: BoxContainer
 var _room_code_bar: VBoxContainer
 var _room_code_display_label: Label
 var _copy_room_code_button: Button
@@ -86,7 +102,6 @@ var _invite_copied_feedback_remaining: float = 0.0
 var _invite_msg_copied_feedback_remaining: float = 0.0
 var _seat_invite_copied_remaining: Dictionary = {}
 var _room_info_label: Label
-var _leave_button: Button
 var _alpha_header_label: Label
 var _bravo_header_label: Label
 var _team_cards: Array[PanelContainer] = []
@@ -138,6 +153,11 @@ func _ready() -> void:
 
 	refresh_texts()
 	_update_view_mode()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _backdrop_3d != null:
+		_backdrop_3d.set_render_active(is_visible_in_tree())
 
 
 func _process(delta: float) -> void:
@@ -215,6 +235,8 @@ func reset_to_idle(entry_mode: int = LobbyEntryMode.PUBLIC) -> void:
 		_join_button.disabled = false
 	if _open_private_room_button != null:
 		_open_private_room_button.visible = false
+	if _server_settings_overlay != null:
+		_server_settings_overlay.visible = false
 	_status_key = "LOBBY_STATUS_IDLE_WEB" if _is_web_mode() else "LOBBY_STATUS_IDLE"
 	_status_args = []
 	_apply_platform_constraints()
@@ -235,8 +257,28 @@ func show_connected_room() -> void:
 		_join_button.disabled = false
 	if _open_private_room_button != null:
 		_open_private_room_button.visible = false
+	if _server_settings_overlay != null:
+		_server_settings_overlay.visible = false
 	_update_view_mode()
 	refresh_texts()
+
+
+func get_room_entry_mode() -> int:
+	return _room_entry_mode
+
+
+func is_server_settings_open() -> bool:
+	return _server_settings_overlay != null and _server_settings_overlay.visible
+
+
+func open_server_settings() -> void:
+	if _server_settings_overlay != null:
+		_server_settings_overlay.visible = true
+
+
+func close_server_settings() -> void:
+	if _server_settings_overlay != null:
+		_server_settings_overlay.visible = false
 
 
 static func is_web_platform() -> bool:
@@ -376,6 +418,7 @@ func _apply_platform_constraints(override_protocol: String = "", override_host: 
 		if _status_key == "LOBBY_STATUS_IDLE":
 			_status_key = "LOBBY_STATUS_IDLE_WEB"
 	else:
+		_selected_transport_mode = NetworkManager.TransportMode.WEBSOCKET
 		if _ws_url_input != null and _ws_url_input.text.strip_edges().is_empty():
 			_ws_url_input.text = NetworkManager.DEFAULT_PRODUCTION_WSS_URL
 		if _status_key == "LOBBY_STATUS_IDLE_WEB":
@@ -411,6 +454,12 @@ func refresh_texts() -> void:
 		_lang_button.text = tr("UI_BTN_LANG")
 	if _howto_button != null:
 		_howto_button.text = tr("MENU_BTN_HOW_TO_PLAY")
+	if _server_settings_button != null:
+		_server_settings_button.text = tr("LOBBY_BTN_SERVER_SETTINGS")
+	if _server_settings_title_label != null:
+		_server_settings_title_label.text = tr("LOBBY_SERVER_SETTINGS_TITLE")
+	if _server_settings_close_button != null:
+		_server_settings_close_button.text = tr("UI_BTN_CLOSE")
 	if _public_lobby_mode_button != null:
 		_public_lobby_mode_button.text = tr("LOBBY_MODE_PUBLIC")
 	if _private_room_mode_button != null:
@@ -422,15 +471,12 @@ func refresh_texts() -> void:
 	_ws_mode_button.text = tr("LOBBY_MODE_WEBSOCKET")
 	_name_label.text = tr("LOBBY_PLAYER_NAME")
 	_name_input.placeholder_text = tr("LOBBY_PLAYER_DEFAULT")
-	_name_edit_button.text = tr("LOBBY_BTN_EDIT")
 	_ip_label.text = tr("LOBBY_IP_LABEL")
 	_port_label.text = tr("LOBBY_PORT_LABEL")
 	_ws_url_label.text = tr("LOBBY_WS_URL_LABEL")
 	_ws_url_input.placeholder_text = tr("LOBBY_WS_URL_PLACEHOLDER")
-	_ws_url_edit_button.text = tr("LOBBY_BTN_EDIT")
 	_room_code_label.text = tr("LOBBY_ROOM_CODE_LABEL")
 	_room_code_input.placeholder_text = tr("LOBBY_ROOM_CODE_PLACEHOLDER")
-	_room_code_edit_button.text = tr("LOBBY_BTN_EDIT")
 	_copy_room_code_button.text = tr("LOBBY_BTN_COPY_CODE")
 	if _copy_invite_link_button != null:
 		_copy_invite_link_button.text = tr("LOBBY_BTN_COPIED" if _invite_copied_feedback_remaining > 0.0 else "LOBBY_BTN_COPY_INVITE")
@@ -471,373 +517,381 @@ func refresh_texts() -> void:
 		var role_id: int = int(def["role"])
 		var btn: Button = _role_buttons.get(role_id, null)
 		if btn != null:
-			btn.text = "%s\n%s" % [str(def["code"]), tr(str(def["name_key"]))]
+			btn.text = "%s - %s" % [str(def["code"]), tr(str(def["name_key"]))]
 
 	_refresh_settings_texts()
 	_refresh_status_label()
 	if _network_manager != null:
 		_render_lobby_snapshot(_network_manager.get_lobby_snapshot())
+	else:
+		_render_lobby_snapshot({})
 
 
 func _build_ui() -> void:
+	# Hidden legacy web edit buttons (never added to UI, kept for API safety)
+	_name_edit_button = Button.new()
+	_name_edit_button.visible = false
+	_ws_url_edit_button = Button.new()
+	_ws_url_edit_button.visible = false
+	_room_code_edit_button = Button.new()
+	_room_code_edit_button.visible = false
+
+	# Layer 0: Obsidian canvas + live 3D backdrop + dark translucent scrim
 	var bg := ColorRect.new()
-	bg.color = Color(0.06, 0.07, 0.09, 1.0)
+	bg.color = UiStyle.BG_CANVAS
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	_apply_full_rect(bg)
 
-	var outer_scroll := ScrollContainer.new()
-	outer_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	outer_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	add_child(outer_scroll)
-	_apply_full_rect(outer_scroll)
+	_backdrop_3d = BoardView3D.new()
+	_backdrop_3d.name = "LobbyBackdrop3D"
+	add_child(_backdrop_3d)
+	_apply_full_rect(_backdrop_3d)
+	_backdrop_3d.set_menu_backdrop_mode(true)
+
+	var scrim := ColorRect.new()
+	scrim.color = Color(0.067, 0.063, 0.059, 0.84)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(scrim)
+	_apply_full_rect(scrim)
+
+	# Root Vertical Shell: Slim Top Bar + 2-Column Body
+	var shell_vbox := VBoxContainer.new()
+	shell_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shell_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shell_vbox.add_theme_constant_override("separation", 0)
+	add_child(shell_vbox)
+	_apply_full_rect(shell_vbox)
+
+	# 1. Slim Top Bar (46px, Docked)
+	_top_bar = PanelContainer.new()
+	_top_bar.custom_minimum_size = Vector2(0, 46)
+	_top_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_top_bar.add_theme_stylebox_override("panel", UiStyle.make_docked_bar(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 20, 6))
+	shell_vbox.add_child(_top_bar)
+
+	var header_row := HBoxContainer.new()
+	header_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_theme_constant_override("separation", 10)
+	_top_bar.add_child(header_row)
+
+	_back_button = Button.new()
+	_back_button.custom_minimum_size = Vector2(0, 32)
+	_back_button.clip_text = false
+	_back_button.add_theme_font_size_override("font_size", 14)
+	UiStyle.style_ghost_button(_back_button, UiStyle.RADIUS_SM, 10, 4)
+	_back_button.pressed.connect(_on_back_pressed)
+	header_row.add_child(_back_button)
+
+	var left_spacer := Control.new()
+	left_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(left_spacer)
+
+	# Centered Mode Tabs (Genel Lobi | Özel Oda)
+	var tabs_box := HBoxContainer.new()
+	tabs_box.add_theme_constant_override("separation", 6)
+	header_row.add_child(tabs_box)
+
+	_public_lobby_mode_button = Button.new()
+	_public_lobby_mode_button.custom_minimum_size = Vector2(0, 32)
+	_public_lobby_mode_button.clip_text = false
+	_public_lobby_mode_button.add_theme_font_size_override("font_size", 14)
+	_public_lobby_mode_button.pressed.connect(func() -> void: _set_room_entry_mode(LobbyEntryMode.PUBLIC))
+	tabs_box.add_child(_public_lobby_mode_button)
+
+	_private_room_mode_button = Button.new()
+	_private_room_mode_button.custom_minimum_size = Vector2(0, 32)
+	_private_room_mode_button.clip_text = false
+	_private_room_mode_button.add_theme_font_size_override("font_size", 14)
+	_private_room_mode_button.pressed.connect(func() -> void: _set_room_entry_mode(LobbyEntryMode.PRIVATE))
+	tabs_box.add_child(_private_room_mode_button)
+
+	var right_spacer := Control.new()
+	right_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(right_spacer)
+
+	_theme_button = Button.new()
+	_theme_button.custom_minimum_size = Vector2(0, 32)
+	_theme_button.clip_text = false
+	_theme_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_theme_button, UiStyle.RADIUS_SM, 10, 4)
+	_theme_button.pressed.connect(_on_theme_cycle_pressed)
+	header_row.add_child(_theme_button)
+
+	_lang_button = Button.new()
+	_lang_button.custom_minimum_size = Vector2(0, 32)
+	_lang_button.clip_text = false
+	_lang_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_lang_button, UiStyle.RADIUS_SM, 10, 4)
+	_lang_button.pressed.connect(_on_lang_cycle_pressed)
+	header_row.add_child(_lang_button)
+
+	_howto_button = Button.new()
+	_howto_button.custom_minimum_size = Vector2(0, 32)
+	_howto_button.clip_text = false
+	_howto_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_howto_button, UiStyle.RADIUS_SM, 10, 4)
+	_howto_button.pressed.connect(func() -> void: rules_requested.emit())
+	header_row.add_child(_howto_button)
+
+	_server_settings_button = Button.new()
+	_server_settings_button.custom_minimum_size = Vector2(0, 32)
+	_server_settings_button.clip_text = false
+	_server_settings_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_server_settings_button, UiStyle.RADIUS_SM, 10, 4)
+	_server_settings_button.pressed.connect(open_server_settings)
+	header_row.add_child(_server_settings_button)
+
+	# 2. Body Area (2-column landscape, 1-column portrait scroll)
+	_outer_scroll = ScrollContainer.new()
+	_outer_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_outer_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_outer_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_outer_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	shell_vbox.add_child(_outer_scroll)
 
 	_root_margin = MarginContainer.new()
 	_root_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_root_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_root_margin.add_theme_constant_override("margin_left", 24)
-	_root_margin.add_theme_constant_override("margin_right", 24)
-	_root_margin.add_theme_constant_override("margin_top", 20)
-	_root_margin.add_theme_constant_override("margin_bottom", 20)
-	outer_scroll.add_child(_root_margin)
+	_root_margin.add_theme_constant_override("margin_left", 20)
+	_root_margin.add_theme_constant_override("margin_right", 20)
+	_root_margin.add_theme_constant_override("margin_top", 14)
+	_root_margin.add_theme_constant_override("margin_bottom", 14)
+	_outer_scroll.add_child(_root_margin)
 
 	_studio_center = CenterContainer.new()
 	_studio_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_studio_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_root_margin.add_child(_studio_center)
 
-	var root_vbox := VBoxContainer.new()
-	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_vbox.add_theme_constant_override("separation", 14)
-	_studio_shell = root_vbox
-	_studio_center.add_child(root_vbox)
+	_studio_shell = VBoxContainer.new()
+	_studio_shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_studio_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_studio_shell.add_theme_constant_override("separation", 10)
+	_studio_center.add_child(_studio_shell)
 
-	# Header Row
-	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 14)
-	root_vbox.add_child(header_row)
+	_lobby_columns = BoxContainer.new()
+	_lobby_columns.vertical = false
+	_lobby_columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lobby_columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lobby_columns.add_theme_constant_override("separation", 16)
+	_studio_shell.add_child(_lobby_columns)
 
-	_back_button = Button.new()
-	_back_button.custom_minimum_size = Vector2(110, 56)
-	_back_button.add_theme_font_size_override("font_size", 26)
-	_back_button.pressed.connect(_on_back_pressed)
-	header_row.add_child(_back_button)
+	# --- LEFT CARD: Room Setup / Join / Settings (~39% width) ---
+	_connect_card = PanelContainer.new()
+	_connect_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_connect_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_connect_card.size_flags_stretch_ratio = 0.39
+	_connect_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 18, 16))
+	_lobby_columns.add_child(_connect_card)
+
+	var c_vbox := VBoxContainer.new()
+	c_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	c_vbox.add_theme_constant_override("separation", 10)
+	_connect_card.add_child(c_vbox)
+
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 8)
+	c_vbox.add_child(title_row)
 
 	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 38)
-	_title_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25, 1.0))
+	_title_label.add_theme_font_size_override("font_size", 19)
+	_title_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	header_row.add_child(_title_label)
+	title_row.add_child(_title_label)
 
-	_theme_button = Button.new()
-	_theme_button.custom_minimum_size = Vector2(96, 56)
-	_theme_button.add_theme_font_size_override("font_size", 18)
-	_theme_button.pressed.connect(_on_theme_cycle_pressed)
-	header_row.add_child(_theme_button)
+	_leave_button = Button.new()
+	_leave_button.custom_minimum_size = Vector2(0, 32)
+	_leave_button.clip_text = false
+	_leave_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_danger_button(_leave_button, UiStyle.RADIUS_SM, 10, 4)
+	_leave_button.visible = false
+	_leave_button.pressed.connect(_on_leave_pressed)
+	title_row.add_child(_leave_button)
 
-	_lang_button = Button.new()
-	_lang_button.custom_minimum_size = Vector2(96, 56)
-	_lang_button.add_theme_font_size_override("font_size", 20)
-	_lang_button.pressed.connect(_on_lang_cycle_pressed)
-	header_row.add_child(_lang_button)
+	_room_mode_hint_label = Label.new()
+	_room_mode_hint_label.add_theme_font_size_override("font_size", 12)
+	_room_mode_hint_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	_room_mode_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c_vbox.add_child(_room_mode_hint_label)
 
-	_howto_button = Button.new()
-	_howto_button.custom_minimum_size = Vector2(150, 56)
-	_howto_button.add_theme_font_size_override("font_size", 20)
-	_howto_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_howto_button.pressed.connect(func() -> void: rules_requested.emit())
-	header_row.add_child(_howto_button)
-
-	# Status Banner + Private Room Fallback Button
 	var status_row := HBoxContainer.new()
-	status_row.add_theme_constant_override("separation", 12)
-	root_vbox.add_child(status_row)
+	status_row.add_theme_constant_override("separation", 8)
+	c_vbox.add_child(status_row)
 
 	_status_label = Label.new()
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status_label.add_theme_font_size_override("font_size", 24)
-	_status_label.add_theme_color_override("font_color", Color(0.78, 0.88, 1.0, 1.0))
+	_status_label.add_theme_font_size_override("font_size", 13)
+	_status_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_row.add_child(_status_label)
 
 	_open_private_room_button = Button.new()
-	_open_private_room_button.custom_minimum_size = Vector2(260, 52)
-	_open_private_room_button.add_theme_font_size_override("font_size", 19)
-	_open_private_room_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_apply_button_style(_open_private_room_button, Color(0.28, 0.24, 0.58, 1.0), Color(1.0, 0.84, 0.25, 1.0), 12)
+	_open_private_room_button.custom_minimum_size = Vector2(0, 32)
+	_open_private_room_button.clip_text = false
+	_open_private_room_button.add_theme_font_size_override("font_size", 12)
+	UiStyle.style_secondary_button(_open_private_room_button, UiStyle.RADIUS_SM, 10, 4)
 	_open_private_room_button.pressed.connect(_on_open_private_room_fallback_pressed)
 	_open_private_room_button.visible = false
 	status_row.add_child(_open_private_room_button)
 
-	# Connection Card (Visible when disconnected)
-	_connect_card = PanelContainer.new()
-	_connect_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_connect_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 24, 20))
-	root_vbox.add_child(_connect_card)
-
-	var c_vbox := VBoxContainer.new()
-	c_vbox.add_theme_constant_override("separation", 14)
-	_connect_card.add_child(c_vbox)
-
-	var entry_row := HBoxContainer.new()
-	entry_row.add_theme_constant_override("separation", 10)
-	c_vbox.add_child(entry_row)
-
-	_public_lobby_mode_button = Button.new()
-	_public_lobby_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_public_lobby_mode_button.custom_minimum_size = Vector2(0, 56)
-	_public_lobby_mode_button.add_theme_font_size_override("font_size", 20)
-	_public_lobby_mode_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_public_lobby_mode_button.pressed.connect(func() -> void: _set_room_entry_mode(LobbyEntryMode.PUBLIC))
-	entry_row.add_child(_public_lobby_mode_button)
-
-	_private_room_mode_button = Button.new()
-	_private_room_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_private_room_mode_button.custom_minimum_size = Vector2(0, 56)
-	_private_room_mode_button.add_theme_font_size_override("font_size", 20)
-	_private_room_mode_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_private_room_mode_button.pressed.connect(func() -> void: _set_room_entry_mode(LobbyEntryMode.PRIVATE))
-	entry_row.add_child(_private_room_mode_button)
-
-	_room_mode_hint_label = Label.new()
-	_room_mode_hint_label.add_theme_font_size_override("font_size", 18)
-	_room_mode_hint_label.add_theme_color_override("font_color", Color(0.70, 0.78, 0.90, 1.0))
-	_room_mode_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	c_vbox.add_child(_room_mode_hint_label)
-
-	_transport_label = Label.new()
-	_transport_label.add_theme_font_size_override("font_size", 24)
-	c_vbox.add_child(_transport_label)
-
-	var mode_row := HBoxContainer.new()
-	mode_row.add_theme_constant_override("separation", 12)
-	c_vbox.add_child(mode_row)
-
-	_enet_mode_button = Button.new()
-	_enet_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_enet_mode_button.custom_minimum_size = Vector2(0, 64)
-	_enet_mode_button.add_theme_font_size_override("font_size", 22)
-	_enet_mode_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_enet_mode_button.pressed.connect(func() -> void: _set_transport_mode(NetworkManager.TransportMode.ENET))
-	mode_row.add_child(_enet_mode_button)
-
-	_ws_mode_button = Button.new()
-	_ws_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ws_mode_button.custom_minimum_size = Vector2(0, 64)
-	_ws_mode_button.add_theme_font_size_override("font_size", 22)
-	_ws_mode_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ws_mode_button.pressed.connect(func() -> void: _set_transport_mode(NetworkManager.TransportMode.WEBSOCKET))
-	mode_row.add_child(_ws_mode_button)
-
+	# Player Name
 	_name_label = Label.new()
-	_name_label.add_theme_font_size_override("font_size", 24)
+	_name_label.add_theme_font_size_override("font_size", 13)
+	_name_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	c_vbox.add_child(_name_label)
-
-	var name_row := HBoxContainer.new()
-	name_row.add_theme_constant_override("separation", 10)
-	c_vbox.add_child(name_row)
 
 	_name_input = LineEdit.new()
 	_name_input.text = "Player"
 	_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_input.custom_minimum_size = Vector2(0, 64)
-	_name_input.add_theme_font_size_override("font_size", 26)
-	name_row.add_child(_name_input)
+	_name_input.custom_minimum_size = Vector2(0, 38)
+	_name_input.add_theme_font_size_override("font_size", 15)
+	UiStyle.style_line_edit(_name_input)
+	c_vbox.add_child(_name_input)
 
-	_name_edit_button = _create_web_edit_button()
-	_name_edit_button.pressed.connect(func() -> void: _open_web_prompt_for_input(_name_input, "LOBBY_PLAYER_NAME", false))
-	name_row.add_child(_name_edit_button)
-
-	_enet_net_row = HBoxContainer.new()
-	_enet_net_row.add_theme_constant_override("separation", 14)
-	c_vbox.add_child(_enet_net_row)
-
-	var ip_vbox := VBoxContainer.new()
-	ip_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ip_vbox.size_flags_stretch_ratio = 2.0
-	ip_vbox.add_theme_constant_override("separation", 6)
-	_enet_net_row.add_child(ip_vbox)
-
-	_ip_label = Label.new()
-	_ip_label.add_theme_font_size_override("font_size", 24)
-	ip_vbox.add_child(_ip_label)
-
-	_ip_input = LineEdit.new()
-	_ip_input.text = NetworkManager.DEFAULT_HOST
-	_ip_input.custom_minimum_size = Vector2(0, 64)
-	_ip_input.add_theme_font_size_override("font_size", 26)
-	ip_vbox.add_child(_ip_input)
-
-	var port_vbox := VBoxContainer.new()
-	port_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	port_vbox.size_flags_stretch_ratio = 1.0
-	port_vbox.add_theme_constant_override("separation", 6)
-	_enet_net_row.add_child(port_vbox)
-
-	_port_label = Label.new()
-	_port_label.add_theme_font_size_override("font_size", 24)
-	port_vbox.add_child(_port_label)
-
-	_port_input = LineEdit.new()
-	_port_input.text = str(NetworkManager.DEFAULT_PORT)
-	_port_input.custom_minimum_size = Vector2(0, 64)
-	_port_input.add_theme_font_size_override("font_size", 26)
-	port_vbox.add_child(_port_input)
-
-	_ws_fields_vbox = VBoxContainer.new()
-	_ws_fields_vbox.add_theme_constant_override("separation", 10)
-	_ws_fields_vbox.visible = false
-	c_vbox.add_child(_ws_fields_vbox)
-
-	_ws_url_label = Label.new()
-	_ws_url_label.add_theme_font_size_override("font_size", 24)
-	_ws_fields_vbox.add_child(_ws_url_label)
-
-	var ws_url_row := HBoxContainer.new()
-	ws_url_row.add_theme_constant_override("separation", 10)
-	_ws_fields_vbox.add_child(ws_url_row)
-
-	_ws_url_input = LineEdit.new()
-	_ws_url_input.text = NetworkManager.DEFAULT_PRODUCTION_WSS_URL
-	_ws_url_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ws_url_input.custom_minimum_size = Vector2(0, 64)
-	_ws_url_input.add_theme_font_size_override("font_size", 26)
-	ws_url_row.add_child(_ws_url_input)
-
-	_ws_url_edit_button = _create_web_edit_button()
-	_ws_url_edit_button.pressed.connect(func() -> void: _open_web_prompt_for_input(_ws_url_input, "LOBBY_WS_URL_LABEL", false))
-	ws_url_row.add_child(_ws_url_edit_button)
-
+	# Room Code + Invite Link Row
 	_room_code_label = Label.new()
-	_room_code_label.add_theme_font_size_override("font_size", 24)
-	_ws_fields_vbox.add_child(_room_code_label)
+	_room_code_label.add_theme_font_size_override("font_size", 13)
+	_room_code_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	c_vbox.add_child(_room_code_label)
 
 	var room_code_row := HBoxContainer.new()
-	room_code_row.add_theme_constant_override("separation", 10)
-	_ws_fields_vbox.add_child(room_code_row)
+	room_code_row.add_theme_constant_override("separation", 8)
+	c_vbox.add_child(room_code_row)
 
 	_room_code_input = LineEdit.new()
 	_room_code_input.text = NetworkManager.DEFAULT_PRODUCTION_ROOM_CODE
 	_room_code_input.max_length = NetworkManager.ROOM_CODE_LENGTH
 	_room_code_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_room_code_input.custom_minimum_size = Vector2(0, 64)
-	_room_code_input.add_theme_font_size_override("font_size", 28)
+	_room_code_input.custom_minimum_size = Vector2(0, 38)
+	_room_code_input.add_theme_font_size_override("font_size", 16)
+	UiStyle.style_line_edit(_room_code_input)
 	_room_code_input.text_changed.connect(_on_room_code_text_changed)
 	room_code_row.add_child(_room_code_input)
 
-	_room_code_edit_button = _create_web_edit_button()
-	_room_code_edit_button.pressed.connect(func() -> void: _open_web_prompt_for_input(_room_code_input, "LOBBY_ROOM_CODE_LABEL", true))
-	room_code_row.add_child(_room_code_edit_button)
+	_copy_invite_link_button = Button.new()
+	_copy_invite_link_button.custom_minimum_size = Vector2(0, 38)
+	_copy_invite_link_button.clip_text = false
+	_copy_invite_link_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_copy_invite_link_button, UiStyle.RADIUS_SM, 12, 6)
+	_copy_invite_link_button.pressed.connect(_on_copy_invite_link_pressed)
+	room_code_row.add_child(_copy_invite_link_button)
 
-	_host_button = Button.new()
-	_host_button.custom_minimum_size = Vector2(0, 84)
-	_host_button.add_theme_font_size_override("font_size", 30)
-	_host_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_apply_button_style(_host_button, Color(0.16, 0.54, 0.34, 1.0), Color(0.32, 0.88, 0.56, 1.0))
-	_host_button.pressed.connect(_on_host_pressed)
-	c_vbox.add_child(_host_button)
-
-	_join_button = Button.new()
-	_join_button.custom_minimum_size = Vector2(0, 84)
-	_join_button.add_theme_font_size_override("font_size", 30)
-	_join_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_apply_button_style(_join_button, Color(0.18, 0.42, 0.78, 1.0), Color(0.42, 0.72, 1.0, 1.0))
-	_join_button.pressed.connect(_on_join_pressed)
-	c_vbox.add_child(_join_button)
-
-	# Room Section (Visible when connected)
-	_room_vbox = VBoxContainer.new()
-	_room_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_room_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_room_vbox.add_theme_constant_override("separation", 14)
-	_room_vbox.visible = false
-	root_vbox.add_child(_room_vbox)
-
-	var room_top := HBoxContainer.new()
-	room_top.add_theme_constant_override("separation", 12)
-	_room_vbox.add_child(room_top)
-
-	_room_info_label = Label.new()
-	_room_info_label.add_theme_font_size_override("font_size", 24)
-	_room_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_room_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	room_top.add_child(_room_info_label)
-
-	_leave_button = Button.new()
-	_leave_button.custom_minimum_size = Vector2(130, 56)
-	_leave_button.add_theme_font_size_override("font_size", 22)
-	_leave_button.pressed.connect(_on_leave_pressed)
-	room_top.add_child(_leave_button)
-
+	# Connected Room Quick Share Strip
 	_room_code_bar = VBoxContainer.new()
-	_room_code_bar.add_theme_constant_override("separation", 8)
+	_room_code_bar.add_theme_constant_override("separation", 6)
 	_room_code_bar.visible = false
-	_room_vbox.add_child(_room_code_bar)
+	c_vbox.add_child(_room_code_bar)
 
 	_room_code_display_label = Label.new()
-	_room_code_display_label.add_theme_font_size_override("font_size", 28)
-	_room_code_display_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25, 1.0))
-	_room_code_display_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_code_display_label.add_theme_font_size_override("font_size", 14)
+	_room_code_display_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_room_code_display_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_room_code_bar.add_child(_room_code_display_label)
 
 	var room_copy_row := HBoxContainer.new()
-	room_copy_row.add_theme_constant_override("separation", 10)
+	room_copy_row.add_theme_constant_override("separation", 8)
 	_room_code_bar.add_child(room_copy_row)
 
 	_copy_room_code_button = Button.new()
 	_copy_room_code_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_copy_room_code_button.custom_minimum_size = Vector2(0, 56)
-	_copy_room_code_button.add_theme_font_size_override("font_size", 20)
-	_copy_room_code_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_apply_button_style(_copy_room_code_button, Color(0.20, 0.34, 0.58, 1.0), Color(0.45, 0.72, 1.0, 1.0))
+	_copy_room_code_button.custom_minimum_size = Vector2(0, 34)
+	_copy_room_code_button.clip_text = false
+	_copy_room_code_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_copy_room_code_button, UiStyle.RADIUS_SM, 10, 4)
 	_copy_room_code_button.pressed.connect(_on_copy_room_code_pressed)
 	room_copy_row.add_child(_copy_room_code_button)
 
-	_copy_invite_link_button = Button.new()
-	_copy_invite_link_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_copy_invite_link_button.custom_minimum_size = Vector2(0, 56)
-	_copy_invite_link_button.add_theme_font_size_override("font_size", 20)
-	_copy_invite_link_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_apply_button_style(_copy_invite_link_button, Color(0.16, 0.48, 0.36, 1.0), Color(0.36, 0.88, 0.64, 1.0))
-	_copy_invite_link_button.pressed.connect(_on_copy_invite_link_pressed)
-	room_copy_row.add_child(_copy_invite_link_button)
-
 	_copy_invite_message_button = Button.new()
 	_copy_invite_message_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_copy_invite_message_button.custom_minimum_size = Vector2(0, 56)
-	_copy_invite_message_button.add_theme_font_size_override("font_size", 20)
-	_copy_invite_message_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_apply_button_style(_copy_invite_message_button, Color(0.32, 0.28, 0.56, 1.0), Color(0.62, 0.68, 1.0, 1.0))
+	_copy_invite_message_button.custom_minimum_size = Vector2(0, 34)
+	_copy_invite_message_button.clip_text = false
+	_copy_invite_message_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_copy_invite_message_button, UiStyle.RADIUS_SM, 10, 4)
 	_copy_invite_message_button.pressed.connect(_on_copy_invite_message_pressed)
 	room_copy_row.add_child(_copy_invite_message_button)
 
-	# Alpha & Bravo Team Panels
-	var teams_scroll := ScrollContainer.new()
-	teams_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	teams_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	teams_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_room_vbox.add_child(teams_scroll)
+	# Format & Match Settings Panel
+	_build_room_settings_panel(c_vbox)
 
-	var teams_list := VBoxContainer.new()
-	teams_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	teams_list.add_theme_constant_override("separation", 14)
-	teams_scroll.add_child(teams_list)
+	var left_spacer_v := Control.new()
+	left_spacer_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	c_vbox.add_child(left_spacer_v)
 
-	_alpha_header_label = _build_team_card(teams_list, GameTypes.Team.ALPHA, Color(0.22, 0.54, 0.92, 1.0))
-	_bravo_header_label = _build_team_card(teams_list, GameTypes.Team.BRAVO, Color(0.88, 0.28, 0.28, 1.0))
+	# Primary Join Action
+	_join_button = Button.new()
+	_join_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_join_button.custom_minimum_size = Vector2(0, 44)
+	_join_button.clip_text = false
+	_join_button.add_theme_font_size_override("font_size", 16)
+	UiStyle.style_primary_button(_join_button, 5, 16, 8)
+	_join_button.pressed.connect(_on_join_pressed)
+	c_vbox.add_child(_join_button)
 
-	_switch_team_button = Button.new()
-	_switch_team_button.custom_minimum_size = Vector2(0, 70)
-	_switch_team_button.add_theme_font_size_override("font_size", 26)
-	_switch_team_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_switch_team_button.pressed.connect(_on_switch_team_pressed)
-	_room_vbox.add_child(_switch_team_button)
+	# --- RIGHT CARD: Alpha vs Bravo Team Roster & Start Match (~61% width) ---
+	_roster_card = PanelContainer.new()
+	_roster_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_roster_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_roster_card.size_flags_stretch_ratio = 0.61
+	_roster_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 18, 16))
+	_lobby_columns.add_child(_roster_card)
+
+	_room_vbox = VBoxContainer.new()
+	_room_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_room_vbox.add_theme_constant_override("separation", 12)
+	_roster_card.add_child(_room_vbox)
+
+	var room_top := HBoxContainer.new()
+	room_top.add_theme_constant_override("separation", 10)
+	_room_vbox.add_child(room_top)
+
+	_room_info_label = Label.new()
+	_room_info_label.add_theme_font_size_override("font_size", 15)
+	_room_info_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	_room_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	room_top.add_child(_room_info_label)
+
+	_fill_bots_button = Button.new()
+	_fill_bots_button.custom_minimum_size = Vector2(0, 32)
+	_fill_bots_button.clip_text = false
+	_fill_bots_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_fill_bots_button, UiStyle.RADIUS_SM, 10, 4)
+	_fill_bots_button.pressed.connect(_on_fill_bots_pressed)
+	room_top.add_child(_fill_bots_button)
+
+	# Side-by-side Alpha vs Bravo Team Cards
+	_teams_grid = BoxContainer.new()
+	_teams_grid.vertical = false
+	_teams_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_teams_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_teams_grid.add_theme_constant_override("separation", 12)
+	_room_vbox.add_child(_teams_grid)
+
+	_alpha_header_label = _build_team_card(_teams_grid, GameTypes.Team.ALPHA, UiStyle.TEAM_ALPHA)
+	_bravo_header_label = _build_team_card(_teams_grid, GameTypes.Team.BRAVO, UiStyle.TEAM_BRAVO)
+
+	# Team Switch + 5-Role Picker
+	var role_hdr_row := HBoxContainer.new()
+	role_hdr_row.add_theme_constant_override("separation", 10)
+	_room_vbox.add_child(role_hdr_row)
 
 	_role_pick_label = Label.new()
-	_role_pick_label.add_theme_font_size_override("font_size", 24)
-	_room_vbox.add_child(_role_pick_label)
+	_role_pick_label.add_theme_font_size_override("font_size", 13)
+	_role_pick_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	_role_pick_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	role_hdr_row.add_child(_role_pick_label)
+
+	_switch_team_button = Button.new()
+	_switch_team_button.custom_minimum_size = Vector2(0, 34)
+	_switch_team_button.clip_text = false
+	_switch_team_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_switch_team_button, UiStyle.RADIUS_SM, 12, 4)
+	_switch_team_button.pressed.connect(_on_switch_team_pressed)
+	role_hdr_row.add_child(_switch_team_button)
 
 	var role_row := HBoxContainer.new()
 	role_row.add_theme_constant_override("separation", 6)
@@ -847,58 +901,199 @@ func _build_ui() -> void:
 		var role_id: int = int(def["role"])
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 82)
-		btn.add_theme_font_size_override("font_size", 18)
-		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.custom_minimum_size = Vector2(0, 40)
+		btn.clip_text = false
+		btn.add_theme_font_size_override("font_size", 13)
 		btn.pressed.connect(func() -> void: _on_role_selected(role_id))
 		role_row.add_child(btn)
 		_role_buttons[role_id] = btn
 
-	_build_room_settings_panel(_room_vbox)
-
-	_start_match_button = Button.new()
-	_start_match_button.custom_minimum_size = Vector2(0, 88)
-	_start_match_button.add_theme_font_size_override("font_size", 28)
-	_start_match_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_apply_button_style(_start_match_button, Color(0.16, 0.54, 0.34, 1.0), Color(0.32, 0.88, 0.56, 1.0))
-	_start_match_button.pressed.connect(func() -> void: start_online_match_requested.emit())
-	_room_vbox.add_child(_start_match_button)
+	# Bottom Start Match Row
+	var start_row := HBoxContainer.new()
+	start_row.add_theme_constant_override("separation", 12)
+	_room_vbox.add_child(start_row)
 
 	_start_validation_label = Label.new()
-	_start_validation_label.add_theme_font_size_override("font_size", 20)
-	_start_validation_label.add_theme_color_override("font_color", Color(1.0, 0.52, 0.45, 1.0))
-	_start_validation_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_start_validation_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_start_validation_label.add_theme_font_size_override("font_size", 13)
+	_start_validation_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	_start_validation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_start_validation_label.visible = false
-	_room_vbox.add_child(_start_validation_label)
+	start_row.add_child(_start_validation_label)
 
 	_waiting_host_label = Label.new()
-	_waiting_host_label.add_theme_font_size_override("font_size", 26)
-	_waiting_host_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28, 1.0))
-	_waiting_host_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_waiting_host_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_waiting_host_label.add_theme_font_size_override("font_size", 14)
+	_waiting_host_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_waiting_host_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_room_vbox.add_child(_waiting_host_label)
+	_waiting_host_label.visible = false
+	start_row.add_child(_waiting_host_label)
+
+	_start_match_button = Button.new()
+	_start_match_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_start_match_button.custom_minimum_size = Vector2(220, 44)
+	_start_match_button.clip_text = false
+	_start_match_button.add_theme_font_size_override("font_size", 16)
+	UiStyle.style_primary_button(_start_match_button, 5, 16, 8)
+	_start_match_button.pressed.connect(func() -> void: start_online_match_requested.emit())
+	start_row.add_child(_start_match_button)
+
+	# 3. Optional Server Settings Modal (hidden by default)
+	_build_server_settings_modal()
 
 
-func _build_team_card(parent: VBoxContainer, team: int, accent: Color) -> Label:
+func _build_server_settings_modal() -> void:
+	_server_settings_overlay = Control.new()
+	_server_settings_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_server_settings_overlay.visible = false
+	add_child(_server_settings_overlay)
+	_apply_full_rect(_server_settings_overlay)
+
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.04, 0.04, 0.035, 0.82)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	_server_settings_overlay.add_child(backdrop)
+	_apply_full_rect(backdrop)
+
+	var center := CenterContainer.new()
+	_server_settings_overlay.add_child(center)
+	_apply_full_rect(center)
+
+	_server_settings_panel = PanelContainer.new()
+	_server_settings_panel.custom_minimum_size = Vector2(460, 0)
+	_server_settings_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 22, 18))
+	center.add_child(_server_settings_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 12)
+	_server_settings_panel.add_child(vbox)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
+	vbox.add_child(hdr)
+
+	_server_settings_title_label = Label.new()
+	_server_settings_title_label.add_theme_font_size_override("font_size", 18)
+	_server_settings_title_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	_server_settings_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(_server_settings_title_label)
+
+	_server_settings_close_button = Button.new()
+	_server_settings_close_button.custom_minimum_size = Vector2(0, 32)
+	_server_settings_close_button.clip_text = false
+	_server_settings_close_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_ghost_button(_server_settings_close_button, UiStyle.RADIUS_SM, 10, 4)
+	_server_settings_close_button.pressed.connect(close_server_settings)
+	hdr.add_child(_server_settings_close_button)
+
+	_transport_label = Label.new()
+	_transport_label.add_theme_font_size_override("font_size", 13)
+	_transport_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	vbox.add_child(_transport_label)
+
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(mode_row)
+
+	_enet_mode_button = Button.new()
+	_enet_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_enet_mode_button.custom_minimum_size = Vector2(0, 38)
+	_enet_mode_button.clip_text = false
+	_enet_mode_button.add_theme_font_size_override("font_size", 14)
+	_enet_mode_button.pressed.connect(func() -> void: _set_transport_mode(NetworkManager.TransportMode.ENET))
+	mode_row.add_child(_enet_mode_button)
+
+	_ws_mode_button = Button.new()
+	_ws_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ws_mode_button.custom_minimum_size = Vector2(0, 38)
+	_ws_mode_button.clip_text = false
+	_ws_mode_button.add_theme_font_size_override("font_size", 14)
+	_ws_mode_button.pressed.connect(func() -> void: _set_transport_mode(NetworkManager.TransportMode.WEBSOCKET))
+	mode_row.add_child(_ws_mode_button)
+
+	_enet_net_row = HBoxContainer.new()
+	_enet_net_row.add_theme_constant_override("separation", 10)
+	vbox.add_child(_enet_net_row)
+
+	var ip_vbox := VBoxContainer.new()
+	ip_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ip_vbox.size_flags_stretch_ratio = 2.0
+	ip_vbox.add_theme_constant_override("separation", 4)
+	_enet_net_row.add_child(ip_vbox)
+
+	_ip_label = Label.new()
+	_ip_label.add_theme_font_size_override("font_size", 13)
+	_ip_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	ip_vbox.add_child(_ip_label)
+
+	_ip_input = LineEdit.new()
+	_ip_input.text = NetworkManager.DEFAULT_HOST
+	_ip_input.custom_minimum_size = Vector2(0, 38)
+	_ip_input.add_theme_font_size_override("font_size", 14)
+	UiStyle.style_line_edit(_ip_input)
+	ip_vbox.add_child(_ip_input)
+
+	var port_vbox := VBoxContainer.new()
+	port_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	port_vbox.size_flags_stretch_ratio = 1.0
+	port_vbox.add_theme_constant_override("separation", 4)
+	_enet_net_row.add_child(port_vbox)
+
+	_port_label = Label.new()
+	_port_label.add_theme_font_size_override("font_size", 13)
+	_port_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	port_vbox.add_child(_port_label)
+
+	_port_input = LineEdit.new()
+	_port_input.text = str(NetworkManager.DEFAULT_PORT)
+	_port_input.custom_minimum_size = Vector2(0, 38)
+	_port_input.add_theme_font_size_override("font_size", 14)
+	UiStyle.style_line_edit(_port_input)
+	port_vbox.add_child(_port_input)
+
+	_ws_fields_vbox = VBoxContainer.new()
+	_ws_fields_vbox.add_theme_constant_override("separation", 6)
+	vbox.add_child(_ws_fields_vbox)
+
+	_ws_url_label = Label.new()
+	_ws_url_label.add_theme_font_size_override("font_size", 13)
+	_ws_url_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	_ws_fields_vbox.add_child(_ws_url_label)
+
+	_ws_url_input = LineEdit.new()
+	_ws_url_input.text = NetworkManager.DEFAULT_PRODUCTION_WSS_URL
+	_ws_url_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ws_url_input.custom_minimum_size = Vector2(0, 38)
+	_ws_url_input.add_theme_font_size_override("font_size", 14)
+	UiStyle.style_line_edit(_ws_url_input)
+	_ws_fields_vbox.add_child(_ws_url_input)
+
+	_host_button = Button.new()
+	_host_button.custom_minimum_size = Vector2(0, 40)
+	_host_button.clip_text = false
+	_host_button.add_theme_font_size_override("font_size", 14)
+	UiStyle.style_secondary_button(_host_button, UiStyle.RADIUS_SM, 12, 6)
+	_host_button.pressed.connect(_on_host_pressed)
+	vbox.add_child(_host_button)
+
+
+func _build_team_card(parent: Control, team: int, accent: Color) -> Label:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.11, 0.13, 0.18, 0.96)
-	style.border_color = accent
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(14)
-	style.set_content_margin_all(18)
-	card.add_theme_stylebox_override("panel", style)
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var sb := UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 12, 10)
+	sb.border_width_top = 2
+	sb.border_color = Color(accent.r, accent.g, accent.b, 0.72)
+	card.add_theme_stylebox_override("panel", sb)
 	parent.add_child(card)
 	_team_cards.append(card)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 8)
 	card.add_child(vbox)
 
 	var header := Label.new()
-	header.add_theme_font_size_override("font_size", 28)
+	header.add_theme_font_size_override("font_size", 15)
 	header.add_theme_color_override("font_color", accent)
 	vbox.add_child(header)
 
@@ -907,22 +1102,22 @@ func _build_team_card(parent: VBoxContainer, team: int, accent: Color) -> Label:
 		var seat_id: String = "%s%d" % [prefix, i]
 		var row_panel := PanelContainer.new()
 		row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_apply_panel_style(row_panel, Color(0.15, 0.18, 0.24, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+		_apply_panel_style(row_panel, UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE)
 		vbox.add_child(row_panel)
 		_seat_row_panels[seat_id] = row_panel
 
 		var row_hbox := HBoxContainer.new()
 		row_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row_hbox.add_theme_constant_override("separation", 6)
+		row_hbox.add_theme_constant_override("separation", 4)
 		row_panel.add_child(row_hbox)
 
 		var seat_btn := Button.new()
 		seat_btn.flat = true
 		seat_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		seat_btn.custom_minimum_size = Vector2(0, 48)
+		seat_btn.custom_minimum_size = Vector2(0, 34)
 		seat_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		seat_btn.clip_text = true
-		seat_btn.add_theme_font_size_override("font_size", 20)
+		seat_btn.add_theme_font_size_override("font_size", 13)
 		var captured_seat_id: String = seat_id
 		seat_btn.pressed.connect(func() -> void: _on_seat_pressed(captured_seat_id))
 		row_hbox.add_child(seat_btn)
@@ -930,22 +1125,22 @@ func _build_team_card(parent: VBoxContainer, team: int, accent: Color) -> Label:
 		_seat_labels[seat_id] = seat_btn
 
 		var actions_hbox := HBoxContainer.new()
-		actions_hbox.add_theme_constant_override("separation", 4)
+		actions_hbox.add_theme_constant_override("separation", 3)
 		row_hbox.add_child(actions_hbox)
 
-		var inv_btn := _create_seat_action_button(Color(0.16, 0.48, 0.36, 1.0), Color(0.36, 0.88, 0.64, 1.0))
+		var inv_btn := _create_seat_action_button()
 		inv_btn.pressed.connect(func() -> void: _on_seat_invite_pressed(captured_seat_id))
 		actions_hbox.add_child(inv_btn)
 
-		var bot_btn := _create_seat_action_button(Color(0.18, 0.32, 0.54, 1.0), Color(0.45, 0.72, 1.0, 1.0))
+		var bot_btn := _create_seat_action_button()
 		bot_btn.pressed.connect(func() -> void: _on_seat_mode_action_pressed(captured_seat_id, GameTypes.SEAT_MODE_BOT))
 		actions_hbox.add_child(bot_btn)
 
-		var open_btn := _create_seat_action_button(Color(0.14, 0.32, 0.24, 1.0), Color(0.34, 0.76, 0.54, 1.0))
+		var open_btn := _create_seat_action_button()
 		open_btn.pressed.connect(func() -> void: _on_seat_mode_action_pressed(captured_seat_id, GameTypes.SEAT_MODE_OPEN))
 		actions_hbox.add_child(open_btn)
 
-		var lock_btn := _create_seat_action_button(Color(0.22, 0.20, 0.26, 1.0), Color(0.54, 0.48, 0.62, 1.0))
+		var lock_btn := _create_seat_action_button()
 		lock_btn.pressed.connect(func() -> void: _on_seat_mode_action_pressed(captured_seat_id, GameTypes.SEAT_MODE_LOCKED))
 		actions_hbox.add_child(lock_btn)
 
@@ -959,11 +1154,12 @@ func _build_team_card(parent: VBoxContainer, team: int, accent: Color) -> Label:
 	return header
 
 
-func _create_seat_action_button(bg: Color, border: Color) -> Button:
+func _create_seat_action_button() -> Button:
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(0, 40)
-	btn.add_theme_font_size_override("font_size", 15)
-	_apply_button_style(btn, bg, border, 6)
+	btn.custom_minimum_size = Vector2(0, 28)
+	btn.clip_text = false
+	btn.add_theme_font_size_override("font_size", 11)
+	UiStyle.style_secondary_button(btn, 3, 6, 2)
 	return btn
 
 
@@ -993,9 +1189,9 @@ func _on_room_code_text_changed(new_text: String) -> void:
 
 
 func _on_copy_room_code_pressed() -> void:
-	if _network_manager == null:
-		return
-	var code: String = _network_manager.get_room_code()
+	var code: String = _network_manager.get_room_code() if _network_manager != null else ""
+	if code.is_empty() and _room_code_input != null:
+		code = NetworkManager.normalize_room_code(_room_code_input.text)
 	if code.is_empty():
 		return
 	DisplayServer.clipboard_set(code)
@@ -1008,9 +1204,15 @@ static func build_invite_message(room_code: String, invite_url: String) -> Strin
 
 
 func get_current_invite_url() -> String:
-	if _network_manager == null:
-		return ""
-	var code: String = _network_manager.get_room_code()
+	var code: String = ""
+	var ws_url: String = NetworkManager.DEFAULT_PRODUCTION_WSS_URL
+	if _network_manager != null and not _network_manager.get_room_code().is_empty():
+		code = _network_manager.get_room_code()
+		ws_url = _network_manager.get_ws_url()
+	elif _room_code_input != null:
+		code = NetworkManager.normalize_room_code(_room_code_input.text)
+		if _ws_url_input != null and not _ws_url_input.text.strip_edges().is_empty():
+			ws_url = _ws_url_input.text.strip_edges()
 	if code.is_empty():
 		return ""
 	var base_url: String = DEFAULT_WEB_INVITE_BASE_URL
@@ -1019,13 +1221,13 @@ func get_current_invite_url() -> String:
 		var base_str: String = "" if raw_base == null else str(raw_base).strip_edges()
 		if not base_str.is_empty() and base_str != "null":
 			base_url = base_str
-	return build_invite_url(base_url, code, _network_manager.get_ws_url())
+	return build_invite_url(base_url, code, ws_url)
 
 
 func get_current_invite_message() -> String:
-	if _network_manager == null:
-		return ""
-	var code: String = _network_manager.get_room_code()
+	var code: String = _network_manager.get_room_code() if _network_manager != null else ""
+	if code.is_empty() and _room_code_input != null:
+		code = NetworkManager.normalize_room_code(_room_code_input.text)
 	var invite_url: String = get_current_invite_url()
 	if code.is_empty() or invite_url.is_empty():
 		return ""
@@ -1100,6 +1302,7 @@ func _on_host_pressed() -> void:
 		)
 		if ws_err == OK:
 			_is_connected_view = true
+			close_server_settings()
 			_set_status("LOBBY_STATUS_WS_HOSTING", [_network_manager.get_ws_url(), _network_manager.get_room_code()])
 			_update_view_mode()
 		return
@@ -1111,6 +1314,7 @@ func _on_host_pressed() -> void:
 	var err: Error = _network_manager.host_game(port, p_name, _get_active_locale())
 	if err == OK:
 		_is_connected_view = true
+		close_server_settings()
 		_set_status("LOBBY_STATUS_HOSTING", [NetworkManager.DEFAULT_HOST, port])
 		_update_view_mode()
 
@@ -1155,7 +1359,7 @@ func _on_join_pressed() -> void:
 func _on_leave_pressed() -> void:
 	if _network_manager != null:
 		_network_manager.leave_game()
-	reset_to_idle()
+	reset_to_idle(_room_entry_mode)
 
 
 func _on_back_pressed() -> void:
@@ -1234,7 +1438,7 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 	var local_peer_id: int = _network_manager.get_local_peer_id() if _network_manager != null else 0
 	var local_role: int = _network_manager.get_local_role() if _network_manager != null else GameTypes.PieceRole.KNIGHT
 	var is_owner: bool = are_settings_editable()
-	var counts: Dictionary = _network_manager.get_active_participant_counts() if _network_manager != null else {"humans": 0, "bots": 0, "format_label": "0v0"}
+	var counts: Dictionary = _network_manager.get_active_participant_counts() if _network_manager != null else {"humans": 0, "bots": 0, "format_label": "3v3"}
 	var cur_fmt: int = int(snapshot.get("format_preset", _network_manager.get_lobby_format_preset() if _network_manager != null else GameTypes.LobbyFormatPreset.FORMAT_3V3))
 	var preset_label: String = GameTypes.get_preset_short_label(cur_fmt)
 	if preset_label.is_empty():
@@ -1250,7 +1454,7 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 
 	var code: String = str(snapshot.get("room_code", ""))
 	if _room_code_bar != null:
-		_room_code_bar.visible = not code.is_empty()
+		_room_code_bar.visible = _is_connected_view and not code.is_empty()
 		if _room_code_display_label != null and not code.is_empty():
 			_room_code_display_label.text = tr("LOBBY_ROOM_CODE_DISPLAY") % code
 	_update_view_mode()
@@ -1279,9 +1483,9 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 			if seat_mode == GameTypes.SEAT_MODE_LOCKED:
 				seat_btn.text = "• %s" % tr("LOBBY_SEAT_LOCKED")
 				if row_panel != null:
-					_apply_panel_style(row_panel, Color(0.10, 0.11, 0.14, 0.85), Color(0.24, 0.26, 0.32, 0.7))
-				seat_btn.add_theme_color_override("font_color", Color(0.50, 0.54, 0.62, 0.85))
-				seat_btn.add_theme_color_override("font_disabled_color", Color(0.50, 0.54, 0.62, 0.85))
+					_apply_panel_style(row_panel, UiStyle.BG_DISABLED, UiStyle.BORDER_SUBTLE)
+				seat_btn.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
+				seat_btn.add_theme_color_override("font_disabled_color", UiStyle.TEXT_MUTED)
 				seat_btn.disabled = true
 				if inv_btn != null:
 					inv_btn.visible = false
@@ -1295,9 +1499,9 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 			elif seat_mode == GameTypes.SEAT_MODE_BOT:
 				seat_btn.text = "• %s" % tr("LOBBY_SEAT_BOT")
 				if row_panel != null:
-					_apply_panel_style(row_panel, Color(0.18, 0.22, 0.30, 1.0), Color(0.42, 0.68, 0.96, 0.9))
-				seat_btn.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0, 1.0))
-				seat_btn.add_theme_color_override("font_disabled_color", Color(0.75, 0.88, 1.0, 1.0))
+					_apply_panel_style(row_panel, UiStyle.BG_ELEVATED, UiStyle.BORDER_SUBTLE)
+				seat_btn.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+				seat_btn.add_theme_color_override("font_disabled_color", UiStyle.TEXT_SECONDARY)
 				seat_btn.disabled = true
 				if inv_btn != null:
 					inv_btn.visible = false
@@ -1311,12 +1515,12 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 			else:
 				seat_btn.text = "• %s" % tr("LOBBY_SEAT_OPEN")
 				if row_panel != null:
-					_apply_panel_style(row_panel, Color(0.13, 0.22, 0.18, 1.0), Color(0.32, 0.72, 0.52, 0.85))
-				seat_btn.add_theme_color_override("font_color", Color(0.68, 0.92, 0.78, 1.0))
-				seat_btn.add_theme_color_override("font_disabled_color", Color(0.68, 0.92, 0.78, 1.0))
-				seat_btn.disabled = is_owner
+					_apply_panel_style(row_panel, UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE)
+				seat_btn.add_theme_color_override("font_color", UiStyle.SUCCESS)
+				seat_btn.add_theme_color_override("font_disabled_color", UiStyle.SUCCESS)
+				seat_btn.disabled = is_owner or not _is_connected_view
 				if inv_btn != null:
-					inv_btn.visible = true
+					inv_btn.visible = _is_connected_view
 				if bot_btn != null:
 					bot_btn.visible = is_owner
 				if open_btn != null:
@@ -1333,11 +1537,11 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 			if peer_id == local_peer_id:
 				tags.append(tr("LOBBY_BADGE_YOU"))
 			var tag_str: String = (" [%s]" % ", ".join(tags)) if not tags.is_empty() else ""
-			seat_btn.text = "• %s%s — %s" % [p_name, tag_str, role_name]
+			seat_btn.text = "• %s%s - %s" % [p_name, tag_str, role_name]
 			if row_panel != null:
-				_apply_panel_style(row_panel, Color(0.17, 0.21, 0.30, 1.0), Color(0.48, 0.72, 1.0, 1.0))
-			seat_btn.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
-			seat_btn.add_theme_color_override("font_disabled_color", Color(0.95, 0.97, 1.0, 1.0))
+				_apply_panel_style(row_panel, UiStyle.BG_ELEVATED, UiStyle.BORDER_GOLD if peer_id == local_peer_id else UiStyle.BORDER_SUBTLE)
+			seat_btn.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+			seat_btn.add_theme_color_override("font_disabled_color", UiStyle.TEXT_PRIMARY)
 			seat_btn.disabled = true
 			if inv_btn != null:
 				inv_btn.visible = false
@@ -1350,23 +1554,18 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 
 	for k: Variant in _format_buttons.keys():
 		var f_btn: Button = _format_buttons[k] as Button
-		f_btn.disabled = not is_owner
-		if int(k) == cur_fmt:
-			_apply_button_style(f_btn, Color(0.20, 0.42, 0.76, 1.0), Color(1.0, 0.84, 0.25, 1.0))
-		else:
-			_apply_button_style(f_btn, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+		f_btn.disabled = _is_connected_view and not is_owner
+		UiStyle.style_chip_button(f_btn, int(k) == cur_fmt, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
 	if _custom_format_hint_label != null:
 		_custom_format_hint_label.visible = (cur_fmt == GameTypes.LobbyFormatPreset.FORMAT_CUSTOM)
 	if _fill_bots_button != null:
-		_fill_bots_button.visible = is_owner
+		_fill_bots_button.visible = _is_connected_view and is_owner
 		_fill_bots_button.disabled = not is_owner
 
 	for r_id: int in _role_buttons.keys():
 		var btn: Button = _role_buttons[r_id]
-		if r_id == local_role:
-			_apply_button_style(btn, Color(0.20, 0.42, 0.76, 1.0), Color(1.0, 0.84, 0.25, 1.0))
-		else:
-			_apply_button_style(btn, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+		btn.disabled = not _is_connected_view
+		UiStyle.style_chip_button(btn, r_id == local_role, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
 
 	if snapshot.has("match_settings") and typeof(snapshot["match_settings"]) == TYPE_DICTIONARY:
 		_current_match_settings = GameTypes.sanitize_match_settings(snapshot["match_settings"] as Dictionary)
@@ -1378,17 +1577,15 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 func _update_view_mode() -> void:
 	if _connect_card == null or _room_vbox == null:
 		return
-	_connect_card.visible = not _is_connected_view
-	_room_vbox.visible = _is_connected_view
+	_join_button.visible = not _is_connected_view
+	_leave_button.visible = _is_connected_view
+	if _switch_team_button != null:
+		_switch_team_button.disabled = not _is_connected_view
 	_update_dynamic_title()
 
 	if _public_lobby_mode_button != null and _private_room_mode_button != null:
-		if _room_entry_mode == LobbyEntryMode.PRIVATE:
-			_apply_button_style(_public_lobby_mode_button, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
-			_apply_button_style(_private_room_mode_button, Color(0.26, 0.28, 0.62, 1.0), Color(1.0, 0.84, 0.25, 1.0))
-		else:
-			_apply_button_style(_public_lobby_mode_button, Color(0.18, 0.42, 0.78, 1.0), Color(1.0, 0.84, 0.25, 1.0))
-			_apply_button_style(_private_room_mode_button, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+		UiStyle.style_chip_button(_public_lobby_mode_button, _room_entry_mode != LobbyEntryMode.PRIVATE, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 12, 4)
+		UiStyle.style_chip_button(_private_room_mode_button, _room_entry_mode == LobbyEntryMode.PRIVATE, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 12, 4)
 	if _room_mode_hint_label != null:
 		_room_mode_hint_label.text = tr("LOBBY_ROOM_MODE_HINT_PRIVATE" if _room_entry_mode == LobbyEntryMode.PRIVATE else "LOBBY_ROOM_MODE_HINT_PUBLIC")
 
@@ -1407,19 +1604,9 @@ func _update_view_mode() -> void:
 	if _host_button != null:
 		_host_button.visible = not web_mode
 		_host_button.disabled = web_mode
-	if _name_edit_button != null:
-		_name_edit_button.visible = web_mode
-	if _ws_url_edit_button != null:
-		_ws_url_edit_button.visible = web_mode
-	if _room_code_edit_button != null:
-		_room_code_edit_button.visible = web_mode
 	if _enet_mode_button != null and _ws_mode_button != null:
-		if is_ws:
-			_apply_button_style(_enet_mode_button, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
-			_apply_button_style(_ws_mode_button, Color(0.18, 0.42, 0.78, 1.0), Color(1.0, 0.84, 0.25, 1.0))
-		else:
-			_apply_button_style(_enet_mode_button, Color(0.18, 0.42, 0.78, 1.0), Color(1.0, 0.84, 0.25, 1.0))
-			_apply_button_style(_ws_mode_button, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+		UiStyle.style_chip_button(_enet_mode_button, not is_ws, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 10, 4)
+		UiStyle.style_chip_button(_ws_mode_button, is_ws, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 10, 4)
 
 	var is_owner: bool = _network_manager != null and _network_manager.can_local_start_match()
 	var roster_check: Dictionary = _network_manager.can_start_match_with_current_roster() if _network_manager != null else {"ok": false, "reason": "ERR_MIN_ONE_PER_TEAM", "format_label": "0v0"}
@@ -1452,17 +1639,11 @@ func are_settings_editable() -> bool:
 func _build_room_settings_panel(parent: VBoxContainer) -> void:
 	_settings_panel = PanelContainer.new()
 	_settings_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.11, 0.13, 0.18, 0.96)
-	st.border_color = Color(0.28, 0.38, 0.54, 1.0)
-	st.set_border_width_all(2)
-	st.set_corner_radius_all(12)
-	st.set_content_margin_all(12)
-	_settings_panel.add_theme_stylebox_override("panel", st)
+	_settings_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 12, 10))
 	parent.add_child(_settings_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
+	vbox.add_theme_constant_override("separation", 6)
 	_settings_panel.add_child(vbox)
 
 	var hdr := HBoxContainer.new()
@@ -1470,25 +1651,28 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 	vbox.add_child(hdr)
 
 	_settings_title_label = Label.new()
-	_settings_title_label.add_theme_font_size_override("font_size", 21)
-	_settings_title_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28, 1.0))
+	_settings_title_label.add_theme_font_size_override("font_size", 13)
+	_settings_title_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_settings_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(_settings_title_label)
 
 	_settings_readonly_label = Label.new()
-	_settings_readonly_label.add_theme_font_size_override("font_size", 17)
-	_settings_readonly_label.add_theme_color_override("font_color", Color(0.68, 0.78, 0.90, 1.0))
+	_settings_readonly_label.add_theme_font_size_override("font_size", 11)
+	_settings_readonly_label.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
 	hdr.add_child(_settings_readonly_label)
 
 	_format_label = Label.new()
-	_format_label.add_theme_font_size_override("font_size", 18)
+	_format_label.add_theme_font_size_override("font_size", 12)
+	_format_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	vbox.add_child(_format_label)
+
 	_custom_format_hint_label = Label.new()
-	_custom_format_hint_label.add_theme_font_size_override("font_size", 16)
-	_custom_format_hint_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35, 1.0))
+	_custom_format_hint_label.add_theme_font_size_override("font_size", 11)
+	_custom_format_hint_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_custom_format_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_custom_format_hint_label.visible = false
 	vbox.add_child(_custom_format_hint_label)
+
 	var fmt_row := HBoxContainer.new()
 	fmt_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(fmt_row)
@@ -1500,68 +1684,71 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 	]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 44)
-		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(0, 30)
+		b.clip_text = false
+		b.add_theme_font_size_override("font_size", 12)
 		var captured_fmt: int = fmt_id
 		b.pressed.connect(func() -> void: _on_format_preset_pressed(captured_fmt))
 		fmt_row.add_child(b)
 		_format_buttons[fmt_id] = b
 
 	_format_hint_label = Label.new()
-	_format_hint_label.add_theme_font_size_override("font_size", 15)
-	_format_hint_label.add_theme_color_override("font_color", Color(0.68, 0.78, 0.90, 1.0))
+	_format_hint_label.add_theme_font_size_override("font_size", 11)
+	_format_hint_label.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
 	_format_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_format_hint_label.visible = false
 	vbox.add_child(_format_hint_label)
 
-	_fill_bots_button = Button.new()
-	_fill_bots_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_fill_bots_button.custom_minimum_size = Vector2(0, 44)
-	_fill_bots_button.add_theme_font_size_override("font_size", 18)
-	_apply_button_style(_fill_bots_button, Color(0.18, 0.34, 0.56, 1.0), Color(0.45, 0.72, 1.0, 1.0))
-	_fill_bots_button.pressed.connect(_on_fill_bots_pressed)
-	vbox.add_child(_fill_bots_button)
-
 	_bot_diff_label = Label.new()
-	_bot_diff_label.add_theme_font_size_override("font_size", 18)
+	_bot_diff_label.add_theme_font_size_override("font_size", 12)
+	_bot_diff_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	vbox.add_child(_bot_diff_label)
+
 	var diff_row := HBoxContainer.new()
 	diff_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(diff_row)
 	for diff_id: int in [GameTypes.BotDifficulty.EASY, GameTypes.BotDifficulty.MEDIUM, GameTypes.BotDifficulty.MASTER]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 44)
-		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(0, 30)
+		b.clip_text = false
+		b.add_theme_font_size_override("font_size", 12)
 		b.pressed.connect(func() -> void: _on_setting_changed("bot_difficulty", diff_id))
 		diff_row.add_child(b)
 		_bot_diff_buttons[diff_id] = b
 
 	_match_len_label = Label.new()
-	_match_len_label.add_theme_font_size_override("font_size", 18)
+	_match_len_label.add_theme_font_size_override("font_size", 12)
+	_match_len_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	vbox.add_child(_match_len_label)
+
 	var len_row := HBoxContainer.new()
 	len_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(len_row)
 	for len_id: int in [GameTypes.MatchLengthPreset.FAST_11, GameTypes.MatchLengthPreset.STANDARD_19]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 44)
-		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(0, 30)
+		b.clip_text = false
+		b.add_theme_font_size_override("font_size", 12)
 		b.pressed.connect(func() -> void: _on_setting_changed("match_length", len_id))
 		len_row.add_child(b)
 		_match_len_buttons[len_id] = b
 
 	_timer_preset_label = Label.new()
-	_timer_preset_label.add_theme_font_size_override("font_size", 18)
+	_timer_preset_label.add_theme_font_size_override("font_size", 12)
+	_timer_preset_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	vbox.add_child(_timer_preset_label)
+
 	var timer_row := HBoxContainer.new()
 	timer_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(timer_row)
 	for t_id: int in [GameTypes.QuestionTimerPreset.FAST, GameTypes.QuestionTimerPreset.STANDARD, GameTypes.QuestionTimerPreset.RELAXED]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 44)
-		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(0, 30)
+		b.clip_text = false
+		b.add_theme_font_size_override("font_size", 12)
 		b.pressed.connect(func() -> void: _on_setting_changed("question_timer", t_id))
 		timer_row.add_child(b)
 		_timer_preset_buttons[t_id] = b
@@ -1635,34 +1822,25 @@ func _refresh_settings_visuals() -> void:
 		return
 	var editable: bool = are_settings_editable()
 	if _settings_readonly_label != null:
-		_settings_readonly_label.visible = not editable
+		_settings_readonly_label.visible = _is_connected_view and not editable
 
 	var cur_diff: int = int(_current_match_settings.get("bot_difficulty", GameTypes.BotDifficulty.MEDIUM))
 	for k: Variant in _bot_diff_buttons.keys():
 		var btn: Button = _bot_diff_buttons[k] as Button
-		btn.disabled = not editable
-		if int(k) == cur_diff:
-			_apply_button_style(btn, Color(0.20, 0.42, 0.76, 1.0), Color(1.0, 0.84, 0.25, 1.0))
-		else:
-			_apply_button_style(btn, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+		btn.disabled = _is_connected_view and not editable
+		UiStyle.style_chip_button(btn, int(k) == cur_diff, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
 
 	var cur_len: int = int(_current_match_settings.get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
 	for k: Variant in _match_len_buttons.keys():
 		var btn: Button = _match_len_buttons[k] as Button
-		btn.disabled = not editable
-		if int(k) == cur_len:
-			_apply_button_style(btn, Color(0.20, 0.42, 0.76, 1.0), Color(1.0, 0.84, 0.25, 1.0))
-		else:
-			_apply_button_style(btn, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+		btn.disabled = _is_connected_view and not editable
+		UiStyle.style_chip_button(btn, int(k) == cur_len, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
 
 	var cur_timer: int = int(_current_match_settings.get("question_timer", GameTypes.QuestionTimerPreset.STANDARD))
 	for k: Variant in _timer_preset_buttons.keys():
 		var btn: Button = _timer_preset_buttons[k] as Button
-		btn.disabled = not editable
-		if int(k) == cur_timer:
-			_apply_button_style(btn, Color(0.20, 0.42, 0.76, 1.0), Color(1.0, 0.84, 0.25, 1.0))
-		else:
-			_apply_button_style(btn, Color(0.14, 0.16, 0.22, 1.0), Color(0.28, 0.34, 0.44, 1.0))
+		btn.disabled = _is_connected_view and not editable
+		UiStyle.style_chip_button(btn, int(k) == cur_timer, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
 
 
 func _set_status(key: String, args: Array) -> void:
@@ -1678,7 +1856,7 @@ func _refresh_status_label() -> void:
 	var is_room_blocked: bool = (not _is_connected_view) and (_status_key == "ERR_ROOM_FULL" or _status_key == "ERR_MATCH_IN_PROGRESS")
 	_status_label.add_theme_color_override(
 		"font_color",
-		Color(1.0, 0.84, 0.35, 1.0) if (is_cold_start or is_room_blocked) else Color(0.78, 0.88, 1.0, 1.0)
+		UiStyle.ACCENT_GOLD if (is_cold_start or is_room_blocked) else UiStyle.TEXT_SECONDARY
 	)
 	var raw: String = tr(_status_key)
 	if _status_args.is_empty():
@@ -1731,7 +1909,9 @@ func _on_locale_changed(_new_locale: String) -> void:
 	refresh_texts()
 
 
-func _on_theme_changed(_new_theme_id: String) -> void:
+func _on_theme_changed(new_theme_id: String) -> void:
+	if _backdrop_3d != null:
+		_backdrop_3d.set_board_theme(new_theme_id)
 	refresh_texts()
 
 
@@ -1752,25 +1932,6 @@ func _on_lang_cycle_pressed() -> void:
 	refresh_texts()
 
 
-func _create_web_edit_button() -> Button:
-	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(130, 64)
-	btn.add_theme_font_size_override("font_size", 22)
-	_apply_button_style(btn, Color(0.20, 0.30, 0.48, 1.0), Color(0.45, 0.72, 1.0, 1.0))
-	btn.visible = false
-	return btn
-
-
-func _open_web_prompt_for_input(target_input: LineEdit, label_key: String, is_room_code: bool = false) -> void:
-	if target_input == null or not OS.has_feature("web"):
-		return
-	var prompt_title: String = JSON.stringify(tr(label_key))
-	var current_val: String = JSON.stringify(target_input.text)
-	var js_expr: String = "(function(){ var r = window.prompt(%s, %s); return r === null ? null : String(r); })()" % [prompt_title, current_val]
-	var result: Variant = JavaScriptBridge.eval(js_expr, true)
-	_apply_web_prompt_result(target_input, result, is_room_code)
-
-
 func _apply_web_prompt_result(target_input: LineEdit, result: Variant, is_room_code: bool = false) -> bool:
 	if target_input == null or result == null:
 		return false
@@ -1784,96 +1945,39 @@ func _apply_web_prompt_result(target_input: LineEdit, result: Variant, is_room_c
 
 
 func _apply_panel_style(panel: PanelContainer, bg: Color, border: Color) -> void:
-	var st := StyleBoxFlat.new()
-	st.bg_color = bg
-	st.border_color = border
-	st.set_border_width_all(2)
-	st.set_corner_radius_all(12)
-	st.set_content_margin_all(8)
-	panel.add_theme_stylebox_override("panel", st)
+	panel.add_theme_stylebox_override("panel", UiStyle.make_panel(bg, border, UiStyle.RADIUS_SM, 1, 8, 5))
 
 
 func _apply_responsive_layout() -> void:
 	if _root_margin == null:
 		return
-	var compact: bool = (size.x > 0.0 and size.x <= 460.0)
-	var is_wide: bool = (size.x <= 0.0 or (size.x >= size.y and size.x >= 720.0))
-	var h_margin: int = 10 if compact else 24
-	var v_margin: int = 12 if compact else 20
+	var vp: Vector2 = size if (size.x > 0.0 and size.y > 0.0) else Vector2(1280.0, 720.0)
+	var is_wide: bool = (vp.x >= vp.y and vp.x >= 760.0)
+	var compact: bool = (vp.x <= 460.0)
+	var h_margin: int = 10 if compact else 20
+	var v_margin: int = 10 if compact else 14
+
 	_root_margin.add_theme_constant_override("margin_left", h_margin)
 	_root_margin.add_theme_constant_override("margin_right", h_margin)
 	_root_margin.add_theme_constant_override("margin_top", v_margin)
 	_root_margin.add_theme_constant_override("margin_bottom", v_margin)
+
 	if _studio_shell != null:
-		var shell_w: float = 980.0
-		if size.x > 0.0:
-			shell_w = minf(1020.0 if is_wide else 900.0, maxf(260.0, floorf(size.x - float(h_margin * 2))))
+		var shell_w: float = maxf(260.0, floorf(vp.x - float(h_margin * 2)))
+		if is_wide:
+			shell_w = minf(1240.0, shell_w)
 		_studio_shell.custom_minimum_size = Vector2(shell_w, 0.0)
 
-	if _back_button != null:
-		_back_button.custom_minimum_size = Vector2(72 if compact else 110, 44 if compact else 56)
-		_back_button.add_theme_font_size_override("font_size", 18 if compact else 26)
-	if _title_label != null:
-		_title_label.add_theme_font_size_override("font_size", 24 if compact else 38)
-	if _theme_button != null:
-		_theme_button.custom_minimum_size = Vector2(70 if compact else 96, 44 if compact else 56)
-		_theme_button.add_theme_font_size_override("font_size", 14 if compact else 18)
-	if _howto_button != null:
-		_howto_button.custom_minimum_size = Vector2(88 if compact else 150, 44 if compact else 56)
-		_howto_button.add_theme_font_size_override("font_size", 14 if compact else 20)
-	if _leave_button != null:
-		_leave_button.custom_minimum_size = Vector2(88 if compact else 130, 44 if compact else 56)
-		_leave_button.add_theme_font_size_override("font_size", 16 if compact else 22)
-	if _name_edit_button != null:
-		_name_edit_button.custom_minimum_size = Vector2(84 if compact else 130, 48 if compact else 64)
-	if _ws_url_edit_button != null:
-		_ws_url_edit_button.custom_minimum_size = Vector2(84 if compact else 130, 48 if compact else 64)
-	if _room_code_edit_button != null:
-		_room_code_edit_button.custom_minimum_size = Vector2(84 if compact else 130, 48 if compact else 64)
+	if _lobby_columns != null:
+		_lobby_columns.vertical = not is_wide
+		_lobby_columns.add_theme_constant_override("separation", 16 if is_wide else 12)
 
-	for card: PanelContainer in _team_cards:
-		var st := card.get_theme_stylebox("panel") as StyleBoxFlat
-		if st != null:
-			st.set_content_margin_all(10 if compact else 18)
+	if _teams_grid != null:
+		_teams_grid.vertical = not is_wide
+		_teams_grid.add_theme_constant_override("separation", 12 if is_wide else 10)
 
-	var copy_font: int = 14 if compact else 20
-	for b: Button in [_copy_room_code_button, _copy_invite_link_button, _copy_invite_message_button]:
-		if b != null:
-			b.add_theme_font_size_override("font_size", copy_font)
-			b.custom_minimum_size = Vector2(0, 44 if compact else 56)
-
-	var seat_font: int = 15 if compact else 20
-	var action_font: int = 13 if compact else 15
-	for sid: String in _seat_buttons.keys():
-		var sb: Button = _seat_buttons[sid]
-		sb.add_theme_font_size_override("font_size", seat_font)
-		sb.custom_minimum_size = Vector2(0, 40 if compact else 48)
-		var actions: Dictionary = _seat_action_buttons.get(sid, {})
-		for ak: Variant in actions.keys():
-			var ab: Button = actions[ak] as Button
-			if ab != null:
-				ab.add_theme_font_size_override("font_size", action_font)
-				ab.custom_minimum_size = Vector2(0, 34 if compact else 40)
-
-
-func _apply_button_style(btn: Button, bg: Color, border: Color, h_pad: int = -1) -> void:
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = bg
-	normal.border_color = border
-	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(UiStyle.RADIUS_SM)
-	if h_pad >= 0:
-		normal.content_margin_left = h_pad
-		normal.content_margin_right = h_pad
-		normal.content_margin_top = 4
-		normal.content_margin_bottom = 4
-
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = bg.lightened(0.08)
-
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
+	if _server_settings_panel != null:
+		_server_settings_panel.custom_minimum_size = Vector2(minf(460.0, maxf(280.0, floorf(vp.x * 0.88))), 0.0)
 
 
 func _apply_full_rect(ctrl: Control) -> void:

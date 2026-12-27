@@ -155,6 +155,7 @@ func _test_web_lobby_guards_and_urls() -> void:
 	root.add_child(lobby)
 
 	lobby.set_web_mode_for_test(true, "https:", "play.example.org")
+	lobby.open_server_settings()
 	_assert_true(
 		not lobby._enet_mode_button.visible
 		and lobby._enet_mode_button.disabled

@@ -99,11 +99,11 @@ def make_table_material(col_a: str, col_b: str):
     nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
 
     rough_map = nt.nodes.new("ShaderNodeMapRange")
-    rough_map.inputs["To Min"].default_value = 0.78
-    rough_map.inputs["To Max"].default_value = 0.88
+    rough_map.inputs["To Min"].default_value = 0.38
+    rough_map.inputs["To Max"].default_value = 0.50
     nt.links.new(noise.outputs["Fac"], rough_map.inputs["Value"])
     nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
-    set_bsdf_input(bsdf, "Specular IOR Level", 0.24)
+    set_bsdf_input(bsdf, "Specular IOR Level", 0.34)
     return mat
 
 
@@ -178,27 +178,29 @@ def make_marble_material(name: str, col_a: str, col_b: str, rough_min: float, ro
     nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
 
     if veined:
-        wave = nt.nodes.new("ShaderNodeTexWave")
-        wave.wave_type = "BANDS"
-        wave.bands_direction = "DIAGONAL"
-        wave.inputs["Scale"].default_value = 2.6
-        wave.inputs["Distortion"].default_value = 7.5
-        wave.inputs["Detail"].default_value = 6.0
-        wave.inputs["Detail Scale"].default_value = 2.0
-        nt.links.new(tex_coord.outputs["Object"], wave.inputs["Vector"])
+        # Organic, sparse Calacatta / Nero Marquina marble veins (no zebra bands)
+        vein_noise = nt.nodes.new("ShaderNodeTexNoise")
+        vein_noise.inputs["Scale"].default_value = 0.85
+        vein_noise.inputs["Detail"].default_value = 8.0
+        vein_noise.inputs["Roughness"].default_value = 0.62
+        vein_noise.inputs["Distortion"].default_value = 2.6
+        nt.links.new(tex_coord.outputs["Object"], vein_noise.inputs["Vector"])
 
-        vein_ramp = nt.nodes.new("ShaderNodeValToRGB")
-        vein_ramp.color_ramp.elements[0].position = 0.0
-        vein_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-        vein_ramp.color_ramp.elements[1].position = 0.16
-        vein_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
-        # Invert: sharp thin veins where wave Fac is near 0
+        sub_node = nt.nodes.new("ShaderNodeMath")
+        sub_node.operation = "SUBTRACT"
+        sub_node.inputs[1].default_value = 0.5
+        nt.links.new(vein_noise.outputs["Fac"], sub_node.inputs[0])
+
+        abs_node = nt.nodes.new("ShaderNodeMath")
+        abs_node.operation = "ABSOLUTE"
+        nt.links.new(sub_node.outputs["Value"], abs_node.inputs[0])
+
         inv_ramp = nt.nodes.new("ShaderNodeValToRGB")
         inv_ramp.color_ramp.elements[0].position = 0.0
-        inv_ramp.color_ramp.elements[0].color = (1.0, 1.0, 1.0, 1.0)
-        inv_ramp.color_ramp.elements[1].position = 0.18
+        inv_ramp.color_ramp.elements[0].color = (0.32, 0.32, 0.32, 1.0)
+        inv_ramp.color_ramp.elements[1].position = 0.045
         inv_ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
-        nt.links.new(wave.outputs["Fac"], inv_ramp.inputs["Fac"])
+        nt.links.new(abs_node.outputs["Value"], inv_ramp.inputs["Fac"])
 
         mix = nt.nodes.new("ShaderNodeMix")
         mix.data_type = "RGBA"
@@ -275,6 +277,27 @@ def make_scalar_material(name: str, hex_col: str, metallic: float = 0.0, roughne
 # ---------------------------------------------------------------------------
 # Geometry Helpers (Exact match to build_royal_arena.py / arena_metrics.json)
 # ---------------------------------------------------------------------------
+
+def create_studio_tabletop(col_env, table_mat):
+    """Creates a beveled luxury studio table slab beneath the board plus a recessed dark floor."""
+    table_obj = create_box(
+        "Tabletop_Studio",
+        size_xyz=(22.0, 22.0, 0.44),
+        center_xyz=(0.0, 0.0, -0.40),
+        mat=table_mat,
+        col=col_env,
+        bevel_w=0.08,
+    )
+    floor_mat = make_scalar_material("Mat_Studio_Floor", "#0C0B0A", metallic=0.0, roughness=0.90)
+    create_box(
+        "Studio_Floor",
+        size_xyz=(72.0, 72.0, 0.20),
+        center_xyz=(0.0, 0.0, -0.72),
+        mat=floor_mat,
+        col=col_env,
+    )
+    return table_obj
+
 
 def add_bevel_modifier(obj, width: float, segments: int = 2):
     bev = obj.modifiers.new(name="Bevel", type="BEVEL")
@@ -627,13 +650,7 @@ def build_and_export_theme(theme_id: str):
 
     materials = build_theme_materials(theme_id)
 
-    table_obj = create_box(
-        "Tabletop_Anthracite",
-        size_xyz=(72.0, 72.0, 0.20),
-        center_xyz=(0.0, 0.0, -0.28),
-        mat=materials["table"],
-        col=col_env,
-    )
+    table_obj = create_studio_tabletop(col_env, materials["table"])
 
     create_box(
         "Board_Grout_Bed",

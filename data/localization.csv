@@ -395,3 +395,5 @@ HUD_BTN_THEME_FMT,Tema: %s,Theme: %s,Тема: %s
 HUD_MATCH_FEED_TITLE,MAÇ AKIŞI,MATCH FEED,ХОД МАТЧА
 HUD_MATCH_FEED_START,Maç başladı — tahtadan ilk hamleni seç.,Match started — select your first move on the board.,Матч начался — выберите первый ход на доске.
 HUD_MATCH_FEED_TURN_FMT,Tur %d,Turn %d,Ход %d
+LOBBY_BTN_SERVER_SETTINGS,Sunucu,Server,Сервер
+LOBBY_SERVER_SETTINGS_TITLE,Sunucu Ayarı,Server Settings,Настройки сервера
