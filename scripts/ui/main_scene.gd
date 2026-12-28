@@ -55,6 +55,7 @@ var _local_team: int = GameTypes.Team.ALPHA
 var _online_last_visual_phase: int = TurnResolver.TurnPhase.IDLE
 var _online_last_visual_turn: int = -1
 var _online_last_visual_act: int = -1
+var _online_last_visual_actor_key: String = ""
 var _online_final_turn: int = 1
 
 var _match_container: MarginContainer
@@ -251,6 +252,13 @@ func _process(delta: float) -> void:
 				_board_view_3d.set_team_vote_pins(_match_manager.get_team_move_votes(), _match_manager.get_locked_stage_action())
 		elif ev_type == "bot_signal" and int(ev.get("team", GameTypes.Team.NONE)) == _local_team:
 			_hud.show_team_signal_toast(_format_display_name_for_seat(str(ev.get("piece_id", ""))), int(ev.get("signal_id", 1)))
+		elif ev_type == "bot_answer" and int(ev.get("team", GameTypes.Team.NONE)) == _local_team and str(ev.get("question_type", "")) == "multiple_choice":
+			var ans_pid: String = str(ev.get("piece_id", ""))
+			var ans_v: Variant = ev.get("answer", null)
+			if ans_pid != HUMAN_PIECE_ID and _question_modal != null and _question_modal.visible and (typeof(ans_v) == TYPE_INT or typeof(ans_v) == TYPE_FLOAT):
+				var b_p: BoardState.PieceState = _match_manager.get_board().get_piece(ans_pid)
+				var r_lbl: String = _get_role_localized_name(b_p.role) if b_p != null else ""
+				_question_modal.set_teammate_mc_hint(ans_pid, r_lbl, int(ans_v))
 
 	_match_manager.tick(delta)
 
@@ -505,18 +513,18 @@ func _build_match_over_overlay() -> void:
 	_apply_full_rect(center)
 
 	_match_over_card = PanelContainer.new()
-	_match_over_card.custom_minimum_size = Vector2(860, 560)
-	_match_over_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 18, 14))
+	_match_over_card.custom_minimum_size = Vector2(680, 504)
+	_match_over_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 14, 10))
 	center.add_child(_match_over_card)
 
 	var vbox := VBoxContainer.new()
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 8)
+	vbox.add_theme_constant_override("separation", 5)
 	_match_over_card.add_child(vbox)
 
 	_winner_label = Label.new()
-	_winner_label.add_theme_font_size_override("font_size", 24)
+	_winner_label.add_theme_font_size_override("font_size", 20)
 	_winner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_winner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_winner_label)
@@ -599,18 +607,18 @@ func _build_match_over_overlay() -> void:
 
 	_tab_stats_button = Button.new()
 	_tab_stats_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tab_stats_button.custom_minimum_size = Vector2(0, 34)
+	_tab_stats_button.custom_minimum_size = Vector2(0, 30)
 	_tab_stats_button.clip_text = false
-	_tab_stats_button.add_theme_font_size_override("font_size", 14)
+	_tab_stats_button.add_theme_font_size_override("font_size", 13)
 	_tab_stats_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tab_stats_button.pressed.connect(func() -> void: _select_match_over_tab(0))
 	_match_over_tab_row.add_child(_tab_stats_button)
 
 	_tab_answers_button = Button.new()
 	_tab_answers_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tab_answers_button.custom_minimum_size = Vector2(0, 34)
+	_tab_answers_button.custom_minimum_size = Vector2(0, 30)
 	_tab_answers_button.clip_text = false
-	_tab_answers_button.add_theme_font_size_override("font_size", 14)
+	_tab_answers_button.add_theme_font_size_override("font_size", 13)
 	_tab_answers_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tab_answers_button.pressed.connect(func() -> void: _select_match_over_tab(1))
 	_match_over_tab_row.add_child(_tab_answers_button)
@@ -682,42 +690,42 @@ func _build_match_over_overlay() -> void:
 
 	_share_result_button = Button.new()
 	_share_result_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_share_result_button.custom_minimum_size = Vector2(0, 38)
+	_share_result_button.custom_minimum_size = Vector2(0, 34)
 	_share_result_button.clip_text = false
-	_share_result_button.add_theme_font_size_override("font_size", 14)
+	_share_result_button.add_theme_font_size_override("font_size", 13)
 	_share_result_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyle.style_secondary_button(_share_result_button, UiStyle.RADIUS_SM, 10, 6)
+	UiStyle.style_secondary_button(_share_result_button, UiStyle.RADIUS_SM, 8, 4)
 	_share_result_button.pressed.connect(_on_share_result_pressed)
 	_match_over_actions_row.add_child(_share_result_button)
 
 	_play_again_button = Button.new()
 	_play_again_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_play_again_button.custom_minimum_size = Vector2(0, 38)
+	_play_again_button.custom_minimum_size = Vector2(0, 34)
 	_play_again_button.clip_text = false
-	_play_again_button.add_theme_font_size_override("font_size", 14)
+	_play_again_button.add_theme_font_size_override("font_size", 13)
 	_play_again_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyle.style_primary_button(_play_again_button, UiStyle.RADIUS_SM, 12, 6)
+	UiStyle.style_primary_button(_play_again_button, UiStyle.RADIUS_SM, 10, 4)
 	_play_again_button.pressed.connect(_on_play_again_pressed)
 	_match_over_actions_row.add_child(_play_again_button)
 
 	_return_lobby_button = Button.new()
 	_return_lobby_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_return_lobby_button.custom_minimum_size = Vector2(0, 38)
+	_return_lobby_button.custom_minimum_size = Vector2(0, 34)
 	_return_lobby_button.clip_text = false
-	_return_lobby_button.add_theme_font_size_override("font_size", 14)
+	_return_lobby_button.add_theme_font_size_override("font_size", 13)
 	_return_lobby_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_return_lobby_button.visible = false
-	UiStyle.style_secondary_button(_return_lobby_button, UiStyle.RADIUS_SM, 10, 6)
+	UiStyle.style_secondary_button(_return_lobby_button, UiStyle.RADIUS_SM, 8, 4)
 	_return_lobby_button.pressed.connect(_on_return_lobby_pressed)
 	_match_over_actions_row.add_child(_return_lobby_button)
 
 	_main_menu_button = Button.new()
 	_main_menu_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_main_menu_button.custom_minimum_size = Vector2(0, 38)
+	_main_menu_button.custom_minimum_size = Vector2(0, 34)
 	_main_menu_button.clip_text = false
-	_main_menu_button.add_theme_font_size_override("font_size", 14)
+	_main_menu_button.add_theme_font_size_override("font_size", 13)
 	_main_menu_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyle.style_secondary_button(_main_menu_button, UiStyle.RADIUS_SM, 10, 6)
+	UiStyle.style_secondary_button(_main_menu_button, UiStyle.RADIUS_SM, 8, 4)
 	_main_menu_button.pressed.connect(_on_menu_requested)
 	_match_over_actions_row.add_child(_main_menu_button)
 
@@ -769,8 +777,8 @@ func _update_match_over_card_width() -> void:
 	var vp_w: float = size.x if size.x > 0.0 else 1280.0
 	var vp_h: float = size.y if size.y > 0.0 else 720.0
 	if _match_over_card != null:
-		var target_w: float = minf(760.0, maxf(300.0, floorf(vp_w * 0.88)))
-		var target_h: float = clampf(floorf(vp_h * 0.76), 400.0, 560.0)
+		var target_w: float = minf(680.0, maxf(300.0, floorf(vp_w * 0.88)))
+		var target_h: float = clampf(floorf(vp_h * 0.70), 380.0, floorf(vp_h * 0.70))
 		_match_over_card.custom_minimum_size = Vector2(target_w, target_h)
 		_match_over_card.size = Vector2(target_w, target_h)
 	if _surrender_confirm_panel != null:
@@ -845,6 +853,8 @@ func _connect_signals() -> void:
 	_online_bridge.captain_vote_state_updated.connect(_on_captain_transfer_vote_state_updated)
 	_online_bridge.auction_resolved.connect(_on_auction_resolved)
 	_online_bridge.piece_promoted.connect(_on_piece_promoted)
+	_online_bridge.piece_joker_applied.connect(_on_online_piece_joker_applied)
+	_online_bridge.teammate_mc_hint_received.connect(_on_online_teammate_mc_hint)
 	_online_bridge.surrender_vote_updated.connect(_on_local_surrender_vote_updated)
 	_online_bridge.returned_to_lobby.connect(_on_online_returned_to_lobby)
 	_network_manager.lobby_state_changed.connect(_on_network_lobby_state_changed)
@@ -852,6 +862,7 @@ func _connect_signals() -> void:
 
 	_question_modal.answer_submitted.connect(_on_modal_answer_submitted)
 	_question_modal.bishop_support_requested.connect(_on_bishop_support_requested)
+	_question_modal.joker_requested.connect(_on_piece_joker_requested)
 
 	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
 	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
@@ -1071,6 +1082,7 @@ func _clear_selection_board_overlays(next_status_key: String = "") -> void:
 		_board_view.clear_valid_moves()
 		_board_view.set_interactive(false)
 	if _board_view_3d != null:
+		_board_view_3d.cancel_active_drag()
 		_board_view_3d.clear_team_vote_pins()
 		_board_view_3d.set_act2_team_selection(GameTypes.Team.NONE)
 		_board_view_3d.set_locked_target(Vector2i(-1, -1))
@@ -1083,6 +1095,9 @@ func _clear_selection_board_overlays(next_status_key: String = "") -> void:
 		"BOARD_ACT2_TEAM_VOTE",
 		"BOARD_ACT2_VOTE_READY",
 		"BOARD_HINT_OWN_PIECE_ONLY",
+		"BOARD_MOVE_LOCKED",
+		"BOARD_CASTLE_LOCKED",
+		"BOARD_PASS_LOCKED",
 	]:
 		_status_key = "BOARD_SELECT_TARGET"
 
@@ -1094,7 +1109,7 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
-	_board_view.set_player_streaks(_match_manager.get_player_streaks())
+	_board_view.set_player_streaks(_online_bridge.get_player_streaks())
 	if _board_view_3d != null:
 		_board_view_3d.set_resolution_highlights(feedback["highlights"])
 		_board_view_3d.set_player_streaks(_match_manager.get_player_streaks())
@@ -1162,14 +1177,23 @@ func _enter_visual_phase(phase: int) -> void:
 			_turn_reveal_card.close_reveal()
 		_hud.hide_team_signal_toast()
 		_human_has_question = false
+		_human_acted_this_phase = false
+		_human_voted_act2 = false
 		_board_view.set_locked_target(Vector2i(-1, -1))
 		_board_view.clear_team_vote_pins()
+		if _board_view_3d != null:
+			_board_view_3d.cancel_active_drag()
+			_board_view_3d.set_locked_target(Vector2i(-1, -1))
+			_board_view_3d.clear_team_vote_pins()
 		var act: int = _match_manager.get_current_act()
 		var can_human_select: bool = false
 		if act == GameTypes.MatchAct.ACT_1_OPENING:
 			var active_pid: String = _match_manager.get_active_piece_id()
 			_board_view.set_active_stage_piece(active_pid)
 			_board_view.set_act2_team_selection(GameTypes.Team.NONE, HUMAN_PIECE_ID)
+			if _board_view_3d != null:
+				_board_view_3d.set_active_stage_piece(active_pid)
+				_board_view_3d.set_act2_team_selection(GameTypes.Team.NONE, HUMAN_PIECE_ID)
 			can_human_select = (active_pid == HUMAN_PIECE_ID)
 		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 			_board_view.set_active_stage_piece("")
@@ -1178,9 +1202,15 @@ func _enter_visual_phase(phase: int) -> void:
 				_board_view.set_act2_team_selection(_local_team, HUMAN_PIECE_ID)
 			else:
 				_board_view.set_act2_team_selection(GameTypes.Team.NONE, HUMAN_PIECE_ID)
+			if _board_view_3d != null:
+				_board_view_3d.set_active_stage_piece("")
+				_board_view_3d.set_act2_team_selection(_local_team if can_human_select else GameTypes.Team.NONE, HUMAN_PIECE_ID)
 		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 			_board_view.set_active_stage_piece("")
 			_board_view.set_act2_team_selection(GameTypes.Team.NONE, HUMAN_PIECE_ID)
+			if _board_view_3d != null:
+				_board_view_3d.set_active_stage_piece("")
+				_board_view_3d.set_act2_team_selection(GameTypes.Team.NONE, HUMAN_PIECE_ID)
 			if _golden_final_panel != null:
 				_golden_final_panel.open_panel(
 					_match_manager.get_golden_final_category(),
@@ -1191,6 +1221,9 @@ func _enter_visual_phase(phase: int) -> void:
 		else:
 			_board_view.set_active_stage_piece("")
 			_board_view.set_act2_team_selection(GameTypes.Team.NONE, HUMAN_PIECE_ID)
+			if _board_view_3d != null:
+				_board_view_3d.set_active_stage_piece("")
+				_board_view_3d.set_act2_team_selection(GameTypes.Team.NONE, HUMAN_PIECE_ID)
 
 		var tip_key: String = _onboarding.should_show_tip_for_turn(board.current_turn)
 		if not tip_key.is_empty():
@@ -1210,18 +1243,18 @@ func _enter_visual_phase(phase: int) -> void:
 		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 			_human_acted_this_phase = false
 			_status_key = "ACT_3_GOLDEN_FINAL"
-			_board_view.set_valid_moves([])
+			_board_view.clear_valid_moves()
 			_board_view.set_interactive(false)
 			if _board_view_3d != null:
-				_board_view_3d.set_valid_moves([])
+				_board_view_3d.clear_valid_moves()
 				_board_view_3d.set_interactive(false)
 		else:
 			_human_acted_this_phase = true
 			_status_key = "STAGE_WAIT_OPPONENT_TEAM" if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else "STAGE_WAIT_TURN"
-			_board_view.set_valid_moves([])
+			_board_view.clear_valid_moves()
 			_board_view.set_interactive(false)
 			if _board_view_3d != null:
-				_board_view_3d.set_valid_moves([])
+				_board_view_3d.clear_valid_moves()
 				_board_view_3d.set_interactive(false)
 		_bot_ai.on_phase_started(phase, _match_manager)
 
@@ -1262,6 +1295,7 @@ func _enter_visual_phase(phase: int) -> void:
 		_human_has_question = not q_payload.is_empty()
 		_human_acted_this_phase = not _human_has_question
 		if _human_has_question:
+			_sync_question_modal_joker_state(false)
 			_question_modal.open_question(q_payload, false, _can_alpha_bishop_support(), _match_manager.get_last_auction_summary())
 			_play_sfx("play_question_open")
 		else:
@@ -1273,6 +1307,7 @@ func _enter_visual_phase(phase: int) -> void:
 		_human_has_question = true
 		_human_acted_this_phase = false
 		var final_payload: Dictionary = _match_manager.get_final_question_payload()
+		_sync_question_modal_joker_state(true)
 		_question_modal.open_question(final_payload, true, false, {})
 		_play_sfx("play_question_open")
 		_bot_ai.on_phase_started(phase, _match_manager)
@@ -1345,6 +1380,10 @@ func _on_castle_requested() -> void:
 		_status_key = "BOARD_CASTLE_LOCKED"
 		_board_view.set_locked_target(Vector2i(-1, -1))
 		_board_view.set_valid_moves([])
+		if _board_view_3d != null:
+			_board_view_3d.set_locked_target(Vector2i(-1, -1))
+			_board_view_3d.clear_valid_moves()
+			_board_view_3d.set_interactive(false)
 		_play_sfx("play_tile_select")
 		_refresh_hud(
 			_match_manager.get_phase(),
@@ -1363,6 +1402,10 @@ func _on_pass_requested() -> void:
 		_status_key = "BOARD_PASS_LOCKED"
 		_board_view.set_locked_target(Vector2i(-1, -1))
 		_board_view.set_valid_moves([])
+		if _board_view_3d != null:
+			_board_view_3d.set_locked_target(Vector2i(-1, -1))
+			_board_view_3d.clear_valid_moves()
+			_board_view_3d.set_interactive(false)
 		_play_sfx("play_tile_select")
 		_refresh_hud(
 			_match_manager.get_phase(),
@@ -1419,6 +1462,80 @@ func _on_queen_critical_pressure_requested() -> void:
 			_match_manager.turn_resolver.phase_time_remaining,
 			_match_manager.get_phase_duration(_match_manager.get_phase())
 		)
+
+
+func _on_piece_joker_requested() -> void:
+	if _is_online_match:
+		_online_bridge.request_piece_joker()
+		return
+	var res: Dictionary = _match_manager.use_piece_joker(HUMAN_PIECE_ID)
+	if bool(res.get("ok", false)):
+		_play_sfx("play_tile_select")
+		_apply_local_joker_ui_result(res)
+		_refresh_hud(
+			_match_manager.get_phase(),
+			_match_manager.turn_resolver.phase_time_remaining,
+			_match_manager.get_phase_duration(_match_manager.get_phase())
+		)
+
+
+func _on_online_piece_joker_applied(piece_id: String, result: Dictionary) -> void:
+	if not _is_online_match:
+		return
+	if piece_id == _local_piece_id:
+		_play_sfx("play_tile_select")
+		_apply_local_joker_ui_result(result)
+	elif str(result.get("joker", "")) == "queen_gambit" and int(result.get("enemy_team", GameTypes.Team.NONE)) == _local_team:
+		if _question_modal != null and _question_modal.visible:
+			_question_modal.apply_opponent_blitz_penalty()
+	_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
+
+
+func _on_online_teammate_mc_hint(piece_id: String, option_index: int) -> void:
+	if not _is_online_match or _question_modal == null or not _question_modal.visible:
+		return
+	var seats: Dictionary = _online_bridge.get_seats_metadata()
+	var entry: Dictionary = seats.get(piece_id, {})
+	var role_id: int = int(entry.get("role", GameTypes.PieceRole.KNIGHT))
+	_question_modal.set_teammate_mc_hint(piece_id, _get_role_localized_name(role_id), option_index)
+
+
+func _apply_local_joker_ui_result(res: Dictionary) -> void:
+	if _question_modal == null:
+		return
+	var j_kind: String = str(res.get("joker", ""))
+	if j_kind == "bishop_insight":
+		var b_kind: String = str(res.get("kind", ""))
+		if b_kind == "mc_eliminate":
+			_question_modal.apply_bishop_elimination(res.get("eliminated_indices", []))
+		elif b_kind == "chess_hint":
+			_question_modal.apply_bishop_chess_hint(str(res.get("hint_from_square", "")))
+		elif b_kind == "numeric_range":
+			_question_modal.apply_bishop_numeric_range(res.get("hint_range", []))
+	elif j_kind == "knight_swap":
+		var swapped_q: Dictionary = res.get("question_payload", {}) as Dictionary
+		if not swapped_q.is_empty():
+			_question_modal.replace_question_payload(swapped_q)
+	elif j_kind == "pawn_double_answer":
+		_question_modal.set_double_answer_active(true)
+	elif j_kind == "rook_time_shield":
+		_question_modal.set_rook_time_shield_active(true)
+	elif j_kind == "queen_gambit":
+		_question_modal.set_queen_gambit_active(true)
+	_sync_question_modal_joker_state(_question_modal._is_final)
+
+
+func _sync_question_modal_joker_state(_is_final_q: bool = false) -> void:
+	if _question_modal == null:
+		return
+	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
+	var my_pid: String = _local_piece_id if _is_online_match else HUMAN_PIECE_ID
+	var my_piece: BoardState.PieceState = board.get_piece(my_pid) if board != null else null
+	var role_id: int = my_piece.role if my_piece != null else GameTypes.PieceRole.KNIGHT
+	var cd: int = my_piece.joker_cooldown if my_piece != null else 0
+	var can_use: bool = _online_bridge.can_local_piece_joker() if _is_online_match else _match_manager.can_use_piece_joker(my_pid)
+	var active_now: bool = false if _is_online_match else _match_manager.has_used_joker_this_turn(my_pid)
+	_question_modal.set_joker_state(role_id, cd, can_use, active_now)
 
 
 func _on_modal_answer_submitted(answer: Variant, response_time_ms: int) -> void:
@@ -1602,6 +1719,9 @@ func _refresh_hud(phase: int, time_remaining: float, phase_duration: float) -> v
 	var queen_active: bool = (human_piece != null and human_piece.role == GameTypes.PieceRole.QUEEN and human_piece.critical_pressure_active)
 	var queen_cd: int = human_piece.ability_cooldown if (human_piece != null and human_piece.role == GameTypes.PieceRole.QUEEN) else 0
 	_hud.update_ability_buttons(can_knight_turn, knight_active, knight_cd, can_queen_turn, queen_active, queen_cd)
+	var joker_cd_l: int = human_piece.joker_cooldown if human_piece != null else 0
+	var streak_l: int = _match_manager.get_player_streak(HUMAN_PIECE_ID)
+	_hud.update_joker_and_streak_hud(human_role, joker_cd_l, _match_manager.has_used_joker_this_turn(HUMAN_PIECE_ID), streak_l)
 	var stage_snap: Dictionary = _match_manager.get_stage_snapshot()
 	stage_snap["local_piece_id"] = HUMAN_PIECE_ID
 	stage_snap["local_team"] = _local_team
@@ -1665,6 +1785,9 @@ func _on_lock_move_requested() -> void:
 	_human_acted_this_phase = true
 	_status_key = "BOARD_MOVE_LOCKED"
 	_board_view.set_valid_moves([])
+	if _board_view_3d != null:
+		_board_view_3d.clear_valid_moves()
+		_board_view_3d.set_interactive(false)
 	_play_sfx("play_tile_select")
 	_refresh_hud(_match_manager.get_phase(), _match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(_match_manager.get_phase()))
 
@@ -1809,9 +1932,14 @@ func _on_captain_updated(team: int, new_captain_id: String, reason: String) -> v
 				var act: int = int(snap.get("act", GameTypes.get_match_act(turn_num))) if snap_matches else GameTypes.get_match_act(turn_num)
 				var atk_team: int = int(snap.get("attacking_team", GameTypes.get_act2_attacking_team(turn_num))) if snap_matches else GameTypes.get_act2_attacking_team(turn_num)
 				if act == GameTypes.MatchAct.ACT_2_TEAM_WAR and atk_team == _local_team and not _human_acted_this_phase:
+					var vm_cap_on: Array[Vector2i] = MoveRules.get_valid_moves(board, _local_piece_id)
 					_board_view.set_act2_team_selection(_local_team, _local_piece_id)
-					_board_view.set_valid_moves(MoveRules.get_valid_moves(board, _local_piece_id))
+					_board_view.set_valid_moves(vm_cap_on)
 					_board_view.set_interactive(true)
+					if _board_view_3d != null:
+						_board_view_3d.set_act2_team_selection(_local_team, _local_piece_id)
+						_board_view_3d.set_interactive(true)
+						_board_view_3d.set_valid_moves(vm_cap_on)
 					_status_key = "BOARD_ACT2_VOTE_READY" if _human_voted_act2 else "BOARD_ACT2_TEAM_VOTE"
 			_refresh_online_hud(cur_phase, _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
 		else:
@@ -1819,9 +1947,14 @@ func _on_captain_updated(team: int, new_captain_id: String, reason: String) -> v
 			var board_l: BoardState = _match_manager.get_board()
 			if team == _local_team and cur_phase_l == TurnResolver.TurnPhase.SELECTION and board_l != null:
 				if _match_manager.get_current_act() == GameTypes.MatchAct.ACT_2_TEAM_WAR and _match_manager.get_active_attacking_team() == _local_team and not _human_acted_this_phase:
+					var vm_cap_l: Array[Vector2i] = MoveRules.get_valid_moves(board_l, HUMAN_PIECE_ID)
 					_board_view.set_act2_team_selection(_local_team, HUMAN_PIECE_ID)
-					_board_view.set_valid_moves(MoveRules.get_valid_moves(board_l, HUMAN_PIECE_ID))
+					_board_view.set_valid_moves(vm_cap_l)
 					_board_view.set_interactive(true)
+					if _board_view_3d != null:
+						_board_view_3d.set_act2_team_selection(_local_team, HUMAN_PIECE_ID)
+						_board_view_3d.set_interactive(true)
+						_board_view_3d.set_valid_moves(vm_cap_l)
 					_status_key = "BOARD_ACT2_VOTE_READY" if _human_voted_act2 else "BOARD_ACT2_TEAM_VOTE"
 			_refresh_hud(cur_phase_l, _match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(cur_phase_l))
 
@@ -1901,8 +2034,11 @@ func _on_piece_promoted(piece_id: String, new_role: int) -> void:
 func _on_online_team_votes_updated(team: int, votes: Dictionary, locked_action: Dictionary) -> void:
 	if _online_bridge != null and _online_bridge.get_current_phase() != TurnResolver.TurnPhase.SELECTION:
 		return
-	if team == _local_team and _board_view != null:
-		_board_view.set_team_vote_pins(votes, locked_action)
+	if team == _local_team:
+		if _board_view != null:
+			_board_view.set_team_vote_pins(votes, locked_action)
+		if _board_view_3d != null:
+			_board_view_3d.set_team_vote_pins(votes, locked_action)
 
 
 func _find_castling_rook_id(team: int) -> String:
@@ -2286,9 +2422,16 @@ func _format_review_answer(answer_val: Variant, q_type: String, localized_q: Dic
 	if answer_val == null:
 		return TranslationServer.translate("REVIEW_NO_ANSWER")
 	if q_type == "multiple_choice":
-		var idx: int = int(answer_val)
 		var options: Array = localized_q.get("options", [])
 		var letters: Array[String] = ["A", "B", "C", "D"]
+		if typeof(answer_val) == TYPE_ARRAY:
+			var parts: Array[String] = []
+			for item: Variant in (answer_val as Array):
+				var a_idx: int = int(item)
+				if a_idx >= 0 and a_idx < letters.size():
+					parts.append(letters[a_idx])
+			return " / ".join(parts) if not parts.is_empty() else str(answer_val)
+		var idx: int = int(answer_val)
 		if idx >= 0 and idx < options.size():
 			var prefix: String = letters[idx] if idx < letters.size() else str(idx + 1)
 			return "%s) %s" % [prefix, str(options[idx])]
@@ -2618,6 +2761,8 @@ func _process_online_match(delta: float) -> void:
 		if _visual_resolution_remaining <= 0.0:
 			_turn_reveal_card.close_reveal()
 			_board_view.clear_resolution_highlights()
+			if _board_view_3d != null:
+				_board_view_3d.clear_resolution_highlights()
 			_hud.hide_resolution_summary()
 			_enter_online_visual_phase(_post_resolution_phase)
 		return
@@ -2665,6 +2810,7 @@ func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team:
 	_online_last_visual_phase = TurnResolver.TurnPhase.IDLE
 	_online_last_visual_turn = -1
 	_online_last_visual_act = -1
+	_online_last_visual_actor_key = ""
 	_match_over_reason = ""
 	_visual_resolution_remaining = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
@@ -2710,13 +2856,22 @@ func _on_online_state_synced(phase: int, remaining: float, dur: float, turn_num:
 		return
 	var m_len_sync: int = int(_online_bridge.get_match_settings().get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
 	var sync_act: int = GameTypes.get_match_act(turn_num, m_len_sync)
+	var sync_snap: Dictionary = _online_bridge.get_stage_snapshot()
+	var sync_actor_key: String = "%d|%s|%d" % [
+		sync_act,
+		str(sync_snap.get("active_piece_id", "")),
+		int(sync_snap.get("attacking_team", GameTypes.Team.NONE)),
+	]
 	if _board_view != null:
 		_board_view.set_player_streaks(_online_bridge.get_player_streaks())
 		if phase == TurnResolver.TurnPhase.SELECTION and not _human_acted_this_phase and _online_bridge.is_local_knight_shield_pierce_active():
 			var d_board: BoardState = _online_bridge.get_display_board()
 			if d_board != null:
-				_board_view.set_valid_moves(MoveRules.get_valid_moves(d_board, _local_piece_id))
-	if phase != _online_last_visual_phase or (phase == TurnResolver.TurnPhase.SELECTION and (turn_num != _online_last_visual_turn or sync_act != _online_last_visual_act)):
+				var vm_sync: Array[Vector2i] = MoveRules.get_valid_moves(d_board, _local_piece_id)
+				_board_view.set_valid_moves(vm_sync)
+				if _board_view_3d != null:
+					_board_view_3d.set_valid_moves(vm_sync)
+	if phase != _online_last_visual_phase or (phase == TurnResolver.TurnPhase.SELECTION and (turn_num != _online_last_visual_turn or sync_act != _online_last_visual_act or sync_actor_key != _online_last_visual_actor_key)):
 		_enter_online_visual_phase(phase)
 	_refresh_online_hud(phase, remaining, dur)
 
@@ -2756,30 +2911,54 @@ func _enter_online_visual_phase(phase: int) -> void:
 		_hud.hide_team_signal_toast()
 		_hud.reset_signal_feedback()
 		_human_has_question = false
+		_human_acted_this_phase = false
+		_human_voted_act2 = false
 		_board_view.set_locked_target(Vector2i(-1, -1))
 		_board_view.clear_team_vote_pins()
+		if _board_view_3d != null:
+			_board_view_3d.cancel_active_drag()
+			_board_view_3d.set_locked_target(Vector2i(-1, -1))
+			_board_view_3d.clear_team_vote_pins()
 
 		var stage_snap: Dictionary = _online_bridge.get_stage_snapshot()
 		var turn_num: int = board.current_turn if board != null else 1
 		var m_len: int = int(_online_bridge.get_match_settings().get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
 		var snap_matches_turn: bool = (not stage_snap.is_empty() and int(stage_snap.get("turn", -1)) == turn_num)
 		var act: int = int(stage_snap.get("act", GameTypes.get_match_act(turn_num, m_len))) if snap_matches_turn else GameTypes.get_match_act(turn_num, m_len)
-		var active_pid: String = str(stage_snap.get("active_piece_id", GameTypes.get_act1_active_piece_id(turn_num, m_len) if act == GameTypes.MatchAct.ACT_1_OPENING else "")) if snap_matches_turn else (GameTypes.get_act1_active_piece_id(turn_num, m_len) if act == GameTypes.MatchAct.ACT_1_OPENING else "")
+		var fallback_active_pid: String = ""
+		if act == GameTypes.MatchAct.ACT_1_OPENING and board != null:
+			fallback_active_pid = GameTypes.get_act1_active_piece_id_for_rosters(
+				turn_num,
+				board.get_team_piece_ids(GameTypes.Team.ALPHA),
+				board.get_team_piece_ids(GameTypes.Team.BRAVO),
+				m_len
+			)
+		var active_pid: String = str(stage_snap.get("active_piece_id", fallback_active_pid)) if snap_matches_turn else fallback_active_pid
 		var atk_team: int = int(stage_snap.get("attacking_team", GameTypes.get_act2_attacking_team(turn_num, m_len) if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else GameTypes.Team.NONE)) if snap_matches_turn else (GameTypes.get_act2_attacking_team(turn_num, m_len) if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else GameTypes.Team.NONE)
 		_online_last_visual_act = act
+		_online_last_visual_actor_key = "%d|%s|%d" % [act, str(stage_snap.get("active_piece_id", "")), int(stage_snap.get("attacking_team", GameTypes.Team.NONE))]
 		var can_local_select: bool = false
 
 		if act == GameTypes.MatchAct.ACT_1_OPENING:
 			_board_view.set_active_stage_piece(active_pid)
 			_board_view.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
+			if _board_view_3d != null:
+				_board_view_3d.set_active_stage_piece(active_pid)
+				_board_view_3d.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
 			can_local_select = (active_pid == _local_piece_id)
 		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 			_board_view.set_active_stage_piece("")
 			can_local_select = (atk_team == _local_team)
 			_board_view.set_act2_team_selection(_local_team if can_local_select else GameTypes.Team.NONE, _local_piece_id)
+			if _board_view_3d != null:
+				_board_view_3d.set_active_stage_piece("")
+				_board_view_3d.set_act2_team_selection(_local_team if can_local_select else GameTypes.Team.NONE, _local_piece_id)
 		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 			_board_view.set_active_stage_piece("")
 			_board_view.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
+			if _board_view_3d != null:
+				_board_view_3d.set_active_stage_piece("")
+				_board_view_3d.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
 			if _golden_final_panel != null and _online_bridge.get_current_phase() == TurnResolver.TurnPhase.SELECTION:
 				var scores: Dictionary = stage_snap.get("team_scores", {})
 				var a_score: int = int(scores.get(GameTypes.Team.ALPHA, scores.get(str(GameTypes.Team.ALPHA), 0)))
@@ -2793,6 +2972,9 @@ func _enter_online_visual_phase(phase: int) -> void:
 		else:
 			_board_view.set_active_stage_piece("")
 			_board_view.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
+			if _board_view_3d != null:
+				_board_view_3d.set_active_stage_piece("")
+				_board_view_3d.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
 
 		if act != GameTypes.MatchAct.ACT_3_GOLDEN_FINAL and _golden_final_panel != null:
 			_golden_final_panel.close_panel()
@@ -2810,18 +2992,18 @@ func _enter_online_visual_phase(phase: int) -> void:
 		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 			_human_acted_this_phase = false
 			_status_key = "ACT_3_GOLDEN_FINAL"
-			_board_view.set_valid_moves([])
+			_board_view.clear_valid_moves()
 			_board_view.set_interactive(false)
 			if _board_view_3d != null:
-				_board_view_3d.set_valid_moves([])
+				_board_view_3d.clear_valid_moves()
 				_board_view_3d.set_interactive(false)
 		else:
 			_human_acted_this_phase = true
 			_status_key = "STAGE_WAIT_OPPONENT_TEAM" if act == GameTypes.MatchAct.ACT_2_TEAM_WAR else "STAGE_WAIT_TURN"
-			_board_view.set_valid_moves([])
+			_board_view.clear_valid_moves()
 			_board_view.set_interactive(false)
 			if _board_view_3d != null:
-				_board_view_3d.set_valid_moves([])
+				_board_view_3d.clear_valid_moves()
 				_board_view_3d.set_interactive(false)
 	elif phase == TurnResolver.TurnPhase.AUCTION:
 		if _golden_final_panel != null:
@@ -2874,6 +3056,9 @@ func _on_online_question_received(payload: Dictionary, is_final: bool, can_bisho
 		_golden_final_panel.close_panel()
 	_board_view.clear_valid_moves()
 	_board_view.set_interactive(false)
+	if _board_view_3d != null:
+		_board_view_3d.clear_valid_moves()
+		_board_view_3d.set_interactive(false)
 	if payload.is_empty():
 		_human_has_question = false
 		_human_acted_this_phase = true
@@ -2888,6 +3073,7 @@ func _on_online_question_received(payload: Dictionary, is_final: bool, can_bisho
 			var raw_auc: Variant = payload.get("auction_summary", _online_bridge.get_last_auction_summary())
 			if typeof(raw_auc) == TYPE_DICTIONARY:
 				auc_summary = (raw_auc as Dictionary).duplicate(true)
+		_sync_question_modal_joker_state(is_final)
 		_question_modal.open_question(payload, is_final, can_bishop_support, auc_summary)
 		_play_sfx("play_question_open")
 	_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
@@ -2929,10 +3115,18 @@ func _on_online_action_acknowledged(action_type: String, accepted: bool, _reason
 		_status_key = "BOARD_CASTLE_LOCKED"
 		_board_view.set_locked_target(Vector2i(-1, -1))
 		_board_view.set_valid_moves([])
+		if _board_view_3d != null:
+			_board_view_3d.set_locked_target(Vector2i(-1, -1))
+			_board_view_3d.clear_valid_moves()
+			_board_view_3d.set_interactive(false)
 	elif action_type == "pass":
 		_status_key = "BOARD_PASS_LOCKED"
 		_board_view.set_locked_target(Vector2i(-1, -1))
 		_board_view.set_valid_moves([])
+		if _board_view_3d != null:
+			_board_view_3d.set_locked_target(Vector2i(-1, -1))
+			_board_view_3d.clear_valid_moves()
+			_board_view_3d.set_interactive(false)
 	elif action_type == "team_vote":
 		_human_voted_act2 = true
 		var snap_tv: Dictionary = _online_bridge.get_stage_snapshot()
@@ -2966,7 +3160,7 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
-	_board_view.set_player_streaks(_match_manager.get_player_streaks())
+	_board_view.set_player_streaks(_online_bridge.get_player_streaks())
 	if _board_view_3d != null:
 		_board_view_3d.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
 		_board_view_3d.set_player_streaks(_online_bridge.get_player_streaks())
@@ -3122,9 +3316,14 @@ func _refresh_online_hud(phase: int, time_remaining: float, phase_duration: floa
 	if not stage_snap.is_empty():
 		stage_snap["local_piece_id"] = _local_piece_id
 		stage_snap["local_team"] = _local_team
+		stage_snap["human_has_voted"] = _human_voted_act2
+		stage_snap["human_lock_confirmed"] = _human_acted_this_phase
 		if not stage_snap.has("series_wins"):
 			stage_snap["series_wins"] = _online_bridge.get_series_wins()
 		_hud.update_stage_hud(stage_snap)
+	var joker_cd_on: int = _online_bridge.get_local_joker_cooldown()
+	var streaks_on: Dictionary = _online_bridge.get_player_streaks()
+	_hud.update_joker_and_streak_hud(my_role, joker_cd_on, false, int(streaks_on.get(_local_piece_id, 0)))
 
 
 func _open_rules_modal() -> void:

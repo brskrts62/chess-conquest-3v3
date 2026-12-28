@@ -14,6 +14,7 @@ class PieceState extends RefCounted:
 	var coord: Vector2i = Vector2i.ZERO
 	var has_promoted: bool = false
 	var ability_cooldown: int = 0
+	var joker_cooldown: int = 0
 	var shield_pierce_active: bool = false
 	var critical_pressure_active: bool = false
 
@@ -36,6 +37,7 @@ class PieceState extends RefCounted:
 			"coord": [coord.x, coord.y],
 			"has_promoted": has_promoted,
 			"ability_cooldown": ability_cooldown,
+			"joker_cooldown": joker_cooldown,
 			"shield_pierce_active": shield_pierce_active,
 			"critical_pressure_active": critical_pressure_active,
 		}
@@ -70,29 +72,37 @@ func setup_default_board(
 	alpha_roles: Array[int] = [],
 	bravo_roles: Array[int] = [],
 	alpha_piece_ids: Array[String] = [],
-	bravo_piece_ids: Array[String] = []
+	bravo_piece_ids: Array[String] = [],
+	question_mix: int = GameTypes.QuestionMixProfile.BALANCED
 ) -> void:
 	_reset_internal_state()
 
 	var white_cat_idx: int = 0
 	var black_trivia_idx: int = 0
-	var black_chess_targets: Array[Vector2i] = [
-		Vector2i(1, 1), Vector2i(5, 1),
-		Vector2i(2, 2), Vector2i(6, 2),
-		Vector2i(1, 3), Vector2i(3, 3), Vector2i(7, 3),
-		Vector2i(0, 4), Vector2i(4, 4),
-		Vector2i(1, 5), Vector2i(5, 5),
-		Vector2i(0, 6), Vector2i(4, 6), Vector2i(6, 6),
-		Vector2i(1, 7), Vector2i(5, 7),
-		Vector2i(2, 8), Vector2i(6, 8),
-	]
+	var black_chess_targets: Array[Vector2i] = []
+	if question_mix == GameTypes.QuestionMixProfile.PURE_TRIVIA:
+		black_chess_targets = [
+			Vector2i(2, 2), Vector2i(5, 3),
+			Vector2i(2, 6), Vector2i(5, 7),
+		]
+	else:
+		black_chess_targets = [
+			Vector2i(1, 1), Vector2i(5, 1),
+			Vector2i(2, 2), Vector2i(6, 2),
+			Vector2i(1, 3), Vector2i(3, 3), Vector2i(7, 3),
+			Vector2i(0, 4), Vector2i(4, 4),
+			Vector2i(1, 5), Vector2i(5, 5),
+			Vector2i(0, 6), Vector2i(4, 6), Vector2i(6, 6),
+			Vector2i(1, 7), Vector2i(5, 7),
+			Vector2i(2, 8), Vector2i(6, 8),
+		]
 	for y in range(GameTypes.BOARD_HEIGHT):
 		for x in range(GameTypes.BOARD_WIDTH):
 			var coord := Vector2i(x, y)
 			var base_color: int = GameTypes.get_base_color_type(coord)
 			var tile := BoardTile.new(coord, base_color)
 			if base_color == GameTypes.TileType.BLACK:
-				if coord in black_chess_targets:
+				if question_mix == GameTypes.QuestionMixProfile.CHESS_PRO or (coord in black_chess_targets):
 					tile.category = GameTypes.BLACK_TILE_CATEGORY
 				else:
 					tile.category = GameTypes.WHITE_TILE_CATEGORIES[black_trivia_idx % GameTypes.WHITE_TILE_CATEGORIES.size()]
@@ -502,6 +512,7 @@ func apply_dict(data: Dictionary) -> void:
 		)
 		piece.has_promoted = bool(p_dict.get("has_promoted", false))
 		piece.ability_cooldown = int(p_dict.get("ability_cooldown", 0))
+		piece.joker_cooldown = int(p_dict.get("joker_cooldown", 0))
 		piece.shield_pierce_active = bool(p_dict.get("shield_pierce_active", false))
 		piece.critical_pressure_active = bool(p_dict.get("critical_pressure_active", false))
 		_pieces[piece.piece_id] = piece

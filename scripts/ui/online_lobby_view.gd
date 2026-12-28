@@ -127,9 +127,11 @@ var _settings_readonly_label: Label
 var _bot_diff_label: Label
 var _match_len_label: Label
 var _timer_preset_label: Label
+var _q_mix_label: Label
 var _bot_diff_buttons: Dictionary = {}
 var _match_len_buttons: Dictionary = {}
 var _timer_preset_buttons: Dictionary = {}
+var _q_mix_buttons: Dictionary = {}
 var _start_match_button: Button
 var _waiting_host_label: Label
 
@@ -1729,11 +1731,11 @@ func are_settings_editable() -> bool:
 func _build_room_settings_panel(parent: VBoxContainer) -> void:
 	_settings_panel = PanelContainer.new()
 	_settings_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_settings_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 12, 10))
+	_settings_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 10, 6))
 	parent.add_child(_settings_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
+	vbox.add_theme_constant_override("separation", 3)
 	_settings_panel.add_child(vbox)
 
 	var hdr := HBoxContainer.new()
@@ -1774,9 +1776,9 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 	]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 30)
+		b.custom_minimum_size = Vector2(0, 24)
 		b.clip_text = false
-		b.add_theme_font_size_override("font_size", 12)
+		b.add_theme_font_size_override("font_size", 11)
 		var captured_fmt: int = fmt_id
 		b.pressed.connect(func() -> void: _on_format_preset_pressed(captured_fmt))
 		fmt_row.add_child(b)
@@ -1800,9 +1802,9 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 	for diff_id: int in [GameTypes.BotDifficulty.EASY, GameTypes.BotDifficulty.MEDIUM, GameTypes.BotDifficulty.MASTER]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 30)
+		b.custom_minimum_size = Vector2(0, 24)
 		b.clip_text = false
-		b.add_theme_font_size_override("font_size", 12)
+		b.add_theme_font_size_override("font_size", 11)
 		b.pressed.connect(func() -> void: _on_setting_changed("bot_difficulty", diff_id))
 		diff_row.add_child(b)
 		_bot_diff_buttons[diff_id] = b
@@ -1818,9 +1820,9 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 	for len_id: int in [GameTypes.MatchLengthPreset.FAST_11, GameTypes.MatchLengthPreset.STANDARD_19]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 30)
+		b.custom_minimum_size = Vector2(0, 24)
 		b.clip_text = false
-		b.add_theme_font_size_override("font_size", 12)
+		b.add_theme_font_size_override("font_size", 11)
 		b.pressed.connect(func() -> void: _on_setting_changed("match_length", len_id))
 		len_row.add_child(b)
 		_match_len_buttons[len_id] = b
@@ -1836,12 +1838,31 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 	for t_id: int in [GameTypes.QuestionTimerPreset.FAST, GameTypes.QuestionTimerPreset.STANDARD, GameTypes.QuestionTimerPreset.RELAXED]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 30)
+		b.custom_minimum_size = Vector2(0, 24)
 		b.clip_text = false
-		b.add_theme_font_size_override("font_size", 12)
+		b.add_theme_font_size_override("font_size", 11)
 		b.pressed.connect(func() -> void: _on_setting_changed("question_timer", t_id))
 		timer_row.add_child(b)
 		_timer_preset_buttons[t_id] = b
+
+	_q_mix_label = Label.new()
+	_q_mix_label.add_theme_font_size_override("font_size", 11)
+	_q_mix_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	vbox.add_child(_q_mix_label)
+
+	var mix_row := HBoxContainer.new()
+	mix_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(mix_row)
+	for mix_id: int in [GameTypes.QuestionMixProfile.BALANCED, GameTypes.QuestionMixProfile.PURE_TRIVIA, GameTypes.QuestionMixProfile.CHESS_PRO]:
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 24)
+		b.clip_text = false
+		b.add_theme_font_size_override("font_size", 11)
+		var captured_mix: int = mix_id
+		b.pressed.connect(func() -> void: _on_setting_changed("question_mix", captured_mix))
+		mix_row.add_child(b)
+		_q_mix_buttons[mix_id] = b
 
 
 func _on_format_preset_pressed(preset: int) -> void:
@@ -1886,6 +1907,8 @@ func _refresh_settings_texts() -> void:
 	_bot_diff_label.text = tr("SETTING_BOT_DIFF_LABEL")
 	_match_len_label.text = tr("SETTING_MATCH_LEN_LABEL")
 	_timer_preset_label.text = tr("SETTING_TIMER_LABEL")
+	if _q_mix_label != null:
+		_q_mix_label.text = tr("SETTING_QMIX_LABEL")
 
 	var diff_keys: Dictionary = {
 		GameTypes.BotDifficulty.EASY: "SETTING_BOT_EASY",
@@ -1909,6 +1932,14 @@ func _refresh_settings_texts() -> void:
 	}
 	for k: Variant in _timer_preset_buttons.keys():
 		(_timer_preset_buttons[k] as Button).text = tr(str(timer_keys[int(k)]))
+
+	var mix_keys: Dictionary = {
+		GameTypes.QuestionMixProfile.BALANCED: "SETTING_QMIX_BALANCED",
+		GameTypes.QuestionMixProfile.PURE_TRIVIA: "SETTING_QMIX_TRIVIA",
+		GameTypes.QuestionMixProfile.CHESS_PRO: "SETTING_QMIX_CHESS",
+	}
+	for k: Variant in _q_mix_buttons.keys():
+		(_q_mix_buttons[k] as Button).text = tr(str(mix_keys[int(k)]))
 
 
 func _refresh_settings_visuals() -> void:
@@ -1935,6 +1966,12 @@ func _refresh_settings_visuals() -> void:
 		var btn: Button = _timer_preset_buttons[k] as Button
 		btn.disabled = _is_connected_view and not editable
 		UiStyle.style_chip_button(btn, int(k) == cur_timer, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
+
+	var cur_mix: int = int(_current_match_settings.get("question_mix", GameTypes.QuestionMixProfile.BALANCED))
+	for k: Variant in _q_mix_buttons.keys():
+		var btn: Button = _q_mix_buttons[k] as Button
+		btn.disabled = _is_connected_view and not editable
+		UiStyle.style_chip_button(btn, int(k) == cur_mix, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
 
 
 func _set_status(key: String, args: Array) -> void:

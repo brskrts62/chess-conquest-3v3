@@ -340,7 +340,8 @@ func score_team_answers(
 	question_id: String,
 	team: int,
 	answers: Dictionary,
-	timer_preset: int = GameTypes.QuestionTimerPreset.STANDARD
+	timer_preset: int = GameTypes.QuestionTimerPreset.STANDARD,
+	seat_question_ids: Dictionary = {}
 ) -> Dictionary:
 	var correct_count: int = 0
 	var total_time_ms: int = 0
@@ -367,7 +368,8 @@ func score_team_answers(
 			continue
 
 		answered_count += 1
-		var eval_res: Dictionary = question_bank.validate_answer(question_id, sub.get("answer", null))
+		var seat_q_id: String = str(seat_question_ids.get(piece.piece_id, question_id))
+		var eval_res: Dictionary = question_bank.validate_answer(seat_q_id, sub.get("answer", null))
 		var is_ok: bool = bool(eval_res.get("is_correct", false))
 		var err_dist: float = float(eval_res.get("error_distance", 1.0))
 		total_error += 1000.0 if is_inf(err_dist) else err_dist
@@ -388,7 +390,7 @@ func score_team_answers(
 			best_piece_id = piece.piece_id
 			best_submission = sub
 		else:
-			var cmp: int = question_bank.compare_duel_answers(question_id, sub, best_submission)
+			var cmp: int = question_bank.compare_duel_answers(seat_q_id, sub, best_submission)
 			if cmp > 0:
 				best_piece_id = piece.piece_id
 				best_submission = sub

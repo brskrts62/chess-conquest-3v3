@@ -25,7 +25,7 @@ func _assert(cond: bool, msg: String) -> void:
 
 
 func _init() -> void:
-	print("=== LoreConquest v2.1 Core Gameplay Tests ===")
+	print("=== LoreConquest v2.2 Core Gameplay Tests ===")
 	call_deferred("_run_all")
 
 
@@ -233,6 +233,6 @@ func _test_version_and_localization() -> void:
 	var menu := MainMenuView.new()
 	root.add_child(menu)
 	await process_frame
-	_assert(menu.get_version_text() == "v2.1", "MainMenuView version label is v2.1 (got '%s')" % menu.get_version_text())
+	_assert(menu.get_version_text() == "v2.2", "MainMenuView version label is v2.2 (got '%s')" % menu.get_version_text())
 	root.remove_child(menu)
 	menu.free()

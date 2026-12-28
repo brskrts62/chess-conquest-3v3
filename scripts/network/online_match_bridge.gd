@@ -22,6 +22,8 @@ signal stage_snapshot_updated(snapshot: Dictionary)
 signal player_reconnected(piece_id: String, player_name: String)
 signal auction_resolved(result: Dictionary)
 signal piece_promoted(piece_id: String, new_role: int)
+signal piece_joker_applied(piece_id: String, result: Dictionary)
+signal teammate_mc_hint_received(piece_id: String, option_index: int)
 signal returned_to_lobby
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
@@ -336,11 +338,16 @@ func process_host_tick(delta: float) -> void:
 
 	var bot_events: Array[Dictionary] = _bot_ai.tick(delta, _match_manager)
 	for ev: Dictionary in bot_events:
-		if str(ev.get("type", "")) == "bishop_support":
+		var ev_type: String = str(ev.get("type", ""))
+		if ev_type == "bishop_support":
 			var bishop_id: String = str(ev.get("bishop_id", ""))
 			var ally_id: String = str(ev.get("ally_id", ""))
 			var res: Dictionary = ev.get("result", {})
 			_broadcast_bishop_support(bishop_id, ally_id, res.get("eliminated_indices", []))
+		elif ev_type == "bot_answer" and str(ev.get("question_type", "")) == "multiple_choice":
+			var ans_val: Variant = ev.get("answer", null)
+			if typeof(ans_val) == TYPE_INT or typeof(ans_val) == TYPE_FLOAT:
+				_broadcast_teammate_mc_hint(str(ev.get("piece_id", "")), int(ev.get("team", GameTypes.Team.NONE)), int(ans_val))
 
 	_match_manager.tick(delta)
 	current_phase = _match_manager.get_phase()
@@ -424,6 +431,38 @@ func request_queen_critical_pressure() -> void:
 		return
 	if _can_send_rpc():
 		_rpc_activate_queen_critical_pressure.rpc_id(1)
+
+
+func request_piece_joker() -> void:
+	if _is_host_authoritative:
+		server_handle_piece_joker(1)
+		return
+	if _can_send_rpc():
+		_rpc_use_piece_joker.rpc_id(1)
+
+
+func can_local_piece_joker() -> bool:
+	if _current_phase != TurnResolver.TurnPhase.QUESTION and _current_phase != TurnResolver.TurnPhase.FINAL_QUESTION:
+		return false
+	if _active_question.is_empty():
+		return false
+	var board: BoardState = get_display_board()
+	if board == null:
+		return false
+	var piece: BoardState.PieceState = board.get_piece(_my_piece_id)
+	if piece == null or piece.joker_cooldown > 0:
+		return false
+	if piece.role == GameTypes.PieceRole.PAWN and str(_active_question.get("type", "")) != "multiple_choice":
+		return false
+	return true
+
+
+func get_local_joker_cooldown() -> int:
+	var board: BoardState = get_display_board()
+	if board == null:
+		return 0
+	var piece: BoardState.PieceState = board.get_piece(_my_piece_id)
+	return piece.joker_cooldown if piece != null else 0
 
 
 func get_match_settings() -> Dictionary:
@@ -746,6 +785,37 @@ func server_handle_queen_critical_pressure(sender_peer_id: int) -> Dictionary:
 	return res
 
 
+func server_handle_piece_joker(sender_peer_id: int) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"ok": false, "reason": "not_host"}
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"ok": false, "reason": "unknown_peer"}
+	var res: Dictionary = _match_manager.use_piece_joker(piece_id)
+	if not bool(res.get("ok", false)):
+		return res
+	var joker_kind: String = str(res.get("joker", ""))
+	if joker_kind == "knight_swap":
+		var seats: Dictionary = _roster.get("seats", {})
+		var seat: Dictionary = seats.get(piece_id, {})
+		var p_loc: String = str(seat.get("locale", _match_manager.active_locale))
+		var swapped_q: Dictionary = res.get("question_payload", {}) as Dictionary
+		var q_id: String = str(swapped_q.get("id", ""))
+		var loc_q: Dictionary = _match_manager.get_question_bank().get_localized_question(q_id, p_loc) if not q_id.is_empty() else swapped_q
+		var auc_sum: Dictionary = _match_manager.get_last_auction_summary()
+		if not loc_q.is_empty() and not auc_sum.is_empty():
+			loc_q["auction_summary"] = auc_sum
+		res["question_payload"] = loc_q
+		_phase_duration = _match_manager._current_question_duration
+		_phase_time_remaining = _match_manager.turn_resolver.phase_time_remaining
+	elif joker_kind == "rook_time_shield":
+		_phase_duration = _match_manager._current_question_duration
+		_phase_time_remaining = _match_manager.turn_resolver.phase_time_remaining
+	_broadcast_joker_applied(piece_id, res, sender_peer_id)
+	_broadcast_state_sync()
+	return res
+
+
 func server_handle_answer(sender_peer_id: int, answer: Variant, response_time_ms: int) -> Dictionary:
 	if not _is_host_authoritative or _match_manager == null:
 		return {"accepted": false, "reason": "not_host"}
@@ -759,6 +829,11 @@ func server_handle_answer(sender_peer_id: int, answer: Variant, response_time_ms
 	var res: Dictionary = _match_manager.submit_answer(piece_id, answer, clamped_ms)
 	if bool(res.get("accepted", false)):
 		_acted_humans[piece_id] = true
+		if typeof(answer) == TYPE_INT or typeof(answer) == TYPE_FLOAT:
+			var p_obj: BoardState.PieceState = _match_manager.get_board().get_piece(piece_id)
+			var q_d: Dictionary = _match_manager.get_assigned_question(piece_id)
+			if p_obj != null and str(q_d.get("type", "")) == "multiple_choice":
+				_broadcast_teammate_mc_hint(piece_id, p_obj.team, int(answer))
 	return res
 
 
@@ -1119,10 +1194,12 @@ func _on_host_turn_resolved(summary: Dictionary) -> void:
 	_phase_time_remaining = _host_resolution_pause
 
 	var board_dict: Dictionary = _match_manager.get_board().to_dict()
+	var next_stage_snap: Dictionary = _match_manager.get_stage_snapshot()
+	next_stage_snap["series_wins"] = _series_wins.duplicate(true)
 	if _can_send_rpc():
-		_rpc_turn_resolution.rpc(summary, board_dict, _post_resolution_phase)
+		_rpc_turn_resolution.rpc(summary, board_dict, _post_resolution_phase, next_stage_snap)
 	else:
-		_apply_turn_resolution(summary, board_dict, _post_resolution_phase)
+		_apply_turn_resolution(summary, board_dict, _post_resolution_phase, next_stage_snap)
 
 
 func _finish_host_resolution_pause() -> void:
@@ -1247,6 +1324,35 @@ func _broadcast_bishop_support(bishop_id: String, ally_piece_id: String, elimina
 		_apply_bishop_support(bishop_id, ally_piece_id, eliminated_indices)
 
 
+func _broadcast_joker_applied(piece_id: String, result: Dictionary, target_peer_id: int) -> void:
+	if not _can_send_rpc():
+		_apply_joker_applied(piece_id, result)
+		return
+	var joker_kind: String = str(result.get("joker", ""))
+	if joker_kind == "queen_gambit":
+		_rpc_joker_applied.rpc(piece_id, result)
+	elif target_peer_id == 1:
+		_apply_joker_applied(piece_id, result)
+	elif target_peer_id > 1:
+		_rpc_joker_applied.rpc_id(target_peer_id, piece_id, result)
+
+
+func _broadcast_teammate_mc_hint(piece_id: String, team: int, option_index: int) -> void:
+	if _match_manager != null and _match_manager.get_board().get_team_pieces(team).size() <= 1:
+		return
+	var target_peers: Array[int] = get_same_team_peers(team)
+	if not _can_send_rpc():
+		if team == _my_team and piece_id != _my_piece_id:
+			teammate_mc_hint_received.emit(piece_id, option_index)
+		return
+	for peer_id: int in target_peers:
+		if peer_id == 1:
+			if team == _my_team and piece_id != _my_piece_id:
+				teammate_mc_hint_received.emit(piece_id, option_index)
+		elif peer_id > 1:
+			_rpc_teammate_mc_hint.rpc_id(peer_id, piece_id, option_index)
+
+
 # --- Client RPC Receivers & State Applicators ---
 
 @rpc("authority", "call_local", "reliable")
@@ -1330,13 +1436,17 @@ func _apply_bishop_support(bishop_id: String, ally_piece_id: String, eliminated_
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_phase: int) -> void:
-	_apply_turn_resolution(summary, board_dict, next_phase)
+func _rpc_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_phase: int, next_stage_snap: Dictionary = {}) -> void:
+	_apply_turn_resolution(summary, board_dict, next_phase, next_stage_snap)
 
 
-func _apply_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_phase: int) -> void:
+func _apply_turn_resolution(summary: Dictionary, board_dict: Dictionary, next_phase: int, next_stage_snap: Dictionary = {}) -> void:
 	if not _is_host_authoritative:
 		_client_board.apply_dict(board_dict)
+		if not next_stage_snap.is_empty():
+			_client_stage_snapshot = next_stage_snap.duplicate(true)
+			if next_stage_snap.has("series_wins"):
+				_apply_series_wins_dict(next_stage_snap["series_wins"])
 		if summary.has("team_scores") and typeof(summary["team_scores"]) == TYPE_DICTIONARY:
 			_client_stage_snapshot["team_scores"] = (summary["team_scores"] as Dictionary).duplicate(true)
 		if summary.has("player_streaks") and typeof(summary["player_streaks"]) == TYPE_DICTIONARY:
@@ -1438,6 +1548,40 @@ func _rpc_activate_queen_critical_pressure() -> void:
 	var sender_id: int = _get_rpc_sender_id()
 	var res: Dictionary = server_handle_queen_critical_pressure(sender_id)
 	_send_ack(sender_id, "queen_critical_pressure", bool(res.get("ok", false)), str(res.get("reason", "")), -1, -1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_use_piece_joker() -> void:
+	if not _is_host_authoritative:
+		return
+	server_handle_piece_joker(_get_rpc_sender_id())
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_joker_applied(piece_id: String, result: Dictionary) -> void:
+	_apply_joker_applied(piece_id, result)
+
+
+func _apply_joker_applied(piece_id: String, result: Dictionary) -> void:
+	var joker_kind: String = str(result.get("joker", ""))
+	if piece_id == _my_piece_id:
+		if joker_kind == "knight_swap" and result.has("question_payload"):
+			_active_question = (result["question_payload"] as Dictionary).duplicate(true)
+			_phase_duration = float(result.get("duration", _phase_duration))
+			_phase_time_remaining = float(result.get("time_remaining", _phase_time_remaining))
+		elif joker_kind == "rook_time_shield":
+			_phase_duration = float(result.get("duration", _phase_duration))
+			_phase_time_remaining = float(result.get("time_remaining", _phase_time_remaining))
+	elif joker_kind == "queen_gambit" and int(result.get("enemy_team", GameTypes.Team.NONE)) == _my_team:
+		var cap_sec: float = float(result.get("enemy_time_cap", _phase_time_remaining))
+		_phase_time_remaining = minf(_phase_time_remaining, cap_sec)
+	piece_joker_applied.emit(piece_id, result)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_teammate_mc_hint(piece_id: String, option_index: int) -> void:
+	if piece_id != _my_piece_id:
+		teammate_mc_hint_received.emit(piece_id, option_index)
 
 
 @rpc("any_peer", "call_local", "reliable")

@@ -108,6 +108,7 @@ var _hover_target_pos: Vector3 = Vector3.ZERO
 var _shield_nodes: Dictionary = {}
 var _streak_nodes: Dictionary = {}
 var _active_move_tweens: Array[Tween] = []
+var _piece_tweens: Dictionary = {}
 var _active_shield_breaks: int = 0
 var _camera_base_pos: Vector3 = Vector3.ZERO
 var _camera_shake_offset: Vector3 = Vector3.ZERO
@@ -1003,10 +1004,44 @@ func set_locked_target(coord: Vector2i) -> void:
 func set_interactive(enabled: bool) -> void:
 	_interactive = enabled
 	if not enabled:
+		cancel_active_drag()
 		clear_valid_moves()
 		set_hovered_coord(Vector2i(-1, -1))
 	elif _valid_move_nodes.is_empty() and not _valid_moves.is_empty():
 		_rebuild_valid_move_markers()
+
+
+func cancel_active_drag() -> void:
+	var was_dragging: bool = _is_piece_dragging or not _drag_piece_id.is_empty() or not _drag_candidate_piece_id.is_empty()
+	_is_piece_dragging = false
+	_drag_piece_id = ""
+	_drag_candidate_piece_id = ""
+	_drag_hover_coord = Vector2i(-1, -1)
+	_is_orbit_dragging = false
+	if was_dragging:
+		enforce_all_pieces_visible_and_aligned()
+
+
+func enforce_all_pieces_visible_and_aligned() -> void:
+	if _board == null:
+		return
+	for piece: BoardState.PieceState in _board._pieces.values():
+		var p_node: Node3D = _piece_nodes.get(piece.piece_id, null)
+		if p_node == null or not is_instance_valid(p_node):
+			continue
+		p_node.visible = true
+		p_node.scale = Vector3.ONE
+		if _piece_tweens.has(piece.piece_id):
+			var old_tw: Tween = _piece_tweens[piece.piece_id] as Tween
+			if is_instance_valid(old_tw):
+				old_tw.kill()
+			_piece_tweens.erase(piece.piece_id)
+		p_node.position = grid_to_world(piece.coord, _piece_base_y)
+		var body := p_node.get_node_or_null("PieceBody") as Node3D
+		if body != null:
+			body.visible = true
+			body.position.y = 0.0
+			body.rotation = Vector3(0.0, PI if piece.team == GameTypes.Team.BRAVO else 0.0, 0.0)
 
 
 func set_hovered_coord(coord: Vector2i) -> void:
@@ -1146,11 +1181,15 @@ func _sync_pieces_animated() -> void:
 			if is_instance_valid(tw):
 				tw.kill()
 		_active_move_tweens.clear()
+		_piece_tweens.clear()
 		for child in _pieces_root.get_children():
 			child.queue_free()
 		_piece_nodes.clear()
 		_piece_coords.clear()
 		return
+
+	if not _interactive and _is_piece_dragging:
+		cancel_active_drag()
 
 	var alive_ids: Dictionary = {}
 	for piece in _board._pieces.values():
@@ -1161,6 +1200,11 @@ func _sync_pieces_animated() -> void:
 		if not alive_ids.has(pid):
 			to_remove.append(pid)
 	for pid in to_remove:
+		if _piece_tweens.has(pid):
+			var dead_tw: Tween = _piece_tweens[pid] as Tween
+			if is_instance_valid(dead_tw):
+				dead_tw.kill()
+			_piece_tweens.erase(pid)
 		var old_node: Node3D = _piece_nodes[pid]
 		if is_instance_valid(old_node):
 			old_node.queue_free()
@@ -1175,13 +1219,21 @@ func _sync_pieces_animated() -> void:
 		if not is_instance_valid(node):
 			_spawn_piece_node(piece)
 			continue
+		node.visible = true
 		var prev_coord: Vector2i = _piece_coords.get(piece.piece_id, piece.coord)
 		if prev_coord != piece.coord:
-			_animate_piece_move(node, prev_coord, piece.coord, piece.role == GameTypes.PieceRole.KNIGHT)
+			_animate_piece_move(node, piece.piece_id, prev_coord, piece.coord, piece.role == GameTypes.PieceRole.KNIGHT, piece.team == GameTypes.Team.BRAVO)
 			_piece_coords[piece.piece_id] = piece.coord
+		elif not (_is_piece_dragging and _drag_piece_id == piece.piece_id):
+			var has_running_tw: bool = _piece_tweens.has(piece.piece_id) and is_instance_valid(_piece_tweens[piece.piece_id]) and (_piece_tweens[piece.piece_id] as Tween).is_running()
+			if not has_running_tw:
+				node.position = grid_to_world(piece.coord, _piece_base_y)
+				node.scale = Vector3.ONE
 		var body := node.get_node_or_null("PieceBody") as Node3D
 		if body != null:
-			body.rotation.y = PI if piece.team == GameTypes.Team.BRAVO else 0.0
+			body.visible = true
+			if not _piece_tweens.has(piece.piece_id):
+				body.rotation = Vector3(0.0, PI if piece.team == GameTypes.Team.BRAVO else 0.0, 0.0)
 
 
 func _spawn_piece_node(piece: BoardState.PieceState) -> void:
@@ -1269,11 +1321,19 @@ func _apply_theme_to_piece_root(meta_node: Node3D, mesh_parent: Node3D) -> void:
 		crown_inst.visible = (_current_theme_id == ThemeManagerScript.THEME_ROYAL_GOLD or _current_theme_id == ThemeManagerScript.THEME_SCULPTED_BAROQUE)
 
 
-func _animate_piece_move(node: Node3D, from_coord: Vector2i, to_coord: Vector2i, is_knight: bool) -> void:
+func _animate_piece_move(node: Node3D, piece_id: String, from_coord: Vector2i, to_coord: Vector2i, is_knight: bool, is_bravo: bool = false) -> void:
+	if _piece_tweens.has(piece_id):
+		var old_tw: Tween = _piece_tweens[piece_id] as Tween
+		if is_instance_valid(old_tw):
+			old_tw.kill()
+		_piece_tweens.erase(piece_id)
 	var start_pos: Vector3 = grid_to_world(from_coord, _piece_base_y)
 	var end_pos: Vector3 = grid_to_world(to_coord, _piece_base_y)
+	node.visible = true
+	node.scale = Vector3.ONE
 	node.position = start_pos
 	var body := node.get_node_or_null("PieceBody") as Node3D
+	var base_yaw: float = PI if (is_bravo or node.name.contains("bravo")) else 0.0
 	var move_dir: Vector3 = end_pos - start_pos
 	move_dir.y = 0.0
 	var lean_axis: Vector3 = Vector3.RIGHT
@@ -1282,10 +1342,12 @@ func _animate_piece_move(node: Node3D, from_coord: Vector2i, to_coord: Vector2i,
 
 	var tw := create_tween()
 	_active_move_tweens.append(tw)
+	_piece_tweens[piece_id] = tw
 	tw.tween_method(
 		func(t: float) -> void:
 			if not is_instance_valid(node):
 				return
+			node.visible = true
 			var pos: Vector3 = start_pos.lerp(end_pos, t)
 			var arc_sin: float = sin(t * PI)
 			if is_knight:
@@ -1295,15 +1357,17 @@ func _animate_piece_move(node: Node3D, from_coord: Vector2i, to_coord: Vector2i,
 			node.position = pos
 			if is_instance_valid(body):
 				var tilt_angle: float = deg_to_rad(10.0 if is_knight else 6.0) * arc_sin
-				body.transform.basis = Basis(lean_axis, tilt_angle) * Basis(Vector3.UP, body.rotation.y),
+				body.transform.basis = Basis(lean_axis, tilt_angle) * Basis(Vector3.UP, base_yaw),
 		0.0,
 		1.0,
 		MOVE_ANIM_DURATION
 	).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN_OUT)
 
 	tw.tween_callback(func() -> void:
+		if is_instance_valid(node):
+			node.visible = true
+			node.position = end_pos
 		if is_instance_valid(body):
-			var base_yaw: float = PI if node.name.contains("bravo") else 0.0
 			body.rotation = Vector3(0.0, base_yaw, 0.0)
 		var sfx: Node = get_node_or_null("/root/SfxManager")
 		if sfx != null and sfx.has_method("play_piece_place"):
@@ -1313,6 +1377,12 @@ func _animate_piece_move(node: Node3D, from_coord: Vector2i, to_coord: Vector2i,
 	tw.tween_property(node, "scale", Vector3.ONE, 0.08)
 	tw.finished.connect(func() -> void:
 		_active_move_tweens.erase(tw)
+		if _piece_tweens.get(piece_id, null) == tw:
+			_piece_tweens.erase(piece_id)
+		if is_instance_valid(node):
+			node.visible = true
+			node.position = end_pos
+			node.scale = Vector3.ONE
 	)
 
 
@@ -1716,11 +1786,25 @@ func end_piece_drag(drop_coord: Vector2i) -> Dictionary:
 	_drag_hover_coord = Vector2i(-1, -1)
 
 	var p_node: Node3D = _piece_nodes.get(piece_id, null)
+	if _piece_tweens.has(piece_id):
+		var old_tw: Tween = _piece_tweens[piece_id] as Tween
+		if is_instance_valid(old_tw):
+			old_tw.kill()
+		_piece_tweens.erase(piece_id)
 	if GameTypes.is_valid_coord(drop_coord) and drop_coord in _valid_moves:
-		if p_node != null and is_instance_valid(p_node):
-			var target_pos: Vector3 = grid_to_world(drop_coord, _piece_base_y)
+		if p_node != null and is_instance_valid(p_node) and GameTypes.is_valid_coord(origin):
+			p_node.visible = true
+			var origin_pos: Vector3 = grid_to_world(origin, _piece_base_y)
 			var tw: Tween = create_tween()
-			tw.tween_property(p_node, "position", target_pos, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			_piece_tweens[piece_id] = tw
+			tw.tween_property(p_node, "position", origin_pos, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.finished.connect(func() -> void:
+				if _piece_tweens.get(piece_id, null) == tw:
+					_piece_tweens.erase(piece_id)
+				if is_instance_valid(p_node):
+					p_node.visible = true
+					p_node.position = origin_pos
+			)
 		if _selectable_team != GameTypes.Team.NONE:
 			team_vote_selected.emit(piece_id, drop_coord)
 		else:
@@ -1728,9 +1812,18 @@ func end_piece_drag(drop_coord: Vector2i) -> Dictionary:
 		return {"accepted": true, "coord": drop_coord}
 
 	if p_node != null and is_instance_valid(p_node) and GameTypes.is_valid_coord(origin):
+		p_node.visible = true
 		var home_pos: Vector3 = grid_to_world(origin, _piece_base_y)
 		var tw_back: Tween = create_tween()
+		_piece_tweens[piece_id] = tw_back
 		tw_back.tween_property(p_node, "position", home_pos, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw_back.finished.connect(func() -> void:
+			if _piece_tweens.get(piece_id, null) == tw_back:
+				_piece_tweens.erase(piece_id)
+			if is_instance_valid(p_node):
+				p_node.visible = true
+				p_node.position = home_pos
+		)
 	return {"accepted": false, "returned_to": origin}
 
 

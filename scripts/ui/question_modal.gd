@@ -5,6 +5,7 @@ extends Control
 
 signal answer_submitted(answer: Variant, response_time_ms: int)
 signal bishop_support_requested
+signal joker_requested
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
@@ -19,6 +20,14 @@ var _time_expired: bool = false
 var _opened_msec: int = 0
 var _can_bishop_support: bool = false
 var _auction_summary: Dictionary = {}
+var _joker_role: int = GameTypes.PieceRole.KNIGHT
+var _joker_cooldown: int = 0
+var _can_use_joker: bool = false
+var _joker_active_this_turn: bool = false
+var _double_answer_mode: bool = false
+var _double_answer_first_idx: int = -1
+var _joker_hint_text: String = ""
+var _teammate_mc_hints: Dictionary = {}
 
 var _card_panel: PanelContainer
 var _outer_scroll: ScrollContainer
@@ -39,10 +48,15 @@ var _timer_bar: ProgressBar
 var _bishop_row: HBoxContainer
 var _bishop_button: Button
 var _bishop_active_label: Label
+var _joker_row: HBoxContainer
+var _joker_button: Button
+var _joker_status_label: Label
+var _hint_banner_label: Label
 var _prompt_label: Label
 
 var _mc_container: GridContainer
 var _mc_buttons: Array[Button] = []
+var _mc_hint_rows: Array[HBoxContainer] = []
 
 var _input_container: VBoxContainer
 var _mate_side_label: Label
@@ -118,8 +132,16 @@ func open_question(
 	_is_final = is_final
 	_answered = false
 	_time_expired = false
+	_double_answer_mode = false
+	_double_answer_first_idx = -1
+	_joker_hint_text = ""
+	_teammate_mc_hints.clear()
 	_opened_msec = Time.get_ticks_msec()
 	_can_bishop_support = can_bishop_support
+	_double_answer_mode = false
+	_double_answer_first_idx = -1
+	_joker_hint_text = ""
+	_teammate_mc_hints.clear()
 	_auction_summary = auction_summary.duplicate(true)
 	if _auction_summary.is_empty() and payload.has("auction_summary") and typeof(payload["auction_summary"]) == TYPE_DICTIONARY:
 		_auction_summary = (payload["auction_summary"] as Dictionary).duplicate(true)
@@ -128,11 +150,91 @@ func open_question(
 	if _answer_input != null:
 		_answer_input.text = ""
 	var q_type_open: String = str(_current_payload.get("type", ""))
-	if _mini_board != null and (q_type_open == "mate_in_1" or q_type_open == "chess_tactic"):
+	var has_fen_open: bool = (q_type_open == "mate_in_1" or q_type_open == "chess_tactic") and not str(_current_payload.get("fen", "")).is_empty()
+	if _board_col != null:
+		_board_col.visible = has_fen_open
+	if _mini_board != null and has_fen_open:
+		_mini_board.visible = true
+		_mini_board.custom_minimum_size = Vector2(288, 288)
 		_mini_board.set_fen(str(_current_payload.get("fen", "")))
 	_render_question()
 	_update_card_width()
 	call_deferred("_refresh_layout_after_open")
+
+
+func set_joker_state(role_id: int, cooldown: int, can_use: bool, active_now: bool = false) -> void:
+	_joker_role = role_id
+	_joker_cooldown = cooldown
+	_can_use_joker = can_use
+	_joker_active_this_turn = active_now
+	if visible:
+		_render_joker_row()
+
+
+func apply_bishop_chess_hint(from_sq: String) -> void:
+	if _mini_board != null and not from_sq.is_empty():
+		_mini_board.set_hint_square(from_sq)
+	_joker_hint_text = TranslationServer.translate("JOKER_CHESS_HINT_FMT") % from_sq.to_upper()
+	_render_question()
+
+
+func apply_bishop_numeric_range(hint_range: Array) -> void:
+	if hint_range.size() >= 2:
+		_joker_hint_text = TranslationServer.translate("JOKER_NUMERIC_RANGE_FMT") % [str(hint_range[0]), str(hint_range[1])]
+		_render_question()
+
+
+func replace_question_payload(new_payload: Dictionary) -> void:
+	var active_loc: String = _get_active_locale()
+	_current_payload = _localize_payload_for_locale(new_payload, active_loc) if not active_loc.is_empty() else new_payload.duplicate(true)
+	_answered = false
+	_double_answer_first_idx = -1
+	_teammate_mc_hints.clear()
+	_joker_hint_text = TranslationServer.translate("JOKER_KNIGHT_SWAPPED")
+	if _answer_input != null:
+		_answer_input.text = ""
+	var q_type_open: String = str(_current_payload.get("type", ""))
+	if _mini_board != null and (q_type_open == "mate_in_1" or q_type_open == "chess_tactic"):
+		_mini_board.set_fen(str(_current_payload.get("fen", "")))
+	_render_question()
+	_update_card_width()
+
+
+func set_double_answer_active(enabled: bool) -> void:
+	_double_answer_mode = enabled
+	_double_answer_first_idx = -1
+	if enabled:
+		_joker_hint_text = TranslationServer.translate("JOKER_PAWN_PICK_TWO")
+	_render_question()
+
+
+func set_rook_time_shield_active(enabled: bool) -> void:
+	if enabled:
+		_joker_hint_text = TranslationServer.translate("JOKER_ROOK_SHIELD_ACTIVE")
+	_render_question()
+
+
+func set_queen_gambit_active(enabled: bool) -> void:
+	if enabled:
+		_joker_hint_text = TranslationServer.translate("JOKER_QUEEN_GAMBIT_ACTIVE")
+	_render_question()
+
+
+func apply_opponent_blitz_penalty() -> void:
+	_joker_hint_text = TranslationServer.translate("JOKER_QUEEN_BLITZ_WARN")
+	_render_question()
+
+
+func set_teammate_mc_hint(piece_id: String, role_label: String, option_index: int) -> void:
+	if piece_id.is_empty() or option_index < 0 or option_index >= 4:
+		return
+	_teammate_mc_hints[piece_id] = {"role_label": role_label, "option_index": option_index}
+	_refresh_teammate_mc_hints()
+
+
+func clear_teammate_mc_hints() -> void:
+	_teammate_mc_hints.clear()
+	_refresh_teammate_mc_hints()
 
 
 func _refresh_layout_after_open() -> void:
@@ -170,6 +272,10 @@ func close_modal() -> void:
 		_auction_banner_panel.visible = false
 	_answered = false
 	_time_expired = false
+	_double_answer_mode = false
+	_double_answer_first_idx = -1
+	_joker_hint_text = ""
+	_teammate_mc_hints.clear()
 
 
 func _apply_full_rect(ctrl: Control) -> void:
@@ -203,11 +309,11 @@ func _update_card_width() -> void:
 	var target_w: float = max_w
 	if is_landscape:
 		if is_chess:
-			target_w = minf(740.0, max_w)
-		elif q_type == "numeric_estimation":
-			target_w = minf(600.0, max_w)
-		else:
 			target_w = minf(660.0, max_w)
+		elif q_type == "numeric_estimation":
+			target_w = minf(540.0, max_w)
+		else:
+			target_w = minf(580.0, max_w)
 	else:
 		target_w = maxf(260.0, minf(floorf(vp.x * 0.90), max_w))
 
@@ -218,15 +324,15 @@ func _update_card_width() -> void:
 
 	if _body_split != null:
 		_body_split.vertical = not is_landscape
-		_body_split.add_theme_constant_override("separation", 16 if is_landscape else 10)
+		_body_split.add_theme_constant_override("separation", 12 if is_landscape else 8)
 
 	if _board_col != null:
 		_board_col.visible = is_chess
 
-	var board_side: float = 320.0
+	var board_side: float = 288.0
 	if _mini_board != null and is_chess:
 		if is_landscape:
-			board_side = clampf(floorf(minf(vp.y * 0.46, 336.0)), 220.0, 340.0)
+			board_side = clampf(floorf(minf(vp.y * 0.42, 296.0)), 280.0, 300.0)
 		else:
 			board_side = clampf(floorf(minf(vp.x * 0.68, vp.y * 0.30)), 170.0, 250.0)
 		_mini_board.custom_minimum_size = Vector2(board_side, board_side)
@@ -235,8 +341,8 @@ func _update_card_width() -> void:
 		_mc_container.columns = 2 if is_landscape else 1
 		for btn: Button in _mc_buttons:
 			if btn != null:
-				btn.custom_minimum_size = Vector2(0, 46 if is_landscape else 42)
-				btn.add_theme_font_size_override("font_size", 14)
+				btn.custom_minimum_size = Vector2(0, 42 if is_landscape else 40)
+				btn.add_theme_font_size_override("font_size", 13)
 
 	if _mate_side_label != null:
 		_mate_side_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if is_landscape else HORIZONTAL_ALIGNMENT_CENTER
@@ -387,6 +493,33 @@ func _build_ui() -> void:
 	_bishop_active_label.visible = false
 	_bishop_row.add_child(_bishop_active_label)
 
+	# Signature Joker Row
+	_joker_row = HBoxContainer.new()
+	_joker_row.add_theme_constant_override("separation", 8)
+	_info_col.add_child(_joker_row)
+
+	_joker_button = Button.new()
+	_joker_button.custom_minimum_size = Vector2(0, 32)
+	_joker_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_joker_button.add_theme_font_size_override("font_size", 13)
+	_joker_button.clip_text = false
+	UiStyle.style_chip_button(_joker_button, true, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 10, 4)
+	_joker_button.pressed.connect(func() -> void: joker_requested.emit())
+	_joker_row.add_child(_joker_button)
+
+	_joker_status_label = Label.new()
+	_joker_status_label.add_theme_font_size_override("font_size", 12)
+	_joker_status_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+	_joker_status_label.visible = false
+	_joker_row.add_child(_joker_status_label)
+
+	_hint_banner_label = Label.new()
+	_hint_banner_label.add_theme_font_size_override("font_size", 13)
+	_hint_banner_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+	_hint_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint_banner_label.visible = false
+	_info_col.add_child(_hint_banner_label)
+
 	# Prompt
 	_prompt_label = Label.new()
 	_prompt_label.add_theme_font_size_override("font_size", 18)
@@ -405,14 +538,28 @@ func _build_ui() -> void:
 	for i: int in range(4):
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 56)
-		btn.add_theme_font_size_override("font_size", 15)
+		btn.custom_minimum_size = Vector2(0, 44)
+		btn.add_theme_font_size_override("font_size", 13)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.clip_text = false
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		UiStyle.style_secondary_button(btn, 5, 14, 10)
+		UiStyle.style_secondary_button(btn, 5, 10, 6)
 		var option_idx: int = i
 		btn.pressed.connect(func() -> void: _submit_mc_option(option_idx))
+		var hint_row := HBoxContainer.new()
+		hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hint_row.anchor_left = 1.0
+		hint_row.anchor_right = 1.0
+		hint_row.anchor_top = 0.0
+		hint_row.anchor_bottom = 0.0
+		hint_row.offset_left = -120.0
+		hint_row.offset_right = -6.0
+		hint_row.offset_top = 4.0
+		hint_row.offset_bottom = 22.0
+		hint_row.alignment = BoxContainer.ALIGNMENT_END
+		hint_row.add_theme_constant_override("separation", 4)
+		btn.add_child(hint_row)
+		_mc_hint_rows.append(hint_row)
 		_mc_container.add_child(btn)
 		_mc_buttons.append(btn)
 
@@ -601,6 +748,10 @@ func _render_question() -> void:
 	_bishop_button.text = TranslationServer.translate("UI_BTN_BISHOP_SUPPORT")
 	_bishop_active_label.visible = has_elim
 	_bishop_active_label.text = TranslationServer.translate("QUIZ_BISHOP_ACTIVE")
+	_render_joker_row()
+	if _hint_banner_label != null:
+		_hint_banner_label.text = _joker_hint_text
+		_hint_banner_label.visible = not _joker_hint_text.is_empty()
 
 	if q_type == "multiple_choice":
 		if _board_col != null:
@@ -616,11 +767,17 @@ func _render_question() -> void:
 			if i < options.size():
 				btn.visible = true
 				var is_elim: bool = i in eliminated
+				var is_first_pick: bool = (_double_answer_mode and _double_answer_first_idx == i)
 				btn.text = "%s) %s" % [letters[i], str(options[i])]
-				btn.disabled = is_locked or is_elim
+				btn.disabled = is_locked or is_elim or is_first_pick
+				if is_first_pick:
+					UiStyle.style_chip_button(btn, true, UiStyle.ACCENT_GOLD, 5, 10, 6)
+				else:
+					UiStyle.style_secondary_button(btn, 5, 10, 6)
 				btn.modulate = Color(0.55, 0.55, 0.55, 0.40) if is_elim else Color.WHITE
 			else:
 				btn.visible = false
+		_refresh_teammate_mc_hints()
 	else:
 		_mc_container.visible = false
 		_input_container.visible = true
@@ -669,10 +826,81 @@ func _render_question() -> void:
 func _submit_mc_option(option_index: int) -> void:
 	if _answered or _time_expired:
 		return
+	if _double_answer_mode:
+		if _double_answer_first_idx < 0:
+			_double_answer_first_idx = option_index
+			_joker_hint_text = TranslationServer.translate("JOKER_PAWN_PICK_SECOND")
+			_render_question()
+			return
+		if option_index == _double_answer_first_idx:
+			return
+		var pair: Array[int] = [_double_answer_first_idx, option_index]
+		_answered = true
+		var elapsed_ms_pair: int = maxi(1, Time.get_ticks_msec() - _opened_msec)
+		_render_question()
+		answer_submitted.emit(pair, elapsed_ms_pair)
+		return
 	_answered = true
 	var elapsed_ms: int = maxi(1, Time.get_ticks_msec() - _opened_msec)
 	_render_question()
 	answer_submitted.emit(option_index, elapsed_ms)
+
+
+func _render_joker_row() -> void:
+	if _joker_row == null or _joker_button == null:
+		return
+	var j_name: String = TranslationServer.translate(_get_joker_name_key(_joker_role))
+	var is_locked: bool = _answered or _time_expired
+	if _joker_active_this_turn:
+		_joker_button.visible = false
+		if _joker_status_label != null:
+			_joker_status_label.text = TranslationServer.translate("JOKER_BTN_ACTIVE_FMT") % j_name
+			_joker_status_label.visible = true
+	elif _joker_cooldown > 0:
+		_joker_button.visible = true
+		_joker_button.disabled = true
+		_joker_button.text = TranslationServer.translate("JOKER_BTN_CD_FMT") % [j_name, _joker_cooldown]
+		if _joker_status_label != null:
+			_joker_status_label.visible = false
+	else:
+		_joker_button.visible = true
+		_joker_button.disabled = is_locked or not _can_use_joker
+		_joker_button.text = TranslationServer.translate("JOKER_BTN_READY_FMT") % j_name
+		if _joker_status_label != null:
+			_joker_status_label.visible = false
+
+
+func _refresh_teammate_mc_hints() -> void:
+	for row_i: int in range(_mc_hint_rows.size()):
+		var row: HBoxContainer = _mc_hint_rows[row_i]
+		for ch: Node in row.get_children():
+			ch.queue_free()
+	for pid: Variant in _teammate_mc_hints.keys():
+		var info: Dictionary = _teammate_mc_hints[pid] as Dictionary
+		var opt_idx: int = int(info.get("option_index", -1))
+		if opt_idx < 0 or opt_idx >= _mc_hint_rows.size():
+			continue
+		var badge := Label.new()
+		badge.text = str(info.get("role_label", ""))
+		badge.add_theme_font_size_override("font_size", 10)
+		badge.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_mc_hint_rows[opt_idx].add_child(badge)
+
+
+static func _get_joker_name_key(role_id: int) -> String:
+	match role_id:
+		GameTypes.PieceRole.BISHOP:
+			return "JOKER_BISHOP_NAME"
+		GameTypes.PieceRole.KNIGHT:
+			return "JOKER_KNIGHT_NAME"
+		GameTypes.PieceRole.PAWN:
+			return "JOKER_PAWN_NAME"
+		GameTypes.PieceRole.ROOK:
+			return "JOKER_ROOK_NAME"
+		GameTypes.PieceRole.QUEEN:
+			return "JOKER_QUEEN_NAME"
+	return "JOKER_KNIGHT_NAME"
 
 
 static func sanitize_numeric_input(raw_text: String) -> String:

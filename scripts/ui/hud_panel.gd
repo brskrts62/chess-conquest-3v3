@@ -114,6 +114,8 @@ var _stage_info: Dictionary = {}
 var _is_online_mode: bool = false
 
 var _role_label: Label
+var _streak_badge_label: Label
+var _joker_status_label: Label
 var _status_label: Label
 var _castle_button: Button
 var _bishop_button: Button
@@ -195,8 +197,9 @@ func create_top_panel() -> PanelContainer:
 	_top_panel.add_child(_top_vbox)
 
 	_top_landscape_row = HBoxContainer.new()
-	_top_landscape_row.add_theme_constant_override("separation", 14)
-	_top_landscape_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_top_landscape_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_top_landscape_row.add_theme_constant_override("separation", 10)
+	_top_landscape_row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_top_vbox.add_child(_top_landscape_row)
 
 	_top_portrait_vbox = VBoxContainer.new()
@@ -603,6 +606,18 @@ func create_bottom_panel() -> PanelContainer:
 	_role_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_role_status_box.add_child(_role_label)
 
+	_streak_badge_label = Label.new()
+	_streak_badge_label.add_theme_font_size_override("font_size", 12)
+	_streak_badge_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+	_streak_badge_label.visible = false
+	_role_status_box.add_child(_streak_badge_label)
+
+	_joker_status_label = Label.new()
+	_joker_status_label.add_theme_font_size_override("font_size", 12)
+	_joker_status_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	_joker_status_label.visible = false
+	_role_status_box.add_child(_joker_status_label)
+
 	_status_label = Label.new()
 	_status_label.add_theme_font_size_override("font_size", 18)
 	_status_label.add_theme_color_override("font_color", Color(0.85, 0.92, 0.98, 1.0))
@@ -762,7 +777,7 @@ func set_layout_mode(is_landscape: bool) -> void:
 			_turn_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			_turn_label.clip_text = false
 			_turn_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-			_turn_label.add_theme_font_size_override("font_size", 15)
+			_turn_label.add_theme_font_size_override("font_size", 14)
 		if _timer_row != null:
 			_timer_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		if _phase_label != null:
@@ -1308,6 +1323,43 @@ func update_ability_buttons(
 	_last_queen_active = queen_pressure_active
 	_last_queen_cd = queen_cd
 	_refresh_ability_buttons()
+
+
+func update_joker_and_streak_hud(human_role: int, joker_cd: int, joker_active: bool, local_streak: int) -> void:
+	if _streak_badge_label != null:
+		if local_streak >= GameTypes.HOT_STREAK_THRESHOLD:
+			_streak_badge_label.text = TranslationServer.translate("HUD_STREAK_BADGE_FMT") % local_streak
+			_streak_badge_label.visible = true
+		else:
+			_streak_badge_label.visible = false
+	if _joker_status_label != null:
+		var joker_key: String = _get_joker_name_key(human_role)
+		var j_name: String = TranslationServer.translate(joker_key)
+		if joker_active:
+			_joker_status_label.text = TranslationServer.translate("JOKER_BTN_ACTIVE_FMT") % j_name
+			_joker_status_label.add_theme_color_override("font_color", UiStyle.SUCCESS)
+		elif joker_cd > 0:
+			_joker_status_label.text = TranslationServer.translate("JOKER_BTN_CD_FMT") % [j_name, joker_cd]
+			_joker_status_label.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
+		else:
+			_joker_status_label.text = TranslationServer.translate("JOKER_BTN_READY_FMT") % j_name
+			_joker_status_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+		_joker_status_label.visible = true
+
+
+static func _get_joker_name_key(role_id: int) -> String:
+	match role_id:
+		GameTypes.PieceRole.BISHOP:
+			return "JOKER_BISHOP_NAME"
+		GameTypes.PieceRole.KNIGHT:
+			return "JOKER_KNIGHT_NAME"
+		GameTypes.PieceRole.PAWN:
+			return "JOKER_PAWN_NAME"
+		GameTypes.PieceRole.ROOK:
+			return "JOKER_ROOK_NAME"
+		GameTypes.PieceRole.QUEEN:
+			return "JOKER_QUEEN_NAME"
+	return "JOKER_KNIGHT_NAME"
 
 
 func is_knight_button_visible() -> bool:

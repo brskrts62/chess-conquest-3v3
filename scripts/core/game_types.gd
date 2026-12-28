@@ -159,6 +159,21 @@ enum QuestionTimerPreset {
 	RELAXED = 2,
 }
 
+enum QuestionMixProfile {
+	BALANCED = 0,
+	PURE_TRIVIA = 1,
+	CHESS_PRO = 2,
+}
+
+const PIECE_JOKER_COOLDOWN: int = 3
+const ROOK_TIME_SHIELD_BONUS_SEC: float = 8.0
+const QUEEN_GAMBIT_TIME_PENALTY_SEC: float = 5.0
+const QUEEN_GAMBIT_MIN_OPPONENT_SEC: float = 6.0
+const QUEEN_GAMBIT_FAIL_PENALTY_POINTS: int = 5
+const HOT_STREAK_SCORE_MULTIPLIER: float = 1.5
+const SPEED_BONUS_THRESHOLD_MS: int = 4000
+const SPEED_BONUS_POINTS: int = 2
+
 const QUESTION_SECONDS_MULTIPLE_CHOICE: int = 15
 const QUESTION_SECONDS_NUMERIC: int = 20
 const QUESTION_SECONDS_CHESS: int = 30
@@ -256,6 +271,7 @@ static func get_default_match_settings() -> Dictionary:
 		"match_length": MatchLengthPreset.STANDARD_19,
 		"question_timer": QuestionTimerPreset.STANDARD,
 		"team_size": TEAM_SIZE,
+		"question_mix": QuestionMixProfile.BALANCED,
 	}
 
 
@@ -271,11 +287,15 @@ static func sanitize_match_settings(raw: Dictionary) -> Dictionary:
 	if not (q_timer in [QuestionTimerPreset.FAST, QuestionTimerPreset.STANDARD, QuestionTimerPreset.RELAXED]):
 		q_timer = int(defaults["question_timer"])
 	var t_size: int = clampi(int(raw.get("team_size", defaults["team_size"])), 1, TEAM_SIZE)
+	var q_mix: int = int(raw.get("question_mix", defaults["question_mix"]))
+	if not (q_mix in [QuestionMixProfile.BALANCED, QuestionMixProfile.PURE_TRIVIA, QuestionMixProfile.CHESS_PRO]):
+		q_mix = int(defaults["question_mix"])
 	return {
 		"bot_difficulty": diff,
 		"match_length": m_len,
 		"question_timer": q_timer,
 		"team_size": t_size,
+		"question_mix": q_mix,
 	}
 
 

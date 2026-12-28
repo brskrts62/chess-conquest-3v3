@@ -82,6 +82,12 @@ var _pending_promotion: Dictionary = {}
 var player_streaks: Dictionary = {}
 var _current_question_duration: float = float(GameTypes.QUESTION_PHASE_SECONDS)
 var match_settings: Dictionary = GameTypes.get_default_match_settings()
+var _active_jokers_this_turn: Dictionary = {}
+var _pawn_double_answer_pieces: Dictionary = {}
+var _rook_time_shield_pieces: Dictionary = {}
+var _queen_gambit_pieces: Dictionary = {}
+var _enemy_time_caps: Dictionary = {}
+var _turn_seat_bonuses: Dictionary = {}
 
 
 func apply_match_settings(settings: Dictionary) -> void:
@@ -125,7 +131,8 @@ func start_match(
 		return load_err
 
 	active_locale = question_bank.resolve_locale(locale)
-	board.setup_default_board(alpha_roles, bravo_roles, alpha_piece_ids, bravo_piece_ids)
+	var q_mix: int = int(match_settings.get("question_mix", GameTypes.QuestionMixProfile.BALANCED))
+	board.setup_default_board(alpha_roles, bravo_roles, alpha_piece_ids, bravo_piece_ids, q_mix)
 	match_stats.reset(board)
 	winner_team = GameTypes.Team.NONE
 
@@ -167,6 +174,12 @@ func start_match(
 	_auction_advantage_team = GameTypes.Team.NONE
 	_last_auction_winning_bid = 0
 	_last_auction_summary.clear()
+	_active_jokers_this_turn.clear()
+	_pawn_double_answer_pieces.clear()
+	_rook_time_shield_pieces.clear()
+	_queen_gambit_pieces.clear()
+	_enemy_time_caps.clear()
+	_turn_seat_bonuses.clear()
 	_pending_promotion.clear()
 	_clear_turn_buffers()
 	_final_question_payload.clear()
@@ -297,6 +310,7 @@ func get_stage_snapshot() -> Dictionary:
 		"last_auction_summary": _last_auction_summary.duplicate(true),
 		"pending_promotion": _pending_promotion.duplicate(true),
 		"player_streaks": player_streaks.duplicate(),
+		"piece_joker_cooldowns": get_piece_joker_cooldowns(),
 		"tile_categories": board.get_tile_categories_map(),
 		"seats": match_stats.to_dict().get("seats", {}),
 		"match_settings": get_match_settings(),
@@ -1002,6 +1016,14 @@ func _settle_pending_auction_stake(round_winner_team: int, events: Array[Diction
 	if round_winner_team == GameTypes.Team.NONE or round_winner_team == _auction_advantage_team:
 		return {}
 	var loser_team: int = _auction_advantage_team
+	if _team_has_rook_time_shield(loser_team):
+		var shield_ev: Dictionary = {
+			"type": "rook_time_shield_protected",
+			"team": loser_team,
+			"bid_protected": _last_auction_winning_bid,
+		}
+		events.append(shield_ev)
+		return shield_ev
 	var seize_team: int = GameTypes.get_enemy_team(loser_team)
 	var available: int = get_team_score(loser_team)
 	var seized: int = mini(_last_auction_winning_bid, maxi(0, available))
@@ -1229,6 +1251,156 @@ func get_player_streak(piece_id: String) -> int:
 	return int(player_streaks.get(piece_id, 0))
 
 
+func get_piece_joker_cooldowns() -> Dictionary:
+	var out: Dictionary = {}
+	for seat_id: String in board.get_all_piece_ids():
+		var p: BoardState.PieceState = board.get_piece(seat_id)
+		if p != null:
+			out[seat_id] = p.joker_cooldown
+	return out
+
+
+func get_enemy_time_cap(team: int) -> float:
+	return float(_enemy_time_caps.get(team, -1.0))
+
+
+func _team_has_rook_time_shield(team: int) -> bool:
+	for pid_var: Variant in _rook_time_shield_pieces.keys():
+		var p: BoardState.PieceState = board.get_piece(str(pid_var))
+		if p != null and p.team == team:
+			return true
+	return false
+
+
+func is_pawn_double_answer_active(piece_id: String) -> bool:
+	return bool(_pawn_double_answer_pieces.get(piece_id, false))
+
+
+func has_used_joker_this_turn(piece_id: String) -> bool:
+	return _active_jokers_this_turn.has(piece_id)
+
+
+func can_use_piece_joker(piece_id: String) -> bool:
+	var phase: int = get_phase()
+	if phase != TurnResolver.TurnPhase.QUESTION and phase != TurnResolver.TurnPhase.FINAL_QUESTION:
+		return false
+	var piece: BoardState.PieceState = board.get_piece(piece_id)
+	if piece == null or piece.joker_cooldown > 0:
+		return false
+	if _active_jokers_this_turn.has(piece_id) or _submitted_answers.has(piece_id):
+		return false
+	var q_payload: Dictionary = (
+		_final_question_payload
+		if phase == TurnResolver.TurnPhase.FINAL_QUESTION and not _final_question_payload.is_empty()
+		else _assigned_questions.get(piece_id, {})
+	)
+	if q_payload.is_empty():
+		return false
+	if piece.role == GameTypes.PieceRole.PAWN and str(q_payload.get("type", "")) != "multiple_choice":
+		return false
+	return true
+
+
+func use_piece_joker(piece_id: String) -> Dictionary:
+	if not can_use_piece_joker(piece_id):
+		return {"ok": false, "reason": "joker_unavailable"}
+	var piece: BoardState.PieceState = board.get_piece(piece_id)
+	var phase: int = get_phase()
+	var assigned_q: Dictionary = (
+		_assigned_questions.get(piece_id, {})
+		if _assigned_questions.has(piece_id)
+		else _final_question_payload.duplicate(true)
+	)
+	var q_id: String = str(assigned_q.get("id", ""))
+	var q_type: String = str(assigned_q.get("type", "multiple_choice"))
+	var result: Dictionary = {"ok": true, "piece_id": piece_id, "role": piece.role, "team": piece.team}
+
+	match piece.role:
+		GameTypes.PieceRole.BISHOP:
+			var insight: Dictionary = question_bank.apply_bishop_insight(q_id)
+			if not bool(insight.get("ok", false)):
+				return insight
+			var kind: String = str(insight.get("kind", ""))
+			result["joker"] = "bishop_insight"
+			result["kind"] = kind
+			if kind == "mc_eliminate":
+				assigned_q["eliminated_indices"] = insight["eliminated_indices"]
+				assigned_q["remaining_indices"] = insight["remaining_indices"]
+				result["eliminated_indices"] = insight["eliminated_indices"]
+			elif kind == "chess_hint":
+				assigned_q["hint_from_square"] = insight["hint_from_square"]
+				result["hint_from_square"] = insight["hint_from_square"]
+			elif kind == "numeric_range":
+				assigned_q["hint_range"] = insight["hint_range"]
+				result["hint_range"] = insight["hint_range"]
+			_assigned_questions[piece_id] = assigned_q
+
+		GameTypes.PieceRole.KNIGHT:
+			var swapped: Dictionary = question_bank.draw_replacement_question(q_id, active_locale)
+			if swapped.is_empty():
+				return {"ok": false, "reason": "no_replacement_question"}
+			_assigned_questions[piece_id] = swapped
+			var new_dur: float = turn_resolver.get_phase_duration(phase, get_current_act(), str(swapped.get("type", q_type)), get_question_timer_preset())
+			turn_resolver.phase_time_remaining = maxf(turn_resolver.phase_time_remaining, new_dur)
+			_current_question_duration = maxf(_current_question_duration, new_dur)
+			result["joker"] = "knight_swap"
+			result["question_payload"] = swapped.duplicate(true)
+			result["duration"] = _current_question_duration
+			result["time_remaining"] = turn_resolver.phase_time_remaining
+
+		GameTypes.PieceRole.PAWN:
+			_pawn_double_answer_pieces[piece_id] = true
+			result["joker"] = "pawn_double_answer"
+
+		GameTypes.PieceRole.ROOK:
+			_rook_time_shield_pieces[piece_id] = true
+			turn_resolver.phase_time_remaining += GameTypes.ROOK_TIME_SHIELD_BONUS_SEC
+			_current_question_duration += GameTypes.ROOK_TIME_SHIELD_BONUS_SEC
+			result["joker"] = "rook_time_shield"
+			result["bonus_seconds"] = GameTypes.ROOK_TIME_SHIELD_BONUS_SEC
+			result["duration"] = _current_question_duration
+			result["time_remaining"] = turn_resolver.phase_time_remaining
+
+		GameTypes.PieceRole.QUEEN:
+			_queen_gambit_pieces[piece_id] = true
+			var enemy_team: int = GameTypes.get_enemy_team(piece.team)
+			var capped: float = maxf(
+				GameTypes.QUEEN_GAMBIT_MIN_OPPONENT_SEC,
+				turn_resolver.phase_time_remaining - GameTypes.QUEEN_GAMBIT_TIME_PENALTY_SEC
+			)
+			_enemy_time_caps[enemy_team] = capped
+			result["joker"] = "queen_gambit"
+			result["enemy_team"] = enemy_team
+			result["enemy_time_cap"] = capped
+
+		_:
+			return {"ok": false, "reason": "unknown_role"}
+
+	piece.joker_cooldown = GameTypes.PIECE_JOKER_COOLDOWN
+	result["cooldown_set"] = piece.joker_cooldown
+	_active_jokers_this_turn[piece_id] = result.duplicate(true)
+	return result
+
+
+func _get_question_id_for_seat(seat_id: String, fallback_q_id: String) -> String:
+	if _assigned_questions.has(seat_id):
+		var q_d: Dictionary = _assigned_questions[seat_id] as Dictionary
+		var q_id: String = str(q_d.get("id", ""))
+		if not q_id.is_empty():
+			return q_id
+	return fallback_q_id
+
+
+func _get_seat_question_ids_map() -> Dictionary:
+	var out: Dictionary = {}
+	for pid: Variant in _assigned_questions.keys():
+		var q_d: Dictionary = _assigned_questions[pid] as Dictionary
+		var q_id: String = str(q_d.get("id", ""))
+		if not q_id.is_empty():
+			out[str(pid)] = q_id
+	return out
+
+
 func submit_answer(piece_id: String, answer: Variant, response_time_ms: int = -1) -> Dictionary:
 	var phase: int = get_phase()
 	if phase != TurnResolver.TurnPhase.QUESTION and phase != TurnResolver.TurnPhase.FINAL_QUESTION:
@@ -1410,6 +1582,8 @@ func resolve_current_turn() -> Dictionary:
 		for piece: BoardState.PieceState in board.get_team_pieces(team):
 			if piece.ability_cooldown > 0:
 				piece.ability_cooldown -= 1
+			if piece.joker_cooldown > 0 and not _active_jokers_this_turn.has(piece.piece_id):
+				piece.joker_cooldown -= 1
 			if piece.shield_pierce_active:
 				piece.shield_pierce_active = false
 				piece.ability_cooldown = GameTypes.KNIGHT_SHIELD_PIERCE_COOLDOWN
@@ -1546,6 +1720,7 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 	var base_color_before: int = target_tile_before.base_color_type if target_tile_before != null else GameTypes.TileType.WHITE
 
 	_record_all_seat_question_scores(q_id, active_pid, atk_team)
+	var active_q_id: String = _get_question_id_for_seat(active_pid, q_id)
 
 	var active_sub: Dictionary = _submitted_answers.get(active_pid, {})
 	if active_sub.is_empty():
@@ -1554,29 +1729,33 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 			"piece_id": active_pid,
 			"target_coord": target_coord,
 		})
+		_apply_queen_gambit_backfire(atk_team, active_pid, active_q_id, events)
 		_settle_pending_auction_stake(def_team, events)
 		return {"events": events, "king_knockout": false}
 
-	var active_eval: Dictionary = question_bank.validate_answer(q_id, active_sub.get("answer", null))
+	var active_eval: Dictionary = question_bank.validate_answer(active_q_id, active_sub.get("answer", null))
 	if not bool(active_eval.get("is_correct", false)):
 		events.append({
 			"type": "move_failed_wrong_answer",
 			"piece_id": active_pid,
 			"target_coord": target_coord,
 		})
+		_apply_queen_gambit_backfire(atk_team, active_pid, active_q_id, events)
 		_settle_pending_auction_stake(def_team, events)
 		return {"events": events, "king_knockout": false}
 
 	# Check secret defense block from opposing team.
-	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers, get_question_timer_preset())
+	var seat_q_map: Dictionary = _get_seat_question_ids_map()
+	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers, get_question_timer_preset(), seat_q_map)
 	var best_def_pid: String = str(def_stats.get("best_piece_id", ""))
 	var best_def_sub: Dictionary = def_stats.get("best_submission", {})
 	var blocked_by_defense: bool = false
 	var speed_tiebreaker: Dictionary = {}
 	if not best_def_sub.is_empty():
-		var def_eval: Dictionary = question_bank.validate_answer(q_id, best_def_sub.get("answer", null))
+		var best_def_q_id: String = _get_question_id_for_seat(best_def_pid, q_id)
+		var def_eval: Dictionary = question_bank.validate_answer(best_def_q_id, best_def_sub.get("answer", null))
 		if bool(def_eval.get("is_correct", false)):
-			var raw_q1: Dictionary = question_bank.get_question_raw(q_id)
+			var raw_q1: Dictionary = question_bank.get_question_raw(best_def_q_id)
 			var q_type1: String = str(raw_q1.get("type", "multiple_choice"))
 			if _auction_advantage_team == def_team:
 				blocked_by_defense = true
@@ -1657,6 +1836,18 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 		})
 	add_team_score(atk_team, capture_pts)
 	individual_scores[active_pid] = int(individual_scores.get(active_pid, 0)) + capture_pts
+	if _queen_gambit_pieces.has(active_pid):
+		add_team_score(atk_team, capture_pts)
+		individual_scores[active_pid] = int(individual_scores.get(active_pid, 0)) + capture_pts
+		capture_pts *= 2
+		if was_enemy_king and target_tile_after != null and target_tile_after.king_hp > 0:
+			var gambit_king_dmg: int = mini(target_tile_after.king_hp, maxi(1, int(move_outcome.get("damage_dealt", 1))))
+			target_tile_after.king_hp = maxi(0, target_tile_after.king_hp - gambit_king_dmg)
+			move_outcome["damage_dealt"] = int(move_outcome.get("damage_dealt", 0)) + gambit_king_dmg
+			if target_tile_after.king_hp <= 0:
+				move_outcome["king_knockout"] = true
+				move_outcome["winner_team"] = atk_team
+		events.append({"type": "queen_gambit_reward", "piece_id": active_pid, "team": atk_team, "points": capture_pts})
 	events.append({
 		"type": "move_succeeded",
 		"piece_id": active_pid,
@@ -1699,8 +1890,9 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 
 	_record_all_seat_question_scores(q_id)
 
-	var atk_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, atk_team, _submitted_answers, get_question_timer_preset())
-	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers, get_question_timer_preset())
+	var seat_q_map2: Dictionary = _get_seat_question_ids_map()
+	var atk_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, atk_team, _submitted_answers, get_question_timer_preset(), seat_q_map2)
+	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers, get_question_timer_preset(), seat_q_map2)
 	var atk_correct: int = int(atk_stats.get("correct_count", 0))
 	var atk_ratio: float = float(atk_stats.get("correct_ratio", 0.0))
 	var def_ratio: float = float(def_stats.get("correct_ratio", 0.0))
@@ -1772,6 +1964,26 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 		var best_atk_pid: String = str(atk_stats.get("best_piece_id", actor_pid))
 		if not best_atk_pid.is_empty():
 			individual_scores[best_atk_pid] = int(individual_scores.get(best_atk_pid, 0)) + act2_pts
+		for q_pid_var: Variant in _queen_gambit_pieces.keys():
+			var q_pid: String = str(q_pid_var)
+			var q_piece: BoardState.PieceState = board.get_piece(q_pid)
+			if q_piece != null and q_piece.team == atk_team:
+				var q_sub: Dictionary = _submitted_answers.get(q_pid, {})
+				var q_eval: Dictionary = question_bank.validate_answer(_get_question_id_for_seat(q_pid, q_id), q_sub.get("answer", null)) if not q_sub.is_empty() else {"is_correct": false}
+				if bool(q_eval.get("is_correct", false)):
+					add_team_score(atk_team, act2_pts)
+					individual_scores[q_pid] = int(individual_scores.get(q_pid, 0)) + act2_pts
+					act2_pts *= 2
+					if was_enemy_king and target_tile_after != null and target_tile_after.king_hp > 0:
+						var g_dmg2: int = mini(target_tile_after.king_hp, maxi(1, int(move_outcome.get("damage_dealt", 1))))
+						target_tile_after.king_hp = maxi(0, target_tile_after.king_hp - g_dmg2)
+						move_outcome["damage_dealt"] = int(move_outcome.get("damage_dealt", 0)) + g_dmg2
+						if target_tile_after.king_hp <= 0:
+							move_outcome["king_knockout"] = true
+							move_outcome["winner_team"] = atk_team
+					events.append({"type": "queen_gambit_reward", "piece_id": q_pid, "team": atk_team, "points": act2_pts})
+				else:
+					_apply_queen_gambit_backfire(atk_team, q_pid, _get_question_id_for_seat(q_pid, q_id), events)
 		events.append({
 			"type": "move_succeeded",
 			"piece_id": actor_pid,
@@ -1795,6 +2007,8 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 
 	var def_pts2: int = GameTypes.get_defense_points(was_power_star)
 	add_team_score(def_team, def_pts2)
+	_apply_queen_gambit_backfire_for_team(atk_team, q_id, events)
+	_apply_queen_gambit_backfire_for_team(def_team, q_id, events)
 	var correct_defenders: Array[String] = []
 	for def_piece: BoardState.PieceState in board.get_team_pieces(def_team):
 		var d_sub: Dictionary = _submitted_answers.get(def_piece.piece_id, {})
@@ -1826,13 +2040,16 @@ func _resolve_act3_golden_final(q_id: String) -> Dictionary:
 	var score_changes: Dictionary = {}
 	var team_stats_map: Dictionary = {}
 
+	var seat_q_map3: Dictionary = _get_seat_question_ids_map()
 	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
-		var stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, team, _submitted_answers, get_question_timer_preset())
+		var stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, team, _submitted_answers, get_question_timer_preset(), seat_q_map3)
 		team_stats_map[team] = stats
 		var mult: int = clampi(int(_team_risk_multipliers.get(team, GameTypes.RiskMultiplier.SAFE)), 1, 3)
 		var correct_cnt: int = int(stats.get("correct_count", 0))
 		var correct_ratio: float = float(stats.get("correct_ratio", 0.0))
 		var delta: int = (GameTypes.GOLDEN_FINAL_BASE_POINTS * mult) if correct_ratio >= 0.5 else -(GameTypes.GOLDEN_FINAL_BASE_POINTS * mult)
+		if delta < 0 and _team_has_rook_time_shield(team):
+			delta = 0
 		var before_score: int = get_team_score(team)
 		var after_score: int = add_team_score(team, delta)
 		score_changes[team] = {
@@ -1918,8 +2135,9 @@ func _resolve_overtime_turn(q_id: String) -> Dictionary:
 		return {"events": events, "overtime_decided": false}
 
 	_record_all_seat_question_scores(q_id)
-	var alpha_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, GameTypes.Team.ALPHA, _submitted_answers, get_question_timer_preset())
-	var bravo_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, GameTypes.Team.BRAVO, _submitted_answers, get_question_timer_preset())
+	var seat_q_map_ot: Dictionary = _get_seat_question_ids_map()
+	var alpha_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, GameTypes.Team.ALPHA, _submitted_answers, get_question_timer_preset(), seat_q_map_ot)
+	var bravo_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, GameTypes.Team.BRAVO, _submitted_answers, get_question_timer_preset(), seat_q_map_ot)
 	var cmp: int = turn_resolver.compare_team_answers(question_bank, q_id, alpha_stats, bravo_stats)
 
 	var decided: bool = (cmp != 0)
@@ -1946,9 +2164,32 @@ func _resolve_overtime_turn(q_id: String) -> Dictionary:
 	}
 
 
+func _apply_queen_gambit_backfire(team: int, piece_id: String, seat_q_id: String, events: Array[Dictionary]) -> void:
+	if not _queen_gambit_pieces.has(piece_id):
+		return
+	var sub: Dictionary = _submitted_answers.get(piece_id, {})
+	var eval_res: Dictionary = question_bank.validate_answer(seat_q_id, sub.get("answer", null)) if not sub.is_empty() else {"is_correct": false}
+	if bool(eval_res.get("is_correct", false)):
+		return
+	var enemy_team: int = GameTypes.get_enemy_team(team)
+	add_team_score(enemy_team, GameTypes.QUEEN_GAMBIT_FAIL_PENALTY_POINTS)
+	events.append({
+		"type": "queen_gambit_backfire",
+		"piece_id": piece_id,
+		"bonus_team": enemy_team,
+		"points": GameTypes.QUEEN_GAMBIT_FAIL_PENALTY_POINTS,
+	})
+
+
+func _apply_queen_gambit_backfire_for_team(team: int, fallback_q_id: String, events: Array[Dictionary]) -> void:
+	for q_pid_var: Variant in _queen_gambit_pieces.keys():
+		var q_pid: String = str(q_pid_var)
+		var q_piece: BoardState.PieceState = board.get_piece(q_pid)
+		if q_piece != null and q_piece.team == team:
+			_apply_queen_gambit_backfire(team, q_pid, _get_question_id_for_seat(q_pid, fallback_q_id), events)
+
+
 func _record_all_seat_question_scores(q_id: String, active_pid: String = "", atk_team: int = GameTypes.Team.NONE) -> void:
-	var raw_q: Dictionary = question_bank.get_question_raw(q_id)
-	var is_black_tile: bool = str(raw_q.get("tile_color", "white")) == "black"
 	var act: int = get_current_act()
 	var def_team: int = GameTypes.get_enemy_team(atk_team)
 	for seat_id: String in board.get_all_piece_ids():
@@ -1960,16 +2201,37 @@ func _record_all_seat_question_scores(q_id: String, active_pid: String = "", atk
 		if sub.is_empty():
 			if participated:
 				player_streaks[seat_id] = 0
+				_turn_seat_bonuses[seat_id] = {"streak": 0, "streak_mult_active": false, "speed_bonus": false}
 			continue
-		var eval_res: Dictionary = question_bank.validate_answer(q_id, sub.get("answer", null))
+		var seat_q_id: String = _get_question_id_for_seat(seat_id, q_id)
+		var raw_q: Dictionary = question_bank.get_question_raw(seat_q_id)
+		var is_black_tile: bool = str(raw_q.get("tile_color", "white")) == "black"
+		var eval_res: Dictionary = question_bank.validate_answer(seat_q_id, sub.get("answer", null))
 		if bool(eval_res.get("is_correct", false)):
-			var pts: int = 15 if is_black_tile else 10
+			var base_pts: int = 15 if is_black_tile else 10
+			var prev_streak: int = int(player_streaks.get(seat_id, 0)) + 1
+			player_streaks[seat_id] = prev_streak
+			var hot_active: bool = prev_streak >= GameTypes.HOT_STREAK_THRESHOLD
+			var pts: int = int(roundf(float(base_pts) * GameTypes.HOT_STREAK_SCORE_MULTIPLIER)) if hot_active else base_pts
+			if hot_active:
+				var p_obj: BoardState.PieceState = board.get_piece(seat_id)
+				if p_obj != null and p_obj.joker_cooldown > 0:
+					p_obj.joker_cooldown = maxi(0, p_obj.joker_cooldown - 1)
+			var resp_ms: int = int(sub.get("response_time_ms", 999999))
+			var speed_ok: bool = resp_ms > 0 and resp_ms <= GameTypes.SPEED_BONUS_THRESHOLD_MS
+			if speed_ok:
+				pts += GameTypes.SPEED_BONUS_POINTS
 			individual_scores[seat_id] = int(individual_scores.get(seat_id, 0)) + pts
 			if is_black_tile:
 				black_tile_correct[seat_id] = int(black_tile_correct.get(seat_id, 0)) + 1
-			player_streaks[seat_id] = int(player_streaks.get(seat_id, 0)) + 1
+			_turn_seat_bonuses[seat_id] = {
+				"streak": prev_streak,
+				"streak_mult_active": hot_active,
+				"speed_bonus": speed_ok,
+			}
 		elif participated:
 			player_streaks[seat_id] = 0
+			_turn_seat_bonuses[seat_id] = {"streak": 0, "streak_mult_active": false, "speed_bonus": false}
 
 
 # --- Dynamic Captaincy & 2/3 Majority Helpers ---
@@ -2134,6 +2396,12 @@ func _execute_surrender(team: int) -> void:
 	_auction_advantage_team = GameTypes.Team.NONE
 	_last_auction_winning_bid = 0
 	_last_auction_summary.clear()
+	_active_jokers_this_turn.clear()
+	_pawn_double_answer_pieces.clear()
+	_rook_time_shield_pieces.clear()
+	_queen_gambit_pieces.clear()
+	_enemy_time_caps.clear()
+	_turn_seat_bonuses.clear()
 	_team_risk_multipliers = {
 		GameTypes.Team.ALPHA: 0,
 		GameTypes.Team.BRAVO: 0,
@@ -2204,6 +2472,12 @@ func _clear_turn_buffers() -> void:
 	_auction_advantage_team = GameTypes.Team.NONE
 	_last_auction_winning_bid = 0
 	_last_auction_summary.clear()
+	_active_jokers_this_turn.clear()
+	_pawn_double_answer_pieces.clear()
+	_rook_time_shield_pieces.clear()
+	_queen_gambit_pieces.clear()
+	_enemy_time_caps.clear()
+	_turn_seat_bonuses.clear()
 
 
 func _pick_bot_promotion_role(p_board: BoardState, piece_id: String) -> int:
@@ -2263,8 +2537,9 @@ func _build_reveal_data(
 		var answered: bool = not sub.is_empty()
 		var player_ans: Variant = sub.get("answer", null) if answered else null
 		var is_ok: bool = false
-		if answered and not q_id.is_empty():
-			var eval_res: Dictionary = question_bank.validate_answer(q_id, player_ans)
+		var seat_q_id_rev: String = _get_question_id_for_seat(seat_id, q_id)
+		if answered and not seat_q_id_rev.is_empty():
+			var eval_res: Dictionary = question_bank.validate_answer(seat_q_id_rev, player_ans)
 			is_ok = bool(eval_res.get("is_correct", false))
 		var included: bool = true
 		if act == GameTypes.MatchAct.ACT_1_OPENING:
@@ -2273,6 +2548,7 @@ func _build_reveal_data(
 		var stat_entry: Dictionary = match_stats.get_seat_stats(seat_id)
 		var seat_is_human: bool = (seat_id in _human_piece_ids) or (not bool(stat_entry.get("is_bot", true)))
 		var seat_name: String = str(stat_entry.get("display_name", "")).strip_edges()
+		var bonus_info: Dictionary = _turn_seat_bonuses.get(seat_id, {})
 		seats_out[seat_id] = {
 			"team": seat_team,
 			"role": seat_role,
@@ -2285,6 +2561,9 @@ func _build_reveal_data(
 			"is_correct": is_ok,
 			"response_time_ms": int(sub.get("response_time_ms", 0)) if answered else 0,
 			"included_in_act": included,
+			"streak": int(bonus_info.get("streak", get_player_streak(seat_id))),
+			"streak_mult_active": bool(bonus_info.get("streak_mult_active", false)),
+			"speed_bonus": bool(bonus_info.get("speed_bonus", false)),
 		}
 
 	return {

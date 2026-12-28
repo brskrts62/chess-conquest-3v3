@@ -73,10 +73,12 @@ var _bot_diff_label: Label
 var _match_len_label: Label
 var _timer_preset_label: Label
 var _team_size_label: Label
+var _q_mix_label: Label
 var _bot_diff_buttons: Dictionary = {}
 var _match_len_buttons: Dictionary = {}
 var _timer_preset_buttons: Dictionary = {}
 var _team_size_buttons: Dictionary = {}
+var _q_mix_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -523,6 +525,24 @@ func _build_local_settings_card(parent: VBoxContainer) -> void:
 		size_row.add_child(b)
 		_team_size_buttons[sz] = b
 
+	_q_mix_label = Label.new()
+	_q_mix_label.add_theme_font_size_override("font_size", 13)
+	_q_mix_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	parent.add_child(_q_mix_label)
+	var mix_row := HBoxContainer.new()
+	mix_row.add_theme_constant_override("separation", 6)
+	parent.add_child(mix_row)
+	for mix_id: int in [GameTypes.QuestionMixProfile.BALANCED, GameTypes.QuestionMixProfile.PURE_TRIVIA, GameTypes.QuestionMixProfile.CHESS_PRO]:
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 36)
+		b.clip_text = false
+		b.add_theme_font_size_override("font_size", 12)
+		var captured_mix: int = mix_id
+		b.pressed.connect(func() -> void: _on_local_setting_changed("question_mix", captured_mix))
+		mix_row.add_child(b)
+		_q_mix_buttons[mix_id] = b
+
 
 func _on_local_setting_changed(key: String, val: int) -> void:
 	var updated: Dictionary = _selected_match_settings.duplicate(true)
@@ -540,6 +560,8 @@ func _refresh_settings_texts() -> void:
 	_timer_preset_label.text = tr("SETTING_TIMER_LABEL")
 	if _team_size_label != null:
 		_team_size_label.text = tr("SETTING_FORMAT_LABEL")
+	if _q_mix_label != null:
+		_q_mix_label.text = tr("SETTING_QMIX_LABEL")
 
 	var diff_keys: Dictionary = {
 		GameTypes.BotDifficulty.EASY: "SETTING_BOT_EASY",
@@ -572,6 +594,14 @@ func _refresh_settings_texts() -> void:
 	for k: Variant in _team_size_buttons.keys():
 		(_team_size_buttons[k] as Button).text = tr(str(size_keys[int(k)]))
 
+	var mix_keys: Dictionary = {
+		GameTypes.QuestionMixProfile.BALANCED: "SETTING_QMIX_BALANCED",
+		GameTypes.QuestionMixProfile.PURE_TRIVIA: "SETTING_QMIX_TRIVIA",
+		GameTypes.QuestionMixProfile.CHESS_PRO: "SETTING_QMIX_CHESS",
+	}
+	for k: Variant in _q_mix_buttons.keys():
+		(_q_mix_buttons[k] as Button).text = tr(str(mix_keys[int(k)]))
+
 
 func _refresh_settings_visuals() -> void:
 	var cur_diff: int = int(_selected_match_settings.get("bot_difficulty", GameTypes.BotDifficulty.MEDIUM))
@@ -586,6 +616,9 @@ func _refresh_settings_visuals() -> void:
 	var cur_sz: int = int(_selected_match_settings.get("team_size", GameTypes.TEAM_SIZE))
 	for k: Variant in _team_size_buttons.keys():
 		_apply_setting_button_style(_team_size_buttons[k] as Button, int(k) == cur_sz)
+	var cur_mix: int = int(_selected_match_settings.get("question_mix", GameTypes.QuestionMixProfile.BALANCED))
+	for k: Variant in _q_mix_buttons.keys():
+		_apply_setting_button_style(_q_mix_buttons[k] as Button, int(k) == cur_mix)
 
 
 func _apply_setting_button_style(btn: Button, is_active: bool) -> void:

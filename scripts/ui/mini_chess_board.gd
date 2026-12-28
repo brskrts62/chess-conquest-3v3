@@ -25,6 +25,7 @@ var _pieces: Dictionary = {}
 var _side_to_move: String = "w"
 var _from_coord: Vector2i = Vector2i(-1, -1)
 var _to_coord: Vector2i = Vector2i(-1, -1)
+var _hint_from_coord: Vector2i = Vector2i(-1, -1)
 var _valid_targets: Array[Vector2i] = []
 var _interactive: bool = true
 
@@ -122,7 +123,13 @@ func set_fen(fen: String) -> void:
 	_side_to_move = str(parsed.get("side_to_move", "w"))
 	_from_coord = Vector2i(-1, -1)
 	_to_coord = Vector2i(-1, -1)
+	_hint_from_coord = Vector2i(-1, -1)
 	_valid_targets.clear()
+	queue_redraw()
+
+
+func set_hint_square(sq: String) -> void:
+	_hint_from_coord = algebraic_to_coord(sq)
 	queue_redraw()
 
 
@@ -412,6 +419,11 @@ func _draw() -> void:
 			else:
 				draw_rect(h_rect, Color(COLOR_HINT_EMPTY.r, COLOR_HINT_EMPTY.g, COLOR_HINT_EMPTY.b, 0.16), true)
 				draw_circle(h_rect.get_center(), maxf(5.0, _tile_size * 0.15), COLOR_HINT_EMPTY)
+
+	if is_valid_square(_hint_from_coord):
+		var hint_rect: Rect2 = _coord_to_rect(_hint_from_coord)
+		draw_rect(hint_rect, Color(0.24, 0.92, 1.0, 0.36), true)
+		draw_rect(hint_rect.grow(-2.0), Color(0.32, 0.96, 1.0, 0.95), false, 3.5)
 
 	if is_valid_square(_to_coord):
 		var to_rect: Rect2 = _coord_to_rect(_to_coord)

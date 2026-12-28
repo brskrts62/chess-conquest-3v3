@@ -210,9 +210,13 @@ func tick(delta: float, match_manager: MatchManager) -> Array[Dictionary]:
 				var answer: Variant = _generate_bot_answer(match_manager.get_question_bank(), q_payload)
 				var response_ms: int = int(roundf(_phase_elapsed * 1000.0))
 				var res: Dictionary = match_manager.submit_answer(piece_id, answer, response_ms)
+				var b_piece: BoardState.PieceState = match_manager.get_board().get_piece(piece_id)
 				emitted_events.append({
 					"type": "bot_answer",
 					"piece_id": piece_id,
+					"team": b_piece.team if b_piece != null else GameTypes.Team.NONE,
+					"answer": answer,
+					"question_type": str(q_payload.get("type", "")),
 					"accepted": bool(res.get("accepted", false)),
 				})
 

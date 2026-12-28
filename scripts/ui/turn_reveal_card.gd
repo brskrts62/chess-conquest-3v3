@@ -151,6 +151,13 @@ func open_reveal(
 			else TranslationServer.translate("REVEAL_NO_ANSWER")
 		)
 		var is_ok: bool = bool(s_entry.get("is_correct", false))
+		var seat_streak: int = int(s_entry.get("streak", 0))
+		var has_speed_bonus: bool = bool(s_entry.get("speed_bonus", false))
+		var bonus_tags: Array[String] = []
+		if seat_streak >= GameTypes.HOT_STREAK_THRESHOLD:
+			bonus_tags.append(TranslationServer.translate("HUD_STREAK_BADGE_FMT") % seat_streak)
+		if has_speed_bonus:
+			bonus_tags.append(TranslationServer.translate("REVEAL_SPEED_BONUS_BADGE"))
 		var row_info: Dictionary = {
 			"piece_id": seat_id,
 			"label": p_name,
@@ -160,7 +167,7 @@ func open_reveal(
 		}
 		(_displayed_rows[s_team] as Array).append(row_info)
 		var target_col: VBoxContainer = _alpha_col if s_team == GameTypes.Team.ALPHA else _bravo_col
-		_add_seat_row(target_col, p_name, ans_str, is_ok, answered)
+		_add_seat_row(target_col, p_name, ans_str, is_ok, answered, " ".join(bonus_tags))
 
 	# Team scores summary.
 	var before_map: Dictionary = reveal_data.get("team_scores_before", {})
@@ -230,23 +237,23 @@ func _build_ui() -> void:
 	scroll.add_child(center)
 
 	_card_panel = PanelContainer.new()
-	_card_panel.custom_minimum_size = Vector2(620, 0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 16, 12))
+	_card_panel.custom_minimum_size = Vector2(540, 0)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 12, 10))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
+	vbox.add_theme_constant_override("separation", 5)
 	_card_panel.add_child(vbox)
 
 	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 22)
+	_title_label.add_theme_font_size_override("font_size", 17)
 	_title_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_title_label)
 
 	_outcome_label = Label.new()
-	_outcome_label.add_theme_font_size_override("font_size", 15)
+	_outcome_label.add_theme_font_size_override("font_size", 13)
 	_outcome_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_outcome_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_outcome_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -278,7 +285,7 @@ func _build_ui() -> void:
 	ans_box.add_child(ans_vbox)
 
 	_correct_answer_label = Label.new()
-	_correct_answer_label.add_theme_font_size_override("font_size", 16)
+	_correct_answer_label.add_theme_font_size_override("font_size", 14)
 	_correct_answer_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_correct_answer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_correct_answer_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -350,10 +357,10 @@ func _build_ui() -> void:
 	vbox.add_child(_progress_bar)
 
 	_continue_button = Button.new()
-	_continue_button.custom_minimum_size = Vector2(0, 38)
+	_continue_button.custom_minimum_size = Vector2(0, 36)
 	_continue_button.clip_text = false
-	_continue_button.add_theme_font_size_override("font_size", 14)
-	UiStyle.style_primary_button(_continue_button, 5, 16, 6)
+	_continue_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_primary_button(_continue_button, 5, 14, 4)
 	_continue_button.pressed.connect(func() -> void: continue_requested.emit())
 	vbox.add_child(_continue_button)
 
@@ -367,29 +374,29 @@ func _add_column_header(col: VBoxContainer, title: String, color: Color) -> void
 	col.add_child(lbl)
 
 
-func _add_seat_row(col: VBoxContainer, player_name: String, ans_str: String, is_ok: bool, answered: bool) -> void:
+func _add_seat_row(col: VBoxContainer, player_name: String, ans_str: String, is_ok: bool, answered: bool, bonus_text: String = "") -> void:
 	var accent: Color = UiStyle.SUCCESS if is_ok else (UiStyle.DANGER if answered else UiStyle.TEXT_MUTED)
 	var border_col: Color = Color(accent.r, accent.g, accent.b, 0.55) if (is_ok or answered) else UiStyle.BORDER_SUBTLE
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
 		"panel",
-		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, border_col, UiStyle.RADIUS_SM, 1, 10, 7)
+		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, border_col, UiStyle.RADIUS_SM, 1, 8, 4)
 	)
 
 	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
+	hbox.add_theme_constant_override("separation", 6)
 	panel.add_child(hbox)
 
 	var name_lbl := Label.new()
-	name_lbl.text = player_name
+	name_lbl.text = player_name if bonus_text.is_empty() else ("%s  %s" % [player_name, bonus_text])
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_lbl.add_theme_font_size_override("font_size", 14)
+	name_lbl.add_theme_font_size_override("font_size", 12)
 	name_lbl.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	hbox.add_child(name_lbl)
 
 	var ans_lbl := Label.new()
 	ans_lbl.text = ans_str
-	ans_lbl.add_theme_font_size_override("font_size", 14)
+	ans_lbl.add_theme_font_size_override("font_size", 12)
 	ans_lbl.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY if answered else UiStyle.TEXT_MUTED)
 	ans_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hbox.add_child(ans_lbl)
@@ -454,6 +461,13 @@ func _format_answer_text(
 	var raw_q: Dictionary = bank.get_question_raw(q_id)
 	var q_type: String = str(raw_q.get("type", q_type_hint))
 	if q_type == "multiple_choice":
+		if typeof(ans) == TYPE_ARRAY:
+			var arr_parts: Array[String] = []
+			for item: Variant in (ans as Array):
+				var a_idx: int = int(item)
+				if a_idx >= 0 and a_idx < 4:
+					arr_parts.append("ABCD".substr(a_idx, 1))
+			return " / ".join(arr_parts) if not arr_parts.is_empty() else str(ans)
 		var idx: int = -1
 		if typeof(ans) == TYPE_INT or typeof(ans) == TYPE_FLOAT:
 			idx = int(ans)
@@ -495,7 +509,7 @@ func _apply_full_rect(ctrl: Control) -> void:
 func _update_card_width() -> void:
 	if _card_panel == null:
 		return
-	var target_w: float = minf(620.0, floorf(size.x * 0.88)) if size.x > 0.0 else 620.0
+	var target_w: float = minf(540.0, floorf(size.x * 0.88)) if size.x > 0.0 else 540.0
 	_card_panel.custom_minimum_size = Vector2(maxf(300.0, target_w), 0.0)
 
 

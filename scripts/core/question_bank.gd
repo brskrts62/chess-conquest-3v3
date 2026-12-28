@@ -458,6 +458,25 @@ func validate_answer(question_id: String, answer: Variant) -> Dictionary:
 
 	var q_type: String = str(q.get("type", ""))
 	if q_type == "multiple_choice":
+		var correct_idx: int = int(q.get("correct_index", -1))
+		if typeof(answer) == TYPE_ARRAY:
+			var arr: Array = answer as Array
+			var ok_arr: bool = false
+			var checked: int = 0
+			for item: Variant in arr:
+				if checked >= 2:
+					break
+				if typeof(item) == TYPE_INT or typeof(item) == TYPE_FLOAT:
+					checked += 1
+					if int(item) == correct_idx:
+						ok_arr = true
+						break
+			return {
+				"valid": true,
+				"is_correct": ok_arr,
+				"error_distance": 0.0 if ok_arr else 1.0,
+				"question_type": q_type,
+			}
 		if typeof(answer) != TYPE_INT and typeof(answer) != TYPE_FLOAT:
 			return {
 				"valid": true,
@@ -466,7 +485,6 @@ func validate_answer(question_id: String, answer: Variant) -> Dictionary:
 				"question_type": q_type,
 			}
 		var chosen_idx: int = int(answer)
-		var correct_idx: int = int(q.get("correct_index", -1))
 		var ok: bool = chosen_idx == correct_idx
 		return {
 			"valid": true,
@@ -597,3 +615,78 @@ func apply_bishop_elimination(question_id: String, remove_count: int = 2) -> Dic
 		"eliminated_indices": eliminated,
 		"remaining_indices": remaining,
 	}
+
+
+func apply_bishop_insight(question_id: String) -> Dictionary:
+	var q: Dictionary = get_question_raw(question_id)
+	if q.is_empty():
+		return {"ok": false, "reason": "unknown_question"}
+	var q_type: String = str(q.get("type", ""))
+	if q_type == "multiple_choice":
+		var elim: Dictionary = apply_bishop_elimination(question_id, 2)
+		if bool(elim.get("ok", false)):
+			elim["kind"] = "mc_eliminate"
+		return elim
+	if q_type == "mate_in_1" or q_type == "chess_tactic":
+		var sol_uci: String = str(q.get("solution_uci", "")).strip_edges().to_lower()
+		if sol_uci.length() < 2:
+			return {"ok": false, "reason": "missing_solution"}
+		return {
+			"ok": true,
+			"kind": "chess_hint",
+			"hint_from_square": sol_uci.substr(0, 2),
+		}
+	if q_type == "numeric_estimation":
+		var target_val: float = float(q.get("correct_value", 0.0))
+		var tolerance: float = float(q.get("tolerance", 0.0))
+		var span: float = maxf(tolerance * 2.0, maxf(1.0, absf(target_val) * 0.12))
+		var low: float = floorf(target_val - span)
+		var high: float = ceilf(target_val + span)
+		if low > target_val:
+			low = floorf(target_val)
+		if high < target_val:
+			high = ceilf(target_val)
+		return {
+			"ok": true,
+			"kind": "numeric_range",
+			"hint_range": [low, high],
+		}
+	return {"ok": false, "reason": "unsupported_type"}
+
+
+func draw_replacement_question(current_q_id: String, locale: String = "") -> Dictionary:
+	var cur_raw: Dictionary = get_question_raw(current_q_id)
+	var tile_color: String = str(cur_raw.get("tile_color", "white"))
+	var diff_tier: int = _parse_difficulty_tier(cur_raw) if not cur_raw.is_empty() else 1
+	var deck: Array[String] = _black_ids if tile_color == "black" else _white_ids
+	if deck.is_empty():
+		deck = _white_ids if not _white_ids.is_empty() else _black_ids
+	if deck.is_empty():
+		return {}
+
+	var picked_id: String = ""
+	for candidate_pass: int in range(2):
+		for q_id: String in deck:
+			if q_id == current_q_id:
+				continue
+			if candidate_pass == 0 and (_session_seen_ids.has(q_id) or _parse_difficulty_tier(get_question_raw(q_id)) != diff_tier):
+				continue
+			picked_id = q_id
+			break
+		if not picked_id.is_empty():
+			break
+
+	if picked_id.is_empty():
+		for q_id: String in deck:
+			if q_id != current_q_id:
+				picked_id = q_id
+				break
+	if picked_id.is_empty():
+		return {}
+
+	_seen_question_ids[picked_id] = true
+	_session_seen_ids[picked_id] = true
+	_last_drawn_by_deck["black" if tile_color == "black" else "white"] = picked_id
+	if _persistence_enabled:
+		save_seen_history()
+	return get_localized_question(picked_id, locale)
