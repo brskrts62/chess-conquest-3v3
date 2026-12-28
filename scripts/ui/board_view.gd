@@ -366,20 +366,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _handle_tile_click(coord: Vector2i) -> void:
-	if _selectable_team != GameTypes.Team.NONE:
-		var clicked_ally: BoardState.PieceState = _board.get_piece_at(coord)
-		if clicked_ally != null and clicked_ally.team == _selectable_team:
-			_selected_piece_id = clicked_ally.piece_id
-			_show_valid_moves = true
-			ally_piece_selected.emit(_selected_piece_id)
-			var sfx_ally: Node = get_node_or_null("/root/SfxManager")
-			if sfx_ally != null and sfx_ally.has_method("play_tile_select"):
-				sfx_ally.call("play_tile_select")
-			queue_redraw()
-			return
-		if _show_valid_moves and coord in _valid_moves:
-			team_vote_selected.emit(_selected_piece_id, coord)
-			return
+	_selected_piece_id = _human_piece_id
 
 	var human_piece: BoardState.PieceState = _board.get_piece(_human_piece_id)
 	if human_piece != null and coord == human_piece.coord:

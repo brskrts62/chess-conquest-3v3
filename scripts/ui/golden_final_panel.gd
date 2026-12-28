@@ -105,41 +105,41 @@ func _build_ui() -> void:
 	_apply_full_rect(center)
 
 	_card_panel = PanelContainer.new()
-	_card_panel.custom_minimum_size = Vector2(900, 0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 24, 20))
+	_card_panel.custom_minimum_size = Vector2(440, 0)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 14, 10))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 18)
+	vbox.add_theme_constant_override("separation", 6)
 	_card_panel.add_child(vbox)
 
 	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 36)
+	_title_label.add_theme_font_size_override("font_size", 18)
 	_title_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.30, 1.0))
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_title_label)
 
 	_category_label = Label.new()
-	_category_label.add_theme_font_size_override("font_size", 28)
+	_category_label.add_theme_font_size_override("font_size", 14)
 	_category_label.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
 	_category_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_category_label)
 
 	_gap_label = Label.new()
-	_gap_label.add_theme_font_size_override("font_size", 24)
+	_gap_label.add_theme_font_size_override("font_size", 13)
 	_gap_label.add_theme_color_override("font_color", Color(0.82, 0.88, 0.98, 1.0))
 	_gap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_gap_label)
 
 	_timer_bar = ProgressBar.new()
-	_timer_bar.custom_minimum_size = Vector2(0, 16)
+	_timer_bar.custom_minimum_size = Vector2(0, 6)
 	_timer_bar.max_value = 100.0
 	_timer_bar.value = 100.0
 	_timer_bar.show_percentage = false
 	vbox.add_child(_timer_bar)
 
 	var btn_row := HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 14)
+	btn_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(btn_row)
 
 	_btn_x1 = _make_risk_button(GameTypes.RiskMultiplier.SAFE)
@@ -150,7 +150,7 @@ func _build_ui() -> void:
 	btn_row.add_child(_btn_x3)
 
 	_locked_label = Label.new()
-	_locked_label.add_theme_font_size_override("font_size", 24)
+	_locked_label.add_theme_font_size_override("font_size", 13)
 	_locked_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.55, 1.0))
 	_locked_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_locked_label.visible = false
@@ -160,9 +160,13 @@ func _build_ui() -> void:
 func _make_risk_button(mult: int) -> Button:
 	var btn := Button.new()
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.custom_minimum_size = Vector2(0, 88)
-	btn.add_theme_font_size_override("font_size", 24)
+	btn.custom_minimum_size = Vector2(0, 38)
+	btn.add_theme_font_size_override("font_size", 13)
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if mult == GameTypes.RiskMultiplier.ALL_IN:
+		UiStyle.style_primary_button(btn, UiStyle.RADIUS_SM, 8, 4)
+	else:
+		UiStyle.style_secondary_button(btn, UiStyle.RADIUS_SM, 8, 4)
 	btn.pressed.connect(func() -> void:
 		set_locked_multiplier(mult)
 		risk_selected.emit(mult)
@@ -184,5 +188,5 @@ func _apply_full_rect(ctrl: Control) -> void:
 func _update_card_width() -> void:
 	if _card_panel == null:
 		return
-	var target_w: float = floorf(size.x * 0.90) if size.x > 0.0 else 900.0
-	_card_panel.custom_minimum_size = Vector2(maxf(320.0, target_w), 0.0)
+	var target_w: float = minf(440.0, maxf(300.0, floorf(size.x * 0.86))) if size.x > 0.0 else 440.0
+	_card_panel.custom_minimum_size = Vector2(target_w, 0.0)

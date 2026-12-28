@@ -332,10 +332,10 @@ static func get_preset_short_label(preset: int) -> String:
 static func get_bot_accuracy_for_difficulty(diff: int) -> float:
 	match diff:
 		BotDifficulty.EASY:
-			return 0.50
+			return 0.40
 		BotDifficulty.MASTER:
-			return 0.82
-	return 0.68
+			return 0.72
+	return 0.55
 
 
 static func get_match_length_config(match_length: int) -> Dictionary:
@@ -405,6 +405,28 @@ static func get_act2_attacking_team(turn: int, match_length: int = MatchLengthPr
 	if turn < int(cfg["act2_start"]) or turn > int(cfg["act2_end"]):
 		return Team.NONE
 	return Team.ALPHA if (turn % 2 == 1) else Team.BRAVO
+
+
+static func get_act2_active_piece_id_for_rosters(
+	turn: int,
+	alpha_piece_ids: Array[String],
+	bravo_piece_ids: Array[String],
+	match_length: int = MatchLengthPreset.STANDARD_19
+) -> String:
+	var cfg: Dictionary = get_match_length_config(match_length)
+	var act2_start: int = int(cfg["act2_start"])
+	var act2_end: int = int(cfg["act2_end"])
+	if turn < act2_start or turn > act2_end:
+		return ""
+	var atk_team: int = get_act2_attacking_team(turn, match_length)
+	var team_turn_idx: int = int((turn - act2_start) / 2)
+	if atk_team == Team.ALPHA:
+		if alpha_piece_ids.is_empty():
+			return ""
+		return alpha_piece_ids[team_turn_idx % alpha_piece_ids.size()]
+	if bravo_piece_ids.is_empty():
+		return ""
+	return bravo_piece_ids[team_turn_idx % bravo_piece_ids.size()]
 
 
 static func get_team_signal_key(signal_id: int) -> String:

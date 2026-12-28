@@ -150,6 +150,7 @@ func _test_no_repeat_shuffled_decks() -> void:
 		white_seen[str(q.get("id", ""))] = true
 	_assert_true(white_seen.size() == white_n, "White deck draws all %d unique questions before repeating" % white_n)
 
+	bank.reset_match_used_questions()
 	var black_n: int = bank.get_black_deck_size()
 	var black_seen: Dictionary = {}
 	for _i: int in range(black_n):

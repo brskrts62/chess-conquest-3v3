@@ -13,7 +13,7 @@ const MatchManager = preload("res://scripts/core/match_manager.gd")
 
 var human_piece_id: String = "alpha_0"
 var human_piece_ids: Array[String] = ["alpha_0"]
-var bot_accuracy: float = 0.72
+var bot_accuracy: float = 0.55
 
 var _rng := RandomNumberGenerator.new()
 var _active_phase: int = TurnResolver.TurnPhase.IDLE
@@ -26,7 +26,7 @@ func _init() -> void:
 	_rng.randomize()
 
 
-func configure(p_human_piece_id: String = "alpha_0", p_accuracy: float = 0.72) -> void:
+func configure(p_human_piece_id: String = "alpha_0", p_accuracy: float = 0.55) -> void:
 	human_piece_id = p_human_piece_id
 	human_piece_ids.clear()
 	if not p_human_piece_id.is_empty():
@@ -34,7 +34,7 @@ func configure(p_human_piece_id: String = "alpha_0", p_accuracy: float = 0.72) -
 	bot_accuracy = clampf(p_accuracy, 0.0, 1.0)
 
 
-func configure_humans(p_human_piece_ids: Array[String], p_accuracy: float = 0.72) -> void:
+func configure_humans(p_human_piece_ids: Array[String], p_accuracy: float = 0.55) -> void:
 	human_piece_ids.clear()
 	for pid: String in p_human_piece_ids:
 		if not pid.is_empty() and not (pid in human_piece_ids):
@@ -71,8 +71,12 @@ func set_piece_controlled_by_bot(piece_id: String, match_manager: MatchManager =
 		if act == GameTypes.MatchAct.ACT_1_OPENING and piece_id != match_manager.get_active_piece_id():
 			return
 		var piece_obj: BoardState.PieceState = match_manager.get_board().get_piece(piece_id)
-		if act == GameTypes.MatchAct.ACT_2_TEAM_WAR and (piece_obj == null or piece_obj.team != match_manager.get_active_attacking_team()):
-			return
+		if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+			if piece_obj == null or piece_obj.team != match_manager.get_active_attacking_team():
+				return
+			var active_act2_pid: String = match_manager.get_active_piece_id()
+			if not active_act2_pid.is_empty() and piece_id != active_act2_pid:
+				return
 		if act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL or act == GameTypes.MatchAct.OVERTIME:
 			return
 		_scheduled_actions.append({
@@ -245,27 +249,19 @@ func _schedule_selection_actions(board: BoardState, match_manager: MatchManager)
 			})
 	elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 		var atk_team: int = match_manager.get_active_attacking_team()
-		var atk_prefix: String = "alpha_" if atk_team == GameTypes.Team.ALPHA else "bravo_"
-		var has_human_on_team: bool = false
-		for h_id: String in human_piece_ids:
-			if h_id.begins_with(atk_prefix):
-				has_human_on_team = true
-				break
+		var active_pid: String = match_manager.get_active_piece_id()
+		if not active_pid.is_empty() and not (active_pid in human_piece_ids):
+			_scheduled_actions.append({
+				"kind": "selection",
+				"piece_id": active_pid,
+				"delay": _rng.randf_range(0.7, 1.8),
+				"done": false,
+			})
 
-		var bot_idx: int = 0
 		var signal_scheduled: bool = false
 		for piece: BoardState.PieceState in board.get_team_pieces(atk_team):
-			if not (piece.piece_id in human_piece_ids):
-				var sel_delay: float = _rng.randf_range(0.8, 2.2)
-				if has_human_on_team:
-					sel_delay = _rng.randf_range(2.2, 4.0) if bot_idx == 0 else _rng.randf_range(5.0, 7.5)
-				_scheduled_actions.append({
-					"kind": "selection",
-					"piece_id": piece.piece_id,
-					"delay": sel_delay,
-					"done": false,
-				})
-				if not signal_scheduled and _rng.randf() < 0.55:
+			if not (piece.piece_id in human_piece_ids) and piece.piece_id != active_pid:
+				if not signal_scheduled and _rng.randf() < 0.45:
 					signal_scheduled = true
 					var sig_choices: Array[int] = [
 						GameTypes.TeamSignal.GOT_THIS,
@@ -277,10 +273,9 @@ func _schedule_selection_actions(board: BoardState, match_manager: MatchManager)
 						"kind": "signal",
 						"piece_id": piece.piece_id,
 						"signal_id": sig_choices[_rng.randi_range(0, sig_choices.size() - 1)],
-						"delay": _rng.randf_range(1.2, 2.8) if has_human_on_team else _rng.randf_range(0.5, 1.4),
+						"delay": _rng.randf_range(1.2, 2.8),
 						"done": false,
 					})
-				bot_idx += 1
 	elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 		for team_id: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 			var prefix: String = "alpha_" if team_id == GameTypes.Team.ALPHA else "bravo_"

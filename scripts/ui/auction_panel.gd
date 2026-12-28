@@ -192,12 +192,12 @@ func _build_ui() -> void:
 	_apply_full_rect(center)
 
 	_card_panel = PanelContainer.new()
-	_card_panel.custom_minimum_size = Vector2(400, 0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 14, 10))
+	_card_panel.custom_minimum_size = Vector2(360, 0)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 12, 8))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 4)
+	vbox.add_theme_constant_override("separation", 3)
 	_card_panel.add_child(vbox)
 
 	_title_label = Label.new()
@@ -222,21 +222,21 @@ func _build_ui() -> void:
 	vbox.add_child(_points_label)
 
 	_timer_bar = ProgressBar.new()
-	_timer_bar.custom_minimum_size = Vector2(0, 6)
+	_timer_bar.custom_minimum_size = Vector2(0, 5)
 	_timer_bar.max_value = 100.0
 	_timer_bar.value = 100.0
 	_timer_bar.show_percentage = false
 	vbox.add_child(_timer_bar)
 
 	_selected_bid_label = Label.new()
-	_selected_bid_label.add_theme_font_size_override("font_size", 20)
+	_selected_bid_label.add_theme_font_size_override("font_size", 18)
 	_selected_bid_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_selected_bid_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_selected_bid_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_selected_bid_label)
 
 	_bid_slider = HSlider.new()
-	_bid_slider.custom_minimum_size = Vector2(0, 20)
+	_bid_slider.custom_minimum_size = Vector2(0, 18)
 	_bid_slider.min_value = 0.0
 	_bid_slider.max_value = 0.0
 	_bid_slider.step = 1.0
@@ -251,10 +251,10 @@ func _build_ui() -> void:
 		var captured_delta: int = delta
 		var adj_btn := Button.new()
 		adj_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		adj_btn.custom_minimum_size = Vector2(0, 28)
-		adj_btn.add_theme_font_size_override("font_size", 13)
+		adj_btn.custom_minimum_size = Vector2(0, 24)
+		adj_btn.add_theme_font_size_override("font_size", 12)
 		adj_btn.text = ("+%d" % delta) if delta > 0 else str(delta)
-		UiStyle.style_secondary_button(adj_btn, UiStyle.RADIUS_SM, 6, 3)
+		UiStyle.style_secondary_button(adj_btn, UiStyle.RADIUS_SM, 6, 2)
 		adj_btn.pressed.connect(func() -> void: adjust_bid(captured_delta))
 		adjust_row.add_child(adj_btn)
 		_adjust_buttons[captured_delta] = adj_btn
@@ -265,10 +265,10 @@ func _build_ui() -> void:
 
 	_pass_button = Button.new()
 	_pass_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_pass_button.custom_minimum_size = Vector2(0, 32)
+	_pass_button.custom_minimum_size = Vector2(0, 30)
 	_pass_button.add_theme_font_size_override("font_size", 13)
 	_pass_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyle.style_secondary_button(_pass_button, UiStyle.RADIUS_SM, 10, 4)
+	UiStyle.style_secondary_button(_pass_button, UiStyle.RADIUS_SM, 8, 3)
 	_pass_button.pressed.connect(func() -> void:
 		set_locked_bid(0)
 		bid_selected.emit(0)
@@ -278,10 +278,10 @@ func _build_ui() -> void:
 	_submit_button = Button.new()
 	_submit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_submit_button.size_flags_stretch_ratio = 1.4
-	_submit_button.custom_minimum_size = Vector2(0, 32)
+	_submit_button.custom_minimum_size = Vector2(0, 30)
 	_submit_button.add_theme_font_size_override("font_size", 13)
 	_submit_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyle.style_primary_button(_submit_button, UiStyle.RADIUS_SM, 10, 4)
+	UiStyle.style_primary_button(_submit_button, UiStyle.RADIUS_SM, 8, 3)
 	_submit_button.pressed.connect(submit_current_bid)
 	action_row.add_child(_submit_button)
 
@@ -315,10 +315,10 @@ func _apply_full_rect(ctrl: Control) -> void:
 func _update_card_width() -> void:
 	if _card_panel == null:
 		return
-	var target_w: float = 410.0
+	var target_w: float = 360.0
 	if size.x > 0.0:
 		if size.x >= 720.0:
-			target_w = minf(420.0, floorf(size.x * 0.36))
+			target_w = minf(360.0, floorf(size.x * 0.34))
 		else:
-			target_w = minf(420.0, maxf(280.0, floorf(size.x * 0.90)))
+			target_w = minf(360.0, maxf(280.0, floorf(size.x * 0.88)))
 	_card_panel.custom_minimum_size = Vector2(target_w, 0.0)

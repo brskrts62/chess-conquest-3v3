@@ -1168,7 +1168,7 @@ func _test_phase8e_act2_turn7_and_leader_change_highlights_and_pass_lock() -> vo
 	_assert_true(
 		not scene._board_view._valid_moves.is_empty()
 		and scene._board_view._interactive
-		and scene._status_key == "BOARD_ACT2_TEAM_VOTE"
+		and scene._status_key == "BOARD_SELECT_TARGET"
 		and scene._hud.is_pass_button_enabled(),
 		"Turn 7 Act 2 opening draws green valid moves and enables interactive board even if snapshot was still on Turn 6"
 	)

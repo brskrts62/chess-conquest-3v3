@@ -88,6 +88,7 @@ var _rook_time_shield_pieces: Dictionary = {}
 var _queen_gambit_pieces: Dictionary = {}
 var _enemy_time_caps: Dictionary = {}
 var _turn_seat_bonuses: Dictionary = {}
+var _phase_seq: int = 0
 
 
 func apply_match_settings(settings: Dictionary) -> void:
@@ -129,6 +130,7 @@ func start_match(
 	var load_err: Error = question_bank.load_from_file(questions_path)
 	if load_err != OK:
 		return load_err
+	question_bank.reset_match_used_questions()
 
 	active_locale = question_bank.resolve_locale(locale)
 	var q_mix: int = int(match_settings.get("question_mix", GameTypes.QuestionMixProfile.BALANCED))
@@ -222,8 +224,16 @@ func get_current_act() -> int:
 
 
 func get_active_piece_id() -> String:
-	if get_current_act() == GameTypes.MatchAct.ACT_1_OPENING:
+	var act: int = get_current_act()
+	if act == GameTypes.MatchAct.ACT_1_OPENING:
 		return GameTypes.get_act1_active_piece_id_for_rosters(
+			board.current_turn,
+			board.get_team_piece_ids(GameTypes.Team.ALPHA),
+			board.get_team_piece_ids(GameTypes.Team.BRAVO),
+			get_match_length()
+		)
+	if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+		return GameTypes.get_act2_active_piece_id_for_rosters(
 			board.current_turn,
 			board.get_team_piece_ids(GameTypes.Team.ALPHA),
 			board.get_team_piece_ids(GameTypes.Team.BRAVO),
@@ -346,9 +356,7 @@ func submit_move(piece_id: String, target_coord: Vector2i) -> Dictionary:
 		return {"accepted": false, "reason": "wrong_phase"}
 
 	var act: int = get_current_act()
-	if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
-		return submit_team_move_vote(piece_id, piece_id, target_coord)
-	if act != GameTypes.MatchAct.ACT_1_OPENING:
+	if act != GameTypes.MatchAct.ACT_1_OPENING and act != GameTypes.MatchAct.ACT_2_TEAM_WAR:
 		return {"accepted": false, "reason": "no_move_in_act"}
 
 	if piece_id != get_active_piece_id():
@@ -368,8 +376,17 @@ func submit_move(piece_id: String, target_coord: Vector2i) -> Dictionary:
 		"locked_by": "active_player",
 	}
 	_pending_actions[piece_id] = action
+	if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+		_team_move_votes[piece_id] = action
 	_locked_stage_action = action.duplicate(true)
-	return {"accepted": true, "type": "move", "piece_id": piece_id, "target_coord": target_coord, "locked": true}
+	return {
+		"accepted": true,
+		"type": "move",
+		"piece_id": piece_id,
+		"target_coord": target_coord,
+		"locked": true,
+		"locked_by": "active_player",
+	}
 
 
 func submit_team_move_vote(voter_piece_id: String, target_piece_id: String, target_coord: Vector2i) -> Dictionary:
@@ -385,6 +402,34 @@ func submit_team_move_vote(voter_piece_id: String, target_piece_id: String, targ
 		return {"accepted": false, "reason": "unknown_piece"}
 	if voter.team != atk_team or target_piece.team != atk_team:
 		return {"accepted": false, "reason": "not_attacking_team"}
+	if _is_human_piece(voter_piece_id) and voter_piece_id != target_piece_id:
+		return {"accepted": false, "reason": "not_own_piece"}
+
+	var active_pid: String = get_active_piece_id()
+	if _is_human_piece(active_pid):
+		if voter_piece_id != active_pid:
+			return {"accepted": false, "reason": "human_active_turn_protected"}
+		if not MoveRules.is_valid_move(board, target_piece_id, target_coord):
+			return {"accepted": false, "reason": "invalid_move"}
+		var direct_lock_reason: String = "solo_player" if board.get_team_pieces(atk_team).size() <= 1 else "active_player"
+		var direct_action: Dictionary = {
+			"type": "move",
+			"piece_id": target_piece_id,
+			"target_coord": target_coord,
+			"locked_by": direct_lock_reason,
+		}
+		_team_move_votes[voter_piece_id] = direct_action
+		_pending_actions[voter_piece_id] = direct_action
+		_locked_stage_action = direct_action.duplicate(true)
+		return {
+			"accepted": true,
+			"type": "move",
+			"piece_id": target_piece_id,
+			"target_coord": target_coord,
+			"locked": true,
+			"locked_by": direct_lock_reason,
+		}
+
 	if not MoveRules.is_valid_move(board, target_piece_id, target_coord):
 		return {"accepted": false, "reason": "invalid_move"}
 
@@ -450,6 +495,10 @@ func submit_castle(piece_id: String) -> Dictionary:
 		var vote: Dictionary = {"type": "castle", "piece_id": piece_id}
 		_team_move_votes[piece_id] = vote
 		_pending_actions[piece_id] = vote
+		if piece_id == get_active_piece_id() and _is_human_piece(piece_id):
+			_locked_stage_action = vote.duplicate(true)
+			_locked_stage_action["locked_by"] = "active_player"
+			return {"accepted": true, "type": "castle", "locked": true, "locked_by": "active_player"}
 		var majority: Dictionary = _find_majority_team_vote()
 		if not majority.is_empty():
 			var lock_reason_c: String = "solo_player" if board.get_team_pieces(piece.team).size() <= 1 else "majority_2_of_3"
@@ -484,6 +533,10 @@ func submit_pass(piece_id: String) -> Dictionary:
 		var vote: Dictionary = {"type": "pass", "piece_id": piece_id}
 		_team_move_votes[piece_id] = vote
 		_pending_actions[piece_id] = vote
+		if piece_id == get_active_piece_id() and _is_human_piece(piece_id):
+			_locked_stage_action = vote.duplicate(true)
+			_locked_stage_action["locked_by"] = "active_player"
+			return {"accepted": true, "type": "pass", "locked": true, "locked_by": "active_player"}
 		var majority: Dictionary = _find_majority_team_vote()
 		if not majority.is_empty():
 			var lock_reason_p: String = "solo_player" if board.get_team_pieces(piece.team).size() <= 1 else "majority_2_of_3"
@@ -1666,10 +1719,14 @@ func resolve_final_question() -> Dictionary:
 
 func tick(delta: float) -> void:
 	tick_captain_votes(delta)
+	var phase_before: int = get_phase()
+	var seq_before: int = _phase_seq
 	if not turn_resolver.tick(delta):
 		return
+	if _phase_seq != seq_before or get_phase() != phase_before:
+		return
 
-	match get_phase():
+	match phase_before:
 		TurnResolver.TurnPhase.SELECTION:
 			advance_to_question_phase()
 		TurnResolver.TurnPhase.AUCTION:
@@ -1744,14 +1801,15 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 		_settle_pending_auction_stake(def_team, events)
 		return {"events": events, "king_knockout": false}
 
-	# Check secret defense block from opposing team.
+	# Check secret defense block from opposing team (only on contested targets: enemy tile, enemy King, or 3-star Power Star).
+	var is_contested_target: bool = was_enemy_tile or was_enemy_king or was_power_star
 	var seat_q_map: Dictionary = _get_seat_question_ids_map()
 	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers, get_question_timer_preset(), seat_q_map)
 	var best_def_pid: String = str(def_stats.get("best_piece_id", ""))
 	var best_def_sub: Dictionary = def_stats.get("best_submission", {})
 	var blocked_by_defense: bool = false
 	var speed_tiebreaker: Dictionary = {}
-	if not best_def_sub.is_empty():
+	if is_contested_target and not best_def_sub.is_empty():
 		var best_def_q_id: String = _get_question_id_for_seat(best_def_pid, q_id)
 		var def_eval: Dictionary = question_bank.validate_answer(best_def_q_id, best_def_sub.get("answer", null))
 		if bool(def_eval.get("is_correct", false)):
@@ -1890,32 +1948,6 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 
 	_record_all_seat_question_scores(q_id)
 
-	var seat_q_map2: Dictionary = _get_seat_question_ids_map()
-	var atk_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, atk_team, _submitted_answers, get_question_timer_preset(), seat_q_map2)
-	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers, get_question_timer_preset(), seat_q_map2)
-	var atk_correct: int = int(atk_stats.get("correct_count", 0))
-	var atk_ratio: float = float(atk_stats.get("correct_ratio", 0.0))
-	var def_ratio: float = float(def_stats.get("correct_ratio", 0.0))
-	var cmp: int = turn_resolver.compare_team_answers(question_bank, q_id, atk_stats, def_stats)
-	var speed_tiebreaker: Dictionary = {}
-	if is_equal_approx(atk_ratio, def_ratio):
-		if _auction_advantage_team != GameTypes.Team.NONE:
-			cmp = 1 if _auction_advantage_team == atk_team else -1
-		elif atk_correct > 0:
-			var atk_corr_ms: int = int(atk_stats.get("correct_avg_time_ms", atk_stats.get("avg_time_ms", 0)))
-			var def_corr_ms: int = int(def_stats.get("correct_avg_time_ms", def_stats.get("avg_time_ms", 0)))
-			if atk_corr_ms != def_corr_ms and cmp != 0:
-				speed_tiebreaker = {
-					"used": true,
-					"winner_team": atk_team if cmp > 0 else def_team,
-					"alpha_avg_sec": float(atk_corr_ms if atk_team == GameTypes.Team.ALPHA else def_corr_ms) / 1000.0,
-					"bravo_avg_sec": float(atk_corr_ms if atk_team == GameTypes.Team.BRAVO else def_corr_ms) / 1000.0,
-				}
-			elif cmp == 0:
-				cmp = 1
-		else:
-			cmp = -1
-
 	var target_coord: Vector2i = _locked_stage_action.get("target_coord", Vector2i(-1, -1))
 	var target_tile_before: BoardTile = board.get_tile(target_coord)
 	var owner_before: int = target_tile_before.owner_team if target_tile_before != null else GameTypes.Team.NONE
@@ -1926,6 +1958,72 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 	var was_power_star: bool = target_tile_before != null and target_tile_before.is_power_star()
 	var tile_type_before: int = target_tile_before.tile_type if target_tile_before != null else GameTypes.TileType.WHITE
 	var base_color_before: int = target_tile_before.base_color_type if target_tile_before != null else GameTypes.TileType.WHITE
+	var is_contested_target: bool = was_enemy_tile or was_enemy_king or was_power_star
+
+	var seat_q_map2: Dictionary = _get_seat_question_ids_map()
+	var atk_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, atk_team, _submitted_answers, get_question_timer_preset(), seat_q_map2)
+	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers, get_question_timer_preset(), seat_q_map2)
+	var atk_correct: int = int(atk_stats.get("correct_count", 0))
+	var atk_ratio: float = float(atk_stats.get("correct_ratio", 0.0))
+	var def_ratio: float = float(def_stats.get("correct_ratio", 0.0))
+	var cmp: int = turn_resolver.compare_team_answers(question_bank, q_id, atk_stats, def_stats)
+	var speed_tiebreaker: Dictionary = {}
+
+	var actor_sub: Dictionary = _submitted_answers.get(actor_pid, {})
+	var actor_q_id: String = _get_question_id_for_seat(actor_pid, q_id)
+	var actor_correct: bool = false
+	if not actor_sub.is_empty():
+		var actor_eval: Dictionary = question_bank.validate_answer(actor_q_id, actor_sub.get("answer", null))
+		actor_correct = bool(actor_eval.get("is_correct", false))
+
+	if not is_contested_target:
+		# Neutral or friendly non-power-star, non-king square: active attacker answering correctly captures and advances.
+		if actor_correct or (actor_sub.is_empty() and atk_correct > 0):
+			cmp = 1
+		else:
+			cmp = -1
+	else:
+		# Contested target (enemy tile, 3-star Power Star, or King): protect human actor from bot teammates' misses.
+		if _is_human_piece(actor_pid) and actor_correct:
+			var eff_atk_stats: Dictionary = atk_stats.duplicate(true)
+			eff_atk_stats["correct_ratio"] = 1.0
+			eff_atk_stats["correct_count"] = maxi(1, atk_correct)
+			eff_atk_stats["correct_avg_time_ms"] = int(actor_sub.get("response_time_ms", atk_stats.get("correct_avg_time_ms", 0)))
+			atk_ratio = 1.0
+			atk_correct = int(eff_atk_stats["correct_count"])
+			cmp = turn_resolver.compare_team_answers(question_bank, q_id, eff_atk_stats, def_stats)
+			if is_equal_approx(atk_ratio, def_ratio):
+				if _auction_advantage_team != GameTypes.Team.NONE:
+					cmp = 1 if _auction_advantage_team == atk_team else -1
+				else:
+					var h_ms: int = int(eff_atk_stats.get("correct_avg_time_ms", 0))
+					var d_ms: int = int(def_stats.get("correct_avg_time_ms", def_stats.get("avg_time_ms", 0)))
+					if h_ms != d_ms and cmp != 0:
+						speed_tiebreaker = {
+							"used": true,
+							"winner_team": atk_team if cmp > 0 else def_team,
+							"alpha_avg_sec": float(h_ms if atk_team == GameTypes.Team.ALPHA else d_ms) / 1000.0,
+							"bravo_avg_sec": float(h_ms if atk_team == GameTypes.Team.BRAVO else d_ms) / 1000.0,
+						}
+					elif cmp == 0:
+						cmp = 1
+		elif is_equal_approx(atk_ratio, def_ratio):
+			if _auction_advantage_team != GameTypes.Team.NONE:
+				cmp = 1 if _auction_advantage_team == atk_team else -1
+			elif atk_correct > 0:
+				var atk_corr_ms: int = int(atk_stats.get("correct_avg_time_ms", atk_stats.get("avg_time_ms", 0)))
+				var def_corr_ms: int = int(def_stats.get("correct_avg_time_ms", def_stats.get("avg_time_ms", 0)))
+				if atk_corr_ms != def_corr_ms and cmp != 0:
+					speed_tiebreaker = {
+						"used": true,
+						"winner_team": atk_team if cmp > 0 else def_team,
+						"alpha_avg_sec": float(atk_corr_ms if atk_team == GameTypes.Team.ALPHA else def_corr_ms) / 1000.0,
+						"bravo_avg_sec": float(atk_corr_ms if atk_team == GameTypes.Team.BRAVO else def_corr_ms) / 1000.0,
+					}
+				elif cmp == 0:
+					cmp = 1
+			else:
+				cmp = -1
 
 	if cmp > 0:
 		var move_outcome: Dictionary = turn_resolver.execute_single_stage_move(board, actor_pid, target_coord, false)
@@ -2448,11 +2546,30 @@ func get_phase_duration(phase: int) -> float:
 	return turn_resolver.get_phase_duration(phase, get_current_act(), q_type, get_question_timer_preset())
 
 
+func has_all_active_players_answered() -> bool:
+	var phase: int = get_phase()
+	if phase != TurnResolver.TurnPhase.QUESTION and phase != TurnResolver.TurnPhase.FINAL_QUESTION:
+		return false
+	if phase == TurnResolver.TurnPhase.FINAL_QUESTION:
+		for pid: String in board.get_all_piece_ids():
+			if not _submitted_answers.has(pid):
+				return false
+		return true
+	if _assigned_questions.is_empty():
+		return true
+	for pid_var: Variant in _assigned_questions.keys():
+		if not _submitted_answers.has(str(pid_var)):
+			return false
+	return true
+
+
 func _enter_phase(new_phase: int) -> void:
+	_phase_seq += 1
 	if new_phase != TurnResolver.TurnPhase.SELECTION:
 		_cancel_active_captain_votes()
 	var duration: float = get_phase_duration(new_phase)
 	if new_phase == TurnResolver.TurnPhase.QUESTION or new_phase == TurnResolver.TurnPhase.FINAL_QUESTION:
+		duration = maxf(1.0, duration)
 		_current_question_duration = duration
 	turn_resolver.start_phase(new_phase)
 	turn_resolver.phase_time_remaining = duration

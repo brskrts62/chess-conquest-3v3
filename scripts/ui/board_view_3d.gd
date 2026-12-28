@@ -99,6 +99,7 @@ var _tile_centers: Dictionary = {}
 
 var _piece_nodes: Dictionary = {}
 var _piece_coords: Dictionary = {}
+var _board_instance_id: int = 0
 var _king_nodes: Dictionary = {}
 var _valid_move_nodes: Dictionary = {}
 var _locked_marker: Node3D = null
@@ -756,11 +757,27 @@ func _update_camera_transform() -> void:
 
 
 func set_board_state(board: BoardState, human_piece_id: String = "alpha_0") -> void:
+	var new_bid: int = board.get_instance_id() if board != null else 0
+	if new_bid != _board_instance_id:
+		_board_instance_id = new_bid
+		for tw in _active_move_tweens:
+			if is_instance_valid(tw):
+				tw.kill()
+		_active_move_tweens.clear()
+		for pid_tw in _piece_tweens.keys():
+			var old_tw: Tween = _piece_tweens[pid_tw] as Tween
+			if is_instance_valid(old_tw):
+				old_tw.kill()
+		_piece_tweens.clear()
+		if _pieces_root != null:
+			for child in _pieces_root.get_children():
+				child.queue_free()
+		_piece_nodes.clear()
+		_piece_coords.clear()
 	_board = board
 	_human_piece_id = human_piece_id
 	_flipped_perspective = human_piece_id.begins_with("bravo")
-	if _selected_piece_id.is_empty():
-		_selected_piece_id = human_piece_id
+	_selected_piece_id = human_piece_id
 	_update_camera_transform()
 	_sync_pieces_animated()
 	_rebuild_shields_and_auras()
@@ -1007,6 +1024,8 @@ func set_interactive(enabled: bool) -> void:
 		cancel_active_drag()
 		clear_valid_moves()
 		set_hovered_coord(Vector2i(-1, -1))
+		if not has_active_move_animations():
+			enforce_all_pieces_visible_and_aligned()
 	elif _valid_move_nodes.is_empty() and not _valid_moves.is_empty():
 		_rebuild_valid_move_markers()
 
@@ -1037,6 +1056,7 @@ func enforce_all_pieces_visible_and_aligned() -> void:
 				old_tw.kill()
 			_piece_tweens.erase(piece.piece_id)
 		p_node.position = grid_to_world(piece.coord, _piece_base_y)
+		_piece_coords[piece.piece_id] = piece.coord
 		var body := p_node.get_node_or_null("PieceBody") as Node3D
 		if body != null:
 			body.visible = true
@@ -1176,6 +1196,8 @@ func is_golden_final_atmosphere_active() -> bool:
 
 
 func _sync_pieces_animated() -> void:
+	if _pieces_root == null:
+		return
 	if _board == null:
 		for tw in _active_move_tweens:
 			if is_instance_valid(tw):
@@ -1212,11 +1234,16 @@ func _sync_pieces_animated() -> void:
 		_piece_coords.erase(pid)
 
 	for piece in _board._pieces.values():
+		var expected_kind: int = _role_to_mesh_kind(piece.role)
 		if not _piece_nodes.has(piece.piece_id):
 			_spawn_piece_node(piece)
 			continue
 		var node: Node3D = _piece_nodes[piece.piece_id]
-		if not is_instance_valid(node):
+		if not is_instance_valid(node) or int(node.get_meta("piece_kind", -1)) != expected_kind or int(node.get_meta("piece_team", -1)) != piece.team:
+			if is_instance_valid(node):
+				node.queue_free()
+			_piece_nodes.erase(piece.piece_id)
+			_piece_coords.erase(piece.piece_id)
 			_spawn_piece_node(piece)
 			continue
 		node.visible = true
@@ -1743,15 +1770,10 @@ func is_piece_dragging() -> bool:
 func begin_piece_drag(piece_id: String) -> bool:
 	if not _interactive or _board == null or piece_id.is_empty():
 		return false
+	if piece_id != _human_piece_id:
+		return false
 	var piece: BoardState.PieceState = _board.get_piece(piece_id)
 	if piece == null:
-		return false
-	var is_movable: bool = false
-	if _selectable_team != GameTypes.Team.NONE and piece.team == _selectable_team:
-		is_movable = true
-	elif piece_id == _human_piece_id:
-		is_movable = true
-	if not is_movable:
 		return false
 	_is_piece_dragging = true
 	_drag_piece_id = piece_id
@@ -1759,8 +1781,6 @@ func begin_piece_drag(piece_id: String) -> bool:
 	_drag_hover_coord = piece.coord
 	_selected_piece_id = piece_id
 	_show_valid_moves = true
-	if _selectable_team != GameTypes.Team.NONE:
-		ally_piece_selected.emit(piece_id)
 	return true
 
 
@@ -1860,7 +1880,7 @@ func _gui_input(event: InputEvent) -> void:
 				var clicked: Vector2i = screen_point_to_grid(mb.position)
 				if _interactive and _board != null and GameTypes.is_valid_coord(clicked):
 					var p_at: BoardState.PieceState = _board.get_piece_at(clicked)
-					if p_at != null and ((_selectable_team != GameTypes.Team.NONE and p_at.team == _selectable_team) or p_at.piece_id == _human_piece_id):
+					if p_at != null and p_at.piece_id == _human_piece_id:
 						_drag_candidate_piece_id = p_at.piece_id
 						_drag_start_mouse = mb.position
 						_drag_origin_coord = clicked
@@ -1882,16 +1902,7 @@ func _gui_input(event: InputEvent) -> void:
 func _handle_coord_pressed(coord: Vector2i) -> void:
 	if not _interactive or _board == null:
 		return
-	if _selectable_team != GameTypes.Team.NONE:
-		var clicked_ally: BoardState.PieceState = _board.get_piece_at(coord)
-		if clicked_ally != null and clicked_ally.team == _selectable_team:
-			_selected_piece_id = clicked_ally.piece_id
-			_show_valid_moves = true
-			ally_piece_selected.emit(_selected_piece_id)
-			return
-		if _show_valid_moves and coord in _valid_moves:
-			team_vote_selected.emit(_selected_piece_id, coord)
-			return
+	_selected_piece_id = _human_piece_id
 
 	var human_piece: BoardState.PieceState = _board.get_piece(_human_piece_id)
 	if human_piece != null and coord == human_piece.coord:
@@ -1967,7 +1978,11 @@ func _on_overlay_draw() -> void:
 
 	# Piece badges: SEN/YOU/ВЫ, x3+ streak
 	for piece in _board._pieces.values():
-		var world_top := grid_to_world(piece.coord, (_piece_base_y - _board_top_y) + 0.98)
+		var world_top: Vector3 = grid_to_world(piece.coord, (_piece_base_y - _board_top_y) + 0.98)
+		if _is_piece_dragging and piece.piece_id == _drag_piece_id and _piece_nodes.has(piece.piece_id):
+			var drag_node: Node3D = _piece_nodes[piece.piece_id]
+			if is_instance_valid(drag_node):
+				world_top = drag_node.position + Vector3(0.0, 0.98, 0.0)
 		if _camera.is_position_behind(world_top):
 			continue
 		var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_top))

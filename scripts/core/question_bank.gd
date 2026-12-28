@@ -24,7 +24,18 @@ var _persistence_enabled: bool = true
 var _disk_fallback_active: bool = false
 var _seen_question_ids: Dictionary = {}
 var _session_seen_ids: Dictionary = {}
+var _used_question_ids: Dictionary = {}
+var _used_prompt_hashes: Dictionary = {}
 var _last_drawn_by_deck: Dictionary = {}
+
+const _BOILERPLATE_FACTS: PackedStringArray = [
+	"Satrançta merkez kontrolü ve taş koordinasyonu, taktik fırsatların temelini oluşturur.",
+	"Coğrafi konum ve iklim, tarih boyunca ticaret yollarını ve yerleşimleri belirlemiştir.",
+	"Bilimsel keşifler, gözlem ve deneylerin birbirinin üzerine inşa edilmesiyle ilerler.",
+	"Tarihsel olayların kronolojisi, uygarlıkların birbirini nasıl etkilediğini anlamamızı sağlar.",
+	"Sanat ve edebiyat eserleri, üretildikleri dönemin düşünsel dünyasını günümüze taşır.",
+	"Uluslararası turnuvalar, strateji ile fiziksel dayanıklılığı aynı sahada buluşturur.",
+]
 
 
 static func get_category_localization_key(category: String) -> String:
@@ -119,6 +130,7 @@ func reset_decks(shuffle: bool = true, seed_val: int = 0) -> void:
 	_black_cursor = 0
 	_final_cursor = 0
 	_session_seen_ids.clear()
+	reset_match_used_questions()
 	_last_drawn_by_deck.clear()
 	if not shuffle:
 		return
@@ -183,9 +195,65 @@ func save_seen_history() -> bool:
 func clear_seen_history(save_to_disk: bool = true) -> void:
 	_seen_question_ids.clear()
 	_session_seen_ids.clear()
+	reset_match_used_questions()
 	_last_drawn_by_deck.clear()
 	if save_to_disk and _persistence_enabled:
 		save_seen_history()
+
+
+func reset_match_used_questions() -> void:
+	_used_question_ids.clear()
+	_used_prompt_hashes.clear()
+
+
+func get_used_question_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for k: Variant in _used_question_ids.keys():
+		ids.append(str(k))
+	ids.sort()
+	return ids
+
+
+func has_used_question(question_id: String) -> bool:
+	return _used_question_ids.has(question_id)
+
+
+func _compute_prompt_key(question_id: String) -> String:
+	var raw: Dictionary = _questions_by_id.get(question_id, {})
+	if raw.is_empty():
+		return ""
+	var prompt_map: Variant = raw.get("prompt", {})
+	if typeof(prompt_map) != TYPE_DICTIONARY:
+		return ""
+	var pm: Dictionary = prompt_map as Dictionary
+	var tr_norm: String = str(pm.get("tr", "")).strip_edges().to_lower()
+	var en_norm: String = str(pm.get("en", "")).strip_edges().to_lower()
+	var fen_norm: String = str(raw.get("fen", "")).strip_edges()
+	if tr_norm.is_empty() and en_norm.is_empty():
+		return ""
+	if not fen_norm.is_empty():
+		return "%s|%s|%s" % [tr_norm, en_norm, fen_norm]
+	return "%s|%s" % [tr_norm, en_norm]
+
+
+func _is_used_in_match(question_id: String) -> bool:
+	if _used_question_ids.has(question_id):
+		return true
+	var p_key: String = _compute_prompt_key(question_id)
+	if not p_key.is_empty() and _used_prompt_hashes.has(p_key):
+		return true
+	return false
+
+
+func _mark_used_in_match(question_id: String) -> void:
+	if question_id.is_empty():
+		return
+	_used_question_ids[question_id] = true
+	var p_key: String = _compute_prompt_key(question_id)
+	if not p_key.is_empty():
+		_used_prompt_hashes[p_key] = true
+	_seen_question_ids[question_id] = true
+	_session_seen_ids[question_id] = true
 
 
 func get_seen_question_ids() -> Array[String]:
@@ -305,11 +373,18 @@ func get_question_fact(question_id: String, locale: String = "") -> String:
 	var raw_fact: Variant = raw.get("fact", null)
 	if typeof(raw_fact) != TYPE_DICTIONARY:
 		return ""
-	var loc: String = resolve_locale(locale)
 	var fact_dict: Dictionary = raw_fact as Dictionary
+	if fact_dict.is_empty():
+		return ""
+	var tr_val: String = str(fact_dict.get("tr", "")).strip_edges()
+	if not tr_val.is_empty() and tr_val in _BOILERPLATE_FACTS:
+		return ""
+	var loc: String = resolve_locale(locale)
 	var val: String = str(fact_dict.get(loc, "")).strip_edges()
 	if val.is_empty():
 		val = str(fact_dict.get("tr", fact_dict.get("en", ""))).strip_edges()
+	if val in _BOILERPLATE_FACTS:
+		return ""
 	return val
 
 
@@ -338,7 +413,7 @@ func _draw_from_deck(
 
 	var candidates: Array[String] = []
 	for q_id: String in deck:
-		if not _seen_question_ids.has(q_id) and not _session_seen_ids.has(q_id):
+		if not _seen_question_ids.has(q_id) and not _session_seen_ids.has(q_id) and not _is_used_in_match(q_id):
 			candidates.append(q_id)
 
 	if candidates.is_empty():
@@ -346,11 +421,25 @@ func _draw_from_deck(
 		for q_id: String in deck:
 			_seen_question_ids.erase(q_id)
 		for q_id: String in deck:
-			if not _session_seen_ids.has(q_id):
+			if not _session_seen_ids.has(q_id) and not _is_used_in_match(q_id):
 				candidates.append(q_id)
 
 	if candidates.is_empty():
-		# Exhausted entire deck within this single session -> reset session history for this deck.
+		# Search current deck for any question not yet used in this match.
+		for q_id: String in deck:
+			if not _is_used_in_match(q_id):
+				candidates.append(q_id)
+
+	if candidates.is_empty():
+		# Fallback across all other decks for any question not yet used in this match.
+		for other_deck: Array[String] in [_white_ids, _black_ids, _final_ids]:
+			for q_id: String in other_deck:
+				if not _is_used_in_match(q_id) and not (q_id in candidates):
+					candidates.append(q_id)
+
+	if candidates.is_empty():
+		# Exhausted entire question bank within this single match -> reset match & session history.
+		reset_match_used_questions()
 		for q_id: String in deck:
 			_session_seen_ids.erase(q_id)
 		_shuffle_array(deck)
@@ -399,8 +488,7 @@ func _draw_from_deck(
 				break
 
 	var picked: String = pool[0]
-	_seen_question_ids[picked] = true
-	_session_seen_ids[picked] = true
+	_mark_used_in_match(picked)
 	_last_drawn_by_deck[deck_kind] = picked
 	if _persistence_enabled:
 		save_seen_history()
@@ -655,6 +743,7 @@ func apply_bishop_insight(question_id: String) -> Dictionary:
 
 
 func draw_replacement_question(current_q_id: String, locale: String = "") -> Dictionary:
+	_mark_used_in_match(current_q_id)
 	var cur_raw: Dictionary = get_question_raw(current_q_id)
 	var tile_color: String = str(cur_raw.get("tile_color", "white"))
 	var diff_tier: int = _parse_difficulty_tier(cur_raw) if not cur_raw.is_empty() else 1
@@ -665,16 +754,28 @@ func draw_replacement_question(current_q_id: String, locale: String = "") -> Dic
 		return {}
 
 	var picked_id: String = ""
-	for candidate_pass: int in range(2):
-		for q_id: String in deck:
-			if q_id == current_q_id:
-				continue
-			if candidate_pass == 0 and (_session_seen_ids.has(q_id) or _parse_difficulty_tier(get_question_raw(q_id)) != diff_tier):
-				continue
+	# Pass 0: same deck, unused in match, matching difficulty tier
+	for q_id: String in deck:
+		if q_id == current_q_id or _is_used_in_match(q_id):
+			continue
+		if _parse_difficulty_tier(get_question_raw(q_id)) == diff_tier:
 			picked_id = q_id
 			break
-		if not picked_id.is_empty():
-			break
+	# Pass 1: same deck, unused in match, any tier
+	if picked_id.is_empty():
+		for q_id: String in deck:
+			if q_id != current_q_id and not _is_used_in_match(q_id):
+				picked_id = q_id
+				break
+	# Pass 2: all decks, unused in match
+	if picked_id.is_empty():
+		for other_deck: Array[String] in [_white_ids, _black_ids, _final_ids]:
+			for q_id: String in other_deck:
+				if q_id != current_q_id and not _is_used_in_match(q_id):
+					picked_id = q_id
+					break
+			if not picked_id.is_empty():
+				break
 
 	if picked_id.is_empty():
 		for q_id: String in deck:
@@ -684,8 +785,7 @@ func draw_replacement_question(current_q_id: String, locale: String = "") -> Dic
 	if picked_id.is_empty():
 		return {}
 
-	_seen_question_ids[picked_id] = true
-	_session_seen_ids[picked_id] = true
+	_mark_used_in_match(picked_id)
 	_last_drawn_by_deck["black" if tile_color == "black" else "white"] = picked_id
 	if _persistence_enabled:
 		save_seen_history()

@@ -309,11 +309,11 @@ func _update_card_width() -> void:
 	var target_w: float = max_w
 	if is_landscape:
 		if is_chess:
-			target_w = minf(660.0, max_w)
+			target_w = minf(560.0, max_w)
 		elif q_type == "numeric_estimation":
-			target_w = minf(540.0, max_w)
+			target_w = minf(450.0, max_w)
 		else:
-			target_w = minf(580.0, max_w)
+			target_w = minf(470.0, max_w)
 	else:
 		target_w = maxf(260.0, minf(floorf(vp.x * 0.90), max_w))
 
@@ -324,31 +324,31 @@ func _update_card_width() -> void:
 
 	if _body_split != null:
 		_body_split.vertical = not is_landscape
-		_body_split.add_theme_constant_override("separation", 12 if is_landscape else 8)
+		_body_split.add_theme_constant_override("separation", 10 if is_landscape else 6)
 
 	if _board_col != null:
 		_board_col.visible = is_chess
 
-	var board_side: float = 288.0
+	var board_side: float = 250.0
 	if _mini_board != null and is_chess:
 		if is_landscape:
-			board_side = clampf(floorf(minf(vp.y * 0.42, 296.0)), 280.0, 300.0)
+			board_side = clampf(floorf(minf(vp.y * 0.35, 256.0)), 240.0, 260.0)
 		else:
-			board_side = clampf(floorf(minf(vp.x * 0.68, vp.y * 0.30)), 170.0, 250.0)
+			board_side = clampf(floorf(minf(vp.x * 0.65, vp.y * 0.28)), 170.0, 240.0)
 		_mini_board.custom_minimum_size = Vector2(board_side, board_side)
 
 	if _mc_container != null:
 		_mc_container.columns = 2 if is_landscape else 1
 		for btn: Button in _mc_buttons:
 			if btn != null:
-				btn.custom_minimum_size = Vector2(0, 42 if is_landscape else 40)
+				btn.custom_minimum_size = Vector2(0, 38 if is_landscape else 36)
 				btn.add_theme_font_size_override("font_size", 13)
 
 	if _mate_side_label != null:
 		_mate_side_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if is_landscape else HORIZONTAL_ALIGNMENT_CENTER
 
 	if _prompt_label != null:
-		var prompt_sz: int = 16 if (q_type == "multiple_choice" and is_landscape) else (15 if is_landscape else 14)
+		var prompt_sz: int = 15 if (q_type == "multiple_choice" and is_landscape) else (14 if is_landscape else 13)
 		_prompt_label.add_theme_font_size_override("font_size", prompt_sz)
 
 	if _outer_scroll != null and _body_split != null:
@@ -369,8 +369,8 @@ func _build_ui() -> void:
 	_apply_full_rect(center)
 
 	_card_panel = PanelContainer.new()
-	_card_panel.custom_minimum_size = Vector2(660, 0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 18, 14))
+	_card_panel.custom_minimum_size = Vector2(470, 0)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 14, 10))
 	center.add_child(_card_panel)
 
 	_outer_scroll = ScrollContainer.new()
@@ -402,31 +402,31 @@ func _build_ui() -> void:
 	_info_col = VBoxContainer.new()
 	_info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_info_col.add_theme_constant_override("separation", 8)
+	_info_col.add_theme_constant_override("separation", 6)
 	_body_split.add_child(_info_col)
 
 	# Header + Lang + Timer
 	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 10)
+	top_row.add_theme_constant_override("separation", 8)
 	_info_col.add_child(top_row)
 
 	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 20)
+	_title_label.add_theme_font_size_override("font_size", 17)
 	_title_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	top_row.add_child(_title_label)
 
 	_lang_button = Button.new()
-	_lang_button.custom_minimum_size = Vector2(0, 30)
+	_lang_button.custom_minimum_size = Vector2(0, 26)
 	_lang_button.clip_text = false
-	_lang_button.add_theme_font_size_override("font_size", 13)
-	UiStyle.style_ghost_button(_lang_button, UiStyle.RADIUS_SM, 8, 4)
+	_lang_button.add_theme_font_size_override("font_size", 12)
+	UiStyle.style_ghost_button(_lang_button, UiStyle.RADIUS_SM, 6, 3)
 	_lang_button.pressed.connect(_on_lang_cycle_pressed)
 	top_row.add_child(_lang_button)
 
 	_timer_label = Label.new()
-	_timer_label.add_theme_font_size_override("font_size", 18)
+	_timer_label.add_theme_font_size_override("font_size", 16)
 	_timer_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top_row.add_child(_timer_label)
@@ -475,35 +475,35 @@ func _build_ui() -> void:
 
 	# Bishop Support Row
 	_bishop_row = HBoxContainer.new()
-	_bishop_row.add_theme_constant_override("separation", 10)
+	_bishop_row.add_theme_constant_override("separation", 8)
 	_info_col.add_child(_bishop_row)
 
 	_bishop_button = Button.new()
-	_bishop_button.custom_minimum_size = Vector2(0, 38)
+	_bishop_button.custom_minimum_size = Vector2(0, 30)
 	_bishop_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bishop_button.add_theme_font_size_override("font_size", 14)
+	_bishop_button.add_theme_font_size_override("font_size", 12)
 	_bishop_button.clip_text = false
-	UiStyle.style_secondary_button(_bishop_button, UiStyle.RADIUS_SM, 12, 6)
+	UiStyle.style_secondary_button(_bishop_button, UiStyle.RADIUS_SM, 10, 4)
 	_bishop_button.pressed.connect(func() -> void: bishop_support_requested.emit())
 	_bishop_row.add_child(_bishop_button)
 
 	_bishop_active_label = Label.new()
-	_bishop_active_label.add_theme_font_size_override("font_size", 14)
+	_bishop_active_label.add_theme_font_size_override("font_size", 12)
 	_bishop_active_label.add_theme_color_override("font_color", UiStyle.SUCCESS)
 	_bishop_active_label.visible = false
 	_bishop_row.add_child(_bishop_active_label)
 
 	# Signature Joker Row
 	_joker_row = HBoxContainer.new()
-	_joker_row.add_theme_constant_override("separation", 8)
+	_joker_row.add_theme_constant_override("separation", 6)
 	_info_col.add_child(_joker_row)
 
 	_joker_button = Button.new()
-	_joker_button.custom_minimum_size = Vector2(0, 32)
+	_joker_button.custom_minimum_size = Vector2(0, 30)
 	_joker_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_joker_button.add_theme_font_size_override("font_size", 13)
+	_joker_button.add_theme_font_size_override("font_size", 12)
 	_joker_button.clip_text = false
-	UiStyle.style_chip_button(_joker_button, true, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 10, 4)
+	UiStyle.style_chip_button(_joker_button, true, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 3)
 	_joker_button.pressed.connect(func() -> void: joker_requested.emit())
 	_joker_row.add_child(_joker_button)
 
@@ -531,14 +531,14 @@ func _build_ui() -> void:
 	_mc_container = GridContainer.new()
 	_mc_container.columns = 2
 	_mc_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_mc_container.add_theme_constant_override("h_separation", 10)
-	_mc_container.add_theme_constant_override("v_separation", 10)
+	_mc_container.add_theme_constant_override("h_separation", 6)
+	_mc_container.add_theme_constant_override("v_separation", 6)
 	_info_col.add_child(_mc_container)
 
 	for i: int in range(4):
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 44)
+		btn.custom_minimum_size = Vector2(0, 38)
 		btn.add_theme_font_size_override("font_size", 13)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.clip_text = false
@@ -586,18 +586,18 @@ func _build_ui() -> void:
 
 	_answer_input = LineEdit.new()
 	_answer_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_answer_input.custom_minimum_size = Vector2(0, 42)
-	_answer_input.add_theme_font_size_override("font_size", 16)
+	_answer_input.custom_minimum_size = Vector2(0, 36)
+	_answer_input.add_theme_font_size_override("font_size", 14)
 	UiStyle.style_line_edit(_answer_input)
 	_answer_input.text_changed.connect(_on_answer_input_changed)
 	_answer_input.text_submitted.connect(func(_text: String) -> void: _submit_text_answer())
 	input_row.add_child(_answer_input)
 
 	_submit_button = Button.new()
-	_submit_button.custom_minimum_size = Vector2(120, 42)
+	_submit_button.custom_minimum_size = Vector2(104, 36)
 	_submit_button.clip_text = false
-	_submit_button.add_theme_font_size_override("font_size", 15)
-	UiStyle.style_primary_button(_submit_button, 5, 16, 8)
+	_submit_button.add_theme_font_size_override("font_size", 14)
+	UiStyle.style_primary_button(_submit_button, 5, 12, 6)
 	_submit_button.pressed.connect(_submit_text_answer)
 	input_row.add_child(_submit_button)
 

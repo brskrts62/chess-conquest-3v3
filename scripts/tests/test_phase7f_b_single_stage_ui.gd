@@ -80,40 +80,28 @@ func _test_board_view_icons_pins_and_act2_selection() -> void:
 	view.set_interactive(true)
 
 	var ally_picked: Array = []
-	var vote_picked: Array = []
+	var invalid_tapped: Array = []
 	view.ally_piece_selected.connect(func(pid: String) -> void: ally_picked.append(pid))
-	view.team_vote_selected.connect(func(pid: String, coord: Vector2i) -> void: vote_picked.append({"pid": pid, "coord": coord}))
+	view.invalid_piece_tapped.connect(func(pid: String, _c: Vector2i) -> void: invalid_tapped.append(pid))
 
 	var alpha_1_coord: Vector2i = board.get_piece("alpha_1").coord
 	view._handle_tile_click(alpha_1_coord)
 	_assert_true(
-		ally_picked.size() == 1 and str(ally_picked[0]) == "alpha_1"
-		and view.get_selected_piece_id() == "alpha_1"
-		and view.is_suggesting_for_ally(),
-		"Act 2 tapping friendly piece switches selected ally to alpha_1 and enables ally suggestion pin mode"
+		ally_picked.is_empty() and invalid_tapped.size() == 1 and str(invalid_tapped[0]) == "alpha_1"
+		and view.get_selected_piece_id() == "alpha_0"
+		and not view.is_suggesting_for_ally(),
+		"v2.2.1 single-piece role lock: tapping ally piece emits invalid_piece_tapped and keeps alpha_0 selected"
 	)
 
-	view._handle_tile_click(board.get_piece("alpha_0").coord)
-	_assert_true(
-		not view.is_suggesting_for_ally(),
-		"Act 2 tapping own piece (alpha_0) switches back from ally suggestion pin mode"
-	)
-	view._handle_tile_click(alpha_1_coord)
-
-	var moves_a1: Array[Vector2i] = MoveRules.get_valid_moves(board, "alpha_1")
-	view.set_valid_moves(moves_a1)
-	view._handle_tile_click(moves_a1[0])
-	_assert_true(
-		vote_picked.size() == 1 and str(vote_picked[0]["pid"]) == "alpha_1" and vote_picked[0]["coord"] == moves_a1[0],
-		"Act 2 tapping valid square emits team_vote_selected for selected ally"
-	)
+	var moves_a0: Array[Vector2i] = MoveRules.get_valid_moves(board, "alpha_0")
+	view.set_valid_moves(moves_a0)
 
 	# Grouped vote pins: 2 votes on same move -> count=2, is_locked=true
 	var votes := {
-		"alpha_0": {"type": "move", "piece_id": "alpha_1", "target_coord": moves_a1[0]},
-		"alpha_1": {"type": "move", "piece_id": "alpha_1", "target_coord": moves_a1[0]},
+		"alpha_0": {"type": "move", "piece_id": "alpha_1", "target_coord": moves_a0[0]},
+		"alpha_1": {"type": "move", "piece_id": "alpha_1", "target_coord": moves_a0[0]},
 	}
-	view.set_team_vote_pins(votes, {"type": "move", "piece_id": "alpha_1", "target_coord": moves_a1[0]})
+	view.set_team_vote_pins(votes, {"type": "move", "piece_id": "alpha_1", "target_coord": moves_a0[0]})
 	var pins: Array[Dictionary] = view.get_grouped_vote_pins()
 	_assert_true(
 		pins.size() == 1 and int(pins[0]["count"]) == 2 and bool(pins[0]["is_locked"]),

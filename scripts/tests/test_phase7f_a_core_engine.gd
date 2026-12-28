@@ -181,8 +181,9 @@ func _test_full_19_turn_flow_and_zero_floor() -> void:
 		var raw_q: Dictionary = mm.get_question_bank().get_question_raw(q_id)
 		var correct_ans: Variant = _extract_correct_answer(raw_q)
 
-		# On Turn 2 (bravo_0), test secret defense block by alpha_0 answering faster!
+		# On Turn 2 (bravo_0), test secret defense block by alpha_0 answering faster on an enemy-owned tile!
 		if turn_idx == 2:
+			mm.get_board().set_tile_owner(target, GameTypes.Team.ALPHA)
 			mm.submit_answer("bravo_0", correct_ans, 2000)
 			mm.submit_answer("alpha_0", correct_ans, 500)
 			var sum2: Dictionary = mm.resolve_current_turn()

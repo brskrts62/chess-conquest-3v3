@@ -237,12 +237,12 @@ func _build_ui() -> void:
 	scroll.add_child(center)
 
 	_card_panel = PanelContainer.new()
-	_card_panel.custom_minimum_size = Vector2(540, 0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 12, 10))
+	_card_panel.custom_minimum_size = Vector2(440, 0)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 12, 8))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 5)
+	vbox.add_theme_constant_override("separation", 4)
 	_card_panel.add_child(vbox)
 
 	_title_label = Label.new()
@@ -253,7 +253,7 @@ func _build_ui() -> void:
 	vbox.add_child(_title_label)
 
 	_outcome_label = Label.new()
-	_outcome_label.add_theme_font_size_override("font_size", 13)
+	_outcome_label.add_theme_font_size_override("font_size", 12)
 	_outcome_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_outcome_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_outcome_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -285,7 +285,7 @@ func _build_ui() -> void:
 	ans_box.add_child(ans_vbox)
 
 	_correct_answer_label = Label.new()
-	_correct_answer_label.add_theme_font_size_override("font_size", 14)
+	_correct_answer_label.add_theme_font_size_override("font_size", 13)
 	_correct_answer_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_correct_answer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_correct_answer_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -300,48 +300,48 @@ func _build_ui() -> void:
 	ans_vbox.add_child(_fact_label)
 
 	var cols_row := HBoxContainer.new()
-	cols_row.add_theme_constant_override("separation", 16)
+	cols_row.add_theme_constant_override("separation", 10)
 	vbox.add_child(cols_row)
 
 	_alpha_col = VBoxContainer.new()
 	_alpha_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_alpha_col.add_theme_constant_override("separation", 6)
+	_alpha_col.add_theme_constant_override("separation", 4)
 	cols_row.add_child(_alpha_col)
 
 	_bravo_col = VBoxContainer.new()
 	_bravo_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bravo_col.add_theme_constant_override("separation", 6)
+	_bravo_col.add_theme_constant_override("separation", 4)
 	cols_row.add_child(_bravo_col)
 
 	_scores_panel = PanelContainer.new()
 	_scores_panel.add_theme_stylebox_override(
 		"panel",
-		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 16, 8)
+		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 12, 6)
 	)
 	vbox.add_child(_scores_panel)
 
 	var scores_hbox := HBoxContainer.new()
 	scores_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	scores_hbox.add_theme_constant_override("separation", 16)
+	scores_hbox.add_theme_constant_override("separation", 12)
 	_scores_panel.add_child(scores_hbox)
 
 	_alpha_score_label = Label.new()
 	_alpha_score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_alpha_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_alpha_score_label.add_theme_font_size_override("font_size", 16)
+	_alpha_score_label.add_theme_font_size_override("font_size", 14)
 	_alpha_score_label.add_theme_color_override("font_color", UiStyle.TEAM_ALPHA)
 	scores_hbox.add_child(_alpha_score_label)
 
 	var score_div := Label.new()
 	score_div.text = "|"
-	score_div.add_theme_font_size_override("font_size", 16)
+	score_div.add_theme_font_size_override("font_size", 14)
 	score_div.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
 	scores_hbox.add_child(score_div)
 
 	_bravo_score_label = Label.new()
 	_bravo_score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bravo_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_bravo_score_label.add_theme_font_size_override("font_size", 16)
+	_bravo_score_label.add_theme_font_size_override("font_size", 14)
 	_bravo_score_label.add_theme_color_override("font_color", UiStyle.TEAM_BRAVO)
 	scores_hbox.add_child(_bravo_score_label)
 
@@ -357,10 +357,10 @@ func _build_ui() -> void:
 	vbox.add_child(_progress_bar)
 
 	_continue_button = Button.new()
-	_continue_button.custom_minimum_size = Vector2(0, 36)
+	_continue_button.custom_minimum_size = Vector2(0, 32)
 	_continue_button.clip_text = false
 	_continue_button.add_theme_font_size_override("font_size", 13)
-	UiStyle.style_primary_button(_continue_button, 5, 14, 4)
+	UiStyle.style_primary_button(_continue_button, 5, 12, 3)
 	_continue_button.pressed.connect(func() -> void: continue_requested.emit())
 	vbox.add_child(_continue_button)
 
@@ -368,7 +368,7 @@ func _build_ui() -> void:
 func _add_column_header(col: VBoxContainer, title: String, color: Color) -> void:
 	var lbl := Label.new()
 	lbl.text = title
-	lbl.add_theme_font_size_override("font_size", 15)
+	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.add_theme_color_override("font_color", color)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(lbl)
@@ -380,7 +380,7 @@ func _add_seat_row(col: VBoxContainer, player_name: String, ans_str: String, is_
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
 		"panel",
-		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, border_col, UiStyle.RADIUS_SM, 1, 8, 4)
+		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, border_col, UiStyle.RADIUS_SM, 1, 6, 3)
 	)
 
 	var hbox := HBoxContainer.new()
@@ -509,7 +509,7 @@ func _apply_full_rect(ctrl: Control) -> void:
 func _update_card_width() -> void:
 	if _card_panel == null:
 		return
-	var target_w: float = minf(540.0, floorf(size.x * 0.88)) if size.x > 0.0 else 540.0
+	var target_w: float = minf(440.0, floorf(size.x * 0.86)) if size.x > 0.0 else 440.0
 	_card_panel.custom_minimum_size = Vector2(maxf(300.0, target_w), 0.0)
 
 

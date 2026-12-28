@@ -220,10 +220,15 @@ func _test_hud_left_margin_and_compact_modals() -> void:
 	root.add_child(trc)
 	trc.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	trc.size = Vector2(1280, 720)
+	var fact_q_id: String = str(mc_q.get("id", ""))
+	for cand_id: String in bank.get_all_question_ids():
+		if not bank.get_question_fact(cand_id, "tr").is_empty():
+			fact_q_id = cand_id
+			break
 	trc.open_reveal({
 		"turn": 1,
 		"category": str(mc_q.get("category", "science")),
-		"question_id": str(mc_q.get("id", "")),
+		"question_id": fact_q_id,
 		"question_type": "multiple_choice",
 		"correct_answer": 0,
 		"captured_by_team": GameTypes.Team.ALPHA,
@@ -258,7 +263,7 @@ func _test_hud_left_margin_and_compact_modals() -> void:
 	var ch_rect: Rect2 = qm._card_panel.get_global_rect()
 	var mb_rect: Rect2 = qm._mini_board.get_global_rect()
 	_assert(ch_rect.size.x <= 662.0, "Chess QuestionModal width <= 660px (got %.1f)" % ch_rect.size.x)
-	_assert(mb_rect.size.x >= 280.0 and mb_rect.size.x <= 302.0, "MiniChessBoard width in 280-300px (got %.1f)" % mb_rect.size.x)
+	_assert(mb_rect.size.x >= 240.0 and mb_rect.size.x <= 262.0, "MiniChessBoard width in 240-260px (got %.1f)" % mb_rect.size.x)
 	root.remove_child(qm)
 	qm.free()
 

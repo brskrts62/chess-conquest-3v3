@@ -349,25 +349,27 @@ func process_host_tick(delta: float) -> void:
 			if typeof(ans_val) == TYPE_INT or typeof(ans_val) == TYPE_FLOAT:
 				_broadcast_teammate_mc_hint(str(ev.get("piece_id", "")), int(ev.get("team", GameTypes.Team.NONE)), int(ans_val))
 
+	var phase_before_tick: int = current_phase
 	_match_manager.tick(delta)
 	current_phase = _match_manager.get_phase()
 	if _host_resolution_pause > 0.0 or current_phase == TurnResolver.TurnPhase.MATCH_OVER:
 		return
 
-	if current_phase == TurnResolver.TurnPhase.AUCTION:
-		if _match_manager.has_all_auction_bids() and _bot_ai.all_bots_ready(current_phase):
-			_match_manager.resolve_auction()
-			return
-	elif _all_active_humans_acted() and _bot_ai.all_bots_ready(current_phase):
-		if current_phase == TurnResolver.TurnPhase.SELECTION:
-			_match_manager.advance_to_question_phase()
-			return
-		elif current_phase == TurnResolver.TurnPhase.QUESTION:
-			_match_manager.resolve_current_turn()
-			return
-		elif current_phase == TurnResolver.TurnPhase.FINAL_QUESTION:
-			_match_manager.resolve_final_question()
-			return
+	if current_phase == phase_before_tick:
+		if current_phase == TurnResolver.TurnPhase.AUCTION:
+			if _match_manager.has_all_auction_bids() and _bot_ai.all_bots_ready(current_phase):
+				_match_manager.resolve_auction()
+				return
+		elif _all_active_humans_acted() and _bot_ai.all_bots_ready(current_phase):
+			if current_phase == TurnResolver.TurnPhase.SELECTION:
+				_match_manager.advance_to_question_phase()
+				return
+			elif current_phase == TurnResolver.TurnPhase.QUESTION and _match_manager.has_all_active_players_answered():
+				_match_manager.resolve_current_turn()
+				return
+			elif current_phase == TurnResolver.TurnPhase.FINAL_QUESTION and _match_manager.has_all_active_players_answered():
+				_match_manager.resolve_final_question()
+				return
 
 	_phase_time_remaining = _match_manager.turn_resolver.phase_time_remaining
 	_phase_duration = _match_manager.get_phase_duration(current_phase)
@@ -1939,12 +1941,9 @@ func _all_active_humans_acted() -> bool:
 				return _acted_humans.has(active_pid)
 			return true
 		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
-			var atk_team: int = _match_manager.get_active_attacking_team()
-			var prefix: String = "alpha_" if atk_team == GameTypes.Team.ALPHA else "bravo_"
-			for pid: Variant in human_ids:
-				var s_pid: String = str(pid)
-				if s_pid.begins_with(prefix) and not _acted_humans.has(s_pid):
-					return false
+			var active_pid2: String = _match_manager.get_active_piece_id()
+			if active_pid2 in human_ids:
+				return _acted_humans.has(active_pid2)
 			return true
 		elif act == GameTypes.MatchAct.OVERTIME:
 			return true

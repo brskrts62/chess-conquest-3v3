@@ -117,6 +117,7 @@ func _test_economy_and_king_hp_balance() -> void:
 	mm.get_board().get_piece("alpha_0").coord = Vector2i(1, 0)
 	var std_target := Vector2i(2, 2)
 	mm.get_board().get_tile(std_target).tile_type = GameTypes.TileType.WHITE
+	mm.get_board().set_tile_owner(std_target, GameTypes.Team.BRAVO, 0)
 	mm.get_board().current_turn = 1
 	mm.submit_move("alpha_0", std_target)
 	mm.advance_to_question_phase()
@@ -219,7 +220,7 @@ func _test_speed_tiebreaker_and_reveal_card() -> void:
 	mm.get_board().current_turn = 7
 	mm.get_board().get_piece("alpha_0").coord = Vector2i(2, 2)
 	var target := Vector2i(3, 4)
-	mm.get_board().set_tile_owner(target, GameTypes.Team.NONE, 0)
+	mm.get_board().set_tile_owner(target, GameTypes.Team.BRAVO, 0)
 	mm.submit_team_move_vote("alpha_0", "alpha_0", target)
 	mm.submit_team_move_vote("alpha_1", "alpha_0", target)
 	mm.advance_to_question_phase()
@@ -232,7 +233,7 @@ func _test_speed_tiebreaker_and_reveal_card() -> void:
 	_assert_true(
 		bool(tb.get("used", false))
 		and int(tb.get("winner_team", GameTypes.Team.NONE)) == GameTypes.Team.BRAVO
-		and mm.get_board().get_tile(target).owner_team == GameTypes.Team.NONE,
+		and mm.get_board().get_tile(target).owner_team == GameTypes.Team.BRAVO,
 		"Speed tie-breaker lets faster defending team (Bravo 4.2s vs Alpha 6.8s) win equal-score turn"
 	)
 

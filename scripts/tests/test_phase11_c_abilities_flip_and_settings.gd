@@ -296,7 +296,7 @@ func _test_host_room_settings_sync_and_match_engine() -> void:
 	var host_mm: MatchManager = bridge.get_host_match_manager()
 	var host_bot: LocalBotAI = bridge.get_host_bot_ai()
 	_assert_true(
-		is_equal_approx(host_bot.bot_accuracy, 0.82)
+		is_equal_approx(host_bot.bot_accuracy, 0.72)
 		and host_mm.get_total_turns() == 11
 		and GameTypes.get_match_act(4, 11) == GameTypes.MatchAct.ACT_1_OPENING
 		and GameTypes.get_match_act(5, 11) == GameTypes.MatchAct.ACT_2_TEAM_WAR
@@ -307,7 +307,7 @@ func _test_host_room_settings_sync_and_match_engine() -> void:
 		and is_equal_approx(GameTypes.get_question_duration_seconds("multiple_choice", GameTypes.QuestionTimerPreset.RELAXED), 20.0)
 		and is_equal_approx(GameTypes.get_question_duration_seconds("numeric_estimation", GameTypes.QuestionTimerPreset.RELAXED), 25.0)
 		and is_equal_approx(GameTypes.get_question_duration_seconds("chess_tactic", GameTypes.QuestionTimerPreset.RELAXED), 35.0),
-		"Bot difficulty (0.82), 11-turn Act boundaries (4/6/11), and all 3 question timer presets apply accurately"
+		"Bot difficulty (0.72), 11-turn Act boundaries (4/6/11), and all 3 question timer presets apply accurately"
 	)
 
 	# Reconnect snapshot preserves match_settings & piece ability state
