@@ -80,48 +80,49 @@ func _build_ui() -> void:
 	_apply_full_rect(center)
 
 	_card_panel = PanelContainer.new()
-	_card_panel.custom_minimum_size = Vector2(860, 0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 24, 20))
+	_card_panel.custom_minimum_size = Vector2(440, 0)
+	_card_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, 9, 1, 14, 12))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 16)
+	vbox.add_theme_constant_override("separation", 8)
 	_card_panel.add_child(vbox)
 
 	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 34)
-	_title_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.32, 1.0))
+	_title_label.add_theme_font_size_override("font_size", 18)
+	_title_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_title_label)
 
 	_subtitle_label = Label.new()
-	_subtitle_label.add_theme_font_size_override("font_size", 22)
-	_subtitle_label.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0, 1.0))
+	_subtitle_label.add_theme_font_size_override("font_size", 13)
+	_subtitle_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_subtitle_label)
 
 	_timer_bar = ProgressBar.new()
-	_timer_bar.custom_minimum_size = Vector2(0, 14)
 	_timer_bar.max_value = 100.0
 	_timer_bar.value = 100.0
-	_timer_bar.show_percentage = false
+	UiStyle.style_progress_bar(_timer_bar, 6, UiStyle.ACCENT_GOLD, 3)
 	vbox.add_child(_timer_bar)
 
 	var btn_grid := GridContainer.new()
 	btn_grid.columns = 2
-	btn_grid.add_theme_constant_override("h_separation", 12)
-	btn_grid.add_theme_constant_override("v_separation", 12)
+	btn_grid.add_theme_constant_override("h_separation", 8)
+	btn_grid.add_theme_constant_override("v_separation", 8)
 	vbox.add_child(btn_grid)
 
 	for r: int in GameTypes.PROMOTION_ROLES:
 		var captured_role: int = r
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 82)
-		btn.add_theme_font_size_override("font_size", 24)
+		btn.custom_minimum_size = Vector2(0, 38)
+		btn.add_theme_font_size_override("font_size", 13)
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiStyle.style_secondary_button(btn, UiStyle.RADIUS_SM, 10, 4)
 		btn.pressed.connect(func() -> void:
 			close_panel()
 			promotion_selected.emit(captured_role)
@@ -130,8 +131,8 @@ func _build_ui() -> void:
 		_role_buttons[captured_role] = btn
 
 	_waiting_label = Label.new()
-	_waiting_label.add_theme_font_size_override("font_size", 24)
-	_waiting_label.add_theme_color_override("font_color", Color(0.84, 0.90, 1.0, 1.0))
+	_waiting_label.add_theme_font_size_override("font_size", 14)
+	_waiting_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	_waiting_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_waiting_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_waiting_label.visible = false
@@ -152,5 +153,5 @@ func _apply_full_rect(ctrl: Control) -> void:
 func _update_card_width() -> void:
 	if _card_panel == null:
 		return
-	var target_w: float = minf(860.0, maxf(280.0, floorf(size.x * 0.92))) if size.x > 0.0 else 860.0
+	var target_w: float = minf(440.0, maxf(280.0, floorf(size.x * 0.86))) if size.x > 0.0 else 440.0
 	_card_panel.custom_minimum_size = Vector2(target_w, 0.0)

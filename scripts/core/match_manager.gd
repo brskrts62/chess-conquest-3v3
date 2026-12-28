@@ -1548,6 +1548,7 @@ func resolve_current_turn() -> Dictionary:
 
 	# Record per-seat question stats before advancing turn.
 	var summary: Dictionary = {
+		"turn": resolved_turn,
 		"resolved_turn": resolved_turn,
 		"next_turn": resolved_turn if match_should_end else resolved_turn + 1,
 		"act": act,
@@ -1685,22 +1686,23 @@ func resolve_current_turn() -> Dictionary:
 			"turn": resolved_turn,
 		}
 	summary["next_phase"] = next_p
+	# Clear turn buffers BEFORE emitting turn_resolved so listeners querying
+	# get_stage_snapshot() (e.g. OnlineMatchBridge) never leak the previous turn's
+	# locked_action into the upcoming turn's state payload.
+	_clear_turn_buffers()
 	turn_resolved.emit(summary)
 
 	if match_should_end:
-		_clear_turn_buffers()
 		match_stats.finalize_match(winner_team, end_reason, board.current_turn)
 		_enter_phase(TurnResolver.TurnPhase.MATCH_OVER)
 		match_ended.emit(winner_team, end_reason)
 		return summary
 
 	if not promo_piece_id.is_empty():
-		_clear_turn_buffers()
 		_enter_phase(TurnResolver.TurnPhase.PROMOTION)
 		promotion_requested.emit(promo_piece_id, int(_pending_promotion.get("team", GameTypes.Team.ALPHA)))
 		return summary
 
-	_clear_turn_buffers()
 	var len_cfg_next: Dictionary = GameTypes.get_match_length_config(get_match_length())
 	if board.current_turn == int(len_cfg_next["act2_start"]):
 		_elect_initial_captains_for_act2()
@@ -2683,8 +2685,11 @@ func _build_reveal_data(
 			"speed_bonus": bool(bonus_info.get("speed_bonus", false)),
 		}
 
+	var len_cfg_rev: Dictionary = GameTypes.get_match_length_config(get_match_length())
 	return {
 		"turn": resolved_turn,
+		"total_turns": int(len_cfg_rev["total_turns"]),
+		"overtime_start_turn": int(len_cfg_rev["overtime_start"]),
 		"act": act,
 		"question_id": q_id,
 		"question_type": q_type,

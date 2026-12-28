@@ -480,12 +480,16 @@ func _build_local_settings_card(parent: VBoxContainer) -> void:
 	var len_row := HBoxContainer.new()
 	len_row.add_theme_constant_override("separation", 6)
 	parent.add_child(len_row)
-	for len_id: int in [GameTypes.MatchLengthPreset.FAST_11, GameTypes.MatchLengthPreset.STANDARD_19]:
+	for len_id: int in [
+		GameTypes.MatchLengthPreset.FAST_11,
+		GameTypes.MatchLengthPreset.STANDARD_19,
+		GameTypes.MatchLengthPreset.EPIC_27,
+	]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 36)
 		b.clip_text = false
-		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_font_size_override("font_size", 12)
 		b.pressed.connect(func() -> void: _on_local_setting_changed("match_length", len_id))
 		len_row.add_child(b)
 		_match_len_buttons[len_id] = b
@@ -514,7 +518,7 @@ func _build_local_settings_card(parent: VBoxContainer) -> void:
 	var size_row := HBoxContainer.new()
 	size_row.add_theme_constant_override("separation", 6)
 	parent.add_child(size_row)
-	for sz: int in [1, 2, 3]:
+	for sz: int in [1, 2, 3, 5]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 36)
@@ -574,6 +578,7 @@ func _refresh_settings_texts() -> void:
 	var len_keys: Dictionary = {
 		GameTypes.MatchLengthPreset.FAST_11: "SETTING_LEN_FAST_11",
 		GameTypes.MatchLengthPreset.STANDARD_19: "SETTING_LEN_STANDARD_19",
+		GameTypes.MatchLengthPreset.EPIC_27: "SETTING_LEN_EPIC_27",
 	}
 	for k: Variant in _match_len_buttons.keys():
 		(_match_len_buttons[k] as Button).text = tr(str(len_keys[int(k)]))
@@ -590,6 +595,7 @@ func _refresh_settings_texts() -> void:
 		1: "LOBBY_FORMAT_1V1",
 		2: "LOBBY_FORMAT_2V2",
 		3: "LOBBY_FORMAT_3V3",
+		5: "LOBBY_FORMAT_5V5",
 	}
 	for k: Variant in _team_size_buttons.keys():
 		(_team_size_buttons[k] as Button).text = tr(str(size_keys[int(k)]))

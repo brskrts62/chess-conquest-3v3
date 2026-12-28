@@ -155,11 +155,10 @@ func open_question(
 		_board_col.visible = has_fen_open
 	if _mini_board != null and has_fen_open:
 		_mini_board.visible = true
-		_mini_board.custom_minimum_size = Vector2(288, 288)
+		_mini_board.custom_minimum_size = Vector2(250, 250)
 		_mini_board.set_fen(str(_current_payload.get("fen", "")))
 	_render_question()
-	_update_card_width()
-	call_deferred("_refresh_layout_after_open")
+	_schedule_height_fit()
 
 
 func set_joker_state(role_id: int, cooldown: int, can_use: bool, active_now: bool = false) -> void:
@@ -169,6 +168,7 @@ func set_joker_state(role_id: int, cooldown: int, can_use: bool, active_now: boo
 	_joker_active_this_turn = active_now
 	if visible:
 		_render_joker_row()
+		_schedule_height_fit()
 
 
 func apply_bishop_chess_hint(from_sq: String) -> void:
@@ -176,12 +176,14 @@ func apply_bishop_chess_hint(from_sq: String) -> void:
 		_mini_board.set_hint_square(from_sq)
 	_joker_hint_text = TranslationServer.translate("JOKER_CHESS_HINT_FMT") % from_sq.to_upper()
 	_render_question()
+	_schedule_height_fit()
 
 
 func apply_bishop_numeric_range(hint_range: Array) -> void:
 	if hint_range.size() >= 2:
 		_joker_hint_text = TranslationServer.translate("JOKER_NUMERIC_RANGE_FMT") % [str(hint_range[0]), str(hint_range[1])]
 		_render_question()
+		_schedule_height_fit()
 
 
 func replace_question_payload(new_payload: Dictionary) -> void:
@@ -197,7 +199,7 @@ func replace_question_payload(new_payload: Dictionary) -> void:
 	if _mini_board != null and (q_type_open == "mate_in_1" or q_type_open == "chess_tactic"):
 		_mini_board.set_fen(str(_current_payload.get("fen", "")))
 	_render_question()
-	_update_card_width()
+	_schedule_height_fit()
 
 
 func set_double_answer_active(enabled: bool) -> void:
@@ -206,23 +208,27 @@ func set_double_answer_active(enabled: bool) -> void:
 	if enabled:
 		_joker_hint_text = TranslationServer.translate("JOKER_PAWN_PICK_TWO")
 	_render_question()
+	_schedule_height_fit()
 
 
 func set_rook_time_shield_active(enabled: bool) -> void:
 	if enabled:
 		_joker_hint_text = TranslationServer.translate("JOKER_ROOK_SHIELD_ACTIVE")
 	_render_question()
+	_schedule_height_fit()
 
 
 func set_queen_gambit_active(enabled: bool) -> void:
 	if enabled:
 		_joker_hint_text = TranslationServer.translate("JOKER_QUEEN_GAMBIT_ACTIVE")
 	_render_question()
+	_schedule_height_fit()
 
 
 func apply_opponent_blitz_penalty() -> void:
 	_joker_hint_text = TranslationServer.translate("JOKER_QUEEN_BLITZ_WARN")
 	_render_question()
+	_schedule_height_fit()
 
 
 func set_teammate_mc_hint(piece_id: String, role_label: String, option_index: int) -> void:
@@ -237,12 +243,24 @@ func clear_teammate_mc_hints() -> void:
 	_refresh_teammate_mc_hints()
 
 
+func _schedule_height_fit() -> void:
+	_update_card_width()
+	call_deferred("_refresh_layout_after_open")
+
+
 func _refresh_layout_after_open() -> void:
 	if not visible:
 		return
 	_update_card_width()
+	_fit_card_height_to_content()
 	if _mini_board != null and _board_col != null and _board_col.visible:
 		_mini_board.queue_redraw()
+
+
+func _fit_card_height_to_content() -> void:
+	if _card_panel == null:
+		return
+	_card_panel.reset_size()
 
 
 func apply_bishop_elimination(eliminated_indices: Array) -> void:
@@ -251,6 +269,7 @@ func apply_bishop_elimination(eliminated_indices: Array) -> void:
 	_current_payload["eliminated_indices"] = eliminated_indices.duplicate()
 	_can_bishop_support = false
 	_render_question()
+	_schedule_height_fit()
 
 
 func update_timer(time_remaining: float, total_duration: float) -> void:
@@ -318,12 +337,12 @@ func _update_card_width() -> void:
 		target_w = maxf(260.0, minf(floorf(vp.x * 0.90), max_w))
 
 	_card_panel.custom_minimum_size = Vector2(maxf(260.0, target_w), 0.0)
-
-	if _outer_scroll != null:
-		_outer_scroll.custom_minimum_size = Vector2(0.0, 0.0)
+	_card_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 	if _body_split != null:
 		_body_split.vertical = not is_landscape
+		_body_split.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		_body_split.custom_minimum_size = Vector2(0.0, 0.0)
 		_body_split.add_theme_constant_override("separation", 10 if is_landscape else 6)
 
 	if _board_col != null:
@@ -351,11 +370,7 @@ func _update_card_width() -> void:
 		var prompt_sz: int = 15 if (q_type == "multiple_choice" and is_landscape) else (14 if is_landscape else 13)
 		_prompt_label.add_theme_font_size_override("font_size", prompt_sz)
 
-	if _outer_scroll != null and _body_split != null:
-		var content_h: float = _body_split.get_combined_minimum_size().y
-		if is_chess:
-			content_h = maxf(content_h, board_side + 16.0)
-		_outer_scroll.custom_minimum_size = Vector2(0.0, minf(content_h, maxf(180.0, max_h - 32.0)))
+	_fit_card_height_to_content()
 
 
 func _build_ui() -> void:
@@ -364,27 +379,29 @@ func _build_ui() -> void:
 	add_child(backdrop)
 	_apply_full_rect(backdrop)
 
+	_outer_scroll = ScrollContainer.new()
+	_outer_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_outer_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	add_child(_outer_scroll)
+	_apply_full_rect(_outer_scroll)
+
 	var center := CenterContainer.new()
-	add_child(center)
-	_apply_full_rect(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_outer_scroll.add_child(center)
 
 	_card_panel = PanelContainer.new()
 	_card_panel.custom_minimum_size = Vector2(470, 0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 14, 10))
+	_card_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, 9, 1, 14, 14))
 	center.add_child(_card_panel)
-
-	_outer_scroll = ScrollContainer.new()
-	_outer_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_outer_scroll.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_outer_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_outer_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	_card_panel.add_child(_outer_scroll)
 
 	_body_split = BoxContainer.new()
 	_body_split.vertical = false
 	_body_split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body_split.add_theme_constant_override("separation", 20)
-	_outer_scroll.add_child(_body_split)
+	_body_split.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_body_split.add_theme_constant_override("separation", 12)
+	_card_panel.add_child(_body_split)
 
 	# Left Column: Square Mini Chess Board (visible only for chess puzzles)
 	_board_col = CenterContainer.new()
@@ -393,7 +410,7 @@ func _build_ui() -> void:
 	_body_split.add_child(_board_col)
 
 	_mini_board = MiniChessBoard.new()
-	_mini_board.custom_minimum_size = Vector2(360, 360)
+	_mini_board.custom_minimum_size = Vector2(250, 250)
 	_mini_board.move_selected.connect(_on_mini_board_move_selected)
 	_mini_board.selection_changed.connect(_on_mini_board_selection_changed)
 	_board_col.add_child(_mini_board)

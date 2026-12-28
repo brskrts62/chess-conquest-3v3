@@ -127,6 +127,7 @@ var _human_has_question: bool = false
 var _status_key: String = "BOARD_SELECT_TARGET"
 
 var _visual_resolution_remaining: float = 0.0
+var _visual_resolution_turn: int = -1
 var _post_resolution_phase: int = TurnResolver.TurnPhase.IDLE
 var _turn_start_positions: Dictionary = {}
 var _turn_start_roles: Dictionary = {}
@@ -515,8 +516,8 @@ func _build_match_over_overlay() -> void:
 	_apply_full_rect(center)
 
 	_match_over_card = PanelContainer.new()
-	_match_over_card.custom_minimum_size = Vector2(580, 480)
-	_match_over_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 12, 8))
+	_match_over_card.custom_minimum_size = Vector2(540, 416)
+	_match_over_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, 9, 1, 12, 10))
 	center.add_child(_match_over_card)
 
 	var vbox := VBoxContainer.new()
@@ -532,7 +533,7 @@ func _build_match_over_overlay() -> void:
 	vbox.add_child(_winner_label)
 
 	_match_over_reason_label = Label.new()
-	_match_over_reason_label.add_theme_font_size_override("font_size", 13)
+	_match_over_reason_label.add_theme_font_size_override("font_size", 11)
 	_match_over_reason_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_match_over_reason_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_match_over_reason_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -540,35 +541,34 @@ func _build_match_over_overlay() -> void:
 	vbox.add_child(_match_over_reason_label)
 
 	_summary_label = Label.new()
-	_summary_label.add_theme_font_size_override("font_size", 13)
-	_summary_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	_summary_label.add_theme_font_size_override("font_size", 11)
+	_summary_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_summary_label)
 
 	_series_score_label = Label.new()
-	_series_score_label.add_theme_font_size_override("font_size", 12)
+	_series_score_label.add_theme_font_size_override("font_size", 11)
 	_series_score_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	_series_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_series_score_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_series_score_label.visible = false
 	vbox.add_child(_series_score_label)
 
 	var highlights_row := HBoxContainer.new()
-	highlights_row.add_theme_constant_override("separation", 8)
+	highlights_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(highlights_row)
 
 	_mvp_panel = PanelContainer.new()
 	_mvp_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mvp_panel.add_theme_stylebox_override(
 		"panel",
-		UiStyle.make_panel(UiStyle.BG_ELEVATED.lerp(UiStyle.ACCENT_GOLD, 0.14), UiStyle.BORDER_GOLD, UiStyle.RADIUS_SM, 1, 10, 6)
+		UiStyle.make_panel(UiStyle.BG_ELEVATED.lerp(UiStyle.ACCENT_GOLD, 0.14), UiStyle.BORDER_GOLD, UiStyle.RADIUS_SM, 1, 8, 4)
 	)
 	_mvp_panel.visible = false
 	highlights_row.add_child(_mvp_panel)
 
 	_mvp_label = Label.new()
-	_mvp_label.add_theme_font_size_override("font_size", 12)
+	_mvp_label.add_theme_font_size_override("font_size", 11)
 	_mvp_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_mvp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_mvp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -579,24 +579,24 @@ func _build_match_over_overlay() -> void:
 	_turning_point_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_turning_point_panel.add_theme_stylebox_override(
 		"panel",
-		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 10, 6)
+		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 8, 4)
 	)
 	_turning_point_panel.visible = false
 	highlights_row.add_child(_turning_point_panel)
 
 	var tp_vbox := VBoxContainer.new()
-	tp_vbox.add_theme_constant_override("separation", 2)
+	tp_vbox.add_theme_constant_override("separation", 1)
 	_turning_point_panel.add_child(tp_vbox)
 
 	_turning_point_header_label = Label.new()
-	_turning_point_header_label.add_theme_font_size_override("font_size", 11)
+	_turning_point_header_label.add_theme_font_size_override("font_size", 10)
 	_turning_point_header_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_turning_point_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_turning_point_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tp_vbox.add_child(_turning_point_header_label)
 
 	_turning_point_desc_label = Label.new()
-	_turning_point_desc_label.add_theme_font_size_override("font_size", 12)
+	_turning_point_desc_label.add_theme_font_size_override("font_size", 11)
 	_turning_point_desc_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_turning_point_desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_turning_point_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -626,7 +626,7 @@ func _build_match_over_overlay() -> void:
 	_match_over_tab_row.add_child(_tab_answers_button)
 
 	_stats_panel = PanelContainer.new()
-	var st_style := UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 10, 8)
+	var st_style := UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 8, 6)
 	_stats_panel.add_theme_stylebox_override("panel", st_style)
 	_stats_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stats_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -644,7 +644,7 @@ func _build_match_over_overlay() -> void:
 	_stats_container = VBoxContainer.new()
 	_stats_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stats_container.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_stats_container.add_theme_constant_override("separation", 3)
+	_stats_container.add_theme_constant_override("separation", 2)
 	_stats_scroll.add_child(_stats_container)
 
 	_answers_panel = PanelContainer.new()
@@ -657,17 +657,17 @@ func _build_match_over_overlay() -> void:
 	var answers_vbox := VBoxContainer.new()
 	answers_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	answers_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	answers_vbox.add_theme_constant_override("separation", 6)
+	answers_vbox.add_theme_constant_override("separation", 4)
 	_answers_panel.add_child(answers_vbox)
 
 	_wrong_only_toggle = CheckButton.new()
-	_wrong_only_toggle.add_theme_font_size_override("font_size", 13)
-	_wrong_only_toggle.custom_minimum_size = Vector2(0, 28)
+	_wrong_only_toggle.add_theme_font_size_override("font_size", 11)
+	_wrong_only_toggle.custom_minimum_size = Vector2(0, 22)
 	_wrong_only_toggle.toggled.connect(_on_review_wrong_only_toggled)
 	answers_vbox.add_child(_wrong_only_toggle)
 
 	_answers_scroll = ScrollContainer.new()
-	_answers_scroll.custom_minimum_size = Vector2(0, 200)
+	_answers_scroll.custom_minimum_size = Vector2(0, 140)
 	_answers_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_answers_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_answers_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -676,11 +676,11 @@ func _build_match_over_overlay() -> void:
 
 	_answers_list = VBoxContainer.new()
 	_answers_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_answers_list.add_theme_constant_override("separation", 6)
+	_answers_list.add_theme_constant_override("separation", 4)
 	_answers_scroll.add_child(_answers_list)
 
 	_match_over_waiting_label = Label.new()
-	_match_over_waiting_label.add_theme_font_size_override("font_size", 13)
+	_match_over_waiting_label.add_theme_font_size_override("font_size", 11)
 	_match_over_waiting_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	_match_over_waiting_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_match_over_waiting_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -689,47 +689,47 @@ func _build_match_over_overlay() -> void:
 
 	_match_over_actions_row = HBoxContainer.new()
 	_match_over_actions_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_match_over_actions_row.add_theme_constant_override("separation", 8)
+	_match_over_actions_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(_match_over_actions_row)
 
 	_share_result_button = Button.new()
 	_share_result_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_share_result_button.custom_minimum_size = Vector2(0, 32)
+	_share_result_button.custom_minimum_size = Vector2(0, 30)
 	_share_result_button.clip_text = false
-	_share_result_button.add_theme_font_size_override("font_size", 12)
+	_share_result_button.add_theme_font_size_override("font_size", 11)
 	_share_result_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyle.style_secondary_button(_share_result_button, UiStyle.RADIUS_SM, 8, 3)
+	UiStyle.style_secondary_button(_share_result_button, UiStyle.RADIUS_SM, 6, 2)
 	_share_result_button.pressed.connect(_on_share_result_pressed)
 	_match_over_actions_row.add_child(_share_result_button)
 
 	_play_again_button = Button.new()
 	_play_again_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_play_again_button.custom_minimum_size = Vector2(0, 32)
+	_play_again_button.custom_minimum_size = Vector2(0, 30)
 	_play_again_button.clip_text = false
-	_play_again_button.add_theme_font_size_override("font_size", 12)
+	_play_again_button.add_theme_font_size_override("font_size", 11)
 	_play_again_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyle.style_primary_button(_play_again_button, UiStyle.RADIUS_SM, 10, 3)
+	UiStyle.style_primary_button(_play_again_button, UiStyle.RADIUS_SM, 8, 2)
 	_play_again_button.pressed.connect(_on_play_again_pressed)
 	_match_over_actions_row.add_child(_play_again_button)
 
 	_return_lobby_button = Button.new()
 	_return_lobby_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_return_lobby_button.custom_minimum_size = Vector2(0, 32)
+	_return_lobby_button.custom_minimum_size = Vector2(0, 30)
 	_return_lobby_button.clip_text = false
-	_return_lobby_button.add_theme_font_size_override("font_size", 12)
+	_return_lobby_button.add_theme_font_size_override("font_size", 11)
 	_return_lobby_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_return_lobby_button.visible = false
-	UiStyle.style_secondary_button(_return_lobby_button, UiStyle.RADIUS_SM, 8, 3)
+	UiStyle.style_secondary_button(_return_lobby_button, UiStyle.RADIUS_SM, 6, 2)
 	_return_lobby_button.pressed.connect(_on_return_lobby_pressed)
 	_match_over_actions_row.add_child(_return_lobby_button)
 
 	_main_menu_button = Button.new()
 	_main_menu_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_main_menu_button.custom_minimum_size = Vector2(0, 32)
+	_main_menu_button.custom_minimum_size = Vector2(0, 30)
 	_main_menu_button.clip_text = false
-	_main_menu_button.add_theme_font_size_override("font_size", 12)
+	_main_menu_button.add_theme_font_size_override("font_size", 11)
 	_main_menu_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyle.style_secondary_button(_main_menu_button, UiStyle.RADIUS_SM, 8, 3)
+	UiStyle.style_secondary_button(_main_menu_button, UiStyle.RADIUS_SM, 6, 2)
 	_main_menu_button.pressed.connect(_on_menu_requested)
 	_match_over_actions_row.add_child(_main_menu_button)
 
@@ -781,12 +781,13 @@ func _update_match_over_card_width() -> void:
 	var vp_w: float = size.x if size.x > 0.0 else 1280.0
 	var vp_h: float = size.y if size.y > 0.0 else 720.0
 	if _match_over_card != null:
-		var target_w: float = minf(580.0, maxf(300.0, floorf(vp_w * 0.86)))
-		var target_h: float = clampf(floorf(vp_h * 0.68), 360.0, floorf(vp_h * 0.68))
+		var target_w: float = minf(540.0, maxf(300.0, floorf(vp_w * 0.86)))
+		var max_h: float = floorf(vp_h * 0.58)
+		var target_h: float = clampf(max_h, 340.0, max_h)
 		_match_over_card.custom_minimum_size = Vector2(target_w, target_h)
 		_match_over_card.size = Vector2(target_w, target_h)
 	if _surrender_confirm_panel != null:
-		var surr_w: float = minf(520.0, maxf(280.0, floorf(vp_w * 0.86))) if size.x > 0.0 else 520.0
+		var surr_w: float = minf(480.0, maxf(280.0, floorf(vp_w * 0.86))) if size.x > 0.0 else 480.0
 		_surrender_confirm_panel.custom_minimum_size = Vector2(surr_w, 0.0)
 
 
@@ -974,13 +975,14 @@ func _on_restart_requested() -> void:
 
 
 func _build_balanced_teams(human_role: int, team_size: int = GameTypes.TEAM_SIZE) -> Dictionary:
-	var clamped_size: int = clampi(team_size, 1, GameTypes.TEAM_SIZE)
+	var clamped_size: int = clampi(team_size, 1, GameTypes.MAX_TEAM_SIZE)
 	var alpha_roles: Array[int] = [human_role]
 	var candidate_allies: Array[int] = [
 		GameTypes.PieceRole.BISHOP,
 		GameTypes.PieceRole.ROOK,
 		GameTypes.PieceRole.QUEEN,
 		GameTypes.PieceRole.KNIGHT,
+		GameTypes.PieceRole.PAWN,
 	]
 	for role_id: int in candidate_allies:
 		if alpha_roles.size() >= clamped_size:
@@ -988,15 +990,19 @@ func _build_balanced_teams(human_role: int, team_size: int = GameTypes.TEAM_SIZE
 		if role_id == human_role:
 			continue
 		alpha_roles.append(role_id)
+	while alpha_roles.size() < clamped_size:
+		alpha_roles.append(candidate_allies[alpha_roles.size() % candidate_allies.size()])
 
 	var bravo_candidates: Array[int] = [
 		GameTypes.PieceRole.QUEEN,
 		GameTypes.PieceRole.BISHOP,
 		GameTypes.PieceRole.ROOK,
+		GameTypes.PieceRole.KNIGHT,
+		GameTypes.PieceRole.PAWN,
 	]
 	var bravo_roles: Array[int] = []
 	for i: int in range(clamped_size):
-		bravo_roles.append(bravo_candidates[i])
+		bravo_roles.append(bravo_candidates[i % bravo_candidates.size()])
 	return {
 		"alpha": alpha_roles,
 		"bravo": bravo_roles,
@@ -1034,10 +1040,11 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	_board_view.clear_team_vote_pins()
 	_onboarding.load_state()
 	_visual_resolution_remaining = 0.0
+	_visual_resolution_turn = -1
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 
 	var locale_code: String = _get_active_locale()
-	var local_team_size: int = clampi(int(_selected_match_settings.get("team_size", GameTypes.TEAM_SIZE)), 1, GameTypes.TEAM_SIZE)
+	var local_team_size: int = clampi(int(_selected_match_settings.get("team_size", GameTypes.TEAM_SIZE)), 1, GameTypes.MAX_TEAM_SIZE)
 	var teams: Dictionary = _build_balanced_teams(human_role, local_team_size)
 	var alpha_roles: Array[int] = teams["alpha"]
 	var bravo_roles: Array[int] = teams["bravo"]
@@ -1117,8 +1124,10 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 	if _board_view_3d != null:
 		_board_view_3d.set_resolution_highlights(feedback["highlights"])
 		_board_view_3d.set_player_streaks(_match_manager.get_player_streaks())
+	var resolved_turn_num: int = int(summary.get("resolved_turn", summary.get("turn", _match_manager.get_board().current_turn)))
+	_visual_resolution_turn = resolved_turn_num
 	_hud.show_resolution_summary(feedback["summary_items"])
-	_hud.append_match_feed_turn(int(summary.get("turn", _match_manager.get_board().current_turn)), feedback["summary_items"])
+	_hud.append_match_feed_turn(resolved_turn_num, feedback["summary_items"])
 	if int(summary.get("bid_seized", 0)) > 0:
 		var seize_team: int = int(summary.get("bid_seized_by_team", GameTypes.Team.NONE))
 		var s_name: String = TranslationServer.translate("TEAM_ALPHA" if seize_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
@@ -1140,6 +1149,7 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 
 func _on_match_ended(winner_team: int, reason: String) -> void:
 	_visual_resolution_remaining = 0.0
+	_visual_resolution_turn = -1
 	_match_over_reason = reason
 	if winner_team == GameTypes.Team.ALPHA or winner_team == GameTypes.Team.BRAVO:
 		_local_series_wins[winner_team] = int(_local_series_wins.get(winner_team, 0)) + 1
@@ -1178,6 +1188,7 @@ func _enter_visual_phase(phase: int) -> void:
 		_board_view_3d.set_match_act(_match_manager.get_current_act())
 
 	if phase == TurnResolver.TurnPhase.SELECTION:
+		_visual_resolution_turn = -1
 		_record_turn_start_snapshot(board)
 		_question_modal.close_modal()
 		if _turn_reveal_card != null:
@@ -1236,13 +1247,17 @@ func _enter_visual_phase(phase: int) -> void:
 			_onboarding.mark_turn_tip_seen(board.current_turn)
 
 		if can_human_select:
+			_visual_resolution_turn = -1
 			_human_acted_this_phase = false
 			_human_voted_act2 = false
 			_status_key = "BOARD_SELECT_TARGET"
+			_board_view.set_locked_target(Vector2i(-1, -1))
 			var vm: Array[Vector2i] = MoveRules.get_valid_moves(board, HUMAN_PIECE_ID)
 			_board_view.set_valid_moves(vm)
 			_board_view.set_interactive(true)
 			if _board_view_3d != null:
+				_board_view_3d.cancel_active_drag()
+				_board_view_3d.set_locked_target(Vector2i(-1, -1))
 				_board_view_3d.set_interactive(true)
 				_board_view_3d.set_valid_moves(vm)
 		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
@@ -1352,19 +1367,21 @@ func _on_board_move_selected(piece_id: String, target_coord: Vector2i) -> void:
 		return
 	var res: Dictionary = _match_manager.submit_move(piece_id, target_coord)
 	if bool(res.get("accepted", false)):
-		_human_acted_this_phase = true
-		_status_key = "BOARD_MOVE_LOCKED"
-		_board_view.set_locked_target(target_coord)
-		_board_view.set_valid_moves([])
-		if _board_view_3d != null:
-			_board_view_3d.set_locked_target(target_coord)
-			_board_view_3d.set_valid_moves([])
 		_play_sfx("play_tile_select")
-		_refresh_hud(
-			_match_manager.get_phase(),
-			_match_manager.turn_resolver.phase_time_remaining,
-			_match_manager.turn_resolver.get_phase_duration(_match_manager.get_phase())
-		)
+		# Only mark move locked if MatchManager stayed in SELECTION (did not synchronously advance to QUESTION/AUCTION).
+		if _match_manager.get_phase() == TurnResolver.TurnPhase.SELECTION:
+			_human_acted_this_phase = true
+			_status_key = "BOARD_MOVE_LOCKED"
+			_board_view.set_locked_target(target_coord)
+			_board_view.set_valid_moves([])
+			if _board_view_3d != null:
+				_board_view_3d.set_locked_target(target_coord)
+				_board_view_3d.set_valid_moves([])
+			_refresh_hud(
+				_match_manager.get_phase(),
+				_match_manager.turn_resolver.phase_time_remaining,
+				_match_manager.turn_resolver.get_phase_duration(_match_manager.get_phase())
+			)
 
 
 func _on_castle_requested() -> void:
@@ -1380,20 +1397,21 @@ func _on_castle_requested() -> void:
 	var rook_id: String = HUMAN_PIECE_ID
 	var res: Dictionary = _match_manager.submit_castle(rook_id)
 	if bool(res.get("accepted", false)):
-		_human_acted_this_phase = true
-		_status_key = "BOARD_CASTLE_LOCKED"
-		_board_view.set_locked_target(Vector2i(-1, -1))
-		_board_view.set_valid_moves([])
-		if _board_view_3d != null:
-			_board_view_3d.set_locked_target(Vector2i(-1, -1))
-			_board_view_3d.clear_valid_moves()
-			_board_view_3d.set_interactive(false)
 		_play_sfx("play_tile_select")
-		_refresh_hud(
-			_match_manager.get_phase(),
-			_match_manager.turn_resolver.phase_time_remaining,
-			_match_manager.turn_resolver.get_phase_duration(_match_manager.get_phase())
-		)
+		if _match_manager.get_phase() == TurnResolver.TurnPhase.SELECTION:
+			_human_acted_this_phase = true
+			_status_key = "BOARD_CASTLE_LOCKED"
+			_board_view.set_locked_target(Vector2i(-1, -1))
+			_board_view.set_valid_moves([])
+			if _board_view_3d != null:
+				_board_view_3d.set_locked_target(Vector2i(-1, -1))
+				_board_view_3d.clear_valid_moves()
+				_board_view_3d.set_interactive(false)
+			_refresh_hud(
+				_match_manager.get_phase(),
+				_match_manager.turn_resolver.phase_time_remaining,
+				_match_manager.turn_resolver.get_phase_duration(_match_manager.get_phase())
+			)
 
 
 func _on_pass_requested() -> void:
@@ -1402,15 +1420,16 @@ func _on_pass_requested() -> void:
 		return
 	var res: Dictionary = _match_manager.submit_pass(HUMAN_PIECE_ID)
 	if bool(res.get("accepted", false)):
-		_human_acted_this_phase = true
-		_status_key = "BOARD_PASS_LOCKED"
-		_board_view.set_locked_target(Vector2i(-1, -1))
-		_board_view.set_valid_moves([])
-		if _board_view_3d != null:
-			_board_view_3d.set_locked_target(Vector2i(-1, -1))
-			_board_view_3d.clear_valid_moves()
-			_board_view_3d.set_interactive(false)
 		_play_sfx("play_tile_select")
+		if _match_manager.get_phase() == TurnResolver.TurnPhase.SELECTION:
+			_human_acted_this_phase = true
+			_status_key = "BOARD_PASS_LOCKED"
+			_board_view.set_locked_target(Vector2i(-1, -1))
+			_board_view.set_valid_moves([])
+			if _board_view_3d != null:
+				_board_view_3d.set_locked_target(Vector2i(-1, -1))
+				_board_view_3d.clear_valid_moves()
+				_board_view_3d.set_interactive(false)
 		_refresh_hud(
 			_match_manager.get_phase(),
 			_match_manager.turn_resolver.phase_time_remaining,
@@ -1680,8 +1699,9 @@ func _refresh_hud(phase: int, time_remaining: float, phase_duration: float) -> v
 	var can_bishop: bool = _can_alpha_bishop_support()
 	var bishop_cd: int = bishop.ability_cooldown if bishop != null else 0
 
+	var display_turn: int = _visual_resolution_turn if (phase == TurnResolver.TurnPhase.RESOLUTION and _visual_resolution_turn > 0) else board.current_turn
 	_hud.update_hud(
-		board.current_turn,
+		display_turn,
 		phase,
 		time_remaining,
 		phase_duration,
@@ -1703,7 +1723,7 @@ func _refresh_hud(phase: int, time_remaining: float, phase_duration: float) -> v
 		and not human_piece.shield_pierce_active
 		and (
 			(act == GameTypes.MatchAct.ACT_1_OPENING and _match_manager.get_active_piece_id() == HUMAN_PIECE_ID)
-			or (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _match_manager.get_active_attacking_team() == _local_team)
+			or (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _match_manager.get_active_piece_id() == HUMAN_PIECE_ID)
 		)
 	)
 	var knight_active: bool = (human_piece != null and human_piece.role == GameTypes.PieceRole.KNIGHT and human_piece.shield_pierce_active)
@@ -1716,7 +1736,7 @@ func _refresh_hud(phase: int, time_remaining: float, phase_duration: float) -> v
 		and not human_piece.critical_pressure_active
 		and (
 			(act == GameTypes.MatchAct.ACT_1_OPENING and _match_manager.get_active_piece_id() == HUMAN_PIECE_ID)
-			or (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _match_manager.get_active_attacking_team() == _local_team)
+			or (act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _match_manager.get_active_piece_id() == HUMAN_PIECE_ID)
 			or act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL
 		)
 	)
@@ -1727,6 +1747,9 @@ func _refresh_hud(phase: int, time_remaining: float, phase_duration: float) -> v
 	var streak_l: int = _match_manager.get_player_streak(HUMAN_PIECE_ID)
 	_hud.update_joker_and_streak_hud(human_role, joker_cd_l, _match_manager.has_used_joker_this_turn(HUMAN_PIECE_ID), streak_l)
 	var stage_snap: Dictionary = _match_manager.get_stage_snapshot()
+	if phase == TurnResolver.TurnPhase.RESOLUTION and _visual_resolution_turn > 0:
+		stage_snap["turn"] = _visual_resolution_turn
+		stage_snap["act"] = GameTypes.get_match_act(_visual_resolution_turn, _match_manager.get_match_length())
 	stage_snap["local_piece_id"] = HUMAN_PIECE_ID
 	stage_snap["local_team"] = _local_team
 	stage_snap["human_has_voted"] = _human_voted_act2
@@ -1927,41 +1950,47 @@ func _on_captain_transfer_vote_state_updated(team: int, state: Dictionary) -> vo
 func _on_captain_updated(team: int, new_captain_id: String, reason: String) -> void:
 	if team == _local_team and reason != "transfer_vote" and reason != "silent_transfer_vote":
 		_hud.show_info_toast(TranslationServer.translate("CAPTAIN_ASSIGNED") % _format_display_name_for_seat(new_captain_id))
-	if _screen_state == ScreenState.IN_MATCH:
+	if _screen_state == ScreenState.IN_MATCH and _visual_resolution_remaining <= 0.0:
 		if _is_online_match:
 			var cur_phase: int = _online_bridge.get_current_phase()
 			var board: BoardState = _online_bridge.get_display_board()
 			if team == _local_team and cur_phase == TurnResolver.TurnPhase.SELECTION and board != null:
 				var snap: Dictionary = _online_bridge.get_stage_snapshot()
 				var turn_num: int = board.current_turn
+				var m_len_cap: int = int(_online_bridge.get_match_settings().get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
 				var snap_matches: bool = (not snap.is_empty() and int(snap.get("turn", -1)) == turn_num)
-				var act: int = int(snap.get("act", GameTypes.get_match_act(turn_num))) if snap_matches else GameTypes.get_match_act(turn_num)
-				var atk_team: int = int(snap.get("attacking_team", GameTypes.get_act2_attacking_team(turn_num))) if snap_matches else GameTypes.get_act2_attacking_team(turn_num)
-				if act == GameTypes.MatchAct.ACT_2_TEAM_WAR and atk_team == _local_team and not _human_acted_this_phase:
+				var act: int = int(snap.get("act", GameTypes.get_match_act(turn_num, m_len_cap))) if snap_matches else GameTypes.get_match_act(turn_num, m_len_cap)
+				var active_pid_cap: String = str(snap.get("active_piece_id", "")) if snap_matches else GameTypes.get_act2_active_piece_id_for_rosters(
+					turn_num,
+					board.get_team_piece_ids(GameTypes.Team.ALPHA),
+					board.get_team_piece_ids(GameTypes.Team.BRAVO),
+					m_len_cap
+				)
+				if act == GameTypes.MatchAct.ACT_2_TEAM_WAR and active_pid_cap == _local_piece_id and not _human_acted_this_phase:
 					var vm_cap_on: Array[Vector2i] = MoveRules.get_valid_moves(board, _local_piece_id)
-					_board_view.set_act2_team_selection(_local_team, _local_piece_id)
+					_board_view.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
 					_board_view.set_valid_moves(vm_cap_on)
 					_board_view.set_interactive(true)
 					if _board_view_3d != null:
-						_board_view_3d.set_act2_team_selection(_local_team, _local_piece_id)
+						_board_view_3d.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
 						_board_view_3d.set_interactive(true)
 						_board_view_3d.set_valid_moves(vm_cap_on)
-					_status_key = "BOARD_ACT2_VOTE_READY" if _human_voted_act2 else "BOARD_ACT2_TEAM_VOTE"
+					_status_key = "BOARD_SELECT_TARGET"
 			_refresh_online_hud(cur_phase, _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
 		else:
 			var cur_phase_l: int = _match_manager.get_phase()
 			var board_l: BoardState = _match_manager.get_board()
 			if team == _local_team and cur_phase_l == TurnResolver.TurnPhase.SELECTION and board_l != null:
-				if _match_manager.get_current_act() == GameTypes.MatchAct.ACT_2_TEAM_WAR and _match_manager.get_active_attacking_team() == _local_team and not _human_acted_this_phase:
+				if _match_manager.get_current_act() == GameTypes.MatchAct.ACT_2_TEAM_WAR and _match_manager.get_active_piece_id() == HUMAN_PIECE_ID and not _human_acted_this_phase:
 					var vm_cap_l: Array[Vector2i] = MoveRules.get_valid_moves(board_l, HUMAN_PIECE_ID)
-					_board_view.set_act2_team_selection(_local_team, HUMAN_PIECE_ID)
+					_board_view.set_act2_team_selection(GameTypes.Team.NONE, HUMAN_PIECE_ID)
 					_board_view.set_valid_moves(vm_cap_l)
 					_board_view.set_interactive(true)
 					if _board_view_3d != null:
-						_board_view_3d.set_act2_team_selection(_local_team, HUMAN_PIECE_ID)
+						_board_view_3d.set_act2_team_selection(GameTypes.Team.NONE, HUMAN_PIECE_ID)
 						_board_view_3d.set_interactive(true)
 						_board_view_3d.set_valid_moves(vm_cap_l)
-					_status_key = "BOARD_ACT2_VOTE_READY" if _human_voted_act2 else "BOARD_ACT2_TEAM_VOTE"
+					_status_key = "BOARD_SELECT_TARGET"
 			_refresh_hud(cur_phase_l, _match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(cur_phase_l))
 
 
@@ -2094,7 +2123,7 @@ func _update_match_over_texts(winner_team: int) -> void:
 		else:
 			_match_over_reason_label.visible = false
 	var turn_count: int = _online_final_turn if _is_online_match else _match_manager.get_board().current_turn
-	_summary_label.text = TranslationServer.translate("GAME_FINAL_SUMMARY") % turn_count
+	var base_summary_txt: String = TranslationServer.translate("GAME_FINAL_SUMMARY") % turn_count
 	var stats_dict: Dictionary = (
 		_online_bridge.get_final_stats_dict()
 		if _is_online_match
@@ -2107,14 +2136,19 @@ func _update_match_over_texts(winner_team: int) -> void:
 	_share_copied_feedback_remaining = 0.0
 	if _share_result_button != null:
 		_share_result_button.text = TranslationServer.translate("UI_BTN_SHARE_RESULT")
-	if _series_score_label != null:
-		var s_wins: Dictionary = _get_active_series_wins(stats_dict)
-		var a_w: int = int(s_wins.get(GameTypes.Team.ALPHA, 0))
-		var b_w: int = int(s_wins.get(GameTypes.Team.BRAVO, 0))
-		if (a_w + b_w) > 0:
-			_series_score_label.text = TranslationServer.translate("MATCH_OVER_SERIES_FMT") % [a_w, b_w]
-			_series_score_label.visible = true
-		else:
+	var s_wins: Dictionary = _get_active_series_wins(stats_dict)
+	var a_w: int = int(s_wins.get(GameTypes.Team.ALPHA, 0))
+	var b_w: int = int(s_wins.get(GameTypes.Team.BRAVO, 0))
+	if (a_w + b_w) > 0:
+		var series_txt: String = TranslationServer.translate("MATCH_OVER_SERIES_FMT") % [a_w, b_w]
+		_summary_label.text = "%s • %s" % [base_summary_txt, series_txt]
+		if _series_score_label != null:
+			_series_score_label.text = series_txt
+			_series_score_label.visible = false
+	else:
+		_summary_label.text = base_summary_txt
+		if _series_score_label != null:
+			_series_score_label.text = ""
 			_series_score_label.visible = false
 	_play_again_button.text = TranslationServer.translate("UI_BTN_REMATCH" if _is_online_match else "UI_BTN_PLAY_AGAIN")
 	if _return_lobby_button != null:
@@ -2375,11 +2409,11 @@ func _render_match_over_answers(stats_dict: Dictionary) -> void:
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var card_border: Color = UiStyle.SUCCESS if is_correct else UiStyle.DANGER
-		card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, card_border, UiStyle.RADIUS_SM, 1, 10, 7))
+		card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, card_border, UiStyle.RADIUS_SM, 1, 8, 5))
 		_answers_list.add_child(card)
 
 		var card_vbox := VBoxContainer.new()
-		card_vbox.add_theme_constant_override("separation", 3)
+		card_vbox.add_theme_constant_override("separation", 2)
 		card.add_child(card_vbox)
 
 		var header_row := HBoxContainer.new()
@@ -2391,21 +2425,21 @@ func _render_match_over_answers(stats_dict: Dictionary) -> void:
 		var turn_lbl := Label.new()
 		turn_lbl.text = turn_text
 		turn_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		turn_lbl.add_theme_font_size_override("font_size", 13)
+		turn_lbl.add_theme_font_size_override("font_size", 11)
 		turn_lbl.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 		header_row.add_child(turn_lbl)
 
 		var status_key: String = "REVIEW_STATUS_CORRECT" if is_correct else ("REVIEW_STATUS_TIMEOUT" if timed_out else "REVIEW_STATUS_WRONG")
 		var status_lbl := Label.new()
 		status_lbl.text = TranslationServer.translate(status_key)
-		status_lbl.add_theme_font_size_override("font_size", 13)
+		status_lbl.add_theme_font_size_override("font_size", 11)
 		status_lbl.add_theme_color_override("font_color", UiStyle.SUCCESS if is_correct else UiStyle.DANGER)
 		header_row.add_child(status_lbl)
 
 		var prompt_lbl := Label.new()
 		prompt_lbl.text = prompt_text
 		prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		prompt_lbl.add_theme_font_size_override("font_size", 14)
+		prompt_lbl.add_theme_font_size_override("font_size", 12)
 		prompt_lbl.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 		card_vbox.add_child(prompt_lbl)
 
@@ -2413,7 +2447,7 @@ func _render_match_over_answers(stats_dict: Dictionary) -> void:
 		var player_lbl := Label.new()
 		player_lbl.text = TranslationServer.translate("REVIEW_YOUR_ANSWER") % player_str
 		player_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		player_lbl.add_theme_font_size_override("font_size", 13)
+		player_lbl.add_theme_font_size_override("font_size", 11)
 		player_lbl.add_theme_color_override("font_color", UiStyle.SUCCESS if is_correct else UiStyle.DANGER)
 		card_vbox.add_child(player_lbl)
 
@@ -2425,7 +2459,7 @@ func _render_match_over_answers(stats_dict: Dictionary) -> void:
 			var correct_lbl := Label.new()
 			correct_lbl.text = TranslationServer.translate("REVIEW_CORRECT_ANSWER") % correct_str
 			correct_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			correct_lbl.add_theme_font_size_override("font_size", 13)
+			correct_lbl.add_theme_font_size_override("font_size", 11)
 			correct_lbl.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 			card_vbox.add_child(correct_lbl)
 
@@ -2825,6 +2859,7 @@ func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team:
 	_online_last_visual_actor_key = ""
 	_match_over_reason = ""
 	_visual_resolution_remaining = 0.0
+	_visual_resolution_turn = -1
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
 
 	_match_over_overlay.visible = false
@@ -2883,7 +2918,33 @@ func _on_online_state_synced(phase: int, remaining: float, dur: float, turn_num:
 				_board_view.set_valid_moves(vm_sync)
 				if _board_view_3d != null:
 					_board_view_3d.set_valid_moves(vm_sync)
-	if phase != _online_last_visual_phase or (phase == TurnResolver.TurnPhase.SELECTION and (turn_num != _online_last_visual_turn or sync_act != _online_last_visual_act or sync_actor_key != _online_last_visual_actor_key)):
+	var needs_selection_heal: bool = false
+	if phase == TurnResolver.TurnPhase.SELECTION:
+		var d_board_heal: BoardState = _online_bridge.get_display_board()
+		var server_locked_empty: bool = (sync_snap.get("locked_action", {}) as Dictionary).is_empty()
+		var sync_active_pid: String = str(sync_snap.get("active_piece_id", ""))
+		if sync_active_pid.is_empty() and d_board_heal != null:
+			if sync_act == GameTypes.MatchAct.ACT_1_OPENING:
+				sync_active_pid = GameTypes.get_act1_active_piece_id_for_rosters(
+					turn_num,
+					d_board_heal.get_team_piece_ids(GameTypes.Team.ALPHA),
+					d_board_heal.get_team_piece_ids(GameTypes.Team.BRAVO),
+					m_len_sync
+				)
+			elif sync_act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+				sync_active_pid = GameTypes.get_act2_active_piece_id_for_rosters(
+					turn_num,
+					d_board_heal.get_team_piece_ids(GameTypes.Team.ALPHA),
+					d_board_heal.get_team_piece_ids(GameTypes.Team.BRAVO),
+					m_len_sync
+				)
+		if sync_active_pid == _local_piece_id and server_locked_empty and d_board_heal != null:
+			var expected_moves: Array[Vector2i] = MoveRules.get_valid_moves(d_board_heal, _local_piece_id)
+			var board_missing_moves: bool = (not expected_moves.is_empty() and _board_view != null and _board_view.get_valid_moves().is_empty())
+			if _human_acted_this_phase or _status_key == "BOARD_MOVE_LOCKED" or board_missing_moves:
+				needs_selection_heal = true
+
+	if phase != _online_last_visual_phase or needs_selection_heal or (phase == TurnResolver.TurnPhase.SELECTION and (turn_num != _online_last_visual_turn or sync_act != _online_last_visual_act or sync_actor_key != _online_last_visual_actor_key)):
 		_enter_online_visual_phase(phase)
 	_refresh_online_hud(phase, remaining, dur)
 
@@ -2916,6 +2977,7 @@ func _enter_online_visual_phase(phase: int) -> void:
 		return
 
 	if phase == TurnResolver.TurnPhase.SELECTION:
+		_visual_resolution_turn = -1
 		_record_turn_start_snapshot(board)
 		_question_modal.close_modal()
 		if _turn_reveal_card != null:
@@ -3126,6 +3188,9 @@ func _on_online_action_acknowledged(action_type: String, accepted: bool, _reason
 		_hud.show_info_toast(TranslationServer.translate("ABILITY_CRITICAL_PRESSURE_TOAST"))
 		_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
 		return
+	if action_type in ["move", "castle", "pass", "team_vote"]:
+		if _online_bridge.get_current_phase() != TurnResolver.TurnPhase.SELECTION or _visual_resolution_remaining > 0.0:
+			return
 	_human_acted_this_phase = true
 	if action_type == "move":
 		_status_key = "BOARD_MOVE_LOCKED"
@@ -3183,13 +3248,15 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 
 	var feedback: Dictionary = _build_resolution_feedback(summary)
 	_board_view.set_resolution_highlights(feedback["highlights"])
-	_board_view.set_player_streaks(_match_manager.get_player_streaks())
+	_board_view.set_player_streaks(_online_bridge.get_player_streaks())
 	if _board_view_3d != null:
 		_board_view_3d.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
 		_board_view_3d.set_player_streaks(_online_bridge.get_player_streaks())
 		_board_view_3d.set_resolution_highlights(feedback["highlights"])
+	var resolved_turn_on: int = int(summary.get("resolved_turn", summary.get("turn", _online_bridge.get_display_board().current_turn)))
+	_visual_resolution_turn = resolved_turn_on
 	_hud.show_resolution_summary(feedback["summary_items"])
-	_hud.append_match_feed_turn(int(summary.get("turn", _online_bridge.get_display_board().current_turn)), feedback["summary_items"])
+	_hud.append_match_feed_turn(resolved_turn_on, feedback["summary_items"])
 	if int(summary.get("bid_seized", 0)) > 0:
 		var seize_team: int = int(summary.get("bid_seized_by_team", GameTypes.Team.NONE))
 		var s_name: String = TranslationServer.translate("TEAM_ALPHA" if seize_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
@@ -3315,8 +3382,9 @@ func _refresh_online_hud(phase: int, time_remaining: float, phase_duration: floa
 	var can_bishop: bool = _online_bridge.can_local_bishop_support()
 	var bishop_cd: int = _online_bridge.get_local_bishop_cooldown()
 
+	var display_turn_on: int = _visual_resolution_turn if (phase == TurnResolver.TurnPhase.RESOLUTION and _visual_resolution_turn > 0) else board.current_turn
 	_hud.update_hud(
-		board.current_turn,
+		display_turn_on,
 		phase,
 		time_remaining,
 		phase_duration,
@@ -3340,6 +3408,10 @@ func _refresh_online_hud(phase: int, time_remaining: float, phase_duration: floa
 	)
 	var stage_snap: Dictionary = _online_bridge.get_stage_snapshot()
 	if not stage_snap.is_empty():
+		if phase == TurnResolver.TurnPhase.RESOLUTION and _visual_resolution_turn > 0:
+			var m_len_on: int = int(_online_bridge.get_match_settings().get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
+			stage_snap["turn"] = _visual_resolution_turn
+			stage_snap["act"] = GameTypes.get_match_act(_visual_resolution_turn, m_len_on)
 		stage_snap["local_piece_id"] = _local_piece_id
 		stage_snap["local_team"] = _local_team
 		stage_snap["human_has_voted"] = _human_voted_act2
@@ -3414,7 +3486,7 @@ func _get_active_series_wins(stats_dict: Dictionary = {}) -> Dictionary:
 
 
 func get_series_score_text() -> String:
-	return _series_score_label.text if (_series_score_label != null and _series_score_label.visible) else ""
+	return _series_score_label.text if _series_score_label != null else ""
 
 
 func get_match_over_share_text() -> String:

@@ -45,8 +45,8 @@ func _test_enet_defaults_and_lobby_seats() -> void:
 	_assert_true(
 		NetworkManager.DEFAULT_PORT == 7777
 		and NetworkManager.DEFAULT_HOST == "127.0.0.1"
-		and NetworkManager.MAX_PLAYERS == 6,
-		"NetworkManager defaults match 127.0.0.1:7777 and max 6 players"
+		and NetworkManager.MAX_PLAYERS == 10,
+		"NetworkManager defaults match 127.0.0.1:7777 and max 10 players (5v5)"
 	)
 
 	var net := NetworkManager.new()
@@ -87,11 +87,15 @@ func _test_team_switch_role_sync_and_bot_fill() -> void:
 		"Peer 2 switches from Bravo to open seat alpha_2"
 	)
 
-	# Alpha now has 3 humans (peers 1, 3, 2). Switching peer 4 to Alpha must fail with ERR_TEAM_FULL.
+	# Fill remaining Alpha slots (alpha_3, alpha_4) then test ERR_TEAM_FULL when Alpha has 5 humans.
+	host_net.server_register_player(5, "P5", "en")
+	host_net.server_set_player_team(5, GameTypes.Team.ALPHA)
+	host_net.server_register_player(6, "P6", "en")
+	host_net.server_set_player_team(6, GameTypes.Team.ALPHA)
 	var sw_full: Dictionary = host_net.server_set_player_team(4, GameTypes.Team.ALPHA)
 	_assert_true(
 		not bool(sw_full.get("ok", true)) and str(sw_full.get("reason", "")) == "ERR_TEAM_FULL",
-		"Team switch rejected with ERR_TEAM_FULL when Alpha already has 3 humans"
+		"Team switch rejected with ERR_TEAM_FULL when Alpha already has 5 humans"
 	)
 
 	var role_res: Dictionary = host_net.server_set_player_role(1, GameTypes.PieceRole.QUEEN)
@@ -131,8 +135,8 @@ func _test_team_switch_role_sync_and_bot_fill() -> void:
 			bot_count += 1
 
 	_assert_true(
-		human_ids.size() == 2 and bot_count == 4 and alpha_roles.size() == 3 and bravo_roles.size() == 3,
-		"2-human lobby fills remaining 4 seats with bots for a full 3v3 roster"
+		human_ids.size() == 2 and bot_count == 8 and alpha_roles.size() == 5 and bravo_roles.size() == 5,
+		"2-human lobby fills remaining 8 seats with bots for a full 5v5 roster"
 	)
 
 	host_net.free()

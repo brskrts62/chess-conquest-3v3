@@ -622,7 +622,12 @@ func can_local_knight_shield_pierce() -> bool:
 			m_len
 		) == _my_piece_id
 	if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
-		return GameTypes.get_act2_attacking_team(board.current_turn, m_len) == _my_team
+		return GameTypes.get_act2_active_piece_id_for_rosters(
+			board.current_turn,
+			board.get_team_piece_ids(GameTypes.Team.ALPHA),
+			board.get_team_piece_ids(GameTypes.Team.BRAVO),
+			m_len
+		) == _my_piece_id
 	return false
 
 
@@ -665,7 +670,12 @@ func can_local_queen_critical_pressure() -> bool:
 			m_len
 		) == _my_piece_id
 	if act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
-		return GameTypes.get_act2_attacking_team(board.current_turn, m_len) == _my_team
+		return GameTypes.get_act2_active_piece_id_for_rosters(
+			board.current_turn,
+			board.get_team_piece_ids(GameTypes.Team.ALPHA),
+			board.get_team_piece_ids(GameTypes.Team.BRAVO),
+			m_len
+		) == _my_piece_id
 	return act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL
 
 
@@ -689,9 +699,16 @@ func get_local_queen_cooldown() -> int:
 
 # --- Server-Authoritative Handlers (Directly Testable) ---
 
+func _ensure_resolution_pause_ended_before_action() -> void:
+	if _host_resolution_pause > 0.0:
+		_host_resolution_pause = 0.0
+		_finish_host_resolution_pause()
+
+
 func server_handle_move(sender_peer_id: int, target_coord: Vector2i) -> Dictionary:
 	if not _is_host_authoritative or _match_manager == null:
 		return {"accepted": false, "reason": "not_host"}
+	_ensure_resolution_pause_ended_before_action()
 
 	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
 	if piece_id.is_empty():
@@ -706,6 +723,7 @@ func server_handle_move(sender_peer_id: int, target_coord: Vector2i) -> Dictiona
 func server_handle_castle(sender_peer_id: int) -> Dictionary:
 	if not _is_host_authoritative or _match_manager == null:
 		return {"accepted": false, "reason": "not_host"}
+	_ensure_resolution_pause_ended_before_action()
 
 	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
 	if piece_id.is_empty():
@@ -720,6 +738,7 @@ func server_handle_castle(sender_peer_id: int) -> Dictionary:
 func server_handle_pass(sender_peer_id: int) -> Dictionary:
 	if not _is_host_authoritative or _match_manager == null:
 		return {"accepted": false, "reason": "not_host"}
+	_ensure_resolution_pause_ended_before_action()
 
 	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
 	if piece_id.is_empty():
@@ -842,6 +861,7 @@ func server_handle_answer(sender_peer_id: int, answer: Variant, response_time_ms
 func server_handle_risk_multiplier(sender_peer_id: int, multiplier: int) -> Dictionary:
 	if not _is_host_authoritative or _match_manager == null:
 		return {"accepted": false, "reason": "not_host"}
+	_ensure_resolution_pause_ended_before_action()
 	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
 	if piece_id.is_empty():
 		return {"accepted": false, "reason": "unknown_peer"}
@@ -904,6 +924,7 @@ func server_handle_surrender_vote(sender_peer_id: int, agree: bool) -> Dictionar
 func server_handle_team_move_vote(sender_peer_id: int, target_piece_id: String, target_coord: Vector2i) -> Dictionary:
 	if not _is_host_authoritative or _match_manager == null:
 		return {"accepted": false, "reason": "not_host"}
+	_ensure_resolution_pause_ended_before_action()
 	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
 	if piece_id.is_empty():
 		return {"accepted": false, "reason": "unknown_peer"}
@@ -1215,7 +1236,8 @@ func _finish_host_resolution_pause() -> void:
 	if next_phase == TurnResolver.TurnPhase.IDLE or next_phase == TurnResolver.TurnPhase.RESOLUTION:
 		next_phase = _match_manager.get_phase()
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
-	_acted_humans.clear()
+	if _match_manager.get_locked_stage_action().is_empty():
+		_acted_humans.clear()
 	_current_phase = next_phase
 	_phase_duration = _match_manager.get_phase_duration(next_phase)
 	_phase_time_remaining = _match_manager.turn_resolver.phase_time_remaining

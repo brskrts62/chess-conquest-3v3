@@ -98,7 +98,7 @@ func _test_dedicated_server_public_room_auto_reset() -> void:
 	var snap: Dictionary = net.get_lobby_snapshot()
 	_assert(not net.is_in_match(), "Expected PLAY room not in match after last human left")
 	_assert(not bridge.is_match_active(), "Expected OnlineMatchBridge stopped after last human left")
-	_assert(int(snap.get("format_preset", -1)) == GameTypes.LobbyFormatPreset.FORMAT_3V3, "Expected PLAY room format reset to 3v3")
+	_assert(int(snap.get("format_preset", -1)) == GameTypes.LobbyFormatPreset.FORMAT_CUSTOM, "Expected PLAY room format reset to dynamic FORMAT_CUSTOM")
 	var seats: Dictionary = snap.get("seats", {})
 	for sid: String in NetworkManager.SEAT_IDS:
 		var seat: Dictionary = seats.get(sid, {})

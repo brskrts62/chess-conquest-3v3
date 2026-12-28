@@ -136,7 +136,7 @@ func setup_default_board(
 	_configure_king_tile(GameTypes.Team.ALPHA, GameTypes.ALPHA_KING_START)
 	_configure_king_tile(GameTypes.Team.BRAVO, GameTypes.BRAVO_KING_START)
 
-	# Spawn starting pieces per team on their back row (1..3 pieces per team).
+	# Spawn starting pieces per team on their back row (1..5 pieces per team, symmetric around King at x=4).
 	var default_roles: Array[int] = [
 		GameTypes.PieceRole.KNIGHT,
 		GameTypes.PieceRole.ROOK,
@@ -144,13 +144,20 @@ func setup_default_board(
 	]
 	var resolved_alpha: Array[int] = default_roles if alpha_roles.is_empty() else alpha_roles
 	var resolved_bravo: Array[int] = default_roles if bravo_roles.is_empty() else bravo_roles
-	var spawn_columns: Array[int] = [0, 2, 7]
+	var spawn_columns: Array[int] = [0, 2, 7, 6, 1]
 
-	var alpha_count: int = mini(resolved_alpha.size(), GameTypes.TEAM_SIZE)
+	var alpha_count: int = mini(resolved_alpha.size(), GameTypes.MAX_TEAM_SIZE)
+	var used_alpha_cols: Dictionary = {}
 	for i in range(alpha_count):
 		var a_pid: String = alpha_piece_ids[i] if alpha_piece_ids.size() == alpha_count else ("alpha_%d" % i)
 		var slot_a: int = _extract_slot_index(a_pid, i)
 		var col_a: int = spawn_columns[clampi(slot_a, 0, spawn_columns.size() - 1)]
+		if used_alpha_cols.has(col_a):
+			for fallback_col: int in spawn_columns:
+				if not used_alpha_cols.has(fallback_col):
+					col_a = fallback_col
+					break
+		used_alpha_cols[col_a] = true
 		add_piece(
 			a_pid,
 			GameTypes.Team.ALPHA,
@@ -158,11 +165,18 @@ func setup_default_board(
 			Vector2i(col_a, GameTypes.ALPHA_BACK_ROW)
 		)
 
-	var bravo_count: int = mini(resolved_bravo.size(), GameTypes.TEAM_SIZE)
+	var bravo_count: int = mini(resolved_bravo.size(), GameTypes.MAX_TEAM_SIZE)
+	var used_bravo_cols: Dictionary = {}
 	for i in range(bravo_count):
 		var b_pid: String = bravo_piece_ids[i] if bravo_piece_ids.size() == bravo_count else ("bravo_%d" % i)
 		var slot_b: int = _extract_slot_index(b_pid, i)
 		var col_b: int = spawn_columns[clampi(slot_b, 0, spawn_columns.size() - 1)]
+		if used_bravo_cols.has(col_b):
+			for fallback_col_b: int in spawn_columns:
+				if not used_bravo_cols.has(fallback_col_b):
+					col_b = fallback_col_b
+					break
+		used_bravo_cols[col_b] = true
 		add_piece(
 			b_pid,
 			GameTypes.Team.BRAVO,
@@ -176,7 +190,7 @@ func setup_default_board(
 static func _extract_slot_index(piece_id: String, fallback: int) -> int:
 	var parts: PackedStringArray = piece_id.split("_")
 	if parts.size() >= 2 and parts[parts.size() - 1].is_valid_int():
-		return clampi(parts[parts.size() - 1].to_int(), 0, GameTypes.TEAM_SIZE - 1)
+		return clampi(parts[parts.size() - 1].to_int(), 0, GameTypes.MAX_TEAM_SIZE - 1)
 	return fallback
 
 

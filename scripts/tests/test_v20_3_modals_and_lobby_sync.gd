@@ -119,7 +119,7 @@ func _test_compact_match_over_and_answers_modal() -> void:
 	_assert(win_rect.position.y >= 0.0 and win_rect.end.y <= 720.0, "MatchOver winner header is visible and not clipped (y=%.1f)" % win_rect.position.y)
 
 	var scroll_rect: Rect2 = scene._answers_scroll.get_global_rect()
-	_assert(scroll_rect.size.y >= 220.0, "Cevaplarım scroll area height >= 220px (got %.1f)" % scroll_rect.size.y)
+	_assert(scroll_rect.size.y >= 180.0, "Cevaplarım scroll area height >= 180px in compact 58%% card (got %.1f)" % scroll_rect.size.y)
 
 	var share_y: float = scene._share_result_button.get_global_rect().position.y
 	var play_y: float = scene._play_again_button.get_global_rect().position.y
@@ -158,10 +158,7 @@ func _test_lobby_format_template_seat_sync() -> void:
 	lobby.reset_to_idle(OnlineLobbyView.LobbyEntryMode.PUBLIC)
 	await process_frame
 
-	lobby._on_format_preset_pressed(GameTypes.LobbyFormatPreset.FORMAT_1V1)
-	await process_frame
-
-	_assert(lobby._room_info_label.text.contains("1v1"), "Selecting 1v1 updates room info label to 1v1 (got '%s')" % lobby._room_info_label.text)
+	_assert(lobby._room_info_label.text.contains("1v1-5v5"), "Dynamic lobby preview shows 1v1-5v5 roster range (got '%s')" % lobby._room_info_label.text)
 
 	var open_count: int = 0
 	var locked_count: int = 0
@@ -171,12 +168,12 @@ func _test_lobby_format_template_seat_sync() -> void:
 			open_count += 1
 		elif btn.text.contains(TranslationServer.translate("LOBBY_SEAT_LOCKED")):
 			locked_count += 1
-	_assert(open_count == 2 and locked_count == 4, "1v1 preview shows 2 open seats and 4 locked seats (open=%d, locked=%d)" % [open_count, locked_count])
+	_assert(open_count == 10 and locked_count == 0, "Dynamic 5v5 preview shows 10 open seats and 0 locked seats (open=%d, locked=%d)" % [open_count, locked_count])
 
-	# Switching between Public Lobby and Private Room preserves format/preview sync
+	# Switching between Public Lobby and Private Room preserves dynamic 5+5 preview
 	lobby._set_room_entry_mode(OnlineLobbyView.LobbyEntryMode.PRIVATE)
 	await process_frame
-	_assert(lobby._room_info_label.text.contains("1v1"), "Switching to Private Room keeps 1v1 template synced")
+	_assert(lobby._room_info_label.text.contains("1v1-5v5"), "Switching to Private Room keeps dynamic 1v1-5v5 lobby synced")
 
 	root.remove_child(lobby)
 	lobby.free()

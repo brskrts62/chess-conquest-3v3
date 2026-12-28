@@ -8,8 +8,8 @@ const BoardState = preload("res://scripts/core/board_state.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
 
 const SEAT_IDS: Array[String] = [
-	"alpha_0", "alpha_1", "alpha_2",
-	"bravo_0", "bravo_1", "bravo_2",
+	"alpha_0", "alpha_1", "alpha_2", "alpha_3", "alpha_4",
+	"bravo_0", "bravo_1", "bravo_2", "bravo_3", "bravo_4",
 ]
 
 var _seats: Dictionary = {}

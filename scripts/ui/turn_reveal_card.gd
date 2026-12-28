@@ -20,6 +20,7 @@ var _correct_answer_label: Label
 var _fact_label: Label
 var _alpha_col: VBoxContainer
 var _bravo_col: VBoxContainer
+var _seats_scroll: ScrollContainer
 var _scores_panel: PanelContainer
 var _alpha_score_label: Label
 var _bravo_score_label: Label
@@ -60,12 +61,16 @@ func open_reveal(
 
 	var active_bank: QuestionBank = _resolve_question_bank(question_bank)
 	var turn_num: int = int(reveal_data.get("turn", 1))
+	var total_turns: int = int(reveal_data.get("total_turns", GameTypes.GOLDEN_FINAL_TURN))
+	var overtime_start: int = int(reveal_data.get("overtime_start_turn", total_turns + 1))
 	var cat_key: String = QuestionBank.get_category_localization_key(str(reveal_data.get("category", "")))
-	var turn_seg: String = (
-		"%s • %s" % [TranslationServer.translate("ACT_OVERTIME"), TranslationServer.translate("HUD_TURN") % turn_num]
-		if turn_num >= GameTypes.OVERTIME_START_TURN
-		else TranslationServer.translate("HUD_TURN_OF_19") % turn_num
-	)
+	var turn_seg: String = ""
+	if turn_num >= overtime_start:
+		turn_seg = "%s • %s" % [TranslationServer.translate("ACT_OVERTIME"), TranslationServer.translate("HUD_TURN") % turn_num]
+	elif total_turns == 19:
+		turn_seg = TranslationServer.translate("HUD_TURN_OF_19") % turn_num
+	else:
+		turn_seg = TranslationServer.translate("HUD_TURN_OF_N") % [turn_num, total_turns]
 	_title_label.text = "%s • %s • %s" % [
 		TranslationServer.translate("REVEAL_TITLE"),
 		turn_seg,
@@ -169,6 +174,11 @@ func open_reveal(
 		var target_col: VBoxContainer = _alpha_col if s_team == GameTypes.Team.ALPHA else _bravo_col
 		_add_seat_row(target_col, p_name, ans_str, is_ok, answered, " ".join(bonus_tags))
 
+	if _seats_scroll != null:
+		var max_rows: int = maxi((_displayed_rows[GameTypes.Team.ALPHA] as Array).size(), (_displayed_rows[GameTypes.Team.BRAVO] as Array).size())
+		var est_h: float = 28.0 + float(maxi(1, max_rows)) * 31.0
+		_seats_scroll.custom_minimum_size = Vector2(0.0, minf(196.0, est_h))
+
 	# Team scores summary.
 	var before_map: Dictionary = reveal_data.get("team_scores_before", {})
 	var after_map: Dictionary = reveal_data.get("team_scores_after", {})
@@ -238,7 +248,8 @@ func _build_ui() -> void:
 
 	_card_panel = PanelContainer.new()
 	_card_panel.custom_minimum_size = Vector2(440, 0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 12, 8))
+	_card_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, 9, 1, 12, 10))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()
@@ -299,9 +310,16 @@ func _build_ui() -> void:
 	_fact_label.visible = false
 	ans_vbox.add_child(_fact_label)
 
+	_seats_scroll = ScrollContainer.new()
+	_seats_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_seats_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_seats_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	vbox.add_child(_seats_scroll)
+
 	var cols_row := HBoxContainer.new()
+	cols_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols_row.add_theme_constant_override("separation", 10)
-	vbox.add_child(cols_row)
+	_seats_scroll.add_child(cols_row)
 
 	_alpha_col = VBoxContainer.new()
 	_alpha_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -1536,6 +1536,24 @@ func get_match_feed_count() -> int:
 	return _match_feed_list.get_child_count() if _match_feed_list != null else 0
 
 
+func get_match_feed_texts() -> Array[String]:
+	var out: Array[String] = []
+	if _match_feed_list == null:
+		return out
+	for child: Node in _match_feed_list.get_children():
+		var parts: Array[String] = []
+		_collect_label_texts(child, parts)
+		out.append(" | ".join(parts))
+	return out
+
+
+func _collect_label_texts(node: Node, out: Array[String]) -> void:
+	if node is Label:
+		out.append((node as Label).text)
+	for c: Node in node.get_children():
+		_collect_label_texts(c, out)
+
+
 func _refresh_stage_hud_texts() -> void:
 	if _stage_info.is_empty() or _turn_label == null:
 		return
@@ -1592,8 +1610,9 @@ func _refresh_stage_hud_texts() -> void:
 		is_local_turn = (not active_pid.is_empty() and active_pid == local_pid)
 		actor_label = format_seat_label(active_pid, _stage_info) if not active_pid.is_empty() else ""
 	elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
-		is_local_turn = (banner_team != GameTypes.Team.NONE and banner_team == local_team)
-		actor_label = format_seat_label(atk_cap, _stage_info) if not atk_cap.is_empty() else ""
+		var act2_actor_pid: String = active_pid if not active_pid.is_empty() else atk_cap
+		is_local_turn = (not active_pid.is_empty() and active_pid == local_pid)
+		actor_label = format_seat_label(act2_actor_pid, _stage_info) if not act2_actor_pid.is_empty() else ""
 	elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL or act == GameTypes.MatchAct.OVERTIME:
 		is_local_turn = true
 		banner_team = local_team
@@ -1609,8 +1628,9 @@ func _refresh_stage_hud_texts() -> void:
 			_stage_actor_label.text = TranslationServer.translate("HUD_ACTIVE_PLAYER_LABEL") % format_seat_label(active_pid, _stage_info)
 		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
 			var atk_str: String = _get_team_short(atk_team)
-			if atk_team_size <= 1:
-				_stage_actor_label.text = "%s  •  %s" % [atk_str, format_seat_label(atk_cap, _stage_info)]
+			var act2_disp_pid: String = active_pid if not active_pid.is_empty() else atk_cap
+			if atk_team_size <= 1 or not active_pid.is_empty():
+				_stage_actor_label.text = "%s  •  %s" % [atk_str, format_seat_label(act2_disp_pid, _stage_info)]
 			else:
 				var cap_str: String = TranslationServer.translate("HUD_CAPTAIN_LABEL") % format_seat_label(atk_cap, _stage_info)
 				_stage_actor_label.text = "%s  •  [K] %s" % [atk_str, cap_str]
@@ -1630,9 +1650,9 @@ func _refresh_stage_hud_texts() -> void:
 	var can_local_act_selection: bool = false
 	if _last_phase == TurnResolver.TurnPhase.SELECTION and _last_status_key != "STAGE_WAIT_TURN" and _last_status_key != "STAGE_WAIT_OPPONENT_TEAM" and not bool(_stage_info.get("human_lock_confirmed", false)):
 		if act == GameTypes.MatchAct.ACT_1_OPENING:
-			can_local_act_selection = (active_pid == local_pid)
+			can_local_act_selection = (not active_pid.is_empty() and active_pid == local_pid)
 		elif act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
-			can_local_act_selection = (atk_team == local_team)
+			can_local_act_selection = (not active_pid.is_empty() and active_pid == local_pid)
 	_apply_pass_button_visual_state(can_local_act_selection)
 	if _castle_button != null:
 		_castle_button.disabled = not (can_local_act_selection and _last_can_castle and not _last_castle_used)
@@ -1654,7 +1674,8 @@ func _refresh_stage_hud_texts() -> void:
 		_refresh_signal_buttons_state()
 
 	if _lock_move_button != null:
-		var show_lock: bool = (not is_solo_team and act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _last_phase == TurnResolver.TurnPhase.SELECTION and atk_team == local_team)
+		var is_my_act2_slot: bool = (active_pid == local_pid) if not active_pid.is_empty() else (atk_team == local_team)
+		var show_lock: bool = (not is_solo_team and act == GameTypes.MatchAct.ACT_2_TEAM_WAR and _last_phase == TurnResolver.TurnPhase.SELECTION and is_my_act2_slot)
 		_lock_move_button.visible = show_lock
 		_lock_move_button.text = TranslationServer.translate("UI_BTN_LOCK_MOVE")
 		var voted: bool = bool(_stage_info.get("human_has_voted", false))

@@ -481,10 +481,11 @@ func _test_onboarding_tracker_3_tips_and_fallback() -> void:
 
 func _test_online_bridge_phase7fb_protocol() -> void:
 	var net := NetworkManager.new()
-	net.init_empty_seats()
+	net.configure_server_room_for_test("", NetworkManager.TransportMode.ENET, false)
 	net.server_register_player(1, "HostA1", "en")
 	net.server_register_player(202, "ClientA2", "en")
 	net.server_set_player_team(202, GameTypes.Team.ALPHA)
+	net.server_apply_format_preset(1, GameTypes.LobbyFormatPreset.FORMAT_3V3)
 	net.server_fill_open_seats_with_bots(1)
 	var roster: Dictionary = net.build_final_match_roster()
 
@@ -500,8 +501,8 @@ func _test_online_bridge_phase7fb_protocol() -> void:
 	var v1: Dictionary = bridge.server_handle_team_move_vote(1, "alpha_0", move_target)
 	var v2: Dictionary = bridge.server_handle_team_move_vote(202, "alpha_0", move_target)
 	_assert_true(
-		bool(v1.get("accepted", false)) and bool(v2.get("locked", false)),
-		"OnlineMatchBridge server_handle_team_move_vote locks 2/3 majority"
+		bool(v1.get("accepted", false)) and bool(v1.get("locked", false)) and not bool(v2.get("accepted", true)),
+		"OnlineMatchBridge server_handle_team_move_vote locks active player's own move and blocks non-owner override"
 	)
 
 	var sig_res: Dictionary = bridge.server_handle_team_signal(1, GameTypes.TeamSignal.HOLD_CENTER)

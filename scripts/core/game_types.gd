@@ -55,6 +55,7 @@ const BOARD_WIDTH: int = 8
 const BOARD_HEIGHT: int = 10
 const TOTAL_TILES: int = 80
 const TEAM_SIZE: int = 3
+const MAX_TEAM_SIZE: int = 5
 
 const SEAT_MODE_OPEN: String = "open"
 const SEAT_MODE_BOT: String = "bot"
@@ -66,6 +67,7 @@ enum LobbyFormatPreset {
 	FORMAT_2V2 = 1,
 	FORMAT_1V1 = 2,
 	FORMAT_CUSTOM = 3,
+	FORMAT_5V5 = 4,
 }
 
 const ACT_1_END_TURN: int = 6
@@ -118,6 +120,10 @@ const ACT_1_TURN_ORDER: Array[String] = [
 	"bravo_1",
 	"alpha_2",
 	"bravo_2",
+	"alpha_3",
+	"bravo_3",
+	"alpha_4",
+	"bravo_4",
 ]
 
 const WHITE_TILE_CATEGORIES: PackedStringArray = [
@@ -151,6 +157,7 @@ enum BotDifficulty {
 enum MatchLengthPreset {
 	FAST_11 = 11,
 	STANDARD_19 = 19,
+	EPIC_27 = 27,
 }
 
 enum QuestionTimerPreset {
@@ -281,12 +288,12 @@ static func sanitize_match_settings(raw: Dictionary) -> Dictionary:
 	if not (diff in [BotDifficulty.EASY, BotDifficulty.MEDIUM, BotDifficulty.MASTER]):
 		diff = int(defaults["bot_difficulty"])
 	var m_len: int = int(raw.get("match_length", defaults["match_length"]))
-	if not (m_len in [MatchLengthPreset.FAST_11, MatchLengthPreset.STANDARD_19]):
+	if not (m_len in [MatchLengthPreset.FAST_11, MatchLengthPreset.STANDARD_19, MatchLengthPreset.EPIC_27]):
 		m_len = int(defaults["match_length"])
 	var q_timer: int = int(raw.get("question_timer", defaults["question_timer"]))
 	if not (q_timer in [QuestionTimerPreset.FAST, QuestionTimerPreset.STANDARD, QuestionTimerPreset.RELAXED]):
 		q_timer = int(defaults["question_timer"])
-	var t_size: int = clampi(int(raw.get("team_size", defaults["team_size"])), 1, TEAM_SIZE)
+	var t_size: int = clampi(int(raw.get("team_size", defaults["team_size"])), 1, MAX_TEAM_SIZE)
 	var q_mix: int = int(raw.get("question_mix", defaults["question_mix"]))
 	if not (q_mix in [QuestionMixProfile.BALANCED, QuestionMixProfile.PURE_TRIVIA, QuestionMixProfile.CHESS_PRO]):
 		q_mix = int(defaults["question_mix"])
@@ -309,6 +316,8 @@ static func format_live_roster_label(alpha_count: int, bravo_count: int) -> Stri
 
 static func get_required_team_size_for_preset(preset: int) -> int:
 	match preset:
+		LobbyFormatPreset.FORMAT_5V5:
+			return 5
 		LobbyFormatPreset.FORMAT_3V3:
 			return 3
 		LobbyFormatPreset.FORMAT_2V2:
@@ -320,6 +329,8 @@ static func get_required_team_size_for_preset(preset: int) -> int:
 
 static func get_preset_short_label(preset: int) -> String:
 	match preset:
+		LobbyFormatPreset.FORMAT_5V5:
+			return "5v5"
 		LobbyFormatPreset.FORMAT_3V3:
 			return "3v3"
 		LobbyFormatPreset.FORMAT_2V2:
@@ -348,6 +359,16 @@ static func get_match_length_config(match_length: int) -> Dictionary:
 			"golden_final_turn": 11,
 			"overtime_start": 12,
 			"surrender_min_turn": 7,
+		}
+	if match_length == MatchLengthPreset.EPIC_27:
+		return {
+			"total_turns": 27,
+			"act1_end": 10,
+			"act2_start": 11,
+			"act2_end": 26,
+			"golden_final_turn": 27,
+			"overtime_start": 28,
+			"surrender_min_turn": 14,
 		}
 	return {
 		"total_turns": 19,

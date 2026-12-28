@@ -44,13 +44,13 @@ const COLD_START_TIMEOUT_SECONDS: float = 65.0
 const COLD_START_RETRY_INTERVAL_SECONDS: float = 4.0
 const RECONNECT_GRACE_SECONDS: float = 45.0
 const HEARTBEAT_INTERVAL_SECONDS: float = 5.0
-const MAX_PLAYERS: int = 6
+const MAX_PLAYERS: int = 10
 const ROOM_CODE_LENGTH: int = 4
 const ROOM_CODE_ALPHABET: String = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 const SEAT_IDS: Array[String] = [
-	"alpha_0", "alpha_1", "alpha_2",
-	"bravo_0", "bravo_1", "bravo_2",
+	"alpha_0", "alpha_1", "alpha_2", "alpha_3", "alpha_4",
+	"bravo_0", "bravo_1", "bravo_2", "bravo_3", "bravo_4",
 ]
 
 const BALANCED_ROLE_ORDER: Array[int] = [
@@ -100,7 +100,7 @@ var _seats: Dictionary = {}
 # session_token (String) -> { piece_id, team, role, name, locale, remaining_sec }
 var _reserved_seats: Dictionary = {}
 var _match_settings: Dictionary = GameTypes.get_default_match_settings()
-var _lobby_format_preset: int = GameTypes.LobbyFormatPreset.FORMAT_3V3
+var _lobby_format_preset: int = GameTypes.LobbyFormatPreset.FORMAT_CUSTOM
 
 
 func _ready() -> void:
@@ -110,8 +110,8 @@ func _ready() -> void:
 func init_empty_seats() -> void:
 	_players.clear()
 	_seats.clear()
-	_lobby_format_preset = GameTypes.LobbyFormatPreset.FORMAT_3V3
-	for i: int in range(GameTypes.TEAM_SIZE):
+	_lobby_format_preset = GameTypes.LobbyFormatPreset.FORMAT_CUSTOM
+	for i: int in range(GameTypes.MAX_TEAM_SIZE):
 		var a_id: String = "alpha_%d" % i
 		_seats[a_id] = _make_empty_seat(a_id, GameTypes.Team.ALPHA, i, GameTypes.SEAT_MODE_OPEN)
 		var b_id: String = "bravo_%d" % i
@@ -1218,18 +1218,24 @@ func get_lobby_format_preset() -> int:
 
 
 func detect_lobby_format_preset() -> int:
-	var a_locked: Array[bool] = []
-	var b_locked: Array[bool] = []
-	for i: int in range(GameTypes.TEAM_SIZE):
+	var a_open: int = 0
+	var b_open: int = 0
+	for i: int in range(GameTypes.MAX_TEAM_SIZE):
 		var a_seat: Dictionary = _seats.get("alpha_%d" % i, {})
 		var b_seat: Dictionary = _seats.get("bravo_%d" % i, {})
-		a_locked.append(int(a_seat.get("peer_id", 0)) <= 0 and str(a_seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_LOCKED)
-		b_locked.append(int(b_seat.get("peer_id", 0)) <= 0 and str(b_seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_LOCKED)
-	if not a_locked[0] and not a_locked[1] and not a_locked[2] and not b_locked[0] and not b_locked[1] and not b_locked[2]:
+		var a_is_locked: bool = int(a_seat.get("peer_id", 0)) <= 0 and str(a_seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_LOCKED
+		var b_is_locked: bool = int(b_seat.get("peer_id", 0)) <= 0 and str(b_seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_LOCKED
+		if not a_is_locked:
+			a_open += 1
+		if not b_is_locked:
+			b_open += 1
+	if a_open == 5 and b_open == 5:
+		return GameTypes.LobbyFormatPreset.FORMAT_5V5
+	if a_open == 3 and b_open == 3:
 		return GameTypes.LobbyFormatPreset.FORMAT_3V3
-	if not a_locked[0] and not a_locked[1] and a_locked[2] and not b_locked[0] and not b_locked[1] and b_locked[2]:
+	if a_open == 2 and b_open == 2:
 		return GameTypes.LobbyFormatPreset.FORMAT_2V2
-	if not a_locked[0] and a_locked[1] and a_locked[2] and not b_locked[0] and b_locked[1] and b_locked[2]:
+	if a_open == 1 and b_open == 1:
 		return GameTypes.LobbyFormatPreset.FORMAT_1V1
 	return GameTypes.LobbyFormatPreset.FORMAT_CUSTOM
 
@@ -1242,6 +1248,7 @@ func server_apply_format_preset(sender_peer_id: int, preset: int) -> Dictionary:
 	if not is_room_owner(sender_peer_id):
 		return {"ok": false, "reason": "not_room_owner"}
 	if not (preset in [
+		GameTypes.LobbyFormatPreset.FORMAT_5V5,
 		GameTypes.LobbyFormatPreset.FORMAT_3V3,
 		GameTypes.LobbyFormatPreset.FORMAT_2V2,
 		GameTypes.LobbyFormatPreset.FORMAT_1V1,
@@ -1254,8 +1261,10 @@ func server_apply_format_preset(sender_peer_id: int, preset: int) -> Dictionary:
 		_broadcast_lobby_state()
 		return {"ok": true, "format_preset": _lobby_format_preset}
 
-	var max_slots: int = 3
-	if preset == GameTypes.LobbyFormatPreset.FORMAT_2V2:
+	var max_slots: int = GameTypes.MAX_TEAM_SIZE
+	if preset == GameTypes.LobbyFormatPreset.FORMAT_3V3:
+		max_slots = 3
+	elif preset == GameTypes.LobbyFormatPreset.FORMAT_2V2:
 		max_slots = 2
 	elif preset == GameTypes.LobbyFormatPreset.FORMAT_1V1:
 		max_slots = 1
@@ -1263,7 +1272,7 @@ func server_apply_format_preset(sender_peer_id: int, preset: int) -> Dictionary:
 	# Compact human players into lower slots if their current slot would be locked.
 	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 		var prefix: String = "alpha_" if team == GameTypes.Team.ALPHA else "bravo_"
-		for i: int in range(max_slots, GameTypes.TEAM_SIZE):
+		for i: int in range(max_slots, GameTypes.MAX_TEAM_SIZE):
 			var sid: String = "%s%d" % [prefix, i]
 			var seat: Dictionary = _seats.get(sid, {})
 			var occ_peer: int = int(seat.get("peer_id", 0))
@@ -1275,7 +1284,7 @@ func server_apply_format_preset(sender_peer_id: int, preset: int) -> Dictionary:
 						_move_peer_between_seats(occ_peer, sid, cand_id)
 						break
 
-		for i: int in range(GameTypes.TEAM_SIZE):
+		for i: int in range(GameTypes.MAX_TEAM_SIZE):
 			var sid: String = "%s%d" % [prefix, i]
 			var seat: Dictionary = _seats.get(sid, {})
 			if int(seat.get("peer_id", 0)) > 0:
@@ -1289,9 +1298,6 @@ func server_apply_format_preset(sender_peer_id: int, preset: int) -> Dictionary:
 			_seats[sid] = seat
 
 	_lobby_format_preset = detect_lobby_format_preset()
-	if preset == GameTypes.LobbyFormatPreset.FORMAT_1V1 or preset == GameTypes.LobbyFormatPreset.FORMAT_2V2 or preset == GameTypes.LobbyFormatPreset.FORMAT_3V3:
-		if _lobby_format_preset == preset:
-			_lobby_format_preset = preset
 	_broadcast_lobby_state()
 	return {"ok": true, "format_preset": _lobby_format_preset}
 
@@ -1456,17 +1462,8 @@ func can_start_match_with_current_roster() -> Dictionary:
 			"format_label": roster_label,
 			"preset": _lobby_format_preset,
 		}
-	var req: int = GameTypes.get_required_team_size_for_preset(_lobby_format_preset)
-	if req > 0 and (alpha != req or bravo != req):
-		return {
-			"ok": false,
-			"reason": "ERR_PRESET_INCOMPLETE",
-			"alpha": alpha,
-			"bravo": bravo,
-			"required": req,
-			"format_label": roster_label,
-			"preset": _lobby_format_preset,
-		}
+	# v2.2.2 Dynamic 1v1-5v5 start: once both teams have >= 1 human or bot,
+	# empty seats are automatically ignored on match start (no manual locking needed).
 	return {
 		"ok": true,
 		"reason": "",
@@ -1501,7 +1498,7 @@ func build_final_match_roster() -> Dictionary:
 			else:
 				used_bravo_roles.append(r)
 
-	for i: int in range(GameTypes.TEAM_SIZE):
+	for i: int in range(GameTypes.MAX_TEAM_SIZE):
 		var a_id: String = "alpha_%d" % i
 		var a_raw: Dictionary = (_seats.get(a_id, {}) as Dictionary).duplicate(true)
 		var a_peer: int = int(a_raw.get("peer_id", 0))
@@ -1600,7 +1597,7 @@ func apply_lobby_snapshot(snapshot: Dictionary) -> void:
 	_room_owner_peer_id = int(snapshot.get("room_owner_peer_id", 1))
 	if snapshot.has("match_settings") and typeof(snapshot["match_settings"]) == TYPE_DICTIONARY:
 		_match_settings = GameTypes.sanitize_match_settings(snapshot["match_settings"] as Dictionary)
-	_lobby_format_preset = int(snapshot.get("format_preset", GameTypes.LobbyFormatPreset.FORMAT_3V3))
+	_lobby_format_preset = int(snapshot.get("format_preset", GameTypes.LobbyFormatPreset.FORMAT_CUSTOM))
 
 	_seats.clear()
 	var raw_seats: Dictionary = snapshot.get("seats", {})
@@ -1914,7 +1911,7 @@ func _count_humans_on_team(team: int) -> int:
 
 func _find_open_seat_id(team: int) -> String:
 	var prefix: String = "alpha_" if team == GameTypes.Team.ALPHA else "bravo_"
-	for i: int in range(GameTypes.TEAM_SIZE):
+	for i: int in range(GameTypes.MAX_TEAM_SIZE):
 		var sid: String = "%s%d" % [prefix, i]
 		var seat: Dictionary = _seats.get(sid, {})
 		if int(seat.get("peer_id", 0)) <= 0 and str(seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_OPEN:

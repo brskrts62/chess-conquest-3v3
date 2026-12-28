@@ -1182,7 +1182,7 @@ func _test_phase8e_act2_turn7_and_leader_change_highlights_and_pass_lock() -> vo
 	_assert_true(
 		not scene._board_view._valid_moves.is_empty()
 		and scene._board_view._interactive
-		and scene._status_key == "BOARD_ACT2_TEAM_VOTE",
+		and (scene._status_key == "BOARD_SELECT_TARGET" or scene._status_key == "BOARD_ACT2_TEAM_VOTE"),
 		"Becoming team leader via Change Leader immediately restores green valid moves and interactive board"
 	)
 

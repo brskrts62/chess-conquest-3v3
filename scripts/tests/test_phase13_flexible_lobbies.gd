@@ -331,7 +331,7 @@ func _test_2d_default_v13_label_and_local_quick_match_formats() -> void:
 	root.add_child(menu)
 	if menu._version_label == null:
 		menu._ready()
-	var ver_ok: bool = (menu.get_version_text() == "v2.2")
+	var ver_ok: bool = (menu.get_version_text() == "v2.2.2")
 	root.remove_child(menu)
 	menu.free()
 
@@ -393,34 +393,27 @@ func _test_v13b_desync_fix_presets_invite_and_mobile_layout() -> void:
 	var start_txt_1v0: String = lobby._start_match_button.text
 	var public_title: String = lobby._title_label.text
 	_assert_true(
-		info_1v0.find("1v0") != -1 and info_1v0.find("3v3") != -1 and info_1v0.find("1v1") == -1
+		info_1v0.find("1v0") != -1 and info_1v0.find("1v1") == -1
 		and lobby._start_match_button.disabled and start_txt_1v0.find("1v1") == -1
 		and public_title == TranslationServer.translate("LOBBY_TITLE_PUBLIC"),
-		"3v3 with Alpha=1/Bravo=0 shows 1v0 & 3v3 (no 1v1 desync) and dynamic Public Lobby title"
+		"Dynamic lobby with Alpha=1/Bravo=0 shows 1v0 (no 1v1 desync) and dynamic Public Lobby title"
 	)
 
-	# 3v3 with Alpha=1, Bravo=1 blocks start with ERR_PRESET_INCOMPLETE; Custom allows 1v1
+	# v2.2.2 Dynamic 1v1-5v5: Alpha=1, Bravo=1 immediately enables 1v1 start without locking empty seats
 	net.server_register_player(2, "GuestBravo", "tr", "PLAY", "tok_g")
-	var incomplete_check: Dictionary = net.can_start_match_with_current_roster()
-	lobby._render_lobby_snapshot(net.get_lobby_snapshot())
-	var incomplete_btn_disabled: bool = lobby._start_match_button.disabled
-	var incomplete_warn_visible: bool = lobby._start_validation_label.visible
-
-	net.server_apply_format_preset(1, GameTypes.LobbyFormatPreset.FORMAT_CUSTOM)
-	var custom_check: Dictionary = net.can_start_match_with_current_roster()
+	var dynamic_1v1_check: Dictionary = net.can_start_match_with_current_roster()
 	lobby._render_lobby_snapshot(net.get_lobby_snapshot())
 
 	_assert_true(
-		not bool(incomplete_check.get("ok", true))
-		and str(incomplete_check.get("reason", "")) == "ERR_PRESET_INCOMPLETE"
-		and incomplete_btn_disabled and incomplete_warn_visible
-		and bool(custom_check.get("ok", false))
+		bool(dynamic_1v1_check.get("ok", false))
 		and not lobby._start_match_button.disabled
 		and lobby._start_match_button.text.find("1v1") != -1,
-		"3v3 blocks incomplete 1v1 start with warning, while Custom preset enables 1v1 start"
+		"Dynamic 1v1-5v5 lobby immediately enables 1v1 start once both teams have >= 1 participant"
 	)
 
-	# b) Preset lock counts (3v3=0, 2v2=2, 1v1=4) & manual seat edit switches to Custom
+	# b) Legacy API preset lock counts on 10 seats (5v5=0, 3v3=4, 2v2=6, 1v1=8) & manual seat edit switches to Custom
+	net.server_apply_format_preset(1, GameTypes.LobbyFormatPreset.FORMAT_5V5)
+	var locked_5v5: int = _count_locked_seats(net.get_lobby_snapshot())
 	net.server_apply_format_preset(1, GameTypes.LobbyFormatPreset.FORMAT_3V3)
 	var locked_3v3: int = _count_locked_seats(net.get_lobby_snapshot())
 	net.server_apply_format_preset(1, GameTypes.LobbyFormatPreset.FORMAT_2V2)
@@ -429,16 +422,14 @@ func _test_v13b_desync_fix_presets_invite_and_mobile_layout() -> void:
 	var locked_1v1: int = _count_locked_seats(net.get_lobby_snapshot())
 	var manual_res: Dictionary = net.server_set_seat_mode(1, "alpha_1", GameTypes.SEAT_MODE_BOT)
 	lobby._render_lobby_snapshot(net.get_lobby_snapshot())
-	var custom_hint_vis: bool = lobby._custom_format_hint_label.visible
 
 	_assert_true(
-		locked_3v3 == 0 and locked_2v2 == 2 and locked_1v1 == 4
-		and int(manual_res.get("format_preset", -1)) == GameTypes.LobbyFormatPreset.FORMAT_CUSTOM
-		and custom_hint_vis,
-		"Presets lock 0/2/4 seats and manual seat edit automatically switches to Custom with hint"
+		locked_5v5 == 0 and locked_3v3 == 4 and locked_2v2 == 6 and locked_1v1 == 8
+		and int(manual_res.get("format_preset", -1)) == GameTypes.LobbyFormatPreset.FORMAT_CUSTOM,
+		"Presets lock 0/4/6/8 seats on 5v5 capacity and manual seat edit switches to Custom"
 	)
 
-	# c) Private room title, seat + Invite button feedback, and Invite Message content
+	# c) Private room title, unified Invite Message content, and host + Bot seat button
 	var priv_net := NetworkManager.new()
 	priv_net.configure_server_room_for_test("PV9K", NetworkManager.TransportMode.WEBSOCKET, false)
 	priv_net.server_register_player(1, "HostPriv", "tr", "PV9K", "tok_p")
@@ -448,17 +439,15 @@ func _test_v13b_desync_fix_presets_invite_and_mobile_layout() -> void:
 
 	var priv_title: String = lobby._title_label.text
 	var open_actions: Dictionary = lobby._seat_action_buttons.get("bravo_0", {})
-	var inv_btn: Button = open_actions.get("invite", null)
-	var inv_btn_visible: bool = (inv_btn != null and inv_btn.visible)
-	lobby._on_seat_invite_pressed("bravo_0")
-	var inv_btn_copied: bool = (inv_btn != null and inv_btn.text == TranslationServer.translate("LOBBY_BTN_COPIED"))
+	var bot_btn: Button = open_actions.get("bot", null)
+	var bot_btn_visible: bool = (bot_btn != null and bot_btn.visible)
 	var inv_msg: String = lobby._on_copy_invite_message_pressed()
 
 	_assert_true(
 		priv_title == TranslationServer.translate("LOBBY_TITLE_PRIVATE")
-		and inv_btn_visible and inv_btn_copied
+		and bot_btn_visible
 		and inv_msg.find("PV9K") != -1 and inv_msg.find("room=PV9K") != -1,
-		"Private Room title, open-seat + Invite feedback, and Invite Message (code + link) work"
+		"Private Room title, open-seat + Bot action, and Invite Message (code + link) work"
 	)
 
 	# d) 360x640 mobile portrait layout has no horizontal overflow
