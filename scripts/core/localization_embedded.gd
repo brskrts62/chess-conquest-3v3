@@ -440,6 +440,8 @@ const TRANSLATIONS: Dictionary = {
 		"HUD_STREAK_BADGE_FMT": "Seri x%d",
 		"REVEAL_SPEED_BONUS_BADGE": "+2 Hız",
 		"REVEAL_STREAK_BONUS_BADGE": "x1.5 Seri",
+		"TURN_BANNER_GOLDEN_FINAL": "3. PERDE — ALTIN FİNAL • Tahta hamlesi yok, riskini seç",
+		"TURN_BANNER_OVERTIME": "UZATMA • Tahta hamlesi yok, final sorusu",
 	},
 	"en": {
 		"GAME_TITLE": "LoreConquest",
@@ -877,6 +879,8 @@ const TRANSLATIONS: Dictionary = {
 		"HUD_STREAK_BADGE_FMT": "Streak x%d",
 		"REVEAL_SPEED_BONUS_BADGE": "+2 Speed",
 		"REVEAL_STREAK_BONUS_BADGE": "x1.5 Streak",
+		"TURN_BANNER_GOLDEN_FINAL": "ACT 3 — GOLDEN FINAL • No board move, pick your risk",
+		"TURN_BANNER_OVERTIME": "OVERTIME • No board move, tiebreaker question",
 	},
 	"ru": {
 		"GAME_TITLE": "LoreConquest",
@@ -1314,5 +1318,7 @@ const TRANSLATIONS: Dictionary = {
 		"HUD_STREAK_BADGE_FMT": "Серия x%d",
 		"REVEAL_SPEED_BONUS_BADGE": "+2 Скор.",
 		"REVEAL_STREAK_BONUS_BADGE": "x1.5 Серия",
+		"TURN_BANNER_GOLDEN_FINAL": "АКТ 3 — ЗОЛОТОЙ ФИНАЛ • Без хода на доске, выберите риск",
+		"TURN_BANNER_OVERTIME": "ОВЕРТАЙМ • Без хода на доске, решающий вопрос",
 	},
 }

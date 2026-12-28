@@ -112,6 +112,7 @@ var _seat_row_panels: Dictionary = {}
 var _seat_labels: Dictionary = {}
 var _seat_buttons: Dictionary = {}
 var _seat_action_buttons: Dictionary = {}
+var _preview_seats: Dictionary = {}
 var _format_label: Label
 var _custom_format_hint_label: Label
 var _format_hint_label: Label
@@ -238,6 +239,7 @@ func reset_to_idle(entry_mode: int = LobbyEntryMode.PUBLIC) -> void:
 	_invite_copied_feedback_remaining = 0.0
 	_invite_msg_copied_feedback_remaining = 0.0
 	_seat_invite_copied_remaining.clear()
+	_preview_seats = _build_idle_preview_seats()
 	if _join_button != null:
 		_join_button.disabled = false
 	if _cancel_connect_button != null:
@@ -1188,8 +1190,8 @@ func _build_team_card(parent: Control, team: int, accent: Color) -> Label:
 		actions_hbox.add_child(open_btn)
 
 		var lock_btn := _create_seat_action_button()
-		lock_btn.pressed.connect(func() -> void: _on_seat_mode_action_pressed(captured_seat_id, GameTypes.SEAT_MODE_LOCKED))
-		lock_btn.visible = false
+		lock_btn.pressed.connect(func() -> void: _on_seat_lock_toggle_pressed(captured_seat_id))
+		lock_btn.visible = true
 		actions_hbox.add_child(lock_btn)
 
 		_seat_action_buttons[seat_id] = {
@@ -1207,7 +1209,7 @@ func _create_seat_action_button() -> Button:
 	btn.custom_minimum_size = Vector2(0, 22)
 	btn.clip_text = false
 	btn.add_theme_font_size_override("font_size", 11)
-	UiStyle.style_secondary_button(btn, 3, 6, 1)
+	UiStyle.style_secondary_button(btn, 3, 5, 1)
 	return btn
 
 
@@ -1335,6 +1337,45 @@ func _on_seat_mode_action_pressed(seat_id: String, mode: String) -> void:
 	_network_manager.request_set_seat_mode(seat_id, mode)
 
 
+func _on_seat_lock_toggle_pressed(seat_id: String) -> void:
+	if not _is_connected_view:
+		if _preview_seats.is_empty():
+			_preview_seats = _build_idle_preview_seats()
+		var p_seat: Dictionary = (_preview_seats.get(seat_id, {"peer_id": 0, "seat_mode": GameTypes.SEAT_MODE_OPEN, "locked": false}) as Dictionary).duplicate(true)
+		var was_locked: bool = str(p_seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_LOCKED or bool(p_seat.get("locked", false))
+		var next_locked: bool = not was_locked
+		p_seat["locked"] = next_locked
+		p_seat["seat_mode"] = GameTypes.SEAT_MODE_LOCKED if next_locked else GameTypes.SEAT_MODE_OPEN
+		_preview_seats[seat_id] = p_seat
+		_render_lobby_snapshot({})
+		return
+	if _network_manager == null or not are_settings_editable():
+		return
+	var snap: Dictionary = _network_manager.get_lobby_snapshot()
+	var seat: Dictionary = (snap.get("seats", {}) as Dictionary).get(seat_id, {})
+	if int(seat.get("peer_id", 0)) > 0:
+		return
+	var is_locked: bool = str(seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_LOCKED or bool(seat.get("locked", false))
+	_network_manager.request_set_seat_mode(seat_id, GameTypes.SEAT_MODE_OPEN if is_locked else GameTypes.SEAT_MODE_LOCKED)
+
+
+func _sync_preview_locked_seats_to_network() -> void:
+	if not _is_connected_view or _network_manager == null or not are_settings_editable() or _preview_seats.is_empty():
+		return
+	var snap_seats: Dictionary = _network_manager.get_lobby_snapshot().get("seats", {})
+	for seat_id: String in NetworkManager.SEAT_IDS:
+		var p_seat: Dictionary = _preview_seats.get(seat_id, {})
+		var wants_lock: bool = bool(p_seat.get("locked", false)) or str(p_seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_LOCKED
+		if not wants_lock:
+			continue
+		var s_seat: Dictionary = snap_seats.get(seat_id, {})
+		if int(s_seat.get("peer_id", 0)) > 0:
+			continue
+		var already_locked: bool = bool(s_seat.get("locked", false)) or str(s_seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN)) == GameTypes.SEAT_MODE_LOCKED
+		if not already_locked:
+			_network_manager.request_set_seat_mode(seat_id, GameTypes.SEAT_MODE_LOCKED)
+
+
 func _on_host_pressed() -> void:
 	if _network_manager == null or not can_host_on_platform(_is_web_mode()):
 		return
@@ -1350,6 +1391,7 @@ func _on_host_pressed() -> void:
 		)
 		if ws_err == OK:
 			_is_connected_view = true
+			_sync_preview_locked_seats_to_network()
 			close_server_settings()
 			_set_status("LOBBY_STATUS_WS_HOSTING", [_network_manager.get_room_code()])
 			_update_view_mode()
@@ -1362,6 +1404,7 @@ func _on_host_pressed() -> void:
 	var err: Error = _network_manager.host_game(port, p_name, _get_active_locale())
 	if err == OK:
 		_is_connected_view = true
+		_sync_preview_locked_seats_to_network()
 		close_server_settings()
 		_set_status("LOBBY_STATUS_HOSTING", [NetworkManager.DEFAULT_HOST, port])
 		_update_view_mode()
@@ -1463,6 +1506,7 @@ func _on_connection_succeeded(is_host_flag: bool) -> void:
 	refresh_texts()
 	if _network_manager != null and _network_manager.can_local_start_match():
 		_network_manager.request_update_match_settings(_current_match_settings)
+		_sync_preview_locked_seats_to_network()
 
 
 func _on_connection_failed(reason_key: String) -> void:
@@ -1500,8 +1544,8 @@ func _on_lobby_state_changed(snapshot: Dictionary) -> void:
 func _build_idle_preview_seats(_preset: int = GameTypes.LobbyFormatPreset.FORMAT_CUSTOM) -> Dictionary:
 	var preview: Dictionary = {}
 	for i: int in range(GameTypes.MAX_TEAM_SIZE):
-		preview["alpha_%d" % i] = {"peer_id": 0, "seat_mode": GameTypes.SEAT_MODE_OPEN}
-		preview["bravo_%d" % i] = {"peer_id": 0, "seat_mode": GameTypes.SEAT_MODE_OPEN}
+		preview["alpha_%d" % i] = {"peer_id": 0, "seat_mode": GameTypes.SEAT_MODE_OPEN, "locked": false}
+		preview["bravo_%d" % i] = {"peer_id": 0, "seat_mode": GameTypes.SEAT_MODE_OPEN, "locked": false}
 	return preview
 
 
@@ -1512,13 +1556,25 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 	var local_peer_id: int = _network_manager.get_local_peer_id() if _network_manager != null else 0
 	var local_role: int = _network_manager.get_local_role() if _network_manager != null else GameTypes.PieceRole.KNIGHT
 	var is_owner: bool = are_settings_editable()
+	var can_edit_lock: bool = is_owner if _is_connected_view else true
 	var seats: Dictionary = {}
 	var counts: Dictionary = {}
 	if _is_connected_view:
 		seats = snapshot.get("seats", {})
+		for sid_sync: String in NetworkManager.SEAT_IDS:
+			if seats.has(sid_sync):
+				var ss: Dictionary = seats[sid_sync] as Dictionary
+				var sm_sync: String = str(ss.get("seat_mode", GameTypes.SEAT_MODE_OPEN))
+				_preview_seats[sid_sync] = {
+					"peer_id": int(ss.get("peer_id", 0)),
+					"seat_mode": sm_sync,
+					"locked": bool(ss.get("locked", sm_sync == GameTypes.SEAT_MODE_LOCKED)),
+				}
 		counts = _network_manager.get_active_participant_counts() if _network_manager != null else {"humans": 0, "bots": 0, "format_label": "0v0"}
 	else:
-		seats = _build_idle_preview_seats()
+		if _preview_seats.is_empty():
+			_preview_seats = _build_idle_preview_seats()
+		seats = _preview_seats
 		counts = {"humans": 0, "bots": 0, "format_label": "1v1-5v5"}
 
 	if _room_info_label != null:
@@ -1559,23 +1615,28 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 		var seat: Dictionary = seats.get(seat_id, {})
 		var peer_id: int = int(seat.get("peer_id", 0))
 		var seat_mode: String = str(seat.get("seat_mode", GameTypes.SEAT_MODE_OPEN))
+		var is_locked: bool = (seat_mode == GameTypes.SEAT_MODE_LOCKED) or bool(seat.get("locked", false))
 		if peer_id <= 0:
-			if seat_mode == GameTypes.SEAT_MODE_LOCKED:
+			if is_locked:
 				seat_btn.text = "• %s" % tr("LOBBY_SEAT_LOCKED")
 				if row_panel != null:
 					_apply_panel_style(row_panel, UiStyle.BG_DISABLED, UiStyle.BORDER_SUBTLE)
+					row_panel.modulate = Color(1.0, 1.0, 1.0, 0.78)
 				seat_btn.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
 				seat_btn.add_theme_color_override("font_disabled_color", UiStyle.TEXT_MUTED)
 				seat_btn.disabled = true
 				if bot_btn != null:
 					bot_btn.visible = false
 				if open_btn != null:
-					open_btn.text = tr("LOBBY_SEAT_BTN_OPEN")
-					open_btn.visible = is_owner
+					open_btn.visible = false
+				if lock_btn != null:
+					lock_btn.text = tr("LOBBY_SEAT_BTN_OPEN")
+					lock_btn.visible = can_edit_lock
 			elif seat_mode == GameTypes.SEAT_MODE_BOT:
 				seat_btn.text = "• %s" % tr("LOBBY_SEAT_BOT")
 				if row_panel != null:
 					_apply_panel_style(row_panel, UiStyle.BG_ELEVATED, UiStyle.BORDER_SUBTLE)
+					row_panel.modulate = Color.WHITE
 				seat_btn.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 				seat_btn.add_theme_color_override("font_disabled_color", UiStyle.TEXT_SECONDARY)
 				seat_btn.disabled = true
@@ -1585,10 +1646,13 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 					open_btn.text = "×"
 					open_btn.tooltip_text = tr("LOBBY_SEAT_BTN_REMOVE_BOT")
 					open_btn.visible = is_owner
+				if lock_btn != null:
+					lock_btn.visible = false
 			else:
 				seat_btn.text = "• %s" % tr("LOBBY_SEAT_OPEN")
 				if row_panel != null:
 					_apply_panel_style(row_panel, UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE)
+					row_panel.modulate = Color.WHITE
 				seat_btn.add_theme_color_override("font_color", UiStyle.SUCCESS)
 				seat_btn.add_theme_color_override("font_disabled_color", UiStyle.SUCCESS)
 				seat_btn.disabled = is_owner or not _is_connected_view
@@ -1596,6 +1660,9 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 					bot_btn.visible = is_owner
 				if open_btn != null:
 					open_btn.visible = false
+				if lock_btn != null:
+					lock_btn.text = tr("LOBBY_SEAT_BTN_LOCK")
+					lock_btn.visible = can_edit_lock
 		else:
 			var p_name: String = str(seat.get("name", "Player"))
 			var role_name: String = _get_role_name(int(seat.get("role", GameTypes.PieceRole.KNIGHT)))
@@ -1609,6 +1676,7 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 			seat_btn.text = "• %s%s - %s" % [p_name, tag_str, role_name]
 			if row_panel != null:
 				_apply_panel_style(row_panel, UiStyle.BG_ELEVATED, UiStyle.BORDER_GOLD if peer_id == local_peer_id else UiStyle.BORDER_SUBTLE)
+				row_panel.modulate = Color.WHITE
 			seat_btn.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 			seat_btn.add_theme_color_override("font_disabled_color", UiStyle.TEXT_PRIMARY)
 			seat_btn.disabled = true
@@ -1616,6 +1684,8 @@ func _render_lobby_snapshot(snapshot: Dictionary) -> void:
 				bot_btn.visible = false
 			if open_btn != null:
 				open_btn.visible = false
+			if lock_btn != null:
+				lock_btn.visible = false
 
 	if _fill_bots_button != null:
 		_fill_bots_button.visible = _is_connected_view and is_owner

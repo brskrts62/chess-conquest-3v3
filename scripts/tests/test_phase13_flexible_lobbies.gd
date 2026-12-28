@@ -331,7 +331,7 @@ func _test_2d_default_v13_label_and_local_quick_match_formats() -> void:
 	root.add_child(menu)
 	if menu._version_label == null:
 		menu._ready()
-	var ver_ok: bool = (menu.get_version_text() == "v2.2.2")
+	var ver_ok: bool = (menu.get_version_text() == "v2.2.3")
 	root.remove_child(menu)
 	menu.free()
 
@@ -399,7 +399,7 @@ func _test_v13b_desync_fix_presets_invite_and_mobile_layout() -> void:
 		"Dynamic lobby with Alpha=1/Bravo=0 shows 1v0 (no 1v1 desync) and dynamic Public Lobby title"
 	)
 
-	# v2.2.2 Dynamic 1v1-5v5: Alpha=1, Bravo=1 immediately enables 1v1 start without locking empty seats
+	# v2.2.3 Dynamic 1v1-5v5: Alpha=1, Bravo=1 immediately enables 1v1 start without locking empty seats
 	net.server_register_player(2, "GuestBravo", "tr", "PLAY", "tok_g")
 	var dynamic_1v1_check: Dictionary = net.can_start_match_with_current_roster()
 	lobby._render_lobby_snapshot(net.get_lobby_snapshot())

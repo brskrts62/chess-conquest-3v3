@@ -9,6 +9,7 @@ const SUPPORTED_LOCALES: PackedStringArray = ["tr", "en", "ru"]
 const DEFAULT_LOCALE: String = "tr"
 const DEFAULT_QUESTIONS_PATH: String = "res://data/questions_sample.json"
 const DEFAULT_SEEN_HISTORY_PATH: String = "user://seen_questions.json"
+const RECENT_QUESTION_COOLDOWN_LIMIT: int = 120
 const VALID_CATEGORIES: PackedStringArray = ["history", "geography", "science", "culture", "sports", "chess"]
 
 var _questions_by_id: Dictionary = {}
@@ -23,6 +24,8 @@ var _seen_history_path: String = DEFAULT_SEEN_HISTORY_PATH
 var _persistence_enabled: bool = true
 var _disk_fallback_active: bool = false
 var _seen_question_ids: Dictionary = {}
+var _recent_question_ids: Array[String] = []
+var _recent_question_set: Dictionary = {}
 var _session_seen_ids: Dictionary = {}
 var _used_question_ids: Dictionary = {}
 var _used_prompt_hashes: Dictionary = {}
@@ -137,6 +140,7 @@ func reset_decks(shuffle: bool = true, seed_val: int = 0) -> void:
 	if seed_val != 0:
 		_rng.seed = seed_val
 	else:
+		randomize()
 		_rng.randomize()
 	_shuffle_array(_white_ids)
 	_shuffle_array(_black_ids)
@@ -171,6 +175,9 @@ func load_seen_history() -> bool:
 		var q_id: String = str(entry)
 		if not q_id.is_empty():
 			_seen_question_ids[q_id] = true
+	var raw_recent: Variant = data.get("recent_question_ids", [])
+	if typeof(raw_recent) == TYPE_ARRAY:
+		import_recent_question_ids(raw_recent as Array)
 	return true
 
 
@@ -183,8 +190,9 @@ func save_seen_history() -> bool:
 		return false
 	var seen_list: Array[String] = get_seen_question_ids()
 	var payload: Dictionary = {
-		"version": 1,
+		"version": 2,
 		"seen_ids": seen_list,
+		"recent_question_ids": _recent_question_ids.duplicate(),
 	}
 	file.store_string(JSON.stringify(payload))
 	file.close()
@@ -194,6 +202,8 @@ func save_seen_history() -> bool:
 
 func clear_seen_history(save_to_disk: bool = true) -> void:
 	_seen_question_ids.clear()
+	_recent_question_ids.clear()
+	_recent_question_set.clear()
 	_session_seen_ids.clear()
 	reset_match_used_questions()
 	_last_drawn_by_deck.clear()
@@ -245,6 +255,19 @@ func _is_used_in_match(question_id: String) -> bool:
 	return false
 
 
+func _record_recent_question(question_id: String) -> void:
+	if question_id.is_empty():
+		return
+	var existing_idx: int = _recent_question_ids.find(question_id)
+	if existing_idx >= 0:
+		_recent_question_ids.remove_at(existing_idx)
+	_recent_question_ids.append(question_id)
+	_recent_question_set[question_id] = true
+	while _recent_question_ids.size() > RECENT_QUESTION_COOLDOWN_LIMIT:
+		var dropped: String = _recent_question_ids.pop_front()
+		_recent_question_set.erase(dropped)
+
+
 func _mark_used_in_match(question_id: String) -> void:
 	if question_id.is_empty():
 		return
@@ -254,6 +277,22 @@ func _mark_used_in_match(question_id: String) -> void:
 		_used_prompt_hashes[p_key] = true
 	_seen_question_ids[question_id] = true
 	_session_seen_ids[question_id] = true
+	_record_recent_question(question_id)
+
+
+func get_recent_question_ids() -> Array[String]:
+	return _recent_question_ids.duplicate()
+
+
+func export_recent_question_ids() -> Array[String]:
+	return _recent_question_ids.duplicate()
+
+
+func import_recent_question_ids(ids: Array) -> void:
+	for raw_id: Variant in ids:
+		var q_id: String = str(raw_id)
+		if not q_id.is_empty() and (_questions_by_id.is_empty() or _questions_by_id.has(q_id)):
+			_record_recent_question(q_id)
 
 
 func get_seen_question_ids() -> Array[String]:
@@ -412,34 +451,48 @@ func _draw_from_deck(
 		return ""
 
 	var candidates: Array[String] = []
+	# Pass 1: unseen, not in recent 120 cooldown, not session-seen, not used in match
 	for q_id: String in deck:
-		if not _seen_question_ids.has(q_id) and not _session_seen_ids.has(q_id) and not _is_used_in_match(q_id):
+		if not _seen_question_ids.has(q_id) and not _recent_question_set.has(q_id) and not _session_seen_ids.has(q_id) and not _is_used_in_match(q_id):
 			candidates.append(q_id)
 
+	# Pass 2: unseen and not used in match (if only blocked by recent cooldown)
 	if candidates.is_empty():
-		# Exhausted unseen questions in this deck -> clean reset for this deck's persistent history.
+		for q_id: String in deck:
+			if not _seen_question_ids.has(q_id) and not _is_used_in_match(q_id):
+				candidates.append(q_id)
+
+	# Pass 3: full deck exhausted in persistent seen history -> reset seen history for this deck
+	if candidates.is_empty():
 		for q_id: String in deck:
 			_seen_question_ids.erase(q_id)
 		for q_id: String in deck:
-			if not _session_seen_ids.has(q_id) and not _is_used_in_match(q_id):
+			if not _recent_question_set.has(q_id) and not _session_seen_ids.has(q_id) and not _is_used_in_match(q_id):
 				candidates.append(q_id)
 
+	# Pass 4: unused in this match from this deck (prefer non-recent)
 	if candidates.is_empty():
-		# Search current deck for any question not yet used in this match.
+		for q_id: String in deck:
+			if not _recent_question_set.has(q_id) and not _is_used_in_match(q_id):
+				candidates.append(q_id)
+	if candidates.is_empty():
 		for q_id: String in deck:
 			if not _is_used_in_match(q_id):
 				candidates.append(q_id)
 
+	# Pass 5: fallback across all other decks for any question not yet used in this match
 	if candidates.is_empty():
-		# Fallback across all other decks for any question not yet used in this match.
 		for other_deck: Array[String] in [_white_ids, _black_ids, _final_ids]:
 			for q_id: String in other_deck:
 				if not _is_used_in_match(q_id) and not (q_id in candidates):
 					candidates.append(q_id)
 
+	# Pass 6: exhausted entire question bank within this single match -> clean full reset
 	if candidates.is_empty():
-		# Exhausted entire question bank within this single match -> reset match & session history.
 		reset_match_used_questions()
+		_seen_question_ids.clear()
+		_recent_question_ids.clear()
+		_recent_question_set.clear()
 		for q_id: String in deck:
 			_session_seen_ids.erase(q_id)
 		_shuffle_array(deck)
@@ -474,6 +527,7 @@ func _draw_from_deck(
 				break
 
 	if not matched and not cat_matches.is_empty():
+		# Flexible tier fallback: keep same category from other difficulty tiers before switching category.
 		pool = cat_matches
 		matched = true
 
@@ -487,7 +541,8 @@ func _draw_from_deck(
 				pool = tier_matches
 				break
 
-	var picked: String = pool[0]
+	var pick_idx: int = _rng.randi_range(0, pool.size() - 1) if pool.size() > 1 else 0
+	var picked: String = pool[pick_idx]
 	_mark_used_in_match(picked)
 	_last_drawn_by_deck[deck_kind] = picked
 	if _persistence_enabled:
@@ -753,37 +808,43 @@ func draw_replacement_question(current_q_id: String, locale: String = "") -> Dic
 	if deck.is_empty():
 		return {}
 
-	var picked_id: String = ""
-	# Pass 0: same deck, unused in match, matching difficulty tier
+	var rep_pool: Array[String] = []
+	# Pass 0: same deck, unseen & not recent, unused in match, matching difficulty tier
 	for q_id: String in deck:
-		if q_id == current_q_id or _is_used_in_match(q_id):
+		if q_id == current_q_id or _is_used_in_match(q_id) or _seen_question_ids.has(q_id) or _recent_question_set.has(q_id):
 			continue
 		if _parse_difficulty_tier(get_question_raw(q_id)) == diff_tier:
-			picked_id = q_id
-			break
-	# Pass 1: same deck, unused in match, any tier
-	if picked_id.is_empty():
+			rep_pool.append(q_id)
+	# Pass 1: same deck, unseen & not recent, unused in match, any tier
+	if rep_pool.is_empty():
+		for q_id: String in deck:
+			if q_id != current_q_id and not _is_used_in_match(q_id) and not _seen_question_ids.has(q_id) and not _recent_question_set.has(q_id):
+				rep_pool.append(q_id)
+	# Pass 2: same deck, unused in match, matching tier
+	if rep_pool.is_empty():
+		for q_id: String in deck:
+			if q_id != current_q_id and not _is_used_in_match(q_id) and _parse_difficulty_tier(get_question_raw(q_id)) == diff_tier:
+				rep_pool.append(q_id)
+	# Pass 3: same deck, unused in match, any tier
+	if rep_pool.is_empty():
 		for q_id: String in deck:
 			if q_id != current_q_id and not _is_used_in_match(q_id):
-				picked_id = q_id
-				break
-	# Pass 2: all decks, unused in match
-	if picked_id.is_empty():
+				rep_pool.append(q_id)
+	# Pass 4: all decks, unused in match
+	if rep_pool.is_empty():
 		for other_deck: Array[String] in [_white_ids, _black_ids, _final_ids]:
 			for q_id: String in other_deck:
-				if q_id != current_q_id and not _is_used_in_match(q_id):
-					picked_id = q_id
-					break
-			if not picked_id.is_empty():
-				break
-
-	if picked_id.is_empty():
+				if q_id != current_q_id and not _is_used_in_match(q_id) and not (q_id in rep_pool):
+					rep_pool.append(q_id)
+	# Pass 5: fallback to any other question in deck
+	if rep_pool.is_empty():
 		for q_id: String in deck:
 			if q_id != current_q_id:
-				picked_id = q_id
-				break
-	if picked_id.is_empty():
+				rep_pool.append(q_id)
+	if rep_pool.is_empty():
 		return {}
+
+	var picked_id: String = rep_pool[_rng.randi_range(0, rep_pool.size() - 1)] if rep_pool.size() > 1 else rep_pool[0]
 
 	_mark_used_in_match(picked_id)
 	_last_drawn_by_deck["black" if tile_color == "black" else "white"] = picked_id

@@ -1,5 +1,5 @@
 extends SceneTree
-## LoreConquest v2.2.2 verification suite:
+## LoreConquest v2.2.3 verification suite:
 ## - 19-turn & 27-turn Act 2 post-turn-12 selection lock/valid-moves + turn numbering sync
 ## - Compact QuestionModal (with active joker) and MatchOver (<= 560x430 @ 1280x720)
 ## - Dynamic 1v1-5v5 5+5 Online Lobby, automatic empty-seat filtering (1v1/3v3/5v5/2v3),
@@ -32,7 +32,7 @@ func _assert(cond: bool, msg: String) -> void:
 
 
 func _init() -> void:
-	print("=== LoreConquest v2.2.2 Dynamic 1v1-5v5, Act 2 Sync & Compact Modals Tests ===")
+	print("=== LoreConquest v2.2.3 Dynamic 1v1-5v5, Act 2 Sync & Compact Modals Tests ===")
 	call_deferred("_run_all")
 
 
@@ -70,7 +70,7 @@ func _test_invariants_and_version() -> void:
 	var menu := MainMenuView.new()
 	root.add_child(menu)
 	await process_frame
-	_assert(menu.get_version_text() == "v2.2.2", "MainMenuView version label is v2.2.2 (got '%s')" % menu.get_version_text())
+	_assert(menu.get_version_text() == "v2.2.3", "MainMenuView version label is v2.2.3 (got '%s')" % menu.get_version_text())
 	root.remove_child(menu)
 	menu.free()
 

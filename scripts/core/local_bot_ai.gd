@@ -236,6 +236,51 @@ func all_bots_ready(phase: int) -> bool:
 	return true
 
 
+func flush_risk_selections(match_manager: MatchManager) -> Array[Dictionary]:
+	var emitted_events: Array[Dictionary] = []
+	if match_manager == null:
+		return emitted_events
+	if match_manager.get_phase() != TurnResolver.TurnPhase.SELECTION:
+		return emitted_events
+	if match_manager.get_current_act() != GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
+		return emitted_events
+
+	for entry: Dictionary in _scheduled_actions:
+		if bool(entry.get("done", false)) or str(entry.get("kind", "")) != "risk":
+			continue
+		entry["done"] = true
+		var team_id: int = int(entry.get("team", GameTypes.Team.BRAVO))
+		var mult: int = _pick_smart_risk_multiplier(match_manager, team_id)
+		var res: Dictionary = match_manager.submit_risk_multiplier(team_id, mult)
+		emitted_events.append({
+			"type": "bot_risk",
+			"team": team_id,
+			"multiplier": mult,
+			"accepted": bool(res.get("accepted", false)),
+		})
+
+	for team_id: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+		if match_manager.get_team_risk_multiplier(team_id) > 0:
+			continue
+		var prefix: String = "alpha_" if team_id == GameTypes.Team.ALPHA else "bravo_"
+		var has_human: bool = false
+		for h_id: String in human_piece_ids:
+			if h_id.begins_with(prefix):
+				has_human = true
+				break
+		if not has_human:
+			var mult2: int = _pick_smart_risk_multiplier(match_manager, team_id)
+			var res2: Dictionary = match_manager.submit_risk_multiplier(team_id, mult2)
+			emitted_events.append({
+				"type": "bot_risk",
+				"team": team_id,
+				"multiplier": mult2,
+				"accepted": bool(res2.get("accepted", false)),
+			})
+
+	return emitted_events
+
+
 func _schedule_selection_actions(board: BoardState, match_manager: MatchManager) -> void:
 	var act: int = match_manager.get_current_act()
 	if act == GameTypes.MatchAct.ACT_1_OPENING:

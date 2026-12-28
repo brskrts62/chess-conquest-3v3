@@ -67,6 +67,8 @@ var _last_end_reason: String = ""
 var _last_final_turn: int = 1
 var _is_active: bool = false
 var _rematch_seen_question_ids: Array[String] = []
+var _server_seen_question_ids: Array[String] = []
+var _server_recent_question_ids: Array[String] = []
 var _series_wins: Dictionary = {
 	GameTypes.Team.ALPHA: 0,
 	GameTypes.Team.BRAVO: 0,
@@ -82,7 +84,22 @@ func bind_network_manager(net_mgr: NetworkManager) -> void:
 			_network_manager.player_reconnected_mid_match.connect(_on_player_reconnected_mid_match)
 
 
+func _capture_server_question_history() -> void:
+	if _match_manager != null and _match_manager.get_question_bank() != null:
+		var bank: QuestionBank = _match_manager.get_question_bank()
+		_server_seen_question_ids = bank.export_seen_question_ids()
+		_server_recent_question_ids = bank.export_recent_question_ids()
+		_rematch_seen_question_ids = _server_seen_question_ids.duplicate()
+
+
+func get_server_recent_question_ids() -> Array[String]:
+	if _match_manager != null and _match_manager.get_question_bank() != null:
+		return _match_manager.get_question_bank().export_recent_question_ids()
+	return _server_recent_question_ids.duplicate()
+
+
 func stop_match(reset_series: bool = true) -> void:
+	_capture_server_question_history()
 	_is_active = false
 	_is_host_authoritative = false
 	_match_manager = null
@@ -299,6 +316,12 @@ func host_start_match(
 		stop_match()
 		return err
 
+	if not _server_seen_question_ids.is_empty():
+		_match_manager.get_question_bank().import_seen_question_ids(_server_seen_question_ids)
+	if not _server_recent_question_ids.is_empty():
+		_match_manager.get_question_bank().import_recent_question_ids(_server_recent_question_ids)
+	_match_manager.get_question_bank().reset_decks(true)
+
 	_match_manager.set_roster_metadata(roster.get("seats", {}))
 
 	if _network_manager != null:
@@ -360,6 +383,9 @@ func process_host_tick(delta: float) -> void:
 			if _match_manager.has_all_auction_bids() and _bot_ai.all_bots_ready(current_phase):
 				_match_manager.resolve_auction()
 				return
+		elif current_phase == TurnResolver.TurnPhase.SELECTION and _match_manager.get_current_act() == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL and _match_manager.has_all_risk_multipliers():
+			_match_manager.advance_to_question_phase()
+			return
 		elif _all_active_humans_acted() and _bot_ai.all_bots_ready(current_phase):
 			if current_phase == TurnResolver.TurnPhase.SELECTION:
 				_match_manager.advance_to_question_phase()
@@ -867,7 +893,29 @@ func server_handle_risk_multiplier(sender_peer_id: int, multiplier: int) -> Dict
 		return {"accepted": false, "reason": "unknown_peer"}
 	var res: Dictionary = _match_manager.submit_risk_multiplier(piece_id, multiplier)
 	if bool(res.get("accepted", false)):
-		_acted_humans[piece_id] = true
+		var submitted_team: int = int(res.get("team", GameTypes.Team.NONE))
+		var prefix: String = "alpha_" if submitted_team == GameTypes.Team.ALPHA else ("bravo_" if submitted_team == GameTypes.Team.BRAVO else "")
+		for h_id: Variant in _roster.get("human_piece_ids", []):
+			var hs: String = str(h_id)
+			if not prefix.is_empty() and hs.begins_with(prefix):
+				_acted_humans[hs] = true
+		var all_human_teams_locked: bool = true
+		for h_team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+			var t_prefix: String = "alpha_" if h_team == GameTypes.Team.ALPHA else "bravo_"
+			var team_has_human: bool = false
+			for h_id2: Variant in _roster.get("human_piece_ids", []):
+				if str(h_id2).begins_with(t_prefix):
+					team_has_human = true
+					break
+			if team_has_human and _match_manager.get_team_risk_multiplier(h_team) <= 0:
+				all_human_teams_locked = false
+				break
+		if all_human_teams_locked and _bot_ai != null:
+			_bot_ai.flush_risk_selections(_match_manager)
+		if _match_manager.has_all_risk_multipliers() and _match_manager.get_phase() == TurnResolver.TurnPhase.SELECTION:
+			_match_manager.advance_to_question_phase()
+		else:
+			_broadcast_state_sync()
 	return res
 
 
@@ -1120,14 +1168,11 @@ func server_handle_rematch(sender_peer_id: int) -> Dictionary:
 		return {"ok": false, "reason": "not_room_owner"}
 
 	var locale: String = _match_manager.active_locale if _match_manager != null else "en"
-	if _match_manager != null and _match_manager.get_question_bank() != null:
-		_rematch_seen_question_ids = _match_manager.get_question_bank().export_seen_question_ids()
+	_capture_server_question_history()
 	stop_match(false)
 	_network_manager.reset_room_for_rematch()
 	var fresh_roster: Dictionary = _network_manager.build_final_match_roster()
 	var err: Error = host_start_match(fresh_roster, locale)
-	if err == OK and _match_manager != null and _match_manager.get_question_bank() != null and not _rematch_seen_question_ids.is_empty():
-		_match_manager.get_question_bank().import_seen_question_ids(_rematch_seen_question_ids)
 	return {"ok": err == OK, "error": err}
 
 
@@ -1137,7 +1182,7 @@ func server_handle_return_to_lobby(sender_peer_id: int) -> Dictionary:
 	if not _network_manager.is_room_owner(sender_peer_id):
 		return {"ok": false, "reason": "not_room_owner"}
 
-	_rematch_seen_question_ids.clear()
+	_capture_server_question_history()
 	stop_match(true)
 	_network_manager.reset_room_for_rematch()
 	if _can_send_rpc():
@@ -1253,6 +1298,7 @@ func _finish_host_resolution_pause() -> void:
 func _on_host_match_ended(winner_team: int, reason: String) -> void:
 	if not _is_host_authoritative or _match_manager == null:
 		return
+	_capture_server_question_history()
 
 	_host_resolution_pause = 0.0
 	_post_resolution_phase = TurnResolver.TurnPhase.IDLE
@@ -1966,6 +2012,19 @@ func _all_active_humans_acted() -> bool:
 			var active_pid2: String = _match_manager.get_active_piece_id()
 			if active_pid2 in human_ids:
 				return _acted_humans.has(active_pid2)
+			return true
+		elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
+			if _match_manager.has_all_risk_multipliers():
+				return true
+			for h_team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+				var t_prefix: String = "alpha_" if h_team == GameTypes.Team.ALPHA else "bravo_"
+				var team_has_human: bool = false
+				for h_id: Variant in human_ids:
+					if str(h_id).begins_with(t_prefix):
+						team_has_human = true
+						break
+				if team_has_human and _match_manager.get_team_risk_multiplier(h_team) <= 0:
+					return false
 			return true
 		elif act == GameTypes.MatchAct.OVERTIME:
 			return true

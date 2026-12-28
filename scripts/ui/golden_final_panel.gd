@@ -60,6 +60,20 @@ func open_panel(category: String, alpha_score: int, bravo_score: int, local_team
 	_update_card_width()
 
 
+func update_open_context(category: String, alpha_score: int, bravo_score: int, local_team: int) -> void:
+	_ensure_built()
+	_displayed_category = category
+	var cat_key: String = QuestionBank.get_category_localization_key(category)
+	_title_label.text = TranslationServer.translate("GOLDEN_FINAL_TITLE")
+	_category_label.text = TranslationServer.translate("GOLDEN_FINAL_CATEGORY_FMT") % TranslationServer.translate(cat_key)
+
+	var my_score: int = alpha_score if local_team == GameTypes.Team.ALPHA else bravo_score
+	var opp_score: int = bravo_score if local_team == GameTypes.Team.ALPHA else alpha_score
+	var gap: int = my_score - opp_score
+	var gap_str: String = ("+%d" % gap) if gap > 0 else str(gap)
+	_gap_label.text = TranslationServer.translate("GOLDEN_FINAL_GAP_FMT") % [alpha_score, bravo_score, gap_str]
+
+
 func update_timer(time_remaining: float, total_duration: float) -> void:
 	if not visible or _timer_bar == null:
 		return

@@ -1051,10 +1051,17 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 
 	var bot_acc: float = GameTypes.get_bot_accuracy_for_difficulty(int(_selected_match_settings.get("bot_difficulty", GameTypes.BotDifficulty.MEDIUM)))
 	_bot_ai.configure(HUMAN_PIECE_ID, bot_acc)
+	var prev_seen_local: Array[String] = _match_manager.get_question_bank().export_seen_question_ids()
+	var prev_recent_local: Array[String] = _match_manager.get_question_bank().export_recent_question_ids()
 	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, locale_code, QuestionBank.DEFAULT_QUESTIONS_PATH, _selected_match_settings)
 	if err != OK:
 		push_error("MainScene: Failed to start match (error %d)" % err)
 		return
+	if not prev_seen_local.is_empty():
+		_match_manager.get_question_bank().import_seen_question_ids(prev_seen_local)
+	if not prev_recent_local.is_empty():
+		_match_manager.get_question_bank().import_recent_question_ids(prev_recent_local)
+	_match_manager.get_question_bank().reset_decks(true)
 
 	_match_manager.set_roster_metadata({
 		HUMAN_PIECE_ID: {
@@ -2013,6 +2020,9 @@ func _on_golden_risk_selected(multiplier: int) -> void:
 	var res: Dictionary = _match_manager.submit_risk_multiplier(_local_team, multiplier)
 	if bool(res.get("accepted", false)):
 		_human_acted_this_phase = true
+		_bot_ai.flush_risk_selections(_match_manager)
+		if _match_manager.has_all_risk_multipliers() and _match_manager.get_phase() == TurnResolver.TurnPhase.SELECTION:
+			_match_manager.advance_to_question_phase()
 
 
 func _on_auction_bid_selected(amount: int) -> void:
@@ -2938,7 +2948,21 @@ func _on_online_state_synced(phase: int, remaining: float, dur: float, turn_num:
 					d_board_heal.get_team_piece_ids(GameTypes.Team.BRAVO),
 					m_len_sync
 				)
-		if sync_active_pid == _local_piece_id and server_locked_empty and d_board_heal != null:
+		if sync_act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
+			if _golden_final_panel != null:
+				var gf_scores: Dictionary = sync_snap.get("team_scores", {})
+				var gf_a: int = int(gf_scores.get(GameTypes.Team.ALPHA, gf_scores.get(str(GameTypes.Team.ALPHA), 0)))
+				var gf_b: int = int(gf_scores.get(GameTypes.Team.BRAVO, gf_scores.get(str(GameTypes.Team.BRAVO), 0)))
+				var gf_cat: String = str(sync_snap.get("golden_final_category", ""))
+				if not _golden_final_panel.visible:
+					needs_selection_heal = true
+				else:
+					_golden_final_panel.update_open_context(gf_cat, gf_a, gf_b, _local_team)
+					var r_map: Dictionary = sync_snap.get("risk_multipliers", {})
+					var my_risk: int = int(r_map.get(_local_team, r_map.get(str(_local_team), 0)))
+					if my_risk > 0 and _golden_final_panel.get_selected_multiplier() <= 0:
+						_golden_final_panel.set_locked_multiplier(my_risk)
+		elif sync_active_pid == _local_piece_id and server_locked_empty and d_board_heal != null:
 			var expected_moves: Array[Vector2i] = MoveRules.get_valid_moves(d_board_heal, _local_piece_id)
 			var board_missing_moves: bool = (not expected_moves.is_empty() and _board_view != null and _board_view.get_valid_moves().is_empty())
 			if _human_acted_this_phase or _status_key == "BOARD_MOVE_LOCKED" or board_missing_moves:
@@ -3044,16 +3068,19 @@ func _enter_online_visual_phase(phase: int) -> void:
 			if _board_view_3d != null:
 				_board_view_3d.set_active_stage_piece("")
 				_board_view_3d.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
-			if _golden_final_panel != null and _online_bridge.get_current_phase() == TurnResolver.TurnPhase.SELECTION:
+			if _golden_final_panel != null:
 				var scores: Dictionary = stage_snap.get("team_scores", {})
 				var a_score: int = int(scores.get(GameTypes.Team.ALPHA, scores.get(str(GameTypes.Team.ALPHA), 0)))
 				var b_score: int = int(scores.get(GameTypes.Team.BRAVO, scores.get(str(GameTypes.Team.BRAVO), 0)))
-				_golden_final_panel.open_panel(
-					str(stage_snap.get("golden_final_category", "")),
-					a_score,
-					b_score,
-					_local_team
-				)
+				var gf_cat: String = str(stage_snap.get("golden_final_category", ""))
+				var r_map: Dictionary = stage_snap.get("risk_multipliers", {})
+				var my_risk: int = int(r_map.get(_local_team, r_map.get(str(_local_team), 0)))
+				if _golden_final_panel.visible and _golden_final_panel.get_selected_multiplier() > 0:
+					_golden_final_panel.update_open_context(gf_cat, a_score, b_score, _local_team)
+				else:
+					_golden_final_panel.open_panel(gf_cat, a_score, b_score, _local_team)
+					if my_risk > 0:
+						_golden_final_panel.set_locked_multiplier(my_risk)
 		else:
 			_board_view.set_active_stage_piece("")
 			_board_view.set_act2_team_selection(GameTypes.Team.NONE, _local_piece_id)
@@ -3139,6 +3166,10 @@ func _on_online_question_received(payload: Dictionary, is_final: bool, can_bisho
 		return
 	if _golden_final_panel != null:
 		_golden_final_panel.close_panel()
+	if not payload.is_empty() and _visual_resolution_remaining > 0.0:
+		_visual_resolution_remaining = 0.0
+		if _turn_reveal_card != null:
+			_turn_reveal_card.close_reveal()
 	_board_view.clear_valid_moves()
 	_board_view.set_interactive(false)
 	if _board_view_3d != null:

@@ -68,17 +68,47 @@ func _reset_internal_state() -> void:
 	current_turn = 1
 
 
+func _shuffle_strings(arr: Array[String], rng: RandomNumberGenerator) -> void:
+	for i: int in range(arr.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: String = arr[i]
+		arr[i] = arr[j]
+		arr[j] = tmp
+
+
+func _build_balanced_category_pool(count: int, rng: RandomNumberGenerator) -> Array[String]:
+	var pool: Array[String] = []
+	var base: Array[String] = []
+	for cat: String in GameTypes.WHITE_TILE_CATEGORIES:
+		base.append(cat)
+	while pool.size() < count:
+		var chunk: Array[String] = base.duplicate()
+		_shuffle_strings(chunk, rng)
+		for cat: String in chunk:
+			if pool.size() >= count:
+				break
+			pool.append(cat)
+	_shuffle_strings(pool, rng)
+	return pool
+
+
 func setup_default_board(
 	alpha_roles: Array[int] = [],
 	bravo_roles: Array[int] = [],
 	alpha_piece_ids: Array[String] = [],
 	bravo_piece_ids: Array[String] = [],
-	question_mix: int = GameTypes.QuestionMixProfile.BALANCED
+	question_mix: int = GameTypes.QuestionMixProfile.BALANCED,
+	board_seed: int = 0
 ) -> void:
 	_reset_internal_state()
 
-	var white_cat_idx: int = 0
-	var black_trivia_idx: int = 0
+	var rng := RandomNumberGenerator.new()
+	if board_seed != 0:
+		rng.seed = board_seed
+	else:
+		randomize()
+		rng.randomize()
+
 	var black_chess_targets: Array[Vector2i] = []
 	if question_mix == GameTypes.QuestionMixProfile.PURE_TRIVIA:
 		black_chess_targets = [
@@ -96,23 +126,49 @@ func setup_default_board(
 			Vector2i(1, 7), Vector2i(5, 7),
 			Vector2i(2, 8), Vector2i(6, 8),
 		]
+
+	var playable_white_coords: Array[Vector2i] = []
+	var back_row_white_coords: Array[Vector2i] = []
+	var black_trivia_coords: Array[Vector2i] = []
+	var star_trivia_coords: Array[Vector2i] = []
+
 	for y in range(GameTypes.BOARD_HEIGHT):
 		for x in range(GameTypes.BOARD_WIDTH):
 			var coord := Vector2i(x, y)
 			var base_color: int = GameTypes.get_base_color_type(coord)
 			var tile := BoardTile.new(coord, base_color)
-			if base_color == GameTypes.TileType.BLACK:
+			if coord in GameTypes.POWER_STAR_COORDS:
+				if base_color == GameTypes.TileType.BLACK and question_mix == GameTypes.QuestionMixProfile.CHESS_PRO:
+					tile.category = GameTypes.BLACK_TILE_CATEGORY
+				else:
+					star_trivia_coords.append(coord)
+			elif base_color == GameTypes.TileType.BLACK:
 				if question_mix == GameTypes.QuestionMixProfile.CHESS_PRO or (coord in black_chess_targets):
 					tile.category = GameTypes.BLACK_TILE_CATEGORY
 				else:
-					tile.category = GameTypes.WHITE_TILE_CATEGORIES[black_trivia_idx % GameTypes.WHITE_TILE_CATEGORIES.size()]
-					black_trivia_idx += 1
-			elif y >= 1 and y <= 8 and not (coord in GameTypes.POWER_STAR_COORDS):
-				tile.category = GameTypes.WHITE_TILE_CATEGORIES[white_cat_idx % GameTypes.WHITE_TILE_CATEGORIES.size()]
-				white_cat_idx += 1
+					black_trivia_coords.append(coord)
+			elif y >= 1 and y <= 8:
+				playable_white_coords.append(coord)
 			else:
-				tile.category = GameTypes.WHITE_TILE_CATEGORIES[(x + y * 2) % GameTypes.WHITE_TILE_CATEGORIES.size()]
+				back_row_white_coords.append(coord)
 			_tiles[coord] = tile
+
+	# Assign balanced & shuffled categories to each trivia tile group so every match is fresh.
+	var playable_white_pool: Array[String] = _build_balanced_category_pool(playable_white_coords.size(), rng)
+	for i in range(playable_white_coords.size()):
+		(_tiles[playable_white_coords[i]] as BoardTile).category = playable_white_pool[i]
+
+	var black_trivia_pool: Array[String] = _build_balanced_category_pool(black_trivia_coords.size(), rng)
+	for i in range(black_trivia_coords.size()):
+		(_tiles[black_trivia_coords[i]] as BoardTile).category = black_trivia_pool[i]
+
+	var back_row_pool: Array[String] = _build_balanced_category_pool(back_row_white_coords.size(), rng)
+	for i in range(back_row_white_coords.size()):
+		(_tiles[back_row_white_coords[i]] as BoardTile).category = back_row_pool[i]
+
+	var star_cat_pool: Array[String] = _build_balanced_category_pool(star_trivia_coords.size(), rng)
+	for i in range(star_trivia_coords.size()):
+		(_tiles[star_trivia_coords[i]] as BoardTile).category = star_cat_pool[i]
 
 	# Place the 3 central special power star tiles.
 	for i in range(GameTypes.POWER_STAR_COORDS.size()):

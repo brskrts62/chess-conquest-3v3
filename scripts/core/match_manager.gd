@@ -127,9 +127,15 @@ func start_match(
 ) -> Error:
 	if not settings.is_empty():
 		apply_match_settings(settings)
+	var prev_seen: Array[String] = question_bank.export_seen_question_ids()
+	var prev_recent: Array[String] = question_bank.export_recent_question_ids()
 	var load_err: Error = question_bank.load_from_file(questions_path)
 	if load_err != OK:
 		return load_err
+	if not prev_seen.is_empty():
+		question_bank.import_seen_question_ids(prev_seen)
+	if not prev_recent.is_empty():
+		question_bank.import_recent_question_ids(prev_recent)
 	question_bank.reset_match_used_questions()
 
 	active_locale = question_bank.resolve_locale(locale)
@@ -291,6 +297,10 @@ func get_golden_final_category() -> String:
 
 func get_team_risk_multiplier(team: int) -> int:
 	return int(_team_risk_multipliers.get(team, 0))
+
+
+func has_all_risk_multipliers() -> bool:
+	return int(_team_risk_multipliers.get(GameTypes.Team.ALPHA, 0)) > 0 and int(_team_risk_multipliers.get(GameTypes.Team.BRAVO, 0)) > 0
 
 
 func get_stage_snapshot() -> Dictionary:
@@ -1690,6 +1700,9 @@ func resolve_current_turn() -> Dictionary:
 	# get_stage_snapshot() (e.g. OnlineMatchBridge) never leak the previous turn's
 	# locked_action into the upcoming turn's state payload.
 	_clear_turn_buffers()
+	var len_cfg_pre_emit: Dictionary = GameTypes.get_match_length_config(get_match_length())
+	if not match_should_end and promo_piece_id.is_empty() and board.current_turn == int(len_cfg_pre_emit["golden_final_turn"]) and _golden_final_question.is_empty():
+		_golden_final_question = question_bank.draw_question_for_golden_final(active_locale)
 	turn_resolved.emit(summary)
 
 	if match_should_end:
@@ -1703,10 +1716,9 @@ func resolve_current_turn() -> Dictionary:
 		promotion_requested.emit(promo_piece_id, int(_pending_promotion.get("team", GameTypes.Team.ALPHA)))
 		return summary
 
-	var len_cfg_next: Dictionary = GameTypes.get_match_length_config(get_match_length())
-	if board.current_turn == int(len_cfg_next["act2_start"]):
+	if board.current_turn == int(len_cfg_pre_emit["act2_start"]):
 		_elect_initial_captains_for_act2()
-	elif board.current_turn == int(len_cfg_next["golden_final_turn"]):
+	elif board.current_turn == int(len_cfg_pre_emit["golden_final_turn"]) and _golden_final_question.is_empty():
 		_golden_final_question = question_bank.draw_question_for_golden_final(active_locale)
 
 	_enter_phase(TurnResolver.TurnPhase.SELECTION)
@@ -2569,6 +2581,8 @@ func _enter_phase(new_phase: int) -> void:
 	_phase_seq += 1
 	if new_phase != TurnResolver.TurnPhase.SELECTION:
 		_cancel_active_captain_votes()
+	elif get_current_act() == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL and _golden_final_question.is_empty():
+		_golden_final_question = question_bank.draw_question_for_golden_final(active_locale)
 	var duration: float = get_phase_duration(new_phase)
 	if new_phase == TurnResolver.TurnPhase.QUESTION or new_phase == TurnResolver.TurnPhase.FINAL_QUESTION:
 		duration = maxf(1.0, duration)

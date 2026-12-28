@@ -1466,31 +1466,36 @@
       "difficulty": 2,
       "category": "sports",
       "prompt": {
-        "tr": "Standart bir futbol maçında her takım sahaya kaç oyuncuyla çıkar?",
-        "en": "How many players per team are on the field at the start of a standard soccer match?",
-        "ru": "Сколько игроков каждой команды находится на поле в начале стандартного футбольного матча?"
+        "tr": "Formula 1 tarihinde sürücüler dünya şampiyonluğunu üst üste 5 kez kazanan ilk pilot kimdir?",
+        "en": "Who was the first Formula 1 driver to win five consecutive World Drivers Championships?",
+        "ru": "Кто стал первым пилотом Формулы-1, выигравшим пять чемпионатов мира подряд?"
       },
       "options": {
         "tr": [
-          "9",
-          "10",
-          "11",
-          "12"
+          "Michael Schumacher",
+          "Juan Manuel Fangio",
+          "Ayrton Senna",
+          "Sebastian Vettel"
         ],
         "en": [
-          "9",
-          "10",
-          "11",
-          "12"
+          "Michael Schumacher",
+          "Juan Manuel Fangio",
+          "Ayrton Senna",
+          "Sebastian Vettel"
         ],
         "ru": [
-          "9",
-          "10",
-          "11",
-          "12"
+          "Михаэль Шумахер",
+          "Хуан Мануэль Фанхио",
+          "Айртон Сенна",
+          "Себастьян Феттель"
         ]
       },
-      "correct_index": 2
+      "correct_index": 0,
+      "fact": {
+        "tr": "Michael Schumacher 2000-2004 yılları arasında Ferrari ile üst üste 5 dünya şampiyonluğu kazanarak tarihe geçti.",
+        "en": "Michael Schumacher won five straight titles with Ferrari from 2000 to 2004.",
+        "ru": "Михаэль Шумахер выиграл пять титулов подряд за Ferrari в 2000–2004 годах."
+      }
     },
     {
       "id": "mc_50",
@@ -1565,31 +1570,36 @@
       "difficulty": 1,
       "category": "sports",
       "prompt": {
-        "tr": "Basketbolda serbest atış çizgisinden yapılan başarılı bir atış kaç sayı değerindedir?",
-        "en": "How many points is a successful free throw worth in basketball?",
-        "ru": "Сколько очков приносит точный штрафной бросок в баскетболе?"
+        "tr": "Kış Olimpiyat Oyunları ilk kez 1924 yılında hangi ülkenin Chamonix kentinde düzenlenmiştir?",
+        "en": "In which country was the first Winter Olympic Games held in Chamonix in 1924?",
+        "ru": "В какой стране в городе Шамони прошли первые зимние Олимпийские игры в 1924 году?"
       },
       "options": {
         "tr": [
-          "1",
-          "2",
-          "3",
-          "4"
+          "Fransa",
+          "İsviçre",
+          "Avusturya",
+          "Norveç"
         ],
         "en": [
-          "1",
-          "2",
-          "3",
-          "4"
+          "France",
+          "Switzerland",
+          "Austria",
+          "Norway"
         ],
         "ru": [
-          "1",
-          "2",
-          "3",
-          "4"
+          "Франция",
+          "Швейцария",
+          "Австрия",
+          "Норвегия"
         ]
       },
-      "correct_index": 0
+      "correct_index": 0,
+      "fact": {
+        "tr": "1924 Chamonix Kış Olimpiyatları başlangıçta Uluslararası Kış Sporları Haftası olarak düzenlenmiş ve 16 ülke katılmıştır.",
+        "en": "The 1924 Chamonix Games began as International Winter Sports Week with 16 participating nations.",
+        "ru": "Игры 1924 года в Шамони изначально назывались Международной неделей зимних видов спорта и собрали 16 стран."
+      }
     },
     {
       "id": "mc_53",
@@ -4997,31 +5007,36 @@
       "difficulty": 2,
       "category": "sports",
       "prompt": {
-        "tr": "Futbolda bir takım sahada kaleci dahil kaç oyuncuyla maça başlar?",
-        "en": "How many players per team (including the goalkeeper) start a standard football/soccer match?",
-        "ru": "Сколько игроков от каждой команды (включая вратаря) выходят в стартовом составе в футболе?"
+        "tr": "Erkekler teniste 20 Grand Slam tekler şampiyonluğuna ulaşan ilk oyuncu kimdir?",
+        "en": "Who was the first man in tennis history to win 20 Grand Slam singles titles?",
+        "ru": "Кто стал первым мужчиной в истории тенниса, выигравшим 20 титулов Большого шлема в одиночном разряде?"
       },
       "options": {
         "tr": [
-          "9",
-          "10",
-          "11",
-          "12"
+          "Roger Federer",
+          "Rafael Nadal",
+          "Novak Djokovic",
+          "Pete Sampras"
         ],
         "en": [
-          "9",
-          "10",
-          "11",
-          "12"
+          "Roger Federer",
+          "Rafael Nadal",
+          "Novak Djokovic",
+          "Pete Sampras"
         ],
         "ru": [
-          "9",
-          "10",
-          "11",
-          "12"
+          "Роджер Федерер",
+          "Рафаэль Надаль",
+          "Новак Джокович",
+          "Пит Сампрас"
         ]
       },
-      "correct_index": 2
+      "correct_index": 0,
+      "fact": {
+        "tr": "Roger Federer 2018 Avustralya Açık zaferiyle 20 Grand Slam tekler kupasına ulaşan ilk erkek tenisçi oldu.",
+        "en": "Roger Federer became the first man to reach 20 Grand Slam singles titles at the 2018 Australian Open.",
+        "ru": "Роджер Федерер стал первым мужчиной с 20 титулами Большого шлема, выиграв Australian Open 2018."
+      }
     },
     {
       "id": "mc_132",
@@ -5030,31 +5045,36 @@
       "difficulty": 3,
       "category": "sports",
       "prompt": {
-        "tr": "Basketbolda üç sayı çizgisinin dışından atılan başarılı şut kaç puan kazandırır?",
-        "en": "How many points is a successful shot from beyond the three-point arc worth in basketball?",
-        "ru": "Сколько очков приносит точный бросок из-за трёхочковой дуги в баскетболе?"
+        "tr": "NBA tarihinde 1995-96 sezonunda 72 galibiyet alıp 2015-16ya kadar rekoru elinde tutan takım hangisidir?",
+        "en": "Which NBA team won 72 games in the 1995-96 season, holding the record until 2015-16?",
+        "ru": "Какая команда НБА одержала 72 победы в сезоне 1995/96, удерживая рекорд до сезона 2015/16?"
       },
       "options": {
         "tr": [
-          "2",
-          "3",
-          "4",
-          "1"
+          "Chicago Bulls",
+          "Los Angeles Lakers",
+          "Boston Celtics",
+          "San Antonio Spurs"
         ],
         "en": [
-          "2",
-          "3",
-          "4",
-          "1"
+          "Chicago Bulls",
+          "Los Angeles Lakers",
+          "Boston Celtics",
+          "San Antonio Spurs"
         ],
         "ru": [
-          "2",
-          "3",
-          "4",
-          "1"
+          "Чикаго Буллз",
+          "Лос-Анджелес Лейкерс",
+          "Бостон Селтикс",
+          "Сан-Антонио Спёрс"
         ]
       },
-      "correct_index": 1
+      "correct_index": 0,
+      "fact": {
+        "tr": "Michael Jordanlı 1995-96 Chicago Bulls 72-10 derecesi yaptı; bu rekor 2016da Golden State Warriors (73-9) tarafından kırıldı.",
+        "en": "The 1995-96 Chicago Bulls went 72-10 before the 2015-16 Golden State Warriors finished 73-9.",
+        "ru": "«Чикаго Буллз» сезона 1995/96 завершили регулярку 72–10; рекорд побили «Голден Стэйт Уорриорз» (73–9) в 2016 году."
+      }
     },
     {
       "id": "mc_133",

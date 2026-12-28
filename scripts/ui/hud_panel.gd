@@ -996,34 +996,53 @@ func get_turn_banner_text() -> String:
 	return _turn_banner_label.text if _turn_banner_label != null else ""
 
 
-func set_active_turn_banner(active_team: int, is_local_turn: bool, actor_name: String = "") -> void:
+func set_active_turn_banner(
+	active_team: int,
+	is_local_turn: bool,
+	actor_name: String = "",
+	match_act: int = GameTypes.MatchAct.ACT_1_OPENING
+) -> void:
+	var is_golden_final: bool = (match_act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL)
+	var is_overtime: bool = (match_act == GameTypes.MatchAct.OVERTIME)
 	if _alpha_hp_card != null and _bravo_hp_card != null:
-		var a_active: bool = (active_team == GameTypes.Team.ALPHA)
-		var b_active: bool = (active_team == GameTypes.Team.BRAVO)
-		_alpha_hp_card.modulate = Color(1.0, 1.0, 1.0, 1.0) if (a_active or active_team == GameTypes.Team.NONE) else Color(1.0, 1.0, 1.0, 0.60)
-		_bravo_hp_card.modulate = Color(1.0, 1.0, 1.0, 1.0) if (b_active or active_team == GameTypes.Team.NONE) else Color(1.0, 1.0, 1.0, 0.60)
-		_alpha_hp_card.add_theme_stylebox_override(
-			"panel",
-			UiStyle.make_panel(
-				UiStyle.BG_SURFACE_INSET.lerp(UiStyle.TEAM_ALPHA, 0.14 if a_active else 0.0),
-				UiStyle.TEAM_ALPHA if a_active else UiStyle.BORDER_SUBTLE,
-				UiStyle.RADIUS_SM,
-				2 if a_active else 1,
-				8,
-				5
+		if is_golden_final or is_overtime:
+			_alpha_hp_card.modulate = Color.WHITE
+			_bravo_hp_card.modulate = Color.WHITE
+			_alpha_hp_card.add_theme_stylebox_override(
+				"panel",
+				UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_GOLD, UiStyle.RADIUS_SM, 1, 8, 5)
 			)
-		)
-		_bravo_hp_card.add_theme_stylebox_override(
-			"panel",
-			UiStyle.make_panel(
-				UiStyle.BG_SURFACE_INSET.lerp(UiStyle.TEAM_BRAVO, 0.14 if b_active else 0.0),
-				UiStyle.TEAM_BRAVO if b_active else UiStyle.BORDER_SUBTLE,
-				UiStyle.RADIUS_SM,
-				2 if b_active else 1,
-				8,
-				5
+			_bravo_hp_card.add_theme_stylebox_override(
+				"panel",
+				UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_GOLD, UiStyle.RADIUS_SM, 1, 8, 5)
 			)
-		)
+		else:
+			var a_active: bool = (active_team == GameTypes.Team.ALPHA)
+			var b_active: bool = (active_team == GameTypes.Team.BRAVO)
+			_alpha_hp_card.modulate = Color(1.0, 1.0, 1.0, 1.0) if (a_active or active_team == GameTypes.Team.NONE) else Color(1.0, 1.0, 1.0, 0.60)
+			_bravo_hp_card.modulate = Color(1.0, 1.0, 1.0, 1.0) if (b_active or active_team == GameTypes.Team.NONE) else Color(1.0, 1.0, 1.0, 0.60)
+			_alpha_hp_card.add_theme_stylebox_override(
+				"panel",
+				UiStyle.make_panel(
+					UiStyle.BG_SURFACE_INSET.lerp(UiStyle.TEAM_ALPHA, 0.14 if a_active else 0.0),
+					UiStyle.TEAM_ALPHA if a_active else UiStyle.BORDER_SUBTLE,
+					UiStyle.RADIUS_SM,
+					2 if a_active else 1,
+					8,
+					5
+				)
+			)
+			_bravo_hp_card.add_theme_stylebox_override(
+				"panel",
+				UiStyle.make_panel(
+					UiStyle.BG_SURFACE_INSET.lerp(UiStyle.TEAM_BRAVO, 0.14 if b_active else 0.0),
+					UiStyle.TEAM_BRAVO if b_active else UiStyle.BORDER_SUBTLE,
+					UiStyle.RADIUS_SM,
+					2 if b_active else 1,
+					8,
+					5
+				)
+			)
 
 	if _turn_banner_panel == null or _turn_banner_label == null:
 		return
@@ -1033,29 +1052,46 @@ func set_active_turn_banner(active_team: int, is_local_turn: bool, actor_name: S
 	var bg_col: Color = Color(0.067, 0.063, 0.059, 0.88)
 	var text_col: Color = UiStyle.TEXT_PRIMARY
 
-	if is_local_turn:
-		if active_team == GameTypes.Team.BRAVO:
-			banner_text = TranslationServer.translate("TURN_BANNER_YOUR_TURN_BRAVO")
-			border_col = UiStyle.TEAM_BRAVO.lerp(UiStyle.ACCENT_GOLD, 0.35)
-			bg_col = Color(0.14, 0.07, 0.07, 0.90)
-		else:
-			banner_text = TranslationServer.translate("TURN_BANNER_YOUR_TURN_ALPHA")
-			border_col = UiStyle.TEAM_ALPHA.lerp(UiStyle.ACCENT_GOLD, 0.35)
-			bg_col = Color(0.07, 0.10, 0.15, 0.90)
+	if is_golden_final:
+		banner_text = TranslationServer.translate("TURN_BANNER_GOLDEN_FINAL")
+		border_col = UiStyle.BORDER_GOLD
+		bg_col = Color(0.11, 0.088, 0.045, 0.94)
 		text_col = UiStyle.ACCENT_GOLD
-	elif active_team == GameTypes.Team.ALPHA:
-		var actor_disp: String = actor_name if not actor_name.is_empty() else TranslationServer.translate("TEAM_ALPHA")
-		banner_text = TranslationServer.translate("TURN_BANNER_ALPHA_PLAYING") % actor_disp
-		border_col = UiStyle.TEAM_ALPHA
-		bg_col = Color(0.07, 0.10, 0.15, 0.88)
-	elif active_team == GameTypes.Team.BRAVO:
-		var actor_disp_b: String = actor_name if not actor_name.is_empty() else TranslationServer.translate("TEAM_BRAVO")
-		banner_text = TranslationServer.translate("TURN_BANNER_BRAVO_PLAYING") % actor_disp_b
-		border_col = UiStyle.TEAM_BRAVO
-		bg_col = Color(0.14, 0.07, 0.07, 0.88)
+		_turn_banner_panel.offset_left = -270.0
+		_turn_banner_panel.offset_right = 270.0
+	elif is_overtime:
+		banner_text = TranslationServer.translate("TURN_BANNER_OVERTIME")
+		border_col = UiStyle.BORDER_GOLD
+		bg_col = Color(0.11, 0.088, 0.045, 0.94)
+		text_col = UiStyle.ACCENT_GOLD
+		_turn_banner_panel.offset_left = -250.0
+		_turn_banner_panel.offset_right = 250.0
 	else:
-		_turn_banner_panel.visible = false
-		return
+		_turn_banner_panel.offset_left = -210.0
+		_turn_banner_panel.offset_right = 210.0
+		if is_local_turn:
+			if active_team == GameTypes.Team.BRAVO:
+				banner_text = TranslationServer.translate("TURN_BANNER_YOUR_TURN_BRAVO")
+				border_col = UiStyle.TEAM_BRAVO.lerp(UiStyle.ACCENT_GOLD, 0.35)
+				bg_col = Color(0.14, 0.07, 0.07, 0.90)
+			else:
+				banner_text = TranslationServer.translate("TURN_BANNER_YOUR_TURN_ALPHA")
+				border_col = UiStyle.TEAM_ALPHA.lerp(UiStyle.ACCENT_GOLD, 0.35)
+				bg_col = Color(0.07, 0.10, 0.15, 0.90)
+			text_col = UiStyle.ACCENT_GOLD
+		elif active_team == GameTypes.Team.ALPHA:
+			var actor_disp: String = actor_name if not actor_name.is_empty() else TranslationServer.translate("TEAM_ALPHA")
+			banner_text = TranslationServer.translate("TURN_BANNER_ALPHA_PLAYING") % actor_disp
+			border_col = UiStyle.TEAM_ALPHA
+			bg_col = Color(0.07, 0.10, 0.15, 0.88)
+		elif active_team == GameTypes.Team.BRAVO:
+			var actor_disp_b: String = actor_name if not actor_name.is_empty() else TranslationServer.translate("TEAM_BRAVO")
+			banner_text = TranslationServer.translate("TURN_BANNER_BRAVO_PLAYING") % actor_disp_b
+			border_col = UiStyle.TEAM_BRAVO
+			bg_col = Color(0.14, 0.07, 0.07, 0.88)
+		else:
+			_turn_banner_panel.visible = false
+			return
 
 	_turn_banner_label.text = banner_text
 	_turn_banner_label.add_theme_color_override("font_color", text_col)
@@ -1614,9 +1650,9 @@ func _refresh_stage_hud_texts() -> void:
 		is_local_turn = (not active_pid.is_empty() and active_pid == local_pid)
 		actor_label = format_seat_label(act2_actor_pid, _stage_info) if not act2_actor_pid.is_empty() else ""
 	elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL or act == GameTypes.MatchAct.OVERTIME:
-		is_local_turn = true
-		banner_team = local_team
-	set_active_turn_banner(banner_team, is_local_turn, actor_label)
+		is_local_turn = false
+		banner_team = GameTypes.Team.NONE
+	set_active_turn_banner(banner_team, is_local_turn, actor_label, act)
 
 	var team_sizes: Dictionary = _stage_info.get("team_sizes", {})
 	var my_team_size: int = int(team_sizes.get(local_team, team_sizes.get(str(local_team), GameTypes.TEAM_SIZE)))
