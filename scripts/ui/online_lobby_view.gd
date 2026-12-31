@@ -1830,19 +1830,19 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 	var len_row := HBoxContainer.new()
 	len_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(len_row)
-	for len_id: int in [
-		GameTypes.MatchLengthPreset.FAST_11,
-		GameTypes.MatchLengthPreset.STANDARD_19,
-		GameTypes.MatchLengthPreset.EPIC_27,
+	for tc_id: int in [
+		GameTypes.TimeControlPreset.BLITZ_5_0,
+		GameTypes.TimeControlPreset.RAPID_10_0,
+		GameTypes.TimeControlPreset.CLASSIC_15_10,
 	]:
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 26)
 		b.clip_text = false
 		b.add_theme_font_size_override("font_size", 11)
-		b.pressed.connect(func() -> void: _on_setting_changed("match_length", len_id))
+		b.pressed.connect(func() -> void: _on_setting_changed("time_control", tc_id))
 		len_row.add_child(b)
-		_match_len_buttons[len_id] = b
+		_match_len_buttons[tc_id] = b
 
 	_timer_preset_label = Label.new()
 	_timer_preset_label.add_theme_font_size_override("font_size", 12)
@@ -1922,7 +1922,7 @@ func _refresh_settings_texts() -> void:
 	_settings_title_label.text = tr("LOBBY_SETTINGS_TITLE")
 	_settings_readonly_label.text = tr("LOBBY_SETTINGS_READONLY_HINT")
 	_bot_diff_label.text = tr("SETTING_BOT_DIFF_LABEL")
-	_match_len_label.text = tr("SETTING_MATCH_LEN_LABEL")
+	_match_len_label.text = tr("SETTING_TIME_CONTROL_LABEL")
 	_timer_preset_label.text = tr("SETTING_TIMER_LABEL")
 	if _q_mix_label != null:
 		_q_mix_label.text = tr("SETTING_QMIX_LABEL")
@@ -1941,7 +1941,7 @@ func _refresh_settings_texts() -> void:
 		GameTypes.MatchLengthPreset.EPIC_27: "SETTING_LEN_EPIC_27",
 	}
 	for k: Variant in _match_len_buttons.keys():
-		(_match_len_buttons[k] as Button).text = tr(str(len_keys[int(k)]))
+		(_match_len_buttons[k] as Button).text = tr(GameTypes.get_time_control_label_key(int(k)))
 
 	var timer_keys: Dictionary = {
 		GameTypes.QuestionTimerPreset.FAST: "SETTING_TIMER_FAST",
@@ -1973,7 +1973,7 @@ func _refresh_settings_visuals() -> void:
 		btn.disabled = _is_connected_view and not editable
 		UiStyle.style_chip_button(btn, int(k) == cur_diff, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
 
-	var cur_len: int = int(_current_match_settings.get("match_length", GameTypes.MatchLengthPreset.STANDARD_19))
+	var cur_len: int = int(_current_match_settings.get("time_control", GameTypes.TimeControlPreset.RAPID_10_0))
 	for k: Variant in _match_len_buttons.keys():
 		var btn: Button = _match_len_buttons[k] as Button
 		btn.disabled = _is_connected_view and not editable

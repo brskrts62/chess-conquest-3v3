@@ -2,6 +2,7 @@ class_name BoardView3D
 extends Control
 
 signal move_selected(piece_id: String, target_coord: Vector2i)
+signal chess_move_selected(from_coord: Vector2i, to_coord: Vector2i)
 signal team_vote_selected(target_piece_id: String, target_coord: Vector2i)
 signal ally_piece_selected(piece_id: String)
 signal piece_clicked(piece_id: String)
@@ -985,16 +986,17 @@ func _rebuild_valid_move_markers() -> void:
 		marker_root.visible = true
 		_markers_root.add_child(marker_root)
 
+		var is_capture: bool = (_board != null and _board.get_piece_at(coord) != null)
 		var frame_mat := StandardMaterial3D.new()
 		frame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		frame_mat.albedo_color = Color(0.14, 1.0, 0.56, 0.96)
+		frame_mat.albedo_color = Color(0.96, 0.32, 0.30, 0.96) if is_capture else Color(0.14, 1.0, 0.56, 0.96)
 		frame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		frame_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_add_tile_border_frame(marker_root, Vector3.ZERO, 0.42, 0.055, 0.018, frame_mat)
+		_add_tile_border_frame(marker_root, Vector3.ZERO, 0.42, 0.065 if is_capture else 0.055, 0.018, frame_mat)
 
 		var center_mat := StandardMaterial3D.new()
 		center_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		center_mat.albedo_color = Color(0.12, 0.96, 0.52, 0.34)
+		center_mat.albedo_color = Color(0.92, 0.24, 0.24, 0.36) if is_capture else Color(0.12, 0.96, 0.52, 0.30)
 		center_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		center_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		var center_mesh := BoxMesh.new()
@@ -1082,6 +1084,19 @@ func clear_move_highlights() -> void:
 	set_hovered_coord(Vector2i(-1, -1))
 	if _overlay_2d != null:
 		_overlay_2d.queue_redraw()
+
+
+func trigger_parry_recoil_animation(piece_id: String, from_coord: Vector2i, to_coord: Vector2i) -> void:
+	if not _piece_nodes.has(piece_id):
+		return
+	var node: Node3D = _piece_nodes[piece_id]
+	if not is_instance_valid(node):
+		return
+	var origin: Vector3 = grid_to_world(from_coord, 0.0)
+	var impact: Vector3 = origin.lerp(grid_to_world(to_coord, 0.0), 0.58)
+	var tw: Tween = create_tween()
+	tw.tween_property(node, "position", impact, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(node, "position", origin, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func get_valid_moves() -> Array[Vector2i]:
@@ -1561,11 +1576,23 @@ func get_guard_pawn_node_count() -> int:
 func _sync_king_positions() -> void:
 	if _board == null:
 		return
+	var has_piece_kings: bool = false
+	for p: BoardState.PieceState in _board.get_all_pieces():
+		if p.alive and p.role == GameTypes.PieceRole.KING:
+			has_piece_kings = true
+			break
+	if has_piece_kings:
+		for k_key in _king_nodes.keys():
+			var kn: Node3D = _king_nodes[k_key]
+			if kn != null and is_instance_valid(kn):
+				kn.visible = false
+		return
 	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 		var k_key: String = "king_alpha" if team == GameTypes.Team.ALPHA else "king_bravo"
 		var k_node: Node3D = _king_nodes.get(k_key, null)
 		if k_node == null or not is_instance_valid(k_node):
 			continue
+		k_node.visible = true
 		var new_coord: Vector2i = _board.get_king_coord(team)
 		var prev_coord: Vector2i = _king_visual_coords.get(team, new_coord)
 		if not GameTypes.is_valid_coord(new_coord):
@@ -1593,14 +1620,15 @@ func _spawn_piece_node(piece: BoardState.PieceState) -> void:
 	piece_root.add_child(body_pivot)
 
 	var kind: int = _role_to_mesh_kind(piece.role)
+	var is_king_piece: bool = (piece.role == GameTypes.PieceRole.KING)
 	piece_root.set_meta("piece_team", piece.team)
 	piece_root.set_meta("piece_kind", kind)
-	piece_root.set_meta("is_king", false)
+	piece_root.set_meta("is_king", is_king_piece)
 
 	var main_inst := MeshInstance3D.new()
 	main_inst.name = "MainMesh"
 	main_inst.mesh = ChessMeshFactory.get_piece_mesh(kind, _current_theme_id)
-	main_inst.material_override = ChessMeshFactory.create_team_material(piece.team, false, _current_theme_id)
+	main_inst.material_override = ChessMeshFactory.create_team_material(piece.team, is_king_piece, _current_theme_id)
 	body_pivot.add_child(main_inst)
 
 	var accent_inst := MeshInstance3D.new()
@@ -1744,6 +1772,8 @@ func has_active_move_animations() -> bool:
 
 func _role_to_mesh_kind(role: int) -> int:
 	match role:
+		GameTypes.PieceRole.KING:
+			return ChessMeshFactory.PieceKind.KING
 		GameTypes.PieceRole.KNIGHT:
 			return ChessMeshFactory.PieceKind.KNIGHT
 		GameTypes.PieceRole.ROOK:
@@ -1754,6 +1784,62 @@ func _role_to_mesh_kind(role: int) -> int:
 			return ChessMeshFactory.PieceKind.QUEEN
 		_:
 			return ChessMeshFactory.PieceKind.PAWN
+
+
+func ensure_center_gold_ticks() -> void:
+	if _markers_root == null:
+		return
+	var existing: Node = _markers_root.get_node_or_null("CenterGoldTicks")
+	if existing != null:
+		return
+	var root := Node3D.new()
+	root.name = "CenterGoldTicks"
+	_markers_root.add_child(root)
+	var gold_mat := StandardMaterial3D.new()
+	gold_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gold_mat.albedo_color = Color(0.84, 0.68, 0.34, 0.72)
+	gold_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gold_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for c: Vector2i in GameTypes.CENTER_CONTROL_COORDS:
+		var tick_root := Node3D.new()
+		tick_root.position = grid_to_world(c, 0.015)
+		root.add_child(tick_root)
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				var seg_a := MeshInstance3D.new()
+				var ba := BoxMesh.new()
+				ba.size = Vector3(0.14, 0.004, 0.018)
+				seg_a.mesh = ba
+				seg_a.material_override = gold_mat
+				seg_a.position = Vector3(sx * 0.37, 0.0, sz * 0.43)
+				tick_root.add_child(seg_a)
+				var seg_b := MeshInstance3D.new()
+				var bb := BoxMesh.new()
+				bb.size = Vector3(0.018, 0.004, 0.14)
+				seg_b.mesh = bb
+				seg_b.material_override = gold_mat
+				seg_b.position = Vector3(sx * 0.43, 0.0, sz * 0.37)
+				tick_root.add_child(seg_b)
+
+
+func set_checked_king_coord(coord: Vector2i) -> void:
+	if _markers_root == null:
+		return
+	var old: Node = _markers_root.get_node_or_null("CheckedKingGlow")
+	if old != null:
+		old.queue_free()
+	if not GameTypes.is_valid_coord(coord):
+		return
+	var glow := Node3D.new()
+	glow.name = "CheckedKingGlow"
+	glow.position = grid_to_world(coord, 0.020)
+	_markers_root.add_child(glow)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.95, 0.18, 0.22, 0.85)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_add_tile_border_frame(glow, Vector3.ZERO, 0.44, 0.075, 0.02, mat)
 
 
 func _rebuild_shields_and_auras() -> void:

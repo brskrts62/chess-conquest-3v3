@@ -702,7 +702,14 @@ func _render_question() -> void:
 
 	var q_type: String = str(_current_payload.get("type", "multiple_choice"))
 
-	if _is_final:
+	if bool(_current_payload.get("is_last_breath", false)):
+		_title_label.text = TranslationServer.translate("DUEL_LAST_BREATH_TITLE")
+		_title_label.add_theme_color_override("font_color", UiStyle.DANGER)
+	elif _current_payload.has("captured_role"):
+		var cap_role_name: String = TranslationServer.translate(GameTypes.get_role_label_key(int(_current_payload.get("captured_role", GameTypes.PieceRole.PAWN))))
+		_title_label.text = "%s — %s" % [TranslationServer.translate("DUEL_CAPTURE_TITLE"), cap_role_name]
+		_title_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+	elif _is_final:
 		_title_label.text = TranslationServer.translate("QUIZ_FINAL_3V3_TITLE")
 		_title_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	elif q_type == "numeric_estimation":

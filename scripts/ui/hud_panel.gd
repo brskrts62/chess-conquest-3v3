@@ -14,6 +14,7 @@ signal restart_requested
 signal mute_toggle_requested
 signal team_signal_requested(signal_id: int)
 signal surrender_requested
+signal offer_draw_requested
 signal surrender_vote_submitted(agree: bool)
 signal captain_transfer_requested
 signal captain_transfer_vote_submitted(agree: bool)
@@ -80,11 +81,18 @@ var _alpha_hp_label: Label
 var _alpha_hp_bar: ProgressBar
 var _alpha_hp_diamonds: DiamondHpControl
 var _alpha_score_label: Label
+var _alpha_clock_label: Label
+var _alpha_captured_label: Label
 var _bravo_hp_card: PanelContainer
 var _bravo_hp_label: Label
 var _bravo_hp_bar: ProgressBar
 var _bravo_hp_diamonds: DiamondHpControl
 var _bravo_score_label: Label
+var _bravo_clock_label: Label
+var _bravo_captured_label: Label
+var _offer_draw_button: Button
+var _check_badge_label: Label
+var _clock_pulse_time: float = 0.0
 var _turn_banner_panel: PanelContainer
 var _turn_banner_label: Label
 var _tactical_bar_panel: PanelContainer
@@ -370,8 +378,23 @@ func create_top_panel() -> PanelContainer:
 	_alpha_hp_bar.visible = false
 	alpha_box.add_child(_alpha_hp_bar)
 	_alpha_hp_diamonds = DiamondHpControl.new(GameTypes.Team.ALPHA)
+	_alpha_hp_diamonds.visible = false
 	_alpha_hp_diamonds.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	alpha_box.add_child(_alpha_hp_diamonds)
+
+	_alpha_clock_label = Label.new()
+	_alpha_clock_label.add_theme_font_size_override("font_size", 22)
+	_alpha_clock_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	_alpha_clock_label.text = "10:00"
+	UiStyle.apply_display_font(_alpha_clock_label, true)
+	alpha_box.add_child(_alpha_clock_label)
+
+	_alpha_captured_label = Label.new()
+	_alpha_captured_label.add_theme_font_size_override("font_size", 12)
+	_alpha_captured_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	_alpha_captured_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_alpha_captured_label.text = ""
+	alpha_box.add_child(_alpha_captured_label)
 
 	_bravo_hp_card = PanelContainer.new()
 	_bravo_hp_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -404,8 +427,23 @@ func create_top_panel() -> PanelContainer:
 	_bravo_hp_bar.visible = false
 	bravo_box.add_child(_bravo_hp_bar)
 	_bravo_hp_diamonds = DiamondHpControl.new(GameTypes.Team.BRAVO)
+	_bravo_hp_diamonds.visible = false
 	_bravo_hp_diamonds.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	bravo_box.add_child(_bravo_hp_diamonds)
+
+	_bravo_clock_label = Label.new()
+	_bravo_clock_label.add_theme_font_size_override("font_size", 22)
+	_bravo_clock_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	_bravo_clock_label.text = "10:00"
+	UiStyle.apply_display_font(_bravo_clock_label, true)
+	bravo_box.add_child(_bravo_clock_label)
+
+	_bravo_captured_label = Label.new()
+	_bravo_captured_label.add_theme_font_size_override("font_size", 12)
+	_bravo_captured_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	_bravo_captured_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bravo_captured_label.text = ""
+	bravo_box.add_child(_bravo_captured_label)
 
 	# Stage Actor / Captain + Quiet Corner Controls (Captain Transfer & Surrender)
 	_stage_info_section = VBoxContainer.new()
@@ -756,88 +794,54 @@ func create_bottom_panel() -> PanelContainer:
 	_streak_badge_label.visible = false
 	_role_status_box.add_child(_streak_badge_label)
 
-	_joker_status_label = Label.new()
-	_joker_status_label.add_theme_font_size_override("font_size", 12)
-	_joker_status_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
-	_joker_status_label.visible = false
-	_role_status_box.add_child(_joker_status_label)
+	_joker_status_label = null
 
 	_status_label = Label.new()
-	_status_label.add_theme_font_size_override("font_size", 18)
+	_status_label.add_theme_font_size_override("font_size", 15)
 	_status_label.add_theme_color_override("font_color", Color(0.85, 0.92, 0.98, 1.0))
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status_label.clip_text = false
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_role_status_box.add_child(_status_label)
 
+	# v3.0: Legacy Castle / Bishop / Knight / Queen / Pass / Lock buttons completely removed.
+	# Only Draw Offer & Resign remain neatly below the 3 gold tactical medallions.
 	_actions_grid = GridContainer.new()
-	_actions_grid.columns = 5
+	_actions_grid.columns = 2
 	_actions_grid.add_theme_constant_override("h_separation", 8)
-	_actions_grid.add_theme_constant_override("v_separation", 8)
+	_actions_grid.add_theme_constant_override("v_separation", 6)
 	_bottom_vbox.add_child(_actions_grid)
 
-	_castle_button = Button.new()
-	_castle_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_castle_button.custom_minimum_size = Vector2(0, 40)
-	_castle_button.add_theme_font_size_override("font_size", 14)
-	_castle_button.clip_text = false
-	_castle_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyle.style_secondary_button(_castle_button, UiStyle.RADIUS_SM, 8, 6)
-	_castle_button.pressed.connect(func() -> void: castle_requested.emit())
-	_actions_grid.add_child(_castle_button)
+	_castle_button = null
+	_bishop_button = null
+	_knight_button = null
+	_queen_button = null
+	_pass_button = null
+	_lock_move_button = null
 
-	_bishop_button = Button.new()
-	_bishop_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bishop_button.custom_minimum_size = Vector2(0, 40)
-	_bishop_button.add_theme_font_size_override("font_size", 14)
-	_bishop_button.clip_text = false
-	_bishop_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyle.style_secondary_button(_bishop_button, UiStyle.RADIUS_SM, 8, 6)
-	_bishop_button.pressed.connect(func() -> void: bishop_support_requested.emit())
-	_actions_grid.add_child(_bishop_button)
+	_offer_draw_button = Button.new()
+	_offer_draw_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_offer_draw_button.custom_minimum_size = Vector2(0, 34)
+	_offer_draw_button.add_theme_font_size_override("font_size", 12)
+	_offer_draw_button.clip_text = false
+	_offer_draw_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_offer_draw_button.text = TranslationServer.translate("UI_BTN_OFFER_DRAW")
+	UiStyle.style_secondary_button(_offer_draw_button, UiStyle.RADIUS_SM, 8, 4)
+	_offer_draw_button.pressed.connect(func() -> void: offer_draw_requested.emit())
+	_actions_grid.add_child(_offer_draw_button)
 
-	_knight_button = Button.new()
-	_knight_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_knight_button.custom_minimum_size = Vector2(0, 40)
-	_knight_button.add_theme_font_size_override("font_size", 14)
-	_knight_button.clip_text = false
-	_knight_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_knight_button.visible = false
-	UiStyle.style_secondary_button(_knight_button, UiStyle.RADIUS_SM, 8, 6)
-	_knight_button.pressed.connect(func() -> void: knight_shield_pierce_requested.emit())
-	_actions_grid.add_child(_knight_button)
-
-	_queen_button = Button.new()
-	_queen_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_queen_button.custom_minimum_size = Vector2(0, 40)
-	_queen_button.add_theme_font_size_override("font_size", 14)
-	_queen_button.clip_text = false
-	_queen_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_queen_button.visible = false
-	UiStyle.style_secondary_button(_queen_button, UiStyle.RADIUS_SM, 8, 6)
-	_queen_button.pressed.connect(func() -> void: queen_critical_pressure_requested.emit())
-	_actions_grid.add_child(_queen_button)
-
-	_pass_button = Button.new()
-	_pass_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_pass_button.custom_minimum_size = Vector2(0, 40)
-	_pass_button.add_theme_font_size_override("font_size", 14)
-	_pass_button.clip_text = false
-	_pass_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyle.style_secondary_button(_pass_button, UiStyle.RADIUS_SM, 8, 6)
-	_pass_button.pressed.connect(func() -> void: pass_requested.emit())
-	_actions_grid.add_child(_pass_button)
-
-	_lock_move_button = Button.new()
-	_lock_move_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lock_move_button.custom_minimum_size = Vector2(0, 40)
-	_lock_move_button.add_theme_font_size_override("font_size", 14)
-	_lock_move_button.clip_text = false
-	_lock_move_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_lock_move_button.visible = false
-	UiStyle.style_primary_button(_lock_move_button, UiStyle.RADIUS_SM, 8, 6)
-	_lock_move_button.pressed.connect(func() -> void: lock_move_requested.emit())
-	_actions_grid.add_child(_lock_move_button)
+	var resign_btn := Button.new()
+	resign_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	resign_btn.custom_minimum_size = Vector2(0, 34)
+	resign_btn.add_theme_font_size_override("font_size", 12)
+	resign_btn.clip_text = false
+	resign_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	resign_btn.text = TranslationServer.translate("UI_BTN_SURRENDER")
+	UiStyle.style_ghost_button(resign_btn, UiStyle.RADIUS_SM, 8, 4)
+	resign_btn.add_theme_color_override("font_color", UiStyle.DANGER)
+	resign_btn.pressed.connect(func() -> void: surrender_requested.emit())
+	_actions_grid.add_child(resign_btn)
 
 	# 4 Noble Tactical Team Signals (Act 2 Selection)
 	_signal_row = GridContainer.new()
@@ -1971,7 +1975,7 @@ func _on_theme_changed(_new_theme_id: String) -> void:
 
 
 func _refresh_localized_texts() -> void:
-	if _turn_label == null or _castle_button == null:
+	if _turn_label == null:
 		return
 
 	_turn_label.text = TranslationServer.translate("HUD_TURN") % _last_turn
@@ -2021,11 +2025,12 @@ func _refresh_localized_texts() -> void:
 	_status_label.text = _format_status_text(_last_status_key, role_name)
 	_status_label.add_theme_color_override("font_color", _get_status_color(_last_status_key))
 
-	if _last_castle_used:
-		_castle_button.text = TranslationServer.translate("UI_BTN_CASTLE_USED")
-	else:
-		_castle_button.text = TranslationServer.translate("UI_BTN_CASTLE")
-	_castle_button.disabled = not (_last_phase == TurnResolver.TurnPhase.SELECTION and _last_can_castle and not _last_castle_used)
+	if _castle_button != null:
+		if _last_castle_used:
+			_castle_button.text = TranslationServer.translate("UI_BTN_CASTLE_USED")
+		else:
+			_castle_button.text = TranslationServer.translate("UI_BTN_CASTLE")
+		_castle_button.disabled = not (_last_phase == TurnResolver.TurnPhase.SELECTION and _last_can_castle and not _last_castle_used)
 
 	if _bishop_button != null:
 		if _last_bishop_cd > 0:
@@ -2036,13 +2041,86 @@ func _refresh_localized_texts() -> void:
 
 	_refresh_ability_buttons()
 
-	_pass_button.text = TranslationServer.translate("UI_BTN_PASS")
-	var allow_pass: bool = (_last_phase == TurnResolver.TurnPhase.SELECTION and _last_status_key != "STAGE_WAIT_TURN" and _last_status_key != "STAGE_WAIT_OPPONENT_TEAM")
-	_apply_pass_button_visual_state(allow_pass)
+	if _pass_button != null:
+		_pass_button.text = TranslationServer.translate("UI_BTN_PASS")
+		var allow_pass: bool = (_last_phase == TurnResolver.TurnPhase.SELECTION and _last_status_key != "STAGE_WAIT_TURN" and _last_status_key != "STAGE_WAIT_OPPONENT_TEAM")
+		_apply_pass_button_visual_state(allow_pass)
+	if _offer_draw_button != null:
+		_offer_draw_button.text = TranslationServer.translate("UI_BTN_OFFER_DRAW")
 	if _surrender_button != null and _last_phase != TurnResolver.TurnPhase.MATCH_OVER:
 		_surrender_button.text = TranslationServer.translate("UI_BTN_SURRENDER")
-		_surrender_button.tooltip_text = TranslationServer.translate("SURRENDER_TOO_EARLY") if _last_turn < GameTypes.SURRENDER_MIN_TURN else ""
+		_surrender_button.tooltip_text = ""
 	_refresh_stage_hud_texts()
+
+
+func has_legacy_action_buttons() -> bool:
+	return _castle_button != null or _bishop_button != null or _knight_button != null or _queen_button != null or _joker_status_label != null
+
+
+func update_grandmaster_clocks(
+	alpha_sec: float,
+	bravo_sec: float,
+	active_team: int,
+	alpha_in_check: bool = false,
+	bravo_in_check: bool = false,
+	captured_pieces: Dictionary = {},
+	material_diff: int = 0
+) -> void:
+	if _alpha_clock_label != null:
+		_alpha_clock_label.text = GameTypes.format_clock_mmss(alpha_sec)
+		var a_low: bool = alpha_sec < GameTypes.CLOCK_LOW_TIME_THRESHOLD_SECONDS
+		_alpha_clock_label.add_theme_color_override("font_color", UiStyle.DANGER if a_low else UiStyle.TEXT_PRIMARY)
+	if _bravo_clock_label != null:
+		_bravo_clock_label.text = GameTypes.format_clock_mmss(bravo_sec)
+		var b_low: bool = bravo_sec < GameTypes.CLOCK_LOW_TIME_THRESHOLD_SECONDS
+		_bravo_clock_label.add_theme_color_override("font_color", UiStyle.DANGER if b_low else UiStyle.TEXT_PRIMARY)
+
+	if _alpha_hp_card != null:
+		var a_active: bool = (active_team == GameTypes.Team.ALPHA)
+		var a_low: bool = alpha_sec < GameTypes.CLOCK_LOW_TIME_THRESHOLD_SECONDS
+		var a_border: Color = UiStyle.DANGER if a_low else (UiStyle.BORDER_GOLD if a_active else UiStyle.BORDER_SUBTLE)
+		_alpha_hp_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, a_border, UiStyle.RADIUS_SM, 2 if a_active else 1, 8, 5))
+	if _bravo_hp_card != null:
+		var b_active: bool = (active_team == GameTypes.Team.BRAVO)
+		var b_low: bool = bravo_sec < GameTypes.CLOCK_LOW_TIME_THRESHOLD_SECONDS
+		var b_border: Color = UiStyle.DANGER if b_low else (UiStyle.BORDER_GOLD if b_active else UiStyle.BORDER_SUBTLE)
+		_bravo_hp_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, b_border, UiStyle.RADIUS_SM, 2 if b_active else 1, 8, 5))
+
+	if _alpha_score_label != null:
+		_alpha_score_label.text = ("+%d" % material_diff) if material_diff > 0 else ""
+	if _bravo_score_label != null:
+		_bravo_score_label.text = ("+%d" % (-material_diff)) if material_diff < 0 else ""
+
+	if _alpha_captured_label != null:
+		_alpha_captured_label.text = _format_captured_tray(captured_pieces.get(GameTypes.Team.ALPHA, []))
+	if _bravo_captured_label != null:
+		_bravo_captured_label.text = _format_captured_tray(captured_pieces.get(GameTypes.Team.BRAVO, []))
+
+	if _turn_banner_label != null:
+		if alpha_in_check or bravo_in_check:
+			_turn_banner_label.text = TranslationServer.translate("HUD_CHECK_BANG")
+			_turn_banner_label.add_theme_color_override("font_color", UiStyle.DANGER)
+		else:
+			var turn_key: String = "HUD_WHITE_TURN" if active_team == GameTypes.Team.ALPHA else "HUD_BLACK_TURN"
+			_turn_banner_label.text = TranslationServer.translate(turn_key)
+			_turn_banner_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+	if _turn_banner_panel != null:
+		_turn_banner_panel.visible = true
+
+
+static func _format_captured_tray(arr: Variant) -> String:
+	if not (arr is Array) or (arr as Array).is_empty():
+		return ""
+	var glyphs: PackedStringArray = []
+	for entry: Variant in (arr as Array):
+		var role: int = int((entry as Dictionary).get("role", GameTypes.PieceRole.PAWN)) if entry is Dictionary else int(entry)
+		match role:
+			GameTypes.PieceRole.QUEEN: glyphs.append("♛")
+			GameTypes.PieceRole.ROOK: glyphs.append("♜")
+			GameTypes.PieceRole.BISHOP: glyphs.append("♝")
+			GameTypes.PieceRole.KNIGHT: glyphs.append("♞")
+			GameTypes.PieceRole.PAWN: glyphs.append("♟")
+	return "".join(glyphs)
 
 
 func _apply_pass_button_visual_state(enabled: bool) -> void:

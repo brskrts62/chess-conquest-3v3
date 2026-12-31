@@ -26,6 +26,14 @@ func is_enforcement_enabled() -> bool:
 	return _enforcement_enabled
 
 
+func set_strict_enforcement(enabled: bool) -> void:
+	set_enforcement_enabled(enabled)
+
+
+func is_strict_enforcement() -> bool:
+	return is_enforcement_enabled()
+
+
 func configure_match_mode(is_online: bool, has_human_opponent: bool) -> void:
 	set_enforcement_enabled(is_online and has_human_opponent)
 

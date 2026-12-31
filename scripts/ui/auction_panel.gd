@@ -38,22 +38,23 @@ func _ready() -> void:
 	_update_card_width()
 
 
-func open_panel(coord_str: String, team_points: int, already_submitted: bool = false) -> void:
+func open_panel(coord_str: String, remaining_clock_sec: float, already_submitted: bool = false, reason_key: String = "") -> void:
 	_ensure_built()
-	_team_points = maxi(0, team_points)
-	_max_bid = mini(_team_points, GameTypes.AUCTION_MAX_BID)
+	_team_points = maxi(0, int(floor(maxf(0.0, remaining_clock_sec))))
+	_max_bid = GameTypes.get_max_auction_bid(remaining_clock_sec)
 	_is_locked = already_submitted
 	if not already_submitted:
 		_selected_bid = -1
 		_current_bid = 0
 
-	_title_label.text = TranslationServer.translate("AUCTION_TITLE")
-	_subtitle_label.text = TranslationServer.translate("AUCTION_SUBTITLE_FMT") % coord_str
-	_points_label.text = TranslationServer.translate("AUCTION_YOUR_POINTS_FMT") % _team_points
-	_pass_button.text = TranslationServer.translate("AUCTION_BID_PASS")
+	_title_label.text = TranslationServer.translate("AUCTION_TIME_TITLE")
+	var reason_txt: String = TranslationServer.translate(reason_key) if not reason_key.is_empty() else coord_str
+	_subtitle_label.text = "%s • %s" % [coord_str, reason_txt]
+	_points_label.text = TranslationServer.translate("AUCTION_YOUR_CLOCK_FMT") % [GameTypes.format_clock_mmss(remaining_clock_sec), _max_bid]
+	_pass_button.text = TranslationServer.translate("AUCTION_BID_PASS_SEC")
 	_submit_button.text = TranslationServer.translate("AUCTION_BTN_SUBMIT")
 	if _rule_note_label != null:
-		_rule_note_label.text = TranslationServer.translate("AUCTION_RULE_NOTE")
+		_rule_note_label.text = TranslationServer.translate("AUCTION_TIME_RULE_NOTE")
 
 	_bid_slider.min_value = 0.0
 	_bid_slider.max_value = float(_max_bid)
@@ -62,7 +63,7 @@ func open_panel(coord_str: String, team_points: int, already_submitted: bool = f
 
 	_locked_label.visible = already_submitted
 	if already_submitted and _selected_bid >= 0:
-		_locked_label.text = TranslationServer.translate("AUCTION_BID_LOCKED_FMT") % _selected_bid
+		_locked_label.text = TranslationServer.translate("AUCTION_BID_LOCKED_SEC_FMT") % _selected_bid
 	_timer_bar.value = 100.0
 	_sync_controls()
 	visible = true
@@ -84,7 +85,7 @@ func set_locked_bid(amount: int) -> void:
 	_is_locked = true
 	_bid_slider.set_value_no_signal(float(clamped))
 	_sync_controls()
-	_locked_label.text = TranslationServer.translate("AUCTION_BID_LOCKED_FMT") % clamped
+	_locked_label.text = TranslationServer.translate("AUCTION_BID_LOCKED_SEC_FMT") % clamped
 	_locked_label.visible = true
 
 
@@ -144,9 +145,9 @@ func is_pass_enabled() -> bool:
 func _sync_controls() -> void:
 	if _selected_bid_label != null:
 		_selected_bid_label.text = (
-			TranslationServer.translate("AUCTION_BID_PASS")
+			TranslationServer.translate("AUCTION_BID_PASS_SEC")
 			if _current_bid == 0
-			else (TranslationServer.translate("AUCTION_BID_PTS") % _current_bid)
+			else (TranslationServer.translate("AUCTION_BID_SEC") % _current_bid)
 		)
 	if _bid_slider != null:
 		_bid_slider.editable = not _is_locked and _max_bid > 0

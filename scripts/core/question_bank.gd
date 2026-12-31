@@ -11,6 +11,7 @@ const DEFAULT_QUESTIONS_PATH: String = "res://data/questions_sample.json"
 const DEFAULT_SEEN_HISTORY_PATH: String = "user://seen_questions.json"
 const RECENT_QUESTION_COOLDOWN_LIMIT: int = 120
 const VALID_CATEGORIES: PackedStringArray = ["history", "geography", "science", "culture", "sports", "chess"]
+const GENERAL_KNOWLEDGE_CATEGORIES: PackedStringArray = ["history", "geography", "science", "culture", "sports"]
 
 var _questions_by_id: Dictionary = {}
 var _white_ids: Array[String] = []
@@ -371,6 +372,46 @@ func resolve_locale(requested_locale: String = "") -> String:
 	if candidate in SUPPORTED_LOCALES:
 		return candidate
 	return DEFAULT_LOCALE
+
+
+func draw_general_knowledge_question(
+	tier: int = 1,
+	locale: String = "",
+	excluded_ids: Dictionary = {}
+) -> Dictionary:
+	var target_tier: int = clampi(tier, 1, 3)
+	var exact_pool: Array[String] = []
+	var near_pool: Array[String] = []
+	var any_pool: Array[String] = []
+
+	for q_id: String in _questions_by_id.keys():
+		if excluded_ids.has(q_id):
+			continue
+		var q: Dictionary = _questions_by_id[q_id]
+		var cat: String = str(q.get("category", "")).strip_edges().to_lower()
+		if not (cat in GENERAL_KNOWLEDGE_CATEGORIES):
+			continue
+		var q_type: String = str(q.get("type", "multiple_choice")).strip_edges().to_lower()
+		if q_type != "multiple_choice" and q_type != "numeric_estimation":
+			continue
+		var q_tier: int = _parse_difficulty_tier(q)
+		any_pool.append(q_id)
+		if q_tier == target_tier:
+			exact_pool.append(q_id)
+		elif absi(q_tier - target_tier) == 1:
+			near_pool.append(q_id)
+
+	var pool: Array[String] = exact_pool
+	if pool.is_empty():
+		pool = near_pool
+	if pool.is_empty():
+		pool = any_pool
+	if pool.is_empty():
+		return {}
+
+	var picked_id: String = pool[_rng.randi_range(0, pool.size() - 1)]
+	_used_question_ids[picked_id] = true
+	return get_localized_question(picked_id, locale)
 
 
 func draw_question_for_tile(

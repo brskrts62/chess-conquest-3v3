@@ -493,3 +493,41 @@ KING_ESCAPE_HINT,Şah Kaçışı: Parlayan güvenli kareye tıklayın.,King Esca
 KING_ESCAPE_DONE_FMT,%s Şah %s karesine kaçtı!,%s King escaped to %s!,Король %s отступил на %s!
 RES_SUMMARY_GUARD_BROKEN,%s -> %s Muhafız Piyon kırıldı!,%s broke Guard Pawn at %s!,%s пробил страж-пешку на %s!
 RES_SUMMARY_REPELLED,%s -> %s taşını püskürttü!,%s repelled enemy piece at %s!,%s оттеснил фигуру на %s!
+TIME_CONTROL_BLITZ,Blitz (5+0),Blitz (5+0),Блиц (5+0)
+TIME_CONTROL_RAPID,Rapid (10+0),Rapid (10+0),Рапид (10+0)
+TIME_CONTROL_CLASSIC,Klasik (15+10),Classic (15+10),Классика (15+10)
+SETTING_TIME_CONTROL_LABEL,Zaman Kontrolü,Time Control,Контроль времени
+HUD_WHITE_TURN,BEYAZIN SIRASI,WHITE'S TURN,ХОД БЕЛЫХ
+HUD_BLACK_TURN,SİYAHIN SIRASI,BLACK'S TURN,ХОД ЧЁРНЫХ
+HUD_CHECK_BANG,ŞAH!,CHECK!,ШАХ!
+MATCH_END_CHECKMATE,ŞAH-MAT!,CHECKMATE!,МАТ!
+MATCH_END_STALEMATE,PAT,STALEMATE,ПАТ
+MATCH_END_TIMEOUT,SÜRE BİTTİ!,TIME OUT!,ВРЕМЯ ВЫШЛО!
+MATCH_END_RESIGN,TESLİM OLUNDU,RESIGNED,СДАЧА
+MATCH_END_DRAW,BERABERE,DRAW,НИЧЬЯ
+UI_BTN_OFFER_DRAW,Beraberlik Teklif Et,Offer Draw,Предложить ничью
+TILE_CENTER_AUCTION_ZONE,Merkez — Açık Artırma Bölgesi,Center — Auction Zone,Центр — Зона аукциона
+AUCTION_TIME_TITLE,Zaman Açık Artırması,Time Auction,Аукцион времени
+AUCTION_YOUR_CLOCK_FMT,Saatiniz: %s • Maks Teklif: %d sn,Your Clock: %s • Max Bid: %ds,Ваши часы: %s • Макс: %d с
+AUCTION_BID_PASS_SEC,Pas (0 sn),Pass (0s),Пас (0 с)
+AUCTION_BID_SEC,%d sn,%ds,%d с
+AUCTION_BID_LOCKED_SEC_FMT,Teklif kilitlendi: %d sn,Bid locked: %ds,Ставка принята: %d с
+AUCTION_TIME_RULE_NOTE,"Kazanan +3 sn ve Eşitlik Önceliği alır; yanlış bilirse teklif rakibin saatine eklenir!","Winner gets +3s & tiebreak priority; wrong answer adds bid seconds to opponent's clock!","Победитель получает +3 с и приоритет ничьей; при ошибке секунды переходят сопернику!"
+AUCTION_REASON_MAJOR_PIECE,Kale / Vezir Çarpışması,Rook / Queen Clash,Битва за ладью / ферзя
+AUCTION_REASON_CENTER,Merkez 4 Kare,Center 4 Square,Центральная клетка
+AUCTION_REASON_LAST_BREATH,Son Nefes,Last Breath,Последний вздох
+DUEL_CAPTURE_TITLE,Taş Yeme Bilgi Düellosu,Capture Knowledge Duel,Дуэль за фигуру
+DUEL_LAST_BREATH_TITLE,SON NEFES!,LAST BREATH!,ПОСЛЕДНИЙ ВЗДОХ!
+DUEL_PARRY_BANG,BLOK!,PARRY!,БЛОК!
+TOOL_V3_ELIM_NAME,2 Şık Ele,Eliminate 2,Убрать 2 ответа
+TOOL_V3_ELIM_DESC,Düelloda 2 yanlış şıkkı eler.,Eliminates 2 wrong options in duel.,Убирает 2 неверных варианта в дуэли.
+TOOL_V3_TIME_NAME,+5 sn Süre,+5s Time,+5 с времени
+TOOL_V3_TIME_DESC,Takım düello süresine +5 sn ekler.,Adds +5s to team duel timer.,Добавляет +5 с к таймеру дуэли.
+TOOL_V3_HINT_NAME,Bilgi İpucu,Insight Hint,Подсказка
+TOOL_V3_HINT_DESC,Soruyla ilgili kısa ipucu gösterir.,Shows a brief hint for the question.,Показывает краткую подсказку.
+ROLE_KING,Şah,King,Король
+STAT_MOVES,Hamle,Moves,Ходы
+STAT_ACCURACY,İsabet,Accuracy,Точность
+STAT_PARRIES,Blok/Parry,Parries,Блоки
+STAT_AUCTIONS,Açık Artırma,Auctions,Аукционы
+STAT_MY_ANSWERS,Cevaplarım,My Answers,Мои ответы

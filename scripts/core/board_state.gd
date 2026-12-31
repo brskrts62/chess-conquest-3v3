@@ -14,6 +14,8 @@ class PieceState extends RefCounted:
 	var coord: Vector2i = Vector2i.ZERO
 	var home_coord: Vector2i = Vector2i.ZERO
 	var has_promoted: bool = false
+	var has_moved: bool = false
+	var alive: bool = true
 	var ability_cooldown: int = 0
 	var joker_cooldown: int = 0
 	var shield_pierce_active: bool = false
@@ -39,6 +41,8 @@ class PieceState extends RefCounted:
 			"coord": [coord.x, coord.y],
 			"home_coord": [home_coord.x, home_coord.y],
 			"has_promoted": has_promoted,
+			"has_moved": has_moved,
+			"alive": alive,
 			"ability_cooldown": ability_cooldown,
 			"joker_cooldown": joker_cooldown,
 			"shield_pierce_active": shield_pierce_active,
@@ -53,6 +57,18 @@ var _king_coords: Dictionary = {}
 var _king_shield_turns: Dictionary = {}
 var _king_escape_cooldown: Dictionary = {}
 var _castling_used: Dictionary = {}
+var castling_rights: Dictionary = {"K": true, "Q": true, "k": true, "q": true}
+var en_passant_target: Vector2i = Vector2i(-1, -1)
+var en_passant_pawn_id: String = ""
+var side_to_move: int = GameTypes.Team.ALPHA
+var halfmove_clock: int = 0
+var fullmove_number: int = 1
+var position_history: Dictionary = {}
+var captured_pieces: Dictionary = {
+	GameTypes.Team.ALPHA: [],
+	GameTypes.Team.BRAVO: [],
+}
+var last_move: Dictionary = {}
 var current_turn: int = 1
 
 
@@ -80,7 +96,69 @@ func _reset_internal_state() -> void:
 		GameTypes.Team.ALPHA: false,
 		GameTypes.Team.BRAVO: false,
 	}
+	castling_rights = {"K": true, "Q": true, "k": true, "q": true}
+	en_passant_target = Vector2i(-1, -1)
+	en_passant_pawn_id = ""
+	side_to_move = GameTypes.Team.ALPHA
+	halfmove_clock = 0
+	fullmove_number = 1
+	position_history.clear()
+	captured_pieces = {
+		GameTypes.Team.ALPHA: [],
+		GameTypes.Team.BRAVO: [],
+	}
+	last_move = {}
 	current_turn = 1
+
+
+func setup_standard_fide_board() -> void:
+	var ChessEngineScript = load("res://scripts/core/chess_engine.gd")
+	ChessEngineScript.setup_standard_position(self)
+
+
+func get_all_pieces() -> Array[PieceState]:
+	var result: Array[PieceState] = []
+	for p: PieceState in _pieces.values():
+		result.append(p)
+	return result
+
+
+func clone() -> BoardState:
+	var copy := BoardState.new()
+	copy.current_turn = current_turn
+	copy.side_to_move = side_to_move
+	copy.halfmove_clock = halfmove_clock
+	copy.fullmove_number = fullmove_number
+	copy.en_passant_target = en_passant_target
+	copy.en_passant_pawn_id = en_passant_pawn_id
+	copy.castling_rights = castling_rights.duplicate(true)
+	copy.position_history = position_history.duplicate(true)
+	copy.captured_pieces = captured_pieces.duplicate(true)
+	copy.last_move = last_move.duplicate(true)
+	copy._king_coords = _king_coords.duplicate(true)
+	copy._king_shield_turns = _king_shield_turns.duplicate(true)
+	copy._king_escape_cooldown = _king_escape_cooldown.duplicate(true)
+	copy._castling_used = _castling_used.duplicate(true)
+	for coord: Vector2i in _tiles.keys():
+		var t: BoardTile = _tiles[coord]
+		var tc := BoardTile.new(t.coord, t.base_color_type)
+		tc.tile_type = t.tile_type
+		tc.owner_team = t.owner_team
+		tc.category = t.category
+		copy._tiles[coord] = tc
+	for pid: String in _pieces.keys():
+		var p: PieceState = _pieces[pid]
+		var pc := PieceState.new(p.piece_id, p.team, p.role, p.coord)
+		pc.home_coord = p.home_coord
+		pc.has_promoted = p.has_promoted
+		pc.has_moved = p.has_moved
+		pc.alive = p.alive
+		pc.ability_cooldown = p.ability_cooldown
+		pc.joker_cooldown = p.joker_cooldown
+		pc.shield_pierce_active = p.shield_pierce_active
+		pc.critical_pressure_active = p.critical_pressure_active
+		copy._pieces[pid] = pc
+	return copy
 
 
 func _shuffle_strings(arr: Array[String], rng: RandomNumberGenerator) -> void:
@@ -722,6 +800,18 @@ func to_dict() -> Dictionary:
 
 	return {
 		"current_turn": current_turn,
+		"side_to_move": side_to_move,
+		"halfmove_clock": halfmove_clock,
+		"fullmove_number": fullmove_number,
+		"castling_rights": castling_rights.duplicate(true),
+		"en_passant_target": [en_passant_target.x, en_passant_target.y],
+		"en_passant_pawn_id": en_passant_pawn_id,
+		"position_history": position_history.duplicate(true),
+		"captured_pieces": {
+			str(GameTypes.Team.ALPHA): (captured_pieces.get(GameTypes.Team.ALPHA, []) as Array).duplicate(true),
+			str(GameTypes.Team.BRAVO): (captured_pieces.get(GameTypes.Team.BRAVO, []) as Array).duplicate(true),
+		},
+		"last_move": _serialize_move_dict(last_move),
 		"castling_used": _castling_used.duplicate(),
 		"king_coords": {
 			GameTypes.Team.ALPHA: [alpha_king.x, alpha_king.y],
@@ -735,9 +825,62 @@ func to_dict() -> Dictionary:
 	}
 
 
+static func _serialize_move_dict(mv: Dictionary) -> Dictionary:
+	if mv.is_empty():
+		return {}
+	var out: Dictionary = {}
+	for k: Variant in mv.keys():
+		var v: Variant = mv[k]
+		if v is Vector2i:
+			out[k] = [v.x, v.y]
+		else:
+			out[k] = v
+	return out
+
+
+static func _deserialize_move_dict(raw: Dictionary) -> Dictionary:
+	if raw.is_empty():
+		return {}
+	var out: Dictionary = raw.duplicate(true)
+	for coord_key: String in ["from", "to", "en_passant_capture_coord", "rook_from", "rook_to"]:
+		if out.has(coord_key) and out[coord_key] is Array:
+			var arr: Array = out[coord_key]
+			if arr.size() >= 2:
+				out[coord_key] = Vector2i(int(arr[0]), int(arr[1]))
+	return out
+
+
 func apply_dict(data: Dictionary) -> void:
 	_reset_internal_state()
 	current_turn = int(data.get("current_turn", 1))
+	side_to_move = int(data.get("side_to_move", GameTypes.Team.ALPHA))
+	halfmove_clock = int(data.get("halfmove_clock", 0))
+	fullmove_number = maxi(1, int(data.get("fullmove_number", 1)))
+	var raw_cr: Dictionary = data.get("castling_rights", {})
+	if not raw_cr.is_empty():
+		for ck: String in ["K", "Q", "k", "q"]:
+			castling_rights[ck] = bool(raw_cr.get(ck, false))
+	var raw_ep: Variant = data.get("en_passant_target", [-1, -1])
+	if raw_ep is Array and (raw_ep as Array).size() >= 2:
+		en_passant_target = Vector2i(int((raw_ep as Array)[0]), int((raw_ep as Array)[1]))
+	elif raw_ep is Vector2i:
+		en_passant_target = raw_ep
+	en_passant_pawn_id = str(data.get("en_passant_pawn_id", ""))
+	var raw_hist: Dictionary = data.get("position_history", {})
+	if not raw_hist.is_empty():
+		position_history = raw_hist.duplicate(true)
+	var raw_caps: Dictionary = data.get("captured_pieces", {})
+	captured_pieces = {
+		GameTypes.Team.ALPHA: [],
+		GameTypes.Team.BRAVO: [],
+	}
+	for team_key: Variant in raw_caps.keys():
+		var tid: int = int(team_key)
+		if raw_caps[team_key] is Array:
+			captured_pieces[tid] = (raw_caps[team_key] as Array).duplicate(true)
+	var raw_last: Variant = data.get("last_move", {})
+	if raw_last is Dictionary:
+		last_move = _deserialize_move_dict(raw_last as Dictionary)
 
 	var raw_castling: Dictionary = data.get("castling_used", {})
 	for key: Variant in raw_castling.keys():
@@ -795,8 +938,12 @@ func apply_dict(data: Dictionary) -> void:
 		if h_coord_arr.size() >= 2:
 			piece.home_coord = Vector2i(int(h_coord_arr[0]), int(h_coord_arr[1]))
 		piece.has_promoted = bool(p_dict.get("has_promoted", false))
+		piece.has_moved = bool(p_dict.get("has_moved", false))
+		piece.alive = bool(p_dict.get("alive", true))
 		piece.ability_cooldown = int(p_dict.get("ability_cooldown", 0))
 		piece.joker_cooldown = int(p_dict.get("joker_cooldown", 0))
 		piece.shield_pierce_active = bool(p_dict.get("shield_pierce_active", false))
 		piece.critical_pressure_active = bool(p_dict.get("critical_pressure_active", false))
 		_pieces[piece.piece_id] = piece
+		if piece.role == GameTypes.PieceRole.KING and piece.alive:
+			_king_coords[piece.team] = piece.coord

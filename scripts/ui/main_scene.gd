@@ -251,50 +251,30 @@ func _process(delta: float) -> void:
 			_enter_visual_phase(_post_resolution_phase)
 		return
 
-	# Tick bots and core match timer.
-	var bot_events: Array[Dictionary] = _bot_ai.tick(delta, _match_manager)
-	for ev: Dictionary in bot_events:
-		var ev_type: String = str(ev.get("type", ""))
-		if ev_type == "bishop_support" and str(ev.get("ally_id", "")) == HUMAN_PIECE_ID:
-			var res: Dictionary = ev.get("result", {})
-			_question_modal.apply_bishop_elimination(res.get("eliminated_indices", []))
-			_status_key = "BOARD_BISHOP_APPLIED"
-		elif ev_type == "bot_selection" and _match_manager.get_current_act() == GameTypes.MatchAct.ACT_2_TEAM_WAR:
-			_board_view.set_team_vote_pins(_match_manager.get_team_move_votes(), _match_manager.get_locked_stage_action())
-			if _board_view_3d != null:
-				_board_view_3d.set_team_vote_pins(_match_manager.get_team_move_votes(), _match_manager.get_locked_stage_action())
-		elif ev_type == "bot_signal" and int(ev.get("team", GameTypes.Team.NONE)) == _local_team:
-			_hud.show_team_signal_toast(_format_display_name_for_seat(str(ev.get("piece_id", ""))), int(ev.get("signal_id", 1)))
-		elif ev_type == "bot_answer" and int(ev.get("team", GameTypes.Team.NONE)) == _local_team and str(ev.get("question_type", "")) == "multiple_choice":
-			var ans_pid: String = str(ev.get("piece_id", ""))
-			var ans_v: Variant = ev.get("answer", null)
-			if ans_pid != HUMAN_PIECE_ID and _question_modal != null and _question_modal.visible and (typeof(ans_v) == TYPE_INT or typeof(ans_v) == TYPE_FLOAT):
-				var b_p: BoardState.PieceState = _match_manager.get_board().get_piece(ans_pid)
-				var r_lbl: String = _get_role_localized_name(b_p.role) if b_p != null else ""
-				_question_modal.set_teammate_mc_hint(ans_pid, r_lbl, int(ans_v))
-
+	# Tick bots and core match timer (v3.0).
+	_bot_ai.tick(delta, _match_manager)
 	var phase_before_tick: int = current_phase
 	_match_manager.tick(delta)
+	if _hud != null:
+		var snap: Dictionary = _match_manager.get_stage_snapshot()
+		var mats: Dictionary = snap.get("material", {})
+		_hud.update_grandmaster_clocks(
+			float(snap.get("alpha_clock", 600.0)),
+			float(snap.get("bravo_clock", 600.0)),
+			int(snap.get("active_team", GameTypes.Team.ALPHA)),
+			bool(snap.get("alpha_in_check", false)),
+			bool(snap.get("bravo_in_check", false)),
+			_match_manager.get_board().captured_pieces,
+			int(mats.get("diff", 0))
+		)
+	if _momentum_bar != null:
+		_momentum_bar.update_from_chess_eval(int(_match_manager.get_stage_snapshot().get("eval_cp", 0)))
 
 	# Re-read phase in case tick() advanced it.
 	current_phase = _match_manager.get_phase()
-	if _visual_resolution_remaining > 0.0 or current_phase == TurnResolver.TurnPhase.MATCH_OVER:
+	if _visual_resolution_remaining > 0.0 or current_phase == MatchManager.TurnPhase.MATCH_OVER:
 		return
-
-	# Fast-forward phase if human and all bots have already locked in (never on the same tick a phase just changed).
-	if current_phase == phase_before_tick and _human_acted_this_phase and _bot_ai.all_bots_ready(current_phase):
-		if current_phase == TurnResolver.TurnPhase.SELECTION:
-			_match_manager.advance_to_question_phase()
-			return
-		elif current_phase == TurnResolver.TurnPhase.AUCTION and _match_manager.has_all_auction_bids():
-			_match_manager.resolve_auction()
-			return
-		elif current_phase == TurnResolver.TurnPhase.QUESTION and _match_manager.has_all_active_players_answered():
-			_match_manager.resolve_current_turn()
-			return
-		elif current_phase == TurnResolver.TurnPhase.FINAL_QUESTION and _match_manager.has_all_active_players_answered():
-			_match_manager.resolve_final_question()
-			return
+	var _unused_pbt: int = phase_before_tick
 
 	var remaining: float = _match_manager.turn_resolver.phase_time_remaining
 	var total_dur: float = _match_manager.get_phase_duration(current_phase)
@@ -1111,9 +1091,11 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 
 	var bot_acc: float = GameTypes.get_bot_accuracy_for_difficulty(int(_selected_match_settings.get("bot_difficulty", GameTypes.BotDifficulty.MEDIUM)))
 	_bot_ai.configure(HUMAN_PIECE_ID, bot_acc)
+	_bot_ai.apply_bot_difficulty(int(_selected_match_settings.get("bot_difficulty", GameTypes.BotDifficulty.MEDIUM)))
+	_match_manager.apply_match_settings(_selected_match_settings)
 	var prev_seen_local: Array[String] = _match_manager.get_question_bank().export_seen_question_ids()
 	var prev_recent_local: Array[String] = _match_manager.get_question_bank().export_recent_question_ids()
-	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, locale_code, QuestionBank.DEFAULT_QUESTIONS_PATH, _selected_match_settings)
+	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, QuestionBank.DEFAULT_QUESTIONS_PATH, locale_code)
 	if err != OK:
 		push_error("MainScene: Failed to start match (error %d)" % err)
 		return

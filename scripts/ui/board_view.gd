@@ -5,6 +5,7 @@ extends Control
 ## 3 Power Star tiles, supply-cut warnings, pieces, and valid move highlights.
 
 signal move_selected(piece_id: String, target_coord: Vector2i)
+signal chess_move_selected(from_coord: Vector2i, to_coord: Vector2i)
 signal team_vote_selected(target_piece_id: String, target_coord: Vector2i)
 signal ally_piece_selected(piece_id: String)
 signal piece_clicked(piece_id: String)
@@ -1089,3 +1090,7 @@ func _draw_resolution_badges(font: Font, font_size: int) -> void:
 			f_size,
 			col
 		)
+
+
+func trigger_parry_recoil_animation(_piece_id: String, _from_coord: Vector2i, _to_coord: Vector2i) -> void:
+	queue_redraw()

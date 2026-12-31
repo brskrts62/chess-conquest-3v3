@@ -35,6 +35,15 @@ static func compute_alpha_ratio(
 	return clampf(ratio, 0.06, 0.94)
 
 
+static func compute_chess_alpha_ratio(eval_cp: int) -> float:
+	var ratio: float = 0.5 + 0.45 * tanh(float(eval_cp) / 600.0)
+	return clampf(ratio, 0.05, 0.95)
+
+
+func update_from_chess_eval(eval_cp: int, animate: bool = true) -> void:
+	set_momentum(compute_chess_alpha_ratio(eval_cp), animate)
+
+
 func set_momentum(alpha_ratio: float, animate: bool = true) -> void:
 	var clamped: float = clampf(alpha_ratio, 0.06, 0.94)
 	_target_alpha_ratio = clamped

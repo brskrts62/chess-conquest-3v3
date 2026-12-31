@@ -38,6 +38,9 @@ func reset(board: BoardState = null, roster_seats: Dictionary = {}) -> void:
 			"is_bot": true,
 			"is_human": false,
 			"tiles_captured": 0,
+			"moves_played": 0,
+			"captures": 0,
+			"parries_won": 0,
 			"questions_answered": 0,
 			"questions_correct": 0,
 			"king_fort_damage": 0,
@@ -88,6 +91,28 @@ func sync_roles_from_board(board: BoardState) -> void:
 		entry["role"] = piece.role
 		entry["team"] = piece.team
 		_seats[seat_id] = entry
+
+
+func record_move(seat_id: String, is_capture: bool = false) -> void:
+	if not _seats.has(seat_id):
+		return
+	var entry: Dictionary = _seats[seat_id]
+	entry["moves_played"] = int(entry.get("moves_played", 0)) + 1
+	if is_capture:
+		entry["captures"] = int(entry.get("captures", 0)) + 1
+		entry["tiles_captured"] = int(entry.get("tiles_captured", 0)) + 1
+	_recompute_entry(entry)
+	_seats[seat_id] = entry
+
+
+func record_parry(seat_id: String) -> void:
+	if not _seats.has(seat_id):
+		return
+	var entry: Dictionary = _seats[seat_id]
+	entry["parries_won"] = int(entry.get("parries_won", 0)) + 1
+	entry["defenses_won"] = int(entry.get("defenses_won", 0)) + 1
+	_recompute_entry(entry)
+	_seats[seat_id] = entry
 
 
 func record_question_result(piece_id: String, is_correct: bool) -> void:

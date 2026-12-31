@@ -15,6 +15,13 @@ enum PieceRole {
 	BISHOP = 2,
 	QUEEN = 3,
 	PAWN = 4,
+	KING = 5,
+}
+
+enum TimeControlPreset {
+	BLITZ_5_0 = 0,
+	RAPID_10_0 = 1,
+	CLASSIC_15_10 = 2,
 }
 
 enum TileType {
@@ -84,9 +91,13 @@ const OVERTIME_WIN_POINTS: int = 10
 const TEAM_SIGNAL_MAX_PER_TURN: int = 2
 const ACT_2_SELECTION_SECONDS: int = 18
 const ACT_3_SELECTION_SECONDS: int = 15
-const AUCTION_PHASE_SECONDS: int = 10
-const AUCTION_MAX_BID: int = 10
-const AUCTION_BID_OPTIONS: Array[int] = [0, 10, 20, 30]
+const AUCTION_PHASE_SECONDS: int = 6
+const AUCTION_MAX_BID: int = 30
+const AUCTION_MAX_CLOCK_FRACTION: float = 0.25
+const AUCTION_BONUS_TIME_SECONDS: float = 3.0
+const AUCTION_BID_OPTIONS: Array[int] = [0, 5, 10, 15, 20, 30]
+const CLOCK_LOW_TIME_THRESHOLD_SECONDS: float = 30.0
+const DUEL_TIME_TOOL_BONUS_SECONDS: float = 5.0
 const POWER_STAR_SHIELD_TURNS: int = 1
 const PROMOTION_PHASE_SECONDS: int = 10
 const TILE_CAPTURE_POINTS_1_STAR: int = 5
@@ -327,10 +338,11 @@ static func get_base_color_type(coord: Vector2i) -> int:
 static func get_default_match_settings() -> Dictionary:
 	return {
 		"bot_difficulty": BotDifficulty.MEDIUM,
+		"time_control": TimeControlPreset.RAPID_10_0,
 		"match_length": MatchLengthPreset.STANDARD_19,
 		"question_timer": QuestionTimerPreset.STANDARD,
 		"team_size": TEAM_SIZE,
-		"question_mix": QuestionMixProfile.BALANCED,
+		"question_mix": QuestionMixProfile.PURE_TRIVIA,
 	}
 
 
@@ -339,6 +351,9 @@ static func sanitize_match_settings(raw: Dictionary) -> Dictionary:
 	var diff: int = int(raw.get("bot_difficulty", defaults["bot_difficulty"]))
 	if not (diff in [BotDifficulty.EASY, BotDifficulty.MEDIUM, BotDifficulty.MASTER]):
 		diff = int(defaults["bot_difficulty"])
+	var tc: int = int(raw.get("time_control", defaults["time_control"]))
+	if not (tc in [TimeControlPreset.BLITZ_5_0, TimeControlPreset.RAPID_10_0, TimeControlPreset.CLASSIC_15_10]):
+		tc = int(defaults["time_control"])
 	var m_len: int = int(raw.get("match_length", defaults["match_length"]))
 	if not (m_len in [MatchLengthPreset.FAST_11, MatchLengthPreset.STANDARD_19, MatchLengthPreset.EPIC_27]):
 		m_len = int(defaults["match_length"])
@@ -351,11 +366,160 @@ static func sanitize_match_settings(raw: Dictionary) -> Dictionary:
 		q_mix = int(defaults["question_mix"])
 	return {
 		"bot_difficulty": diff,
+		"time_control": tc,
 		"match_length": m_len,
 		"question_timer": q_timer,
 		"team_size": t_size,
 		"question_mix": q_mix,
 	}
+
+
+static func get_time_control_base_seconds(preset: int) -> float:
+	match preset:
+		TimeControlPreset.BLITZ_5_0:
+			return 300.0
+		TimeControlPreset.CLASSIC_15_10:
+			return 900.0
+	return 600.0
+
+
+static func get_time_control_increment_seconds(preset: int) -> float:
+	if preset == TimeControlPreset.CLASSIC_15_10:
+		return 10.0
+	return 0.0
+
+
+static func get_time_control_label_key(preset: int) -> String:
+	match preset:
+		TimeControlPreset.BLITZ_5_0:
+			return "TIME_CONTROL_BLITZ"
+		TimeControlPreset.CLASSIC_15_10:
+			return "TIME_CONTROL_CLASSIC"
+	return "TIME_CONTROL_RAPID"
+
+
+static func get_piece_material_points(role: int) -> int:
+	match role:
+		PieceRole.PAWN:
+			return 1
+		PieceRole.KNIGHT:
+			return 3
+		PieceRole.BISHOP:
+			return 3
+		PieceRole.ROOK:
+			return 5
+		PieceRole.QUEEN:
+			return 9
+	return 0
+
+
+static func get_piece_centipawn_value(role: int) -> int:
+	match role:
+		PieceRole.PAWN:
+			return 100
+		PieceRole.KNIGHT:
+			return 320
+		PieceRole.BISHOP:
+			return 330
+		PieceRole.ROOK:
+			return 500
+		PieceRole.QUEEN:
+			return 900
+		PieceRole.KING:
+			return 20000
+	return 0
+
+
+static func get_capture_duel_tier(captured_role: int, is_last_breath: bool = false) -> int:
+	if is_last_breath:
+		return 3
+	match captured_role:
+		PieceRole.PAWN:
+			return 1
+		PieceRole.KNIGHT, PieceRole.BISHOP:
+			return 2
+		PieceRole.ROOK, PieceRole.QUEEN:
+			return 3
+	return 1
+
+
+static func get_capture_duel_seconds(captured_role: int, is_last_breath: bool = false) -> float:
+	if is_last_breath or captured_role == PieceRole.QUEEN:
+		return 15.0
+	match captured_role:
+		PieceRole.ROOK:
+			return 14.0
+		PieceRole.KNIGHT, PieceRole.BISHOP:
+			return 12.0
+		PieceRole.PAWN:
+			return 10.0
+	return 10.0
+
+
+static func get_max_auction_bid(remaining_clock_sec: float) -> int:
+	return mini(AUCTION_MAX_BID, int(floor(maxf(0.0, remaining_clock_sec) * AUCTION_MAX_CLOCK_FRACTION)))
+
+
+static func is_center_auction_square(coord: Vector2i) -> bool:
+	return coord in CENTER_CONTROL_COORDS
+
+
+static func coord_to_algebraic(coord: Vector2i) -> String:
+	if not is_valid_coord(coord):
+		return ""
+	var files: String = "abcdefgh"
+	return "%s%d" % [files[coord.x], coord.y + 1]
+
+
+static func algebraic_to_coord(sq: String) -> Vector2i:
+	var s: String = sq.strip_edges().to_lower()
+	if s.length() != 2:
+		return Vector2i(-1, -1)
+	var file_idx: int = "abcdefgh".find(s[0])
+	var rank_idx: int = s[1].to_int() - 1
+	var coord := Vector2i(file_idx, rank_idx)
+	return coord if is_valid_coord(coord) else Vector2i(-1, -1)
+
+
+static func get_role_short_code(role: int) -> String:
+	match role:
+		PieceRole.KING:
+			return "K"
+		PieceRole.QUEEN:
+			return "Q"
+		PieceRole.ROOK:
+			return "R"
+		PieceRole.BISHOP:
+			return "B"
+		PieceRole.KNIGHT:
+			return "N"
+		PieceRole.PAWN:
+			return "P"
+	return "P"
+
+
+static func get_role_label_key(role: int) -> String:
+	match role:
+		PieceRole.KING:
+			return "ROLE_KING"
+		PieceRole.QUEEN:
+			return "ROLE_QUEEN"
+		PieceRole.ROOK:
+			return "ROLE_ROOK"
+		PieceRole.BISHOP:
+			return "ROLE_BISHOP"
+		PieceRole.KNIGHT:
+			return "ROLE_KNIGHT"
+		PieceRole.PAWN:
+			return "ROLE_PAWN"
+	return "ROLE_PAWN"
+
+
+static func format_clock_mmss(seconds: float) -> String:
+	var total: int = maxi(0, int(ceil(maxf(0.0, seconds))))
+	var mins: int = int(total / 60)
+	var secs: int = total % 60
+	return "%02d:%02d" % [mins, secs]
 
 
 static func format_match_roster_label(alpha_count: int, bravo_count: int) -> String:
