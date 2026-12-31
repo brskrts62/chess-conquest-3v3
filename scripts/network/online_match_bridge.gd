@@ -25,6 +25,7 @@ signal piece_promoted(piece_id: String, new_role: int)
 signal piece_joker_applied(piece_id: String, result: Dictionary)
 signal tactical_tool_applied(piece_id: String, result: Dictionary)
 signal teammate_mc_hint_received(piece_id: String, option_index: int)
+signal king_escaped(team: int, old_coord: Vector2i, new_coord: Vector2i)
 signal returned_to_lobby
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
@@ -347,6 +348,7 @@ func host_start_match(
 	_match_manager.team_signal_emitted.connect(_on_host_team_signal_emitted)
 	_match_manager.auction_resolved.connect(_on_host_auction_resolved)
 	_match_manager.piece_promoted.connect(_on_host_piece_promoted)
+	_match_manager.king_escaped.connect(_on_host_king_escaped)
 
 	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, host_locale, questions_path, match_settings, alpha_piece_ids, bravo_piece_ids)
 	if err != OK:
@@ -461,6 +463,34 @@ func request_castle() -> void:
 		return
 	if _can_send_rpc():
 		_rpc_submit_castle.rpc_id(1)
+
+
+func request_king_escape(target_coord: Vector2i) -> void:
+	if _is_host_authoritative:
+		var res: Dictionary = server_handle_king_escape(1, target_coord)
+		action_acknowledged.emit("king_escape", bool(res.get("accepted", false)), str(res.get("reason", "")), target_coord)
+		return
+	if _can_send_rpc():
+		_rpc_submit_king_escape.rpc_id(1, target_coord.x, target_coord.y)
+
+
+func has_human_opponent() -> bool:
+	var enemy_team: int = GameTypes.get_enemy_team(_my_team)
+	var seats: Dictionary = get_seats_metadata()
+	for seat_id: Variant in seats.keys():
+		var entry: Dictionary = seats[seat_id] as Dictionary
+		var s_team: int = int(entry.get("team", GameTypes.Team.BRAVO if str(seat_id).begins_with("bravo") else GameTypes.Team.ALPHA))
+		if s_team != enemy_team:
+			continue
+		var is_bot_val: bool = bool(entry.get("is_bot", not bool(entry.get("is_human", false))))
+		if not is_bot_val:
+			return true
+	var human_ids: Array = _roster.get("human_piece_ids", [])
+	var enemy_prefix: String = "bravo_" if enemy_team == GameTypes.Team.BRAVO else "alpha_"
+	for hid_v: Variant in human_ids:
+		if str(hid_v).begins_with(enemy_prefix):
+			return true
+	return false
 
 
 func request_pass() -> void:
@@ -804,6 +834,21 @@ func server_handle_castle(sender_peer_id: int) -> Dictionary:
 	var res: Dictionary = _match_manager.submit_castle(piece_id)
 	if bool(res.get("accepted", false)):
 		_acted_humans[piece_id] = true
+	return res
+
+
+func server_handle_king_escape(sender_peer_id: int, target_coord: Vector2i) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"accepted": false, "reason": "not_host"}
+	_ensure_resolution_pause_ended_before_action()
+
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"accepted": false, "reason": "unknown_peer"}
+
+	var res: Dictionary = _match_manager.execute_king_escape(piece_id, target_coord)
+	if bool(res.get("accepted", false)):
+		_broadcast_state_sync()
 	return res
 
 
@@ -1677,6 +1722,27 @@ func _rpc_submit_castle() -> void:
 	var sender_id: int = _get_rpc_sender_id()
 	var res: Dictionary = server_handle_castle(sender_id)
 	_send_ack(sender_id, "castle", bool(res.get("accepted", false)), str(res.get("reason", "")), -1, -1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_submit_king_escape(tx: int, ty: int) -> void:
+	if not _is_host_authoritative:
+		return
+	var sender_id: int = _get_rpc_sender_id()
+	var res: Dictionary = server_handle_king_escape(sender_id, Vector2i(tx, ty))
+	_send_ack(sender_id, "king_escape", bool(res.get("accepted", false)), str(res.get("reason", "")), tx, ty)
+
+
+func _on_host_king_escaped(team: int, old_coord: Vector2i, new_coord: Vector2i) -> void:
+	if _can_send_rpc():
+		_rpc_king_escaped.rpc(team, old_coord.x, old_coord.y, new_coord.x, new_coord.y)
+	else:
+		king_escaped.emit(team, old_coord, new_coord)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_king_escaped(team: int, ox: int, oy: int, nx: int, ny: int) -> void:
+	king_escaped.emit(team, Vector2i(ox, oy), Vector2i(nx, ny))
 
 
 @rpc("any_peer", "call_local", "reliable")

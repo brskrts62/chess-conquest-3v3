@@ -109,7 +109,7 @@ func _test_match_over_local_online_and_layout() -> void:
 	scene.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	scene.size = Vector2(1280, 720)
 	await process_frame
-	_assert(scene._main_menu_view.get_version_text() == "v2.3.1", "MainMenuView version is v2.3.1")
+	_assert(scene._main_menu_view.get_version_text() == "v2.3.2", "MainMenuView version is v2.3.2")
 
 	# 1) Local surrender match end populates MVP, Turning Point, Stats, Answers, Mini Analysis
 	scene._start_new_match(GameTypes.PieceRole.KNIGHT)

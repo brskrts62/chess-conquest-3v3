@@ -14,6 +14,7 @@ signal team_signal_emitted(team: int, piece_id: String, signal_id: int)
 signal auction_resolved(result: Dictionary)
 signal promotion_requested(piece_id: String, team: int)
 signal piece_promoted(piece_id: String, new_role: int)
+signal king_escaped(team: int, old_coord: Vector2i, new_coord: Vector2i)
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const BoardTile = preload("res://scripts/core/tile_data.gd")
@@ -93,6 +94,7 @@ var _blitz_focus_pieces: Dictionary = {}
 var _stone_wall_pieces: Dictionary = {}
 var _royal_surge_pieces: Dictionary = {}
 var _grit_seal_pieces: Dictionary = {}
+var _king_escaped_teams_this_turn: Dictionary = {}
 var _phase_seq: int = 0
 
 
@@ -198,6 +200,7 @@ func start_match(
 	_stone_wall_pieces.clear()
 	_royal_surge_pieces.clear()
 	_grit_seal_pieces.clear()
+	_king_escaped_teams_this_turn.clear()
 	_pending_promotion.clear()
 	_clear_turn_buffers()
 	_final_question_payload.clear()
@@ -341,6 +344,8 @@ func get_stage_snapshot() -> Dictionary:
 		"pending_promotion": _pending_promotion.duplicate(true),
 		"player_streaks": player_streaks.duplicate(),
 		"piece_joker_cooldowns": get_piece_joker_cooldowns(),
+		"king_shield_turns": board._king_shield_turns.duplicate(),
+		"king_escape_cooldown": board._king_escape_cooldown.duplicate(),
 		"tactical_tools": get_all_tactical_tools_state(),
 		"tile_categories": board.get_tile_categories_map(),
 		"seats": match_stats.to_dict().get("seats", {}),
@@ -529,6 +534,36 @@ func submit_castle(piece_id: String) -> Dictionary:
 		return {"accepted": true, "type": "castle", "locked": false}
 
 	return {"accepted": false, "reason": "no_move_in_act"}
+
+
+func execute_king_escape(piece_id: String, target_coord: Vector2i) -> Dictionary:
+	if get_phase() != TurnResolver.TurnPhase.SELECTION:
+		return {"accepted": false, "reason": "wrong_phase"}
+	var act: int = get_current_act()
+	if act != GameTypes.MatchAct.ACT_1_OPENING and act != GameTypes.MatchAct.ACT_2_TEAM_WAR:
+		return {"accepted": false, "reason": "no_move_in_act"}
+	if piece_id != get_active_piece_id():
+		return {"accepted": false, "reason": "not_active_player"}
+	var piece: BoardState.PieceState = board.get_piece(piece_id)
+	if piece == null:
+		return {"accepted": false, "reason": "unknown_piece"}
+	if not board.can_use_king_escape(piece.team):
+		return {"accepted": false, "reason": "king_escape_cooldown", "cooldown": board.get_king_escape_cooldown(piece.team)}
+
+	var esc_res: Dictionary = MoveRules.execute_king_escape(board, piece.team, target_coord)
+	if not bool(esc_res.get("success", false)):
+		return {"accepted": false, "reason": str(esc_res.get("reason", "king_escape_not_allowed"))}
+
+	_king_escaped_teams_this_turn[piece.team] = true
+	king_escaped.emit(piece.team, esc_res["old_coord"], esc_res["new_coord"])
+	return {
+		"accepted": true,
+		"success": true,
+		"team": piece.team,
+		"old_coord": esc_res["old_coord"],
+		"new_coord": esc_res["new_coord"],
+		"cooldown": esc_res["cooldown"],
+	}
 
 
 func submit_pass(piece_id: String) -> Dictionary:
@@ -1175,19 +1210,24 @@ func advance_to_question_phase() -> Dictionary:
 						}
 						_enter_phase(TurnResolver.TurnPhase.AUCTION)
 						return {}
-				var preferred_tiers: Array[int] = [1, 2]
-				if tile.is_power_star():
-					preferred_tiers = [3, 2]
-				elif tile.base_color_type == GameTypes.TileType.BLACK or act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
-					preferred_tiers = [2, 3, 1]
-				var q_payload: Dictionary = question_bank.draw_question_for_tile(
-					tile.tile_type,
-					tile.base_color_type,
-					active_locale,
-					false,
-					tile.category,
-					preferred_tiers
-				)
+				var q_payload: Dictionary = {}
+				if tile.is_king_base():
+					var q_mix_cfg: int = int(match_settings.get("question_mix", GameTypes.QuestionMixProfile.BALANCED))
+					q_payload = question_bank.draw_question_for_king_siege(active_locale, q_mix_cfg)
+				else:
+					var preferred_tiers: Array[int] = [1, 2]
+					if tile.is_power_star():
+						preferred_tiers = [3, 2]
+					elif GameTypes.is_center_2_star_coord(target_coord) or tile.base_color_type == GameTypes.TileType.BLACK or act == GameTypes.MatchAct.ACT_2_TEAM_WAR:
+						preferred_tiers = [2, 3, 1]
+					q_payload = question_bank.draw_question_for_tile(
+						tile.tile_type,
+						tile.base_color_type,
+						active_locale,
+						false,
+						tile.category,
+						preferred_tiers
+					)
 				_assign_shared_question_to_all(q_payload)
 	elif act == GameTypes.MatchAct.ACT_3_GOLDEN_FINAL:
 		for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
@@ -1650,14 +1690,25 @@ func resolve_current_turn() -> Dictionary:
 			winner_team = GameTypes.Team.ALPHA if score_a_ot > score_b_ot else GameTypes.Team.BRAVO
 			end_reason = "overtime_victory"
 
-	# Tick down Bishop cooldowns & 1-turn Power Star shields.
+	# Tick down Bishop cooldowns, 1-turn Power Star shields, King recovery shields, and King escape cooldowns.
 	var newly_shielded: Array[Vector2i] = []
+	var newly_shielded_king_teams: Array[int] = []
 	for ev: Dictionary in events:
-		if str(ev.get("type", "")) == "power_star_shielded":
+		var ev_kind: String = str(ev.get("type", ""))
+		if ev_kind == "power_star_shielded":
 			var sc: Vector2i = ev.get("coord", Vector2i(-1, -1))
 			if GameTypes.is_valid_coord(sc):
 				newly_shielded.append(sc)
+		elif ev_kind == "king_shield_activated":
+			var k_team: int = int(ev.get("team", GameTypes.Team.NONE))
+			if k_team != GameTypes.Team.NONE:
+				newly_shielded_king_teams.append(k_team)
 	board.tick_tile_shields(newly_shielded)
+	board.tick_king_shields(GameTypes.Team.NONE, newly_shielded_king_teams)
+	var escaped_teams: Array[int] = []
+	for e_team_var: Variant in _king_escaped_teams_this_turn.keys():
+		escaped_teams.append(int(e_team_var))
+	board.tick_king_escape_cooldowns(escaped_teams)
 
 	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 		for piece: BoardState.PieceState in board.get_team_pieces(team):
@@ -1803,6 +1854,9 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 	var was_enemy_king: bool = target_tile_before != null and target_tile_before.is_king_base() and owner_before == def_team
 	var king_hp_before: int = target_tile_before.king_hp if was_enemy_king else 0
 	var was_enemy_tile: bool = (owner_before == def_team and not was_enemy_king)
+	var had_enemy_guard_pawn: bool = board.get_guard_pawn_team(target_coord) == def_team
+	var target_occupant: BoardState.PieceState = board.get_piece_at(target_coord)
+	var had_enemy_piece: bool = target_occupant != null and target_occupant.team == def_team
 	var was_power_star: bool = target_tile_before != null and target_tile_before.is_power_star()
 	var tile_type_before: int = target_tile_before.tile_type if target_tile_before != null else GameTypes.TileType.WHITE
 	var base_color_before: int = target_tile_before.base_color_type if target_tile_before != null else GameTypes.TileType.WHITE
@@ -1816,7 +1870,11 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 			"type": "move_failed_no_answer",
 			"piece_id": active_pid,
 			"target_coord": target_coord,
+			"was_enemy_king": was_enemy_king,
 		})
+		if was_enemy_king and king_hp_before > 0:
+			board.set_king_shield_turns(def_team, GameTypes.KING_RECOVERY_SHIELD_TURNS)
+			events.append({"type": "king_shield_activated", "team": def_team, "turns": GameTypes.KING_RECOVERY_SHIELD_TURNS})
 		_apply_queen_gambit_backfire(atk_team, active_pid, active_q_id, events)
 		_settle_pending_auction_stake(def_team, events)
 		return {"events": events, "king_knockout": false}
@@ -1827,13 +1885,17 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 			"type": "move_failed_wrong_answer",
 			"piece_id": active_pid,
 			"target_coord": target_coord,
+			"was_enemy_king": was_enemy_king,
 		})
+		if was_enemy_king and king_hp_before > 0:
+			board.set_king_shield_turns(def_team, GameTypes.KING_RECOVERY_SHIELD_TURNS)
+			events.append({"type": "king_shield_activated", "team": def_team, "turns": GameTypes.KING_RECOVERY_SHIELD_TURNS})
 		_apply_queen_gambit_backfire(atk_team, active_pid, active_q_id, events)
 		_settle_pending_auction_stake(def_team, events)
 		return {"events": events, "king_knockout": false}
 
-	# Check secret defense block from opposing team (only on contested targets: enemy tile, enemy King, or 3-star Power Star).
-	var is_contested_target: bool = was_enemy_tile or was_enemy_king or was_power_star
+	# Check secret defense block from opposing team (contested targets: enemy tile/King/Power Star/Guard Pawn/piece).
+	var is_contested_target: bool = was_enemy_tile or was_enemy_king or was_power_star or had_enemy_guard_pawn or had_enemy_piece
 	var seat_q_map: Dictionary = _get_seat_question_ids_map()
 	var def_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, def_team, _submitted_answers, get_question_timer_preset(), seat_q_map)
 	var best_def_pid: String = str(def_stats.get("best_piece_id", ""))
@@ -1887,7 +1949,11 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 			"defender_piece_id": best_def_pid,
 			"target_coord": target_coord,
 			"defense_points": def_pts,
+			"was_enemy_king": was_enemy_king,
 		})
+		if was_enemy_king and king_hp_before > 0:
+			board.set_king_shield_turns(def_team, GameTypes.KING_RECOVERY_SHIELD_TURNS)
+			events.append({"type": "king_shield_activated", "team": def_team, "turns": GameTypes.KING_RECOVERY_SHIELD_TURNS})
 		_settle_pending_auction_stake(def_team, events)
 		return {"events": events, "king_knockout": false, "speed_tiebreaker": speed_tiebreaker}
 
@@ -1904,7 +1970,7 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 		var king_hp_lost: int = maxi(0, king_hp_before - (target_tile_after.king_hp if target_tile_after != null else 0))
 		capture_pts = (GameTypes.KING_DAMAGE_BONUS_POINTS * king_hp_lost) if king_hp_lost > 0 else GameTypes.TILE_CAPTURE_POINTS_1_STAR
 	elif bool(move_outcome.get("captured_tile", false)):
-		capture_pts = GameTypes.get_tile_capture_points(tile_type_before, base_color_before) + (GameTypes.ENEMY_TILE_STEAL_BONUS if was_enemy_tile else 0)
+		capture_pts = GameTypes.get_tile_capture_points(tile_type_before, base_color_before, target_coord) + (GameTypes.ENEMY_TILE_STEAL_BONUS if was_enemy_tile else 0)
 	var crit_queen: BoardState.PieceState = _find_active_critical_pressure_queen(atk_team)
 	if crit_queen != null:
 		capture_pts += GameTypes.QUEEN_CRITICAL_PRESSURE_BONUS_POINTS
@@ -1929,21 +1995,29 @@ func _resolve_act1_turn(q_id: String) -> Dictionary:
 		add_team_score(atk_team, capture_pts)
 		individual_scores[active_pid] = int(individual_scores.get(active_pid, 0)) + capture_pts
 		capture_pts *= 2
-		if was_enemy_king and target_tile_after != null and target_tile_after.king_hp > 0:
-			var gambit_king_dmg: int = mini(target_tile_after.king_hp, maxi(1, int(move_outcome.get("damage_dealt", 1))))
+		if was_enemy_king and target_tile_after != null and target_tile_after.king_hp > 0 and crit_queen == null:
+			var gambit_king_dmg: int = mini(target_tile_after.king_hp, 1)
 			target_tile_after.king_hp = maxi(0, target_tile_after.king_hp - gambit_king_dmg)
 			move_outcome["damage_dealt"] = int(move_outcome.get("damage_dealt", 0)) + gambit_king_dmg
 			if target_tile_after.king_hp <= 0:
 				move_outcome["king_knockout"] = true
 				move_outcome["winner_team"] = atk_team
 		events.append({"type": "queen_gambit_reward", "piece_id": active_pid, "team": atk_team, "points": capture_pts})
+	if was_enemy_king and target_tile_after != null and target_tile_after.king_hp > 0:
+		board.set_king_shield_turns(def_team, GameTypes.KING_RECOVERY_SHIELD_TURNS)
+		events.append({"type": "king_shield_activated", "team": def_team, "turns": GameTypes.KING_RECOVERY_SHIELD_TURNS})
 	events.append({
 		"type": "move_succeeded",
 		"piece_id": active_pid,
+		"team": atk_team,
 		"target_coord": target_coord,
 		"move_result": move_outcome,
 		"was_enemy_king": was_enemy_king,
 		"was_power_star": was_power_star,
+		"guard_pawn_broken": bool(move_outcome.get("guard_pawn_broken", false)),
+		"repelled_piece_id": str(move_outcome.get("repelled_piece_id", "")),
+		"repelled_to": move_outcome.get("repelled_to", Vector2i(-1, -1)),
+		"hit_and_retreat": bool(move_outcome.get("hit_and_retreat", false)),
 		"points_awarded": capture_pts,
 		"auction_winner_team": _auction_advantage_team,
 		"auction_winning_bid": _last_auction_winning_bid,
@@ -1986,10 +2060,13 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 	var was_enemy_king: bool = was_king and owner_before == def_team
 	var king_hp_before: int = target_tile_before.king_hp if was_enemy_king else 0
 	var was_enemy_tile: bool = (owner_before == def_team and not was_enemy_king)
+	var had_enemy_guard_pawn2: bool = board.get_guard_pawn_team(target_coord) == def_team
+	var target_occupant2: BoardState.PieceState = board.get_piece_at(target_coord)
+	var had_enemy_piece2: bool = target_occupant2 != null and target_occupant2.team == def_team
 	var was_power_star: bool = target_tile_before != null and target_tile_before.is_power_star()
 	var tile_type_before: int = target_tile_before.tile_type if target_tile_before != null else GameTypes.TileType.WHITE
 	var base_color_before: int = target_tile_before.base_color_type if target_tile_before != null else GameTypes.TileType.WHITE
-	var is_contested_target: bool = was_enemy_tile or was_enemy_king or was_power_star
+	var is_contested_target: bool = was_enemy_tile or was_enemy_king or was_power_star or had_enemy_guard_pawn2 or had_enemy_piece2
 
 	var seat_q_map2: Dictionary = _get_seat_question_ids_map()
 	var atk_stats: Dictionary = turn_resolver.score_team_answers(board, question_bank, q_id, atk_team, _submitted_answers, get_question_timer_preset(), seat_q_map2)
@@ -2070,7 +2147,7 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 			var king_hp_lost2: int = maxi(0, king_hp_before - (target_tile_after.king_hp if target_tile_after != null else 0))
 			act2_pts = (GameTypes.KING_DAMAGE_BONUS_POINTS * king_hp_lost2) if king_hp_lost2 > 0 else GameTypes.TILE_CAPTURE_POINTS_1_STAR
 		elif bool(move_outcome.get("captured_tile", false)):
-			act2_pts = GameTypes.get_tile_capture_points(tile_type_before, base_color_before) + (GameTypes.ENEMY_TILE_STEAL_BONUS if was_enemy_tile else 0)
+			act2_pts = GameTypes.get_tile_capture_points(tile_type_before, base_color_before, target_coord) + (GameTypes.ENEMY_TILE_STEAL_BONUS if was_enemy_tile else 0)
 		var crit_queen2: BoardState.PieceState = _find_active_critical_pressure_queen(atk_team)
 		if crit_queen2 != null:
 			act2_pts += GameTypes.QUEEN_CRITICAL_PRESSURE_BONUS_POINTS
@@ -2103,8 +2180,8 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 					add_team_score(atk_team, act2_pts)
 					individual_scores[q_pid] = int(individual_scores.get(q_pid, 0)) + act2_pts
 					act2_pts *= 2
-					if was_enemy_king and target_tile_after != null and target_tile_after.king_hp > 0:
-						var g_dmg2: int = mini(target_tile_after.king_hp, maxi(1, int(move_outcome.get("damage_dealt", 1))))
+					if was_enemy_king and target_tile_after != null and target_tile_after.king_hp > 0 and crit_queen2 == null:
+						var g_dmg2: int = mini(target_tile_after.king_hp, 1)
 						target_tile_after.king_hp = maxi(0, target_tile_after.king_hp - g_dmg2)
 						move_outcome["damage_dealt"] = int(move_outcome.get("damage_dealt", 0)) + g_dmg2
 						if target_tile_after.king_hp <= 0:
@@ -2113,13 +2190,21 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 					events.append({"type": "queen_gambit_reward", "piece_id": q_pid, "team": atk_team, "points": act2_pts})
 				else:
 					_apply_queen_gambit_backfire(atk_team, q_pid, _get_question_id_for_seat(q_pid, q_id), events)
+		if was_enemy_king and target_tile_after != null and target_tile_after.king_hp > 0:
+			board.set_king_shield_turns(def_team, GameTypes.KING_RECOVERY_SHIELD_TURNS)
+			events.append({"type": "king_shield_activated", "team": def_team, "turns": GameTypes.KING_RECOVERY_SHIELD_TURNS})
 		events.append({
 			"type": "move_succeeded",
 			"piece_id": actor_pid,
+			"team": atk_team,
 			"target_coord": target_coord,
 			"move_result": move_outcome,
 			"was_enemy_king": was_enemy_king,
 			"was_power_star": was_power_star,
+			"guard_pawn_broken": bool(move_outcome.get("guard_pawn_broken", false)),
+			"repelled_piece_id": str(move_outcome.get("repelled_piece_id", "")),
+			"repelled_to": move_outcome.get("repelled_to", Vector2i(-1, -1)),
+			"hit_and_retreat": bool(move_outcome.get("hit_and_retreat", false)),
 			"points_awarded": act2_pts,
 			"auction_winner_team": _auction_advantage_team,
 			"auction_winning_bid": _last_auction_winning_bid,
@@ -2151,11 +2236,15 @@ func _resolve_act2_turn(q_id: String) -> Dictionary:
 		"attacking_team": atk_team,
 		"defending_team": def_team,
 		"target_coord": target_coord,
+		"was_enemy_king": was_enemy_king,
 		"defense_points": def_pts2,
 		"correct_defender_ids": correct_defenders,
 		"attack_stats": atk_stats,
 		"defend_stats": def_stats,
 	})
+	if was_enemy_king and king_hp_before > 0:
+		board.set_king_shield_turns(def_team, GameTypes.KING_RECOVERY_SHIELD_TURNS)
+		events.append({"type": "king_shield_activated", "team": def_team, "turns": GameTypes.KING_RECOVERY_SHIELD_TURNS})
 	_settle_pending_auction_stake(def_team, events)
 	return {"events": events, "king_knockout": false, "speed_tiebreaker": speed_tiebreaker}
 
@@ -2789,17 +2878,10 @@ func _clear_turn_buffers() -> void:
 	_stone_wall_pieces.clear()
 	_royal_surge_pieces.clear()
 	_grit_seal_pieces.clear()
+	_king_escaped_teams_this_turn.clear()
 
 
-func _pick_bot_promotion_role(p_board: BoardState, piece_id: String) -> int:
-	var piece: BoardState.PieceState = p_board.get_piece(piece_id)
-	if piece == null:
-		return GameTypes.PieceRole.QUEEN
-	var enemy_king_coord: Vector2i = p_board.get_king_coord(GameTypes.get_enemy_team(piece.team))
-	var dx: int = absi(piece.coord.x - enemy_king_coord.x)
-	var dy: int = absi(piece.coord.y - enemy_king_coord.y)
-	if (dx == 1 and dy == 2) or (dx == 2 and dy == 1):
-		return GameTypes.PieceRole.KNIGHT
+func _pick_bot_promotion_role(_p_board: BoardState, _piece_id: String) -> int:
 	return GameTypes.PieceRole.QUEEN
 
 

@@ -851,16 +851,21 @@ func _connect_signals() -> void:
 	_match_manager.captain_transfer_vote_updated.connect(_on_captain_transfer_vote_state_updated)
 	_match_manager.auction_resolved.connect(_on_auction_resolved)
 	_match_manager.piece_promoted.connect(_on_piece_promoted)
+	_match_manager.king_escaped.connect(_on_king_escaped)
 
 	_board_view.move_selected.connect(_on_board_move_selected)
 	_board_view.team_vote_selected.connect(_on_board_team_vote_selected)
 	_board_view.ally_piece_selected.connect(_on_board_ally_piece_selected)
 	_board_view.invalid_piece_tapped.connect(_on_board_invalid_piece_tapped)
+	_board_view.king_clicked.connect(_on_board_king_clicked)
+	_board_view.king_escape_selected.connect(_on_board_king_escape_selected)
 	if _board_view_3d != null:
 		_board_view_3d.move_selected.connect(_on_board_move_selected)
 		_board_view_3d.team_vote_selected.connect(_on_board_team_vote_selected)
 		_board_view_3d.ally_piece_selected.connect(_on_board_ally_piece_selected)
 		_board_view_3d.invalid_piece_tapped.connect(_on_board_invalid_piece_tapped)
+		_board_view_3d.king_clicked.connect(_on_board_king_clicked)
+		_board_view_3d.king_escape_selected.connect(_on_board_king_escape_selected)
 	_hud.castle_requested.connect(_on_castle_requested)
 	_hud.bishop_support_requested.connect(_on_bishop_support_requested)
 	_hud.knight_shield_pierce_requested.connect(_on_knight_shield_pierce_requested)
@@ -909,6 +914,7 @@ func _connect_signals() -> void:
 	_online_bridge.captain_vote_state_updated.connect(_on_captain_transfer_vote_state_updated)
 	_online_bridge.auction_resolved.connect(_on_auction_resolved)
 	_online_bridge.piece_promoted.connect(_on_piece_promoted)
+	_online_bridge.king_escaped.connect(_on_king_escaped)
 	_online_bridge.piece_joker_applied.connect(_on_online_piece_joker_applied)
 	_online_bridge.tactical_tool_applied.connect(_on_online_tactical_tool_applied)
 	_online_bridge.teammate_mc_hint_received.connect(_on_online_teammate_mc_hint)
@@ -1077,6 +1083,7 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	_match_over_reason = ""
 	_match_over_overlay.visible = false
 	_reset_match_over_review_state(true)
+	_fair_play_guard.configure_match_mode(false, false)
 	_fair_play_guard.reset_match()
 	_question_modal.close_modal()
 	if _turn_reveal_card != null:
@@ -1137,6 +1144,15 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 
 
 func _on_match_phase_changed(new_phase: int, _duration: float) -> void:
+	if new_phase in [
+		TurnResolver.TurnPhase.RESOLUTION,
+		TurnResolver.TurnPhase.AUCTION,
+		TurnResolver.TurnPhase.QUESTION,
+		TurnResolver.TurnPhase.FINAL_QUESTION,
+		TurnResolver.TurnPhase.PROMOTION,
+		TurnResolver.TurnPhase.MATCH_OVER,
+	]:
+		_clear_selection_board_overlays()
 	if _visual_resolution_remaining > 0.0:
 		_post_resolution_phase = new_phase
 		return
@@ -1150,14 +1166,14 @@ func _clear_selection_board_overlays(next_status_key: String = "") -> void:
 		_board_view.clear_team_vote_pins()
 		_board_view.set_act2_team_selection(GameTypes.Team.NONE)
 		_board_view.set_locked_target(Vector2i(-1, -1))
-		_board_view.clear_valid_moves()
+		_board_view.clear_move_highlights()
 		_board_view.set_interactive(false)
 	if _board_view_3d != null:
 		_board_view_3d.cancel_active_drag()
 		_board_view_3d.clear_team_vote_pins()
 		_board_view_3d.set_act2_team_selection(GameTypes.Team.NONE)
 		_board_view_3d.set_locked_target(Vector2i(-1, -1))
-		_board_view_3d.clear_valid_moves()
+		_board_view_3d.clear_move_highlights()
 		_board_view_3d.set_interactive(false)
 	if not next_status_key.is_empty():
 		_status_key = next_status_key
@@ -1379,6 +1395,7 @@ func _enter_visual_phase(phase: int) -> void:
 		_human_acted_this_phase = not _human_has_question
 		if _human_has_question:
 			_sync_question_modal_joker_state(false)
+			_fair_play_guard.configure_match_mode(false, false)
 			_fair_play_guard.begin_question()
 			_question_modal.open_question(q_payload, false, _can_alpha_bishop_support(), _match_manager.get_last_auction_summary())
 			_question_modal.update_timer(_match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(TurnResolver.TurnPhase.QUESTION))
@@ -1393,6 +1410,7 @@ func _enter_visual_phase(phase: int) -> void:
 		_human_acted_this_phase = false
 		var final_payload: Dictionary = _match_manager.get_final_question_payload()
 		_sync_question_modal_joker_state(true)
+		_fair_play_guard.configure_match_mode(false, false)
 		_fair_play_guard.begin_question()
 		_question_modal.open_question(final_payload, true, false, {})
 		_play_sfx("play_question_open")
@@ -1447,6 +1465,69 @@ func _on_board_move_selected(piece_id: String, target_coord: Vector2i) -> void:
 				_match_manager.turn_resolver.phase_time_remaining,
 				_match_manager.turn_resolver.get_phase_duration(_match_manager.get_phase())
 			)
+
+
+func _on_board_king_clicked(team: int) -> void:
+	if team != _local_team or _human_acted_this_phase:
+		return
+	var cur_phase: int = _online_bridge.get_current_phase() if _is_online_match else _match_manager.get_phase()
+	if cur_phase != TurnResolver.TurnPhase.SELECTION:
+		return
+	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
+	if board == null:
+		return
+	if not board.can_use_king_escape(team):
+		var cd_left: int = board.get_king_escape_cooldown(team)
+		var cd_fmt: String = TranslationServer.translate("KING_ESCAPE_COOLDOWN_FMT")
+		if cd_fmt == "KING_ESCAPE_COOLDOWN_FMT":
+			cd_fmt = "Şah Kaçışı beklemede: %d tur"
+		if _hud != null:
+			_hud.show_info_toast(cd_fmt % cd_left)
+		return
+	var esc_moves: Array[Vector2i] = MoveRules.get_king_escape_moves(board, team)
+	if esc_moves.is_empty():
+		var no_sq: String = TranslationServer.translate("KING_ESCAPE_NO_SAFE_SQ")
+		if _hud != null:
+			_hud.show_info_toast(no_sq if no_sq != "KING_ESCAPE_NO_SAFE_SQ" else "Şah için güvenli kaçış karesi yok.")
+		return
+	if _board_view != null:
+		_board_view.set_king_escape_moves(esc_moves)
+	if _board_view_3d != null:
+		_board_view_3d.set_king_escape_moves(esc_moves)
+	var hint_msg: String = TranslationServer.translate("KING_ESCAPE_HINT")
+	if _hud != null:
+		_hud.show_info_toast(hint_msg if hint_msg != "KING_ESCAPE_HINT" else "Şah Kaçışı: Parlayan güvenli kareye tıklayın.")
+
+
+func _on_board_king_escape_selected(target_coord: Vector2i) -> void:
+	if _is_online_match:
+		_online_bridge.request_king_escape(target_coord)
+		if _board_view != null:
+			_board_view.clear_king_escape_moves()
+		if _board_view_3d != null:
+			_board_view_3d.clear_king_escape_moves()
+		return
+	var res: Dictionary = _match_manager.execute_king_escape(HUMAN_PIECE_ID, target_coord)
+	if bool(res.get("accepted", false)):
+		_play_sfx("play_tile_select")
+		if _board_view != null:
+			_board_view.clear_king_escape_moves()
+			_board_view.set_valid_moves(MoveRules.get_valid_moves(_match_manager.get_board(), HUMAN_PIECE_ID))
+			_board_view.refresh_view()
+		if _board_view_3d != null:
+			_board_view_3d.clear_king_escape_moves()
+			_board_view_3d.set_board_state(_match_manager.get_board(), HUMAN_PIECE_ID)
+			_board_view_3d.set_valid_moves(MoveRules.get_valid_moves(_match_manager.get_board(), HUMAN_PIECE_ID))
+
+
+func _on_king_escaped(team: int, _old_coord: Vector2i, new_coord: Vector2i) -> void:
+	var t_name: String = TranslationServer.translate("TEAM_ALPHA" if team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
+	var msg_fmt: String = TranslationServer.translate("KING_ESCAPE_DONE_FMT")
+	if msg_fmt == "KING_ESCAPE_DONE_FMT":
+		msg_fmt = "%s Şah %s karesine kaçtı!"
+	if _hud != null:
+		_hud.show_info_toast(msg_fmt % [t_name, _coord_to_algebraic(new_coord)])
+	_play_sfx("play_tile_select")
 
 
 func _on_castle_requested() -> void:
@@ -1680,12 +1761,19 @@ func _play_resolution_sfx(summary: Dictionary) -> void:
 			var captured: bool = bool(move_res.get("captured_tile", false))
 			var tile: BoardTile = board.get_tile(target) if board != null else null
 			var is_king_hit: bool = (tile != null and tile.is_king_base() and dmg > 0) or (bool(ev.get("was_enemy_king", false)) and dmg > 0)
+			if bool(ev.get("was_enemy_king", false)) and _board_view_3d != null:
+				_board_view_3d.trigger_hit_and_retreat_animation(pid, target)
 			if is_king_hit:
 				has_king_damage = true
 				if _board_view != null:
 					_board_view.trigger_king_hit_effect(target)
 				if _board_view_3d != null:
 					_board_view_3d.trigger_king_hit_effect(target)
+				var check_fmt: String = TranslationServer.translate("HUD_CHECK_TOAST_FMT")
+				if check_fmt == "HUD_CHECK_TOAST_FMT":
+					check_fmt = "ŞAH! Rakip Şah -%d HP aldı."
+				if _hud != null:
+					_hud.show_info_toast(check_fmt % dmg)
 			elif dmg >= 2:
 				has_heavy_damage = true
 			if captured:
@@ -1712,9 +1800,13 @@ func _play_resolution_sfx(summary: Dictionary) -> void:
 				local_failed = true
 		elif ev_type == "move_blocked_by_defense" or ev_type == "team_attack_blocked":
 			has_defense_block = true
+			if bool(ev.get("was_enemy_king", false)) and _board_view_3d != null:
+				_board_view_3d.trigger_hit_and_retreat_animation(str(ev.get("piece_id", "")), ev.get("target_coord", Vector2i(-1, -1)))
 			if str(ev.get("piece_id", "")) == _local_piece_id:
 				local_failed = true
 		elif ev_type == "move_failed_wrong_answer" or ev_type == "move_failed_no_answer":
+			if bool(ev.get("was_enemy_king", false)) and _board_view_3d != null:
+				_board_view_3d.trigger_hit_and_retreat_animation(str(ev.get("piece_id", "")), ev.get("target_coord", Vector2i(-1, -1)))
 			if str(ev.get("piece_id", "")) == _local_piece_id:
 				local_failed = true
 
@@ -2191,6 +2283,10 @@ func _update_match_over_texts(winner_team: int) -> void:
 			else:
 				var team_str: String = TranslationServer.translate("TEAM_ALPHA" if surr_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
 				_match_over_reason_label.text = TranslationServer.translate("MATCH_OVER_TEAM_SURRENDERED") % team_str
+			_match_over_reason_label.visible = true
+		elif _match_over_reason == "king_knockout":
+			var mat_lbl: String = TranslationServer.translate("MATCH_OVER_CHECKMATE")
+			_match_over_reason_label.text = mat_lbl if mat_lbl != "MATCH_OVER_CHECKMATE" else "MAT! Rakip Şah devrildi."
 			_match_over_reason_label.visible = true
 		else:
 			_match_over_reason_label.visible = false
@@ -2730,7 +2826,9 @@ func _build_resolution_feedback(summary: Dictionary) -> Dictionary:
 			var dmg: int = int(move_res.get("damage_dealt", 0))
 			var captured: bool = bool(move_res.get("captured_tile", false))
 			var target_tile: BoardTile = board.get_tile(target)
-			var hit_king: bool = target_tile != null and target_tile.is_king_base() and dmg > 0
+			var hit_king: bool = (target_tile != null and target_tile.is_king_base() and dmg > 0) or (bool(ev.get("was_enemy_king", false)) and dmg > 0)
+			var guard_broken: bool = bool(ev.get("guard_pawn_broken", false)) or bool(move_res.get("guard_pawn_broken", false))
+			var repelled_pid: String = str(ev.get("repelled_piece_id", move_res.get("repelled_piece_id", "")))
 
 			if hit_king:
 				highlights.append({
@@ -2746,6 +2844,34 @@ func _build_resolution_feedback(summary: Dictionary) -> Dictionary:
 					"role": role,
 					"coord_str": _coord_to_algebraic(target),
 					"damage": dmg,
+				})
+			elif guard_broken:
+				highlights.append({
+					"kind": "capture",
+					"team": team,
+					"from_coord": from_coord,
+					"target_coord": target,
+					"badge": "OK",
+				})
+				summary_items.append({
+					"kind": "guard_broken",
+					"team": team,
+					"role": role,
+					"coord_str": _coord_to_algebraic(target),
+				})
+			elif not repelled_pid.is_empty():
+				highlights.append({
+					"kind": "duel_win",
+					"team": team,
+					"from_coord": from_coord,
+					"target_coord": target,
+					"badge": "OK",
+				})
+				summary_items.append({
+					"kind": "repelled",
+					"team": team,
+					"role": role,
+					"coord_str": _coord_to_algebraic(target),
 				})
 			elif captured:
 				highlights.append({
@@ -2944,6 +3070,7 @@ func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team:
 
 	_match_over_overlay.visible = false
 	_reset_match_over_review_state(true)
+	_fair_play_guard.configure_match_mode(true, _online_bridge != null and _online_bridge.has_human_opponent())
 	_fair_play_guard.reset_match()
 	_play_again_button.visible = false
 	if _return_lobby_button != null:
@@ -3261,6 +3388,7 @@ func _on_online_question_received(payload: Dictionary, is_final: bool, can_bisho
 			if typeof(raw_auc) == TYPE_DICTIONARY:
 				auc_summary = (raw_auc as Dictionary).duplicate(true)
 		_sync_question_modal_joker_state(is_final)
+		_fair_play_guard.configure_match_mode(true, _online_bridge != null and _online_bridge.has_human_opponent())
 		_fair_play_guard.begin_question()
 		_question_modal.open_question(payload, is_final, can_bishop_support, auc_summary)
 		_play_sfx("play_question_open")
@@ -3806,9 +3934,16 @@ func _notification(what: int) -> void:
 		_handle_fair_play_focus_loss()
 
 
+func is_fair_play_strict_mode() -> bool:
+	return _is_online_match and _online_bridge != null and _online_bridge.has_human_opponent()
+
+
 func _handle_fair_play_focus_loss() -> void:
 	if _screen_state != ScreenState.IN_MATCH or _fair_play_guard == null:
 		return
+	if not is_fair_play_strict_mode():
+		return
+	_fair_play_guard.configure_match_mode(true, true)
 	var res: Dictionary = _fair_play_guard.on_focus_lost()
 	if not bool(res.get("triggered", false)):
 		return

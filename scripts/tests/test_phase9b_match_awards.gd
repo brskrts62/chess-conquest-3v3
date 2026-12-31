@@ -215,9 +215,10 @@ func _test_match_manager_tracking_and_surrender() -> void:
 	mm.start_match([GameTypes.PieceRole.QUEEN, GameTypes.PieceRole.BISHOP, GameTypes.PieceRole.ROOK], [], "en")
 	mm.set_human_pieces(["alpha_0", "bravo_0"])
 
-	# Turn 1: Alpha Queen attacks Bravo King directly from adjacent (4, 8)
+	# Turn 1: Alpha Queen attacks Bravo King directly from adjacent (4, 6) after clearing Guard Pawn
+	mm.get_board().remove_guard_pawn(Vector2i(4, 6))
 	var a0: BoardState.PieceState = mm.get_board().get_piece("alpha_0")
-	a0.coord = Vector2i(4, 8)
+	a0.coord = Vector2i(4, 6)
 	mm.submit_move("alpha_0", GameTypes.BRAVO_KING_START)
 	mm.advance_to_question_phase()
 	var q_id: String = str(mm.get_assigned_question("alpha_0").get("id", ""))
@@ -259,9 +260,9 @@ func _test_online_sync_reconnect_and_ui_rendering() -> void:
 
 	var mm: MatchManager = bridge.get_host_match_manager()
 	var a0: BoardState.PieceState = mm.get_board().get_piece("alpha_0")
-	a0.coord = Vector2i(1, 8)
-	mm.get_board().set_tile_owner(Vector2i(1, 9), GameTypes.Team.NONE, 0)
-	bridge.server_handle_move(101, Vector2i(1, 9))
+	a0.coord = Vector2i(1, 6)
+	mm.get_board().set_tile_owner(Vector2i(1, 7), GameTypes.Team.NONE, 0)
+	bridge.server_handle_move(101, Vector2i(1, 7))
 	mm.advance_to_question_phase()
 	var q_id: String = str(mm.get_assigned_question("alpha_0").get("id", ""))
 	var ans: Variant = MatchStats._extract_correct_answer(mm.get_question_bank().get_question_raw(q_id))

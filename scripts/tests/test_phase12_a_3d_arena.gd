@@ -99,8 +99,6 @@ func _test_board_view_3d_api_and_raycast_alpha_bravo() -> void:
 		Vector2i(4, 4), # e5
 		Vector2i(0, 7), # a8
 		Vector2i(7, 7), # h8
-		Vector2i(0, 9), # a10
-		Vector2i(7, 9), # h10
 	]
 
 	var alpha_raycast_ok: bool = true

@@ -52,8 +52,8 @@ enum TeamSignal {
 }
 
 const BOARD_WIDTH: int = 8
-const BOARD_HEIGHT: int = 10
-const TOTAL_TILES: int = 80
+const BOARD_HEIGHT: int = 8
+const TOTAL_TILES: int = 64
 const TEAM_SIZE: int = 3
 const MAX_TEAM_SIZE: int = 5
 
@@ -107,10 +107,15 @@ const REVEAL_CARD_DURATION_SECONDS: float = 5.0
 const SURRENDER_VOTE_SECONDS: float = 10.0
 
 const CENTER_CONTROL_COORDS: Array[Vector2i] = [
+	Vector2i(3, 3),
+	Vector2i(4, 3),
 	Vector2i(3, 4),
 	Vector2i(4, 4),
-	Vector2i(3, 5),
-	Vector2i(4, 5),
+]
+
+const CENTER_STRATEGIC_2_STAR_COORDS: Array[Vector2i] = [
+	Vector2i(4, 3),
+	Vector2i(3, 4),
 ]
 
 const ACT_1_TURN_ORDER: Array[String] = [
@@ -225,18 +230,30 @@ const RESOLUTION_PHASE_SECONDS: int = 3
 const SUDDEN_DEATH_TURN: int = 40
 
 const ALPHA_BACK_ROW: int = 0
-const BRAVO_BACK_ROW: int = 9
+const BRAVO_BACK_ROW: int = 7
 const ALPHA_KING_START: Vector2i = Vector2i(4, 0)
-const BRAVO_KING_START: Vector2i = Vector2i(4, 9)
+const BRAVO_KING_START: Vector2i = Vector2i(4, 7)
+
+const ALPHA_GUARD_PAWN_COORDS: Array[Vector2i] = [
+	Vector2i(3, 1),
+	Vector2i(4, 1),
+	Vector2i(5, 1),
+]
+const BRAVO_GUARD_PAWN_COORDS: Array[Vector2i] = [
+	Vector2i(3, 6),
+	Vector2i(4, 6),
+	Vector2i(5, 6),
+]
+
+const KING_RECOVERY_SHIELD_TURNS: int = 1
+const KING_ESCAPE_COOLDOWN_TURNS: int = 2
 
 const POWER_STAR_COORDS: Array[Vector2i] = [
-	Vector2i(2, 4),
-	Vector2i(4, 5),
-	Vector2i(6, 5),
+	Vector2i(3, 3),
+	Vector2i(4, 4),
 ]
 
 const POWER_STAR_TYPES: Array[int] = [
-	PowerStarType.SUPPLY_BEACON,
 	PowerStarType.WAR_BANNER,
 	PowerStarType.TACTICAL_SHIELD,
 ]
@@ -279,11 +296,11 @@ static func get_siege_damage(role: int) -> int:
 static func get_move_range(role: int) -> int:
 	match role:
 		PieceRole.ROOK:
-			return 4
+			return 7
 		PieceRole.BISHOP:
-			return 4
+			return 7
 		PieceRole.QUEEN:
-			return 3
+			return 7
 		PieceRole.PAWN:
 			return 1
 		PieceRole.KNIGHT:
@@ -498,10 +515,14 @@ static func get_team_signal_key(signal_id: int) -> String:
 	return "SIGNAL_PLAY_SAFE"
 
 
-static func get_tile_capture_points(tile_type: int, base_color_type: int) -> int:
+static func is_center_2_star_coord(coord: Vector2i) -> bool:
+	return coord in CENTER_STRATEGIC_2_STAR_COORDS
+
+
+static func get_tile_capture_points(tile_type: int, base_color_type: int, coord: Vector2i = Vector2i(-1, -1)) -> int:
 	if tile_type == TileType.POWER_STAR:
 		return TILE_CAPTURE_POINTS_3_STAR
-	if base_color_type == TileType.BLACK:
+	if is_center_2_star_coord(coord) or base_color_type == TileType.BLACK:
 		return TILE_CAPTURE_POINTS_2_STAR
 	return TILE_CAPTURE_POINTS_1_STAR
 

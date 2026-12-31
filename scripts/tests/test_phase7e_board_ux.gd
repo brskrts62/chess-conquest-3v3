@@ -110,14 +110,16 @@ func _test_invalid_piece_tap_signal_and_attention() -> void:
 		"Tapping enemy piece emits invalid_piece_tapped without locking a move"
 	)
 
-	# 3) Tap King base not in valid moves -> triggers invalid_piece_tapped, no move_selected
+	# 3) Tap own King base -> triggers king_clicked for King Escape without locking a move
+	var king_events: Array = []
+	view.king_clicked.connect(func(team_id: int) -> void: king_events.append(team_id))
 	invalid_events.clear()
 	view._handle_tile_click(king_tile.coord)
 	_assert_true(
-		invalid_events.size() == 1
-		and str(invalid_events[0]["piece_id"]) == "king_alpha"
+		king_events.size() == 1
+		and int(king_events[0]) == GameTypes.Team.ALPHA
 		and move_events.is_empty(),
-		"Tapping King base emits invalid_piece_tapped without locking a move"
+		"Tapping own King base emits king_clicked for King Escape without locking a move"
 	)
 
 	# 4) Tap a valid move after invalid taps -> move_selected still works normally

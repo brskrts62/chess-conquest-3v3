@@ -5,6 +5,7 @@ extends RefCounted
 ## Strike 1: warning notice + revokes the +2 speed bonus for the current turn.
 ## Strike 2+ (same match): invalidates and locks the current turn's answer.
 
+var _enforcement_enabled: bool = true
 var _question_active: bool = false
 var _answer_submitted_this_turn: bool = false
 var _match_violation_count: int = 0
@@ -12,6 +13,21 @@ var _turn_speed_bonus_revoked: bool = false
 var _turn_answer_invalidated: bool = false
 var _web_hook_installed: bool = false
 var _last_web_event_seq: int = 0
+
+
+func set_enforcement_enabled(enabled: bool) -> void:
+	_enforcement_enabled = enabled
+	if not enabled:
+		_turn_speed_bonus_revoked = false
+		_turn_answer_invalidated = false
+
+
+func is_enforcement_enabled() -> bool:
+	return _enforcement_enabled
+
+
+func configure_match_mode(is_online: bool, has_human_opponent: bool) -> void:
+	set_enforcement_enabled(is_online and has_human_opponent)
 
 
 func reset_match() -> void:
@@ -45,6 +61,8 @@ func end_question() -> void:
 
 
 func on_focus_lost() -> Dictionary:
+	if not _enforcement_enabled:
+		return {"triggered": false, "enforcement_disabled": true}
 	if not _question_active or _answer_submitted_this_turn:
 		return {"triggered": false}
 
@@ -73,6 +91,12 @@ func on_focus_lost() -> Dictionary:
 
 
 func get_fair_play_flags() -> Dictionary:
+	if not _enforcement_enabled:
+		return {
+			"speed_bonus_revoked": false,
+			"answer_invalidated": false,
+			"strike_count": 0,
+		}
 	return {
 		"speed_bonus_revoked": _turn_speed_bonus_revoked,
 		"answer_invalidated": _turn_answer_invalidated,

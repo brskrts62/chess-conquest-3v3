@@ -102,7 +102,7 @@ func _test_board_categories_tier_selection_and_online_sync() -> void:
 	var board := BoardState.new()
 	board.setup_default_board()
 	var cat_counts: Dictionary = {}
-	for y: int in range(1, 9):
+	for y: int in range(1, 7):
 		for x: int in range(GameTypes.BOARD_WIDTH):
 			var coord := Vector2i(x, y)
 			var tile: BoardTile = board.get_tile(coord)
@@ -155,8 +155,8 @@ func _test_board_categories_tier_selection_and_online_sync() -> void:
 	client_bridge.apply_reconnect_snapshot(restore_res.get("payload", {}))
 	var client_cats: Dictionary = client_bridge.get_stage_snapshot().get("tile_categories", {})
 	_assert_true(
-		host_cats.size() == 80 and host_cats == client_cats,
-		"OnlineMatchBridge syncs identical 80-tile category map across clients and F5 reconnect"
+		host_cats.size() == 64 and host_cats == client_cats,
+		"OnlineMatchBridge syncs identical 64-tile category map across clients and F5 reconnect"
 	)
 
 	client_bridge.free()

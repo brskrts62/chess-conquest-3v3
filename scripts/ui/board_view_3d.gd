@@ -7,6 +7,8 @@ signal ally_piece_selected(piece_id: String)
 signal piece_clicked(piece_id: String)
 signal invalid_piece_tapped(clicked_piece_id: String, coord: Vector2i)
 signal tile_category_hovered(coord: Vector2i, category: String)
+signal king_clicked(team: int)
+signal king_escape_selected(target_coord: Vector2i)
 
 const TILE_SIZE: float = 1.0
 const PIECE_BASE_Y: float = 0.0
@@ -48,6 +50,8 @@ var _selectable_team: int = GameTypes.Team.NONE
 var _selected_piece_id: String = ""
 var _valid_moves: Array[Vector2i] = []
 var _show_valid_moves: bool = true
+var _king_escape_moves: Array[Vector2i] = []
+var _king_escape_mode: bool = false
 var _locked_target: Vector2i = Vector2i(-1, -1)
 var _interactive: bool = true
 var _hovered_coord: Vector2i = Vector2i(-1, -1)
@@ -92,17 +96,21 @@ var _board_top_y: float = 0.0
 var _piece_base_y: float = PIECE_BASE_Y
 var _board_min_x: float = -4.0
 var _board_max_x: float = 4.0
-var _board_min_z: float = -5.0
-var _board_max_z: float = 5.0
+var _board_min_z: float = -4.0
+var _board_max_z: float = 4.0
 var _frame_outer_half_x: float = 4.625
-var _frame_outer_half_z: float = 5.625
+var _frame_outer_half_z: float = 4.625
 var _tile_centers: Dictionary = {}
 
 var _piece_nodes: Dictionary = {}
 var _piece_coords: Dictionary = {}
+var _guard_pawn_nodes: Dictionary = {}
 var _board_instance_id: int = 0
 var _king_nodes: Dictionary = {}
+var _king_visual_coords: Dictionary = {}
 var _valid_move_nodes: Dictionary = {}
+var _king_escape_nodes: Dictionary = {}
+var _king_shield_nodes: Dictionary = {}
 var _locked_marker: Node3D = null
 var _hover_marker: Node3D = null
 var _hover_frame_mat: StandardMaterial3D = null
@@ -400,10 +408,10 @@ func _load_arena_metrics() -> void:
 	_piece_base_y = float(_arena_metrics.get("piece_base_y", PIECE_BASE_Y))
 	_board_min_x = float(_arena_metrics.get("board_min_x", -4.0))
 	_board_max_x = float(_arena_metrics.get("board_max_x", 4.0))
-	_board_min_z = float(_arena_metrics.get("board_min_z", -5.0))
-	_board_max_z = float(_arena_metrics.get("board_max_z", 5.0))
+	_board_min_z = float(_arena_metrics.get("board_min_z", -4.0))
+	_board_max_z = float(_arena_metrics.get("board_max_z", 4.0))
 	_frame_outer_half_x = float(_arena_metrics.get("frame_outer_half_x", 4.625))
-	_frame_outer_half_z = float(_arena_metrics.get("frame_outer_half_z", 5.625))
+	_frame_outer_half_z = float(_arena_metrics.get("frame_outer_half_z", 4.625))
 
 	var centers_raw: Variant = _arena_metrics.get("tile_centers", {})
 	if centers_raw is Dictionary:
@@ -667,6 +675,8 @@ func _spawn_king_node(king_key: String, coord: Vector2i, team: int) -> void:
 	king_root.add_child(crown_inst)
 
 	_king_nodes[king_key] = king_root
+	var k_team_key: int = team
+	_king_visual_coords[k_team_key] = coord
 
 
 func _add_tile_border_frame(parent: Node3D, center: Vector3, half_span: float, bar_thickness: float, bar_height: float, mat: Material) -> void:
@@ -796,12 +806,22 @@ func set_board_state(board: BoardState, human_piece_id: String = "alpha_0") -> v
 				child.queue_free()
 		_piece_nodes.clear()
 		_piece_coords.clear()
+		for gp_c in _guard_pawn_nodes.keys():
+			var gp_n: Node3D = _guard_pawn_nodes[gp_c]
+			if is_instance_valid(gp_n):
+				if gp_n.get_parent() != null:
+					gp_n.get_parent().remove_child(gp_n)
+				gp_n.queue_free()
+		_guard_pawn_nodes.clear()
+		_king_visual_coords.clear()
 	_board = board
 	_human_piece_id = human_piece_id
 	_flipped_perspective = human_piece_id.begins_with("bravo")
 	_selected_piece_id = human_piece_id
 	_update_camera_transform()
 	_sync_pieces_animated()
+	_sync_guard_pawns()
+	_sync_king_positions()
 	_rebuild_shields_and_auras()
 	if _overlay_2d != null:
 		_overlay_2d.queue_redraw()
@@ -990,12 +1010,78 @@ func _rebuild_valid_move_markers() -> void:
 
 func clear_valid_moves() -> void:
 	_valid_moves.clear()
+	_show_valid_moves = false
 	for coord in _valid_move_nodes.keys():
 		var marker: Node3D = _valid_move_nodes[coord]
 		if is_instance_valid(marker):
 			marker.visible = false
+			if marker.get_parent() != null:
+				marker.get_parent().remove_child(marker)
 			marker.queue_free()
 	_valid_move_nodes.clear()
+
+
+func set_king_escape_moves(moves: Array[Vector2i]) -> void:
+	clear_king_escape_moves()
+	_king_escape_moves = moves.duplicate()
+	_king_escape_mode = not _king_escape_moves.is_empty()
+	for coord: Vector2i in _king_escape_moves:
+		if not GameTypes.is_valid_coord(coord):
+			continue
+		var marker_root := Node3D.new()
+		marker_root.name = "KingEscape_%d_%d" % [coord.x, coord.y]
+		marker_root.position = grid_to_world(coord, 0.025)
+		marker_root.visible = true
+		_markers_root.add_child(marker_root)
+
+		var frame_mat := StandardMaterial3D.new()
+		frame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		frame_mat.albedo_color = Color(0.28, 0.88, 1.0, 0.96)
+		frame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		frame_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_add_tile_border_frame(marker_root, Vector3.ZERO, 0.42, 0.055, 0.018, frame_mat)
+
+		var center_mat := StandardMaterial3D.new()
+		center_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		center_mat.albedo_color = Color(0.20, 0.78, 1.0, 0.34)
+		center_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		center_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var center_mesh := BoxMesh.new()
+		center_mesh.size = Vector3(0.74, 0.008, 0.74)
+		var center_inst := MeshInstance3D.new()
+		center_inst.name = "Fill"
+		center_inst.mesh = center_mesh
+		center_inst.material_override = center_mat
+		marker_root.add_child(center_inst)
+
+		_king_escape_nodes[coord] = marker_root
+
+
+func clear_king_escape_moves() -> void:
+	_king_escape_moves.clear()
+	_king_escape_mode = false
+	for coord in _king_escape_nodes.keys():
+		var marker: Node3D = _king_escape_nodes[coord]
+		if is_instance_valid(marker):
+			marker.visible = false
+			if marker.get_parent() != null:
+				marker.get_parent().remove_child(marker)
+			marker.queue_free()
+	_king_escape_nodes.clear()
+
+
+func clear_move_highlights() -> void:
+	clear_valid_moves()
+	clear_king_escape_moves()
+	if _markers_root != null:
+		for child: Node in _markers_root.get_children():
+			if child.name.begins_with("ValidMove_") or child.name.begins_with("KingEscape_"):
+				_markers_root.remove_child(child)
+				child.queue_free()
+	set_locked_target(Vector2i(-1, -1))
+	set_hovered_coord(Vector2i(-1, -1))
+	if _overlay_2d != null:
+		_overlay_2d.queue_redraw()
 
 
 func get_valid_moves() -> Array[Vector2i]:
@@ -1044,8 +1130,7 @@ func set_interactive(enabled: bool) -> void:
 	_interactive = enabled
 	if not enabled:
 		cancel_active_drag()
-		clear_valid_moves()
-		set_hovered_coord(Vector2i(-1, -1))
+		clear_move_highlights()
 		if not has_active_move_animations():
 			enforce_all_pieces_visible_and_aligned()
 	elif _valid_move_nodes.is_empty() and not _valid_moves.is_empty():
@@ -1313,6 +1398,14 @@ func _sync_pieces_animated() -> void:
 			child.queue_free()
 		_piece_nodes.clear()
 		_piece_coords.clear()
+		for gp_c in _guard_pawn_nodes.keys():
+			var gp_n: Node3D = _guard_pawn_nodes[gp_c]
+			if is_instance_valid(gp_n):
+				if gp_n.get_parent() != null:
+					gp_n.get_parent().remove_child(gp_n)
+				gp_n.queue_free()
+		_guard_pawn_nodes.clear()
+		_king_visual_coords.clear()
 		return
 
 	if not _interactive and _is_piece_dragging:
@@ -1366,6 +1459,124 @@ func _sync_pieces_animated() -> void:
 			body.visible = true
 			if not _piece_tweens.has(piece.piece_id):
 				body.rotation = Vector3(0.0, PI if piece.team == GameTypes.Team.BRAVO else 0.0, 0.0)
+
+
+func _sync_guard_pawns() -> void:
+	if _pieces_root == null or _board == null:
+		return
+	var desired: Dictionary = _board._guard_pawns
+	var to_remove: Array[Vector2i] = []
+	for coord_var: Variant in _guard_pawn_nodes.keys():
+		var c: Vector2i = coord_var as Vector2i
+		if not desired.has(c):
+			to_remove.append(c)
+	for c: Vector2i in to_remove:
+		var old_gp: Node3D = _guard_pawn_nodes[c]
+		if is_instance_valid(old_gp):
+			if old_gp.get_parent() != null:
+				old_gp.get_parent().remove_child(old_gp)
+			old_gp.queue_free()
+		_guard_pawn_nodes.erase(c)
+
+	for coord_var: Variant in desired.keys():
+		var c: Vector2i = coord_var as Vector2i
+		var g_team: int = int(desired[c])
+		if _guard_pawn_nodes.has(c):
+			var existing: Node3D = _guard_pawn_nodes[c]
+			if is_instance_valid(existing) and int(existing.get_meta("piece_team", -1)) == g_team:
+				existing.position = grid_to_world(c, _piece_base_y)
+				existing.visible = true
+				continue
+			if is_instance_valid(existing):
+				existing.queue_free()
+			_guard_pawn_nodes.erase(c)
+		_spawn_guard_pawn_node(c, g_team)
+
+
+func _spawn_guard_pawn_node(coord: Vector2i, team: int) -> void:
+	var gp_root := Node3D.new()
+	gp_root.name = "GuardPawn_%d_%d" % [coord.x, coord.y]
+	gp_root.position = grid_to_world(coord, _piece_base_y)
+	gp_root.set_meta("piece_team", team)
+	gp_root.set_meta("piece_kind", ChessMeshFactory.PieceKind.PAWN)
+	gp_root.set_meta("is_king", false)
+	gp_root.set_meta("is_guard_pawn", true)
+	_pieces_root.add_child(gp_root)
+
+	_add_piece_contact_shadow(gp_root, 0.28)
+
+	var body := Node3D.new()
+	body.name = "PieceBody"
+	body.scale = Vector3(0.78, 0.76, 0.78)
+	body.rotation.y = PI if team == GameTypes.Team.BRAVO else 0.0
+	gp_root.add_child(body)
+
+	var main_inst := MeshInstance3D.new()
+	main_inst.name = "MainMesh"
+	main_inst.mesh = ChessMeshFactory.get_piece_mesh(ChessMeshFactory.PieceKind.PAWN, _current_theme_id)
+	main_inst.material_override = ChessMeshFactory.create_team_material(team, false, _current_theme_id)
+	body.add_child(main_inst)
+
+	var accent_inst := MeshInstance3D.new()
+	accent_inst.name = "AccentMesh"
+	accent_inst.mesh = ChessMeshFactory.get_piece_accent_mesh(ChessMeshFactory.PieceKind.PAWN)
+	accent_inst.material_override = ChessMeshFactory.create_accent_material(team, _current_theme_id)
+	body.add_child(accent_inst)
+
+	# Compact front buckler shield plate distinguishing Guard Pawns from player Pawns.
+	var shield_plate := MeshInstance3D.new()
+	shield_plate.name = "GuardShieldPlate"
+	var sp_mesh := BoxMesh.new()
+	sp_mesh.size = Vector3(0.26, 0.30, 0.06)
+	shield_plate.mesh = sp_mesh
+	var sp_mat := StandardMaterial3D.new()
+	sp_mat.albedo_color = Color("#D8B86A") if team == GameTypes.Team.ALPHA else Color("#C97B6A")
+	sp_mat.metallic = 0.78
+	sp_mat.roughness = 0.28
+	shield_plate.material_override = sp_mat
+	shield_plate.position = Vector3(0.0, 0.28, -0.22)
+	body.add_child(shield_plate)
+
+	var guard_ring := MeshInstance3D.new()
+	guard_ring.name = "GuardRing"
+	var gr_mesh := TorusMesh.new()
+	gr_mesh.inner_radius = 0.25
+	gr_mesh.outer_radius = 0.30
+	guard_ring.mesh = gr_mesh
+	var gr_mat := StandardMaterial3D.new()
+	gr_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gr_mat.albedo_color = Color(0.55, 0.78, 1.0, 0.58) if team == GameTypes.Team.ALPHA else Color(1.0, 0.52, 0.48, 0.58)
+	gr_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	guard_ring.material_override = gr_mat
+	guard_ring.position = Vector3(0.0, 0.012, 0.0)
+	gp_root.add_child(guard_ring)
+
+	_guard_pawn_nodes[coord] = gp_root
+
+
+func get_guard_pawn_node_count() -> int:
+	return _guard_pawn_nodes.size()
+
+
+func _sync_king_positions() -> void:
+	if _board == null:
+		return
+	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+		var k_key: String = "king_alpha" if team == GameTypes.Team.ALPHA else "king_bravo"
+		var k_node: Node3D = _king_nodes.get(k_key, null)
+		if k_node == null or not is_instance_valid(k_node):
+			continue
+		var new_coord: Vector2i = _board.get_king_coord(team)
+		var prev_coord: Vector2i = _king_visual_coords.get(team, new_coord)
+		if not GameTypes.is_valid_coord(new_coord):
+			continue
+		var target_pos: Vector3 = grid_to_world(new_coord, _piece_base_y)
+		if prev_coord != new_coord and is_inside_tree():
+			var tw := create_tween()
+			tw.tween_property(k_node, "position", target_pos, MOVE_ANIM_DURATION).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		else:
+			k_node.position = target_pos
+		_king_visual_coords[team] = new_coord
 
 
 func _spawn_piece_node(piece: BoardState.PieceState) -> void:
@@ -1434,6 +1645,12 @@ func _refresh_all_piece_theme_materials() -> void:
 			var body: Node3D = p_node.get_node_or_null("PieceBody") as Node3D
 			if body != null:
 				_apply_theme_to_piece_root(p_node, body)
+	for gp_c in _guard_pawn_nodes.keys():
+		var gp_node: Node3D = _guard_pawn_nodes[gp_c]
+		if is_instance_valid(gp_node):
+			var gp_body: Node3D = gp_node.get_node_or_null("PieceBody") as Node3D
+			if gp_body != null:
+				_apply_theme_to_piece_root(gp_node, gp_body)
 
 
 func _apply_theme_to_piece_root(meta_node: Node3D, mesh_parent: Node3D) -> void:
@@ -1552,8 +1769,40 @@ func _rebuild_shields_and_auras() -> void:
 			old_a.queue_free()
 	_streak_nodes.clear()
 
+	for k_team in _king_shield_nodes.keys():
+		var old_ks: Node3D = _king_shield_nodes[k_team]
+		if is_instance_valid(old_ks):
+			old_ks.queue_free()
+	_king_shield_nodes.clear()
+
 	if _board == null:
 		return
+
+	# King Recovery Shield domes (1-turn anti-spam)
+	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+		if _board.is_king_shielded(team):
+			var k_coord: Vector2i = _board.get_king_coord(team)
+			if GameTypes.is_valid_coord(k_coord):
+				var ks_root := Node3D.new()
+				ks_root.name = "KingShield_%d" % team
+				ks_root.position = grid_to_world(k_coord, 0.01)
+				_markers_root.add_child(ks_root)
+				var ks_dome := SphereMesh.new()
+				ks_dome.is_hemisphere = true
+				ks_dome.radius = 0.50
+				ks_dome.height = 0.85
+				var ks_mat := StandardMaterial3D.new()
+				ks_mat.albedo_color = Color(0.95, 0.80, 0.28, 0.28)
+				ks_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				ks_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+				ks_mat.emission_enabled = true
+				ks_mat.emission = Color(1.0, 0.82, 0.30, 1.0)
+				ks_mat.emission_energy_multiplier = 0.85
+				var ks_inst := MeshInstance3D.new()
+				ks_inst.mesh = ks_dome
+				ks_inst.material_override = ks_mat
+				ks_root.add_child(ks_inst)
+				_king_shield_nodes[team] = ks_root
 
 	for y in range(GameTypes.BOARD_HEIGHT):
 		for x in range(GameTypes.BOARD_WIDTH):
@@ -1680,6 +1929,54 @@ func trigger_king_hit_effect(king_coord: Vector2i, duration: float = KING_HIT_SH
 	)
 
 	_trigger_camera_shake(duration, 0.24)
+
+
+func trigger_hit_and_retreat_animation(piece_id: String, target_coord: Vector2i) -> void:
+	if not is_inside_tree() or _board == null:
+		return
+	var p_node: Node3D = _piece_nodes.get(piece_id, null)
+	var piece: BoardState.PieceState = _board.get_piece(piece_id)
+	if p_node == null or not is_instance_valid(p_node) or piece == null or not GameTypes.is_valid_coord(target_coord):
+		return
+	if _piece_tweens.has(piece_id):
+		var old_tw: Tween = _piece_tweens[piece_id] as Tween
+		if is_instance_valid(old_tw):
+			old_tw.kill()
+		_piece_tweens.erase(piece_id)
+	var home_pos: Vector3 = grid_to_world(piece.coord, _piece_base_y)
+	var target_pos: Vector3 = grid_to_world(target_coord, _piece_base_y)
+	var lunge_pos: Vector3 = home_pos.lerp(target_pos, 0.68)
+	var is_knight: bool = piece.role == GameTypes.PieceRole.KNIGHT
+	var tw := create_tween()
+	_active_move_tweens.append(tw)
+	_piece_tweens[piece_id] = tw
+	tw.tween_method(func(t: float) -> void:
+		if not is_instance_valid(p_node):
+			return
+		var pos: Vector3 = home_pos.lerp(lunge_pos, t)
+		if is_knight:
+			pos.y += 4.0 * t * (1.0 - t) * (KNIGHT_JUMP_HEIGHT * 0.7)
+		else:
+			pos.y += sin(t * PI) * 0.14
+		p_node.position = pos
+	, 0.0, 1.0, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_method(func(t: float) -> void:
+		if not is_instance_valid(p_node):
+			return
+		var pos: Vector3 = lunge_pos.lerp(home_pos, t)
+		if is_knight:
+			pos.y += 4.0 * t * (1.0 - t) * (KNIGHT_JUMP_HEIGHT * 0.5)
+		else:
+			pos.y += sin(t * PI) * 0.10
+		p_node.position = pos
+	, 0.0, 1.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.finished.connect(func() -> void:
+		_active_move_tweens.erase(tw)
+		if _piece_tweens.get(piece_id, null) == tw:
+			_piece_tweens.erase(piece_id)
+		if is_instance_valid(p_node):
+			p_node.position = home_pos
+	)
 
 
 func _trigger_camera_shake(duration: float, intensity: float) -> void:
@@ -2009,8 +2306,17 @@ func _handle_coord_pressed(coord: Vector2i) -> void:
 		return
 	_selected_piece_id = _human_piece_id
 
+	if _king_escape_mode and coord in _king_escape_moves:
+		king_escape_selected.emit(coord)
+		return
+
 	var human_piece: BoardState.PieceState = _board.get_piece(_human_piece_id)
+	if human_piece != null and coord == _board.get_king_coord(human_piece.team):
+		king_clicked.emit(human_piece.team)
+		return
+
 	if human_piece != null and coord == human_piece.coord:
+		clear_king_escape_moves()
 		_show_valid_moves = not _show_valid_moves
 		piece_clicked.emit(_human_piece_id)
 		return
@@ -2042,9 +2348,9 @@ func _on_overlay_draw() -> void:
 	for y in range(GameTypes.BOARD_HEIGHT):
 		for x in range(GameTypes.BOARD_WIDTH):
 			var coord := Vector2i(x, y)
-			if _board.get_piece_at(coord) != null:
+			if _board.get_piece_at(coord) != null or _board.has_guard_pawn(coord):
 				continue
-			if coord in _valid_moves:
+			if coord in _valid_moves or coord in _king_escape_moves:
 				continue
 			var tile: BoardTile = _board.get_tile(coord)
 			if tile == null or tile.is_king_base() or tile.is_power_star():
@@ -2059,7 +2365,27 @@ func _on_overlay_draw() -> void:
 			var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_pt))
 			_draw_engraved_category_mark(_overlay_2d, screen_pt, tile.category)
 
-	# King HP badges (4/4)
+	# 8x8 Coordinate Labels (a-h files, 1-8 ranks) along the walnut frame rim
+	var label_col := Color(0.88, 0.78, 0.56, 0.76)
+	var coord_font: Font = UiStyle.get_body_semibold_font() if UiStyle.get_body_semibold_font() != null else font
+	var rank_z_edge: float = (_board_min_z - 0.34) if _flipped_perspective else (_board_max_z + 0.34)
+	var file_x_edge: float = (_board_max_x + 0.34) if _flipped_perspective else (_board_min_x - 0.34)
+	for x in range(GameTypes.BOARD_WIDTH):
+		var fc := Vector2i(x, (GameTypes.BOARD_HEIGHT - 1) if _flipped_perspective else 0)
+		var f_world: Vector3 = grid_to_world(fc, 0.025)
+		f_world.z = rank_z_edge
+		if not _camera.is_position_behind(f_world):
+			var f_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(f_world))
+			_overlay_2d.draw_string(coord_font, f_pt + Vector2(-4.0, 4.0), char(97 + x), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, label_col)
+	for y in range(GameTypes.BOARD_HEIGHT):
+		var rc := Vector2i((GameTypes.BOARD_WIDTH - 1) if _flipped_perspective else 0, y)
+		var r_world: Vector3 = grid_to_world(rc, 0.025)
+		r_world.x = file_x_edge
+		if not _camera.is_position_behind(r_world):
+			var r_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(r_world))
+			_overlay_2d.draw_string(coord_font, r_pt + Vector2(-4.0, 4.0), str(y + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, label_col)
+
+	# King HP badges (4/4) + Recovery Shield badge
 	for k_team in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 		var k_coord: Vector2i = _board.get_king_coord(k_team)
 		var k_tile: BoardTile = _board.get_tile(k_coord)
@@ -2068,6 +2394,9 @@ func _on_overlay_draw() -> void:
 		if not _camera.is_position_behind(world_top):
 			var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_top))
 			var hp_text: String = "%d/%d" % [k_hp, GameTypes.KING_MAX_HP]
+			var k_sh: int = _board.get_king_shield_turns(k_team)
+			if k_sh > 0:
+				hp_text += " • K%d" % k_sh
 			var hp_bg: Color = Color(0.10, 0.24, 0.52, 0.90) if k_team == GameTypes.Team.ALPHA else Color(0.52, 0.12, 0.18, 0.90)
 			_draw_badge(_overlay_2d, font, screen_pt + Vector2(0.0, -8.0), hp_text, 13, Color.WHITE, hp_bg)
 
@@ -2132,12 +2461,26 @@ func _build_hover_card_text(coord: Vector2i) -> String:
 			info_text = "%s • %s (%d/%d)" % [coord_lbl, team_str, h_tile.king_hp, GameTypes.KING_MAX_HP]
 		else:
 			info_text = "%s • %s" % [coord_lbl, king_fmt % [team_str, h_tile.king_hp, GameTypes.KING_MAX_HP]]
+		var k_sh_h: int = _board.get_king_shield_turns(h_tile.owner_team)
+		if k_sh_h > 0:
+			info_text += " • %s" % (TranslationServer.translate("KING_SHIELD_STATUS_FMT") % k_sh_h)
+	elif _board.has_guard_pawn(coord):
+		var g_team: int = _board.get_guard_pawn_team(coord)
+		var g_team_str: String = TranslationServer.translate("TEAM_ALPHA" if g_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
+		var gp_fmt: String = TranslationServer.translate("TILE_CARD_GUARD_PAWN_FMT")
+		info_text = "%s • %s" % [coord_lbl, (gp_fmt % g_team_str) if gp_fmt != "TILE_CARD_GUARD_PAWN_FMT" else ("%s Muhafız Piyon" % g_team_str)]
 	elif h_tile.is_power_star():
 		var cat_lbl: String = _category_full_name(h_tile.category)
 		var star_lbl: String = TranslationServer.translate("TILE_CARD_POWER_STAR")
 		if star_lbl == "TILE_CARD_POWER_STAR":
 			star_lbl = "[3*] 3 Yıldız"
 		info_text = "%s • %s • %s" % [coord_lbl, cat_lbl, star_lbl] if not cat_lbl.is_empty() else "%s • %s" % [coord_lbl, star_lbl]
+	elif GameTypes.is_center_2_star_coord(coord):
+		var c2_lbl: String = TranslationServer.translate("TILE_CARD_CENTER_2STAR")
+		if c2_lbl == "TILE_CARD_CENTER_2STAR":
+			c2_lbl = "[2*] Merkez"
+		var cat_lbl_c: String = _category_full_name(h_tile.category)
+		info_text = "%s • %s • %s" % [coord_lbl, cat_lbl_c, c2_lbl] if not cat_lbl_c.is_empty() else "%s • %s" % [coord_lbl, c2_lbl]
 	elif GameTypes.get_base_color_type(coord) == GameTypes.TileType.BLACK:
 		var chess_lbl: String = TranslationServer.translate("TILE_CARD_CHESS_TACTIC")
 		if chess_lbl == "TILE_CARD_CHESS_TACTIC":

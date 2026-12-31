@@ -1,7 +1,7 @@
 class_name BoardState
 extends RefCounted
-## Deterministic 8x10 board state, team ownership, piece registry,
-## castling rights, and BFS supply-line calculation.
+## Deterministic 8x8 board state, team ownership, piece registry,
+## guard pawns, king recovery shields, castling rights, and BFS supply-line calculation.
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const BoardTile = preload("res://scripts/core/tile_data.gd")
@@ -12,6 +12,7 @@ class PieceState extends RefCounted:
 	var team: int = GameTypes.Team.NONE
 	var role: int = GameTypes.PieceRole.PAWN
 	var coord: Vector2i = Vector2i.ZERO
+	var home_coord: Vector2i = Vector2i.ZERO
 	var has_promoted: bool = false
 	var ability_cooldown: int = 0
 	var joker_cooldown: int = 0
@@ -28,6 +29,7 @@ class PieceState extends RefCounted:
 		team = p_team
 		role = p_role
 		coord = p_coord
+		home_coord = p_coord
 
 	func to_dict() -> Dictionary:
 		return {
@@ -35,6 +37,7 @@ class PieceState extends RefCounted:
 			"team": team,
 			"role": role,
 			"coord": [coord.x, coord.y],
+			"home_coord": [home_coord.x, home_coord.y],
 			"has_promoted": has_promoted,
 			"ability_cooldown": ability_cooldown,
 			"joker_cooldown": joker_cooldown,
@@ -45,7 +48,10 @@ class PieceState extends RefCounted:
 
 var _tiles: Dictionary = {}
 var _pieces: Dictionary = {}
+var _guard_pawns: Dictionary = {}
 var _king_coords: Dictionary = {}
+var _king_shield_turns: Dictionary = {}
+var _king_escape_cooldown: Dictionary = {}
 var _castling_used: Dictionary = {}
 var current_turn: int = 1
 
@@ -57,9 +63,18 @@ func _init() -> void:
 func _reset_internal_state() -> void:
 	_tiles.clear()
 	_pieces.clear()
+	_guard_pawns.clear()
 	_king_coords = {
 		GameTypes.Team.ALPHA: GameTypes.ALPHA_KING_START,
 		GameTypes.Team.BRAVO: GameTypes.BRAVO_KING_START,
+	}
+	_king_shield_turns = {
+		GameTypes.Team.ALPHA: 0,
+		GameTypes.Team.BRAVO: 0,
+	}
+	_king_escape_cooldown = {
+		GameTypes.Team.ALPHA: 0,
+		GameTypes.Team.BRAVO: 0,
 	}
 	_castling_used = {
 		GameTypes.Team.ALPHA: false,
@@ -112,19 +127,17 @@ func setup_default_board(
 	var black_chess_targets: Array[Vector2i] = []
 	if question_mix == GameTypes.QuestionMixProfile.PURE_TRIVIA:
 		black_chess_targets = [
-			Vector2i(2, 2), Vector2i(5, 3),
-			Vector2i(2, 6), Vector2i(5, 7),
+			Vector2i(2, 2), Vector2i(6, 2),
+			Vector2i(1, 5), Vector2i(5, 5),
 		]
 	else:
 		black_chess_targets = [
-			Vector2i(1, 1), Vector2i(5, 1),
-			Vector2i(2, 2), Vector2i(6, 2),
-			Vector2i(1, 3), Vector2i(3, 3), Vector2i(7, 3),
-			Vector2i(0, 4), Vector2i(4, 4),
-			Vector2i(1, 5), Vector2i(5, 5),
-			Vector2i(0, 6), Vector2i(4, 6), Vector2i(6, 6),
-			Vector2i(1, 7), Vector2i(5, 7),
-			Vector2i(2, 8), Vector2i(6, 8),
+			Vector2i(1, 1), Vector2i(7, 1),
+			Vector2i(0, 2), Vector2i(2, 2), Vector2i(6, 2),
+			Vector2i(1, 3), Vector2i(5, 3),
+			Vector2i(2, 4), Vector2i(6, 4),
+			Vector2i(1, 5), Vector2i(5, 5), Vector2i(7, 5),
+			Vector2i(0, 6), Vector2i(6, 6),
 		]
 
 	var playable_white_coords: Array[Vector2i] = []
@@ -147,7 +160,7 @@ func setup_default_board(
 					tile.category = GameTypes.BLACK_TILE_CATEGORY
 				else:
 					black_trivia_coords.append(coord)
-			elif y >= 1 and y <= 8:
+			elif y >= 1 and y <= 6:
 				playable_white_coords.append(coord)
 			else:
 				back_row_white_coords.append(coord)
@@ -170,15 +183,15 @@ func setup_default_board(
 	for i in range(star_trivia_coords.size()):
 		(_tiles[star_trivia_coords[i]] as BoardTile).category = star_cat_pool[i]
 
-	# Place the 3 central special power star tiles.
+	# Place the 2 symmetric central 3-star Auction power star tiles (d4, e5).
 	for i in range(GameTypes.POWER_STAR_COORDS.size()):
 		var star_coord: Vector2i = GameTypes.POWER_STAR_COORDS[i]
 		var star_tile: BoardTile = get_tile(star_coord)
 		if star_tile != null:
 			star_tile.tile_type = GameTypes.TileType.POWER_STAR
-			star_tile.power_star_type = GameTypes.POWER_STAR_TYPES[i]
+			star_tile.power_star_type = GameTypes.POWER_STAR_TYPES[i % GameTypes.POWER_STAR_TYPES.size()]
 
-	# Initialize Alpha back row (y = 0) and Bravo back row (y = 9).
+	# Initialize Alpha back row (y = 0) and Bravo back row (y = 7).
 	for x in range(GameTypes.BOARD_WIDTH):
 		var alpha_tile: BoardTile = get_tile(Vector2i(x, GameTypes.ALPHA_BACK_ROW))
 		alpha_tile.owner_team = GameTypes.Team.ALPHA
@@ -188,11 +201,25 @@ func setup_default_board(
 		bravo_tile.owner_team = GameTypes.Team.BRAVO
 		bravo_tile.base_hp = GameTypes.DEFAULT_TILE_HP
 
-	# Setup 5 HP King base tiles.
+	# Setup 4 HP King base tiles on authentic e1 (4,0) and e8 (4,7).
 	_configure_king_tile(GameTypes.Team.ALPHA, GameTypes.ALPHA_KING_START)
 	_configure_king_tile(GameTypes.Team.BRAVO, GameTypes.BRAVO_KING_START)
 
-	# Spawn starting pieces per team on their back row (1..5 pieces per team, symmetric around King at x=4).
+	# Place 3 fixed Guard Pawns shielding each King (d2/e2/f2 and d7/e7/f7).
+	for g_coord: Vector2i in GameTypes.ALPHA_GUARD_PAWN_COORDS:
+		add_guard_pawn(g_coord, GameTypes.Team.ALPHA)
+		var g_tile_a: BoardTile = get_tile(g_coord)
+		if g_tile_a != null:
+			g_tile_a.owner_team = GameTypes.Team.ALPHA
+			g_tile_a.base_hp = GameTypes.DEFAULT_TILE_HP
+	for g_coord_b: Vector2i in GameTypes.BRAVO_GUARD_PAWN_COORDS:
+		add_guard_pawn(g_coord_b, GameTypes.Team.BRAVO)
+		var g_tile_b: BoardTile = get_tile(g_coord_b)
+		if g_tile_b != null:
+			g_tile_b.owner_team = GameTypes.Team.BRAVO
+			g_tile_b.base_hp = GameTypes.DEFAULT_TILE_HP
+
+	# Spawn starting pieces per team on authentic chess squares (conflict-free 1v1..5v5).
 	var default_roles: Array[int] = [
 		GameTypes.PieceRole.KNIGHT,
 		GameTypes.PieceRole.ROOK,
@@ -200,47 +227,83 @@ func setup_default_board(
 	]
 	var resolved_alpha: Array[int] = default_roles if alpha_roles.is_empty() else alpha_roles
 	var resolved_bravo: Array[int] = default_roles if bravo_roles.is_empty() else bravo_roles
-	var spawn_columns: Array[int] = [0, 2, 7, 6, 1]
 
 	var alpha_count: int = mini(resolved_alpha.size(), GameTypes.MAX_TEAM_SIZE)
-	var used_alpha_cols: Dictionary = {}
+	var used_alpha_coords: Dictionary = {}
 	for i in range(alpha_count):
 		var a_pid: String = alpha_piece_ids[i] if alpha_piece_ids.size() == alpha_count else ("alpha_%d" % i)
-		var slot_a: int = _extract_slot_index(a_pid, i)
-		var col_a: int = spawn_columns[clampi(slot_a, 0, spawn_columns.size() - 1)]
-		if used_alpha_cols.has(col_a):
-			for fallback_col: int in spawn_columns:
-				if not used_alpha_cols.has(fallback_col):
-					col_a = fallback_col
-					break
-		used_alpha_cols[col_a] = true
-		add_piece(
-			a_pid,
-			GameTypes.Team.ALPHA,
-			resolved_alpha[i],
-			Vector2i(col_a, GameTypes.ALPHA_BACK_ROW)
-		)
+		var a_role: int = resolved_alpha[i]
+		var a_coord: Vector2i = _pick_starting_coord(GameTypes.Team.ALPHA, a_role, used_alpha_coords)
+		used_alpha_coords[a_coord] = true
+		var a_tile: BoardTile = get_tile(a_coord)
+		if a_tile != null and not a_tile.is_king_base():
+			a_tile.owner_team = GameTypes.Team.ALPHA
+			a_tile.base_hp = GameTypes.DEFAULT_TILE_HP
+		add_piece(a_pid, GameTypes.Team.ALPHA, a_role, a_coord)
 
 	var bravo_count: int = mini(resolved_bravo.size(), GameTypes.MAX_TEAM_SIZE)
-	var used_bravo_cols: Dictionary = {}
+	var used_bravo_coords: Dictionary = {}
 	for i in range(bravo_count):
 		var b_pid: String = bravo_piece_ids[i] if bravo_piece_ids.size() == bravo_count else ("bravo_%d" % i)
-		var slot_b: int = _extract_slot_index(b_pid, i)
-		var col_b: int = spawn_columns[clampi(slot_b, 0, spawn_columns.size() - 1)]
-		if used_bravo_cols.has(col_b):
-			for fallback_col_b: int in spawn_columns:
-				if not used_bravo_cols.has(fallback_col_b):
-					col_b = fallback_col_b
-					break
-		used_bravo_cols[col_b] = true
-		add_piece(
-			b_pid,
-			GameTypes.Team.BRAVO,
-			resolved_bravo[i],
-			Vector2i(col_b, GameTypes.BRAVO_BACK_ROW)
-		)
+		var b_role: int = resolved_bravo[i]
+		var b_coord: Vector2i = _pick_starting_coord(GameTypes.Team.BRAVO, b_role, used_bravo_coords)
+		used_bravo_coords[b_coord] = true
+		var b_tile: BoardTile = get_tile(b_coord)
+		if b_tile != null and not b_tile.is_king_base():
+			b_tile.owner_team = GameTypes.Team.BRAVO
+			b_tile.base_hp = GameTypes.DEFAULT_TILE_HP
+		add_piece(b_pid, GameTypes.Team.BRAVO, b_role, b_coord)
 
 	recalculate_supply_lines()
+
+
+static func _get_primary_role_coord(team: int, role: int) -> Vector2i:
+	if team == GameTypes.Team.ALPHA:
+		match role:
+			GameTypes.PieceRole.QUEEN:
+				return Vector2i(3, 0) # d1
+			GameTypes.PieceRole.BISHOP:
+				return Vector2i(5, 0) # f1
+			GameTypes.PieceRole.ROOK:
+				return Vector2i(0, 0) # a1
+			GameTypes.PieceRole.KNIGHT:
+				return Vector2i(1, 0) # b1
+			GameTypes.PieceRole.PAWN:
+				return Vector2i(2, 1) # c2
+	else:
+		match role:
+			GameTypes.PieceRole.QUEEN:
+				return Vector2i(3, 7) # d8
+			GameTypes.PieceRole.BISHOP:
+				return Vector2i(5, 7) # f8
+			GameTypes.PieceRole.ROOK:
+				return Vector2i(7, 7) # h8
+			GameTypes.PieceRole.KNIGHT:
+				return Vector2i(6, 7) # g8
+			GameTypes.PieceRole.PAWN:
+				return Vector2i(2, 6) # c7
+	return Vector2i(0, 0)
+
+
+static func _pick_starting_coord(team: int, role: int, used_coords: Dictionary) -> Vector2i:
+	var primary: Vector2i = _get_primary_role_coord(team, role)
+	if not used_coords.has(primary):
+		return primary
+	var fallbacks: Array[Vector2i] = []
+	if team == GameTypes.Team.ALPHA:
+		if role == GameTypes.PieceRole.PAWN:
+			fallbacks = [Vector2i(6, 1), Vector2i(1, 1), Vector2i(0, 1), Vector2i(7, 1), Vector2i(2, 0), Vector2i(7, 0), Vector2i(6, 0)]
+		else:
+			fallbacks = [Vector2i(2, 0), Vector2i(7, 0), Vector2i(6, 0), Vector2i(6, 1), Vector2i(1, 1), Vector2i(0, 1), Vector2i(7, 1)]
+	else:
+		if role == GameTypes.PieceRole.PAWN:
+			fallbacks = [Vector2i(6, 6), Vector2i(1, 6), Vector2i(7, 6), Vector2i(0, 6), Vector2i(2, 7), Vector2i(0, 7), Vector2i(1, 7)]
+		else:
+			fallbacks = [Vector2i(2, 7), Vector2i(0, 7), Vector2i(1, 7), Vector2i(6, 6), Vector2i(1, 6), Vector2i(7, 6), Vector2i(0, 6)]
+	for cand: Vector2i in fallbacks:
+		if not used_coords.has(cand):
+			return cand
+	return primary
 
 
 static func _extract_slot_index(piece_id: String, fallback: int) -> int:
@@ -398,6 +461,129 @@ func mark_castling_used(team: int) -> void:
 	_castling_used[team] = true
 
 
+func add_guard_pawn(coord: Vector2i, team: int) -> void:
+	if not GameTypes.is_valid_coord(coord) or (team != GameTypes.Team.ALPHA and team != GameTypes.Team.BRAVO):
+		return
+	_guard_pawns[coord] = team
+
+
+func remove_guard_pawn(coord: Vector2i) -> bool:
+	return _guard_pawns.erase(coord)
+
+
+func has_guard_pawn(coord: Vector2i) -> bool:
+	return _guard_pawns.has(coord)
+
+
+func get_guard_pawn_team(coord: Vector2i) -> int:
+	return int(_guard_pawns.get(coord, GameTypes.Team.NONE))
+
+
+func get_guard_pawns(team: int = GameTypes.Team.NONE) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for coord_var: Variant in _guard_pawns.keys():
+		var c: Vector2i = coord_var as Vector2i
+		var g_team: int = int(_guard_pawns[c])
+		if team == GameTypes.Team.NONE or g_team == team:
+			result.append({"coord": c, "team": g_team})
+	return result
+
+
+func get_team_guard_pawn_coords(team: int) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for coord_var: Variant in _guard_pawns.keys():
+		var c: Vector2i = coord_var as Vector2i
+		if int(_guard_pawns[c]) == team:
+			result.append(c)
+	return result
+
+
+func clear_guard_pawns() -> void:
+	_guard_pawns.clear()
+
+
+func get_king_shield_turns(team: int) -> int:
+	return int(_king_shield_turns.get(team, 0))
+
+
+func is_king_shielded(team: int) -> bool:
+	return get_king_shield_turns(team) > 0
+
+
+func set_king_shield_turns(team: int, turns: int) -> void:
+	if team != GameTypes.Team.ALPHA and team != GameTypes.Team.BRAVO:
+		return
+	_king_shield_turns[team] = maxi(0, turns)
+
+
+func tick_king_shields(acting_team: int = GameTypes.Team.NONE, exclude_teams: Array[int] = []) -> void:
+	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+		if team in exclude_teams:
+			continue
+		if acting_team != GameTypes.Team.NONE and acting_team != GameTypes.get_enemy_team(team):
+			continue
+		var cur: int = int(_king_shield_turns.get(team, 0))
+		if cur > 0:
+			_king_shield_turns[team] = maxi(0, cur - 1)
+
+
+func get_king_escape_cooldown(team: int) -> int:
+	return int(_king_escape_cooldown.get(team, 0))
+
+
+func set_king_escape_cooldown(team: int, turns: int) -> void:
+	if team != GameTypes.Team.ALPHA and team != GameTypes.Team.BRAVO:
+		return
+	_king_escape_cooldown[team] = maxi(0, turns)
+
+
+func can_use_king_escape(team: int) -> bool:
+	var king_tile: BoardTile = get_king_tile(team)
+	return king_tile != null and king_tile.king_hp > 0 and get_king_escape_cooldown(team) <= 0
+
+
+func tick_king_escape_cooldowns(exclude_teams: Array[int] = []) -> void:
+	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+		if team in exclude_teams:
+			continue
+		var cur: int = int(_king_escape_cooldown.get(team, 0))
+		if cur > 0:
+			_king_escape_cooldown[team] = maxi(0, cur - 1)
+
+
+func is_square_occupied_by_unit(coord: Vector2i) -> bool:
+	if not GameTypes.is_valid_coord(coord):
+		return true
+	if get_piece_at(coord) != null:
+		return true
+	if has_guard_pawn(coord):
+		return true
+	var tile: BoardTile = get_tile(coord)
+	if tile != null and tile.is_king_base():
+		return true
+	return false
+
+
+func find_safe_retreat_coord(piece: PieceState, exclude_coord: Vector2i = Vector2i(-1, -1)) -> Vector2i:
+	if piece == null:
+		return Vector2i(-1, -1)
+	if GameTypes.is_valid_coord(piece.home_coord) and piece.home_coord != exclude_coord and not is_square_occupied_by_unit(piece.home_coord):
+		return piece.home_coord
+	var back_y: int = GameTypes.ALPHA_BACK_ROW if piece.team == GameTypes.Team.ALPHA else GameTypes.BRAVO_BACK_ROW
+	var pawn_y: int = back_y + GameTypes.get_forward_direction(piece.team)
+	for row_y: int in [back_y, pawn_y]:
+		for x: int in range(GameTypes.BOARD_WIDTH):
+			var cand := Vector2i(x, row_y)
+			if cand != exclude_coord and not is_square_occupied_by_unit(cand):
+				return cand
+	for y: int in range(GameTypes.BOARD_HEIGHT):
+		for x: int in range(GameTypes.BOARD_WIDTH):
+			var cand2 := Vector2i(x, y)
+			if cand2 != exclude_coord and not is_square_occupied_by_unit(cand2):
+				return cand2
+	return piece.coord
+
+
 func set_king_coord(team: int, new_coord: Vector2i) -> bool:
 	var old_coord: Vector2i = get_king_coord(team)
 	var old_tile: BoardTile = get_tile(old_coord)
@@ -529,6 +715,11 @@ func to_dict() -> Dictionary:
 	var alpha_king: Vector2i = get_king_coord(GameTypes.Team.ALPHA)
 	var bravo_king: Vector2i = get_king_coord(GameTypes.Team.BRAVO)
 
+	var guard_data: Array[Dictionary] = []
+	for g_coord_var: Variant in _guard_pawns.keys():
+		var gc: Vector2i = g_coord_var as Vector2i
+		guard_data.append({"coord": [gc.x, gc.y], "team": int(_guard_pawns[gc])})
+
 	return {
 		"current_turn": current_turn,
 		"castling_used": _castling_used.duplicate(),
@@ -536,6 +727,9 @@ func to_dict() -> Dictionary:
 			GameTypes.Team.ALPHA: [alpha_king.x, alpha_king.y],
 			GameTypes.Team.BRAVO: [bravo_king.x, bravo_king.y],
 		},
+		"king_shield_turns": _king_shield_turns.duplicate(),
+		"king_escape_cooldown": _king_escape_cooldown.duplicate(),
+		"guard_pawns": guard_data,
 		"tiles": tiles_data,
 		"pieces": pieces_data,
 	}
@@ -549,6 +743,23 @@ func apply_dict(data: Dictionary) -> void:
 	for key: Variant in raw_castling.keys():
 		var team_id: int = int(key)
 		_castling_used[team_id] = bool(raw_castling[key])
+
+	var raw_kshield: Dictionary = data.get("king_shield_turns", {})
+	for key: Variant in raw_kshield.keys():
+		_king_shield_turns[int(key)] = maxi(0, int(raw_kshield[key]))
+
+	var raw_kescape: Dictionary = data.get("king_escape_cooldown", {})
+	for key: Variant in raw_kescape.keys():
+		_king_escape_cooldown[int(key)] = maxi(0, int(raw_kescape[key]))
+
+	var raw_guards: Array = data.get("guard_pawns", [])
+	for g_entry: Variant in raw_guards:
+		if not (g_entry is Dictionary):
+			continue
+		var gd: Dictionary = g_entry as Dictionary
+		var gc_arr: Array = gd.get("coord", [])
+		if gc_arr.size() >= 2:
+			add_guard_pawn(Vector2i(int(gc_arr[0]), int(gc_arr[1])), int(gd.get("team", GameTypes.Team.NONE)))
 
 	var raw_tiles: Array = data.get("tiles", [])
 	for tile_entry: Variant in raw_tiles:
@@ -580,6 +791,9 @@ func apply_dict(data: Dictionary) -> void:
 			int(p_dict.get("role", GameTypes.PieceRole.PAWN)),
 			Vector2i(px, py)
 		)
+		var h_coord_arr: Array = p_dict.get("home_coord", [px, py])
+		if h_coord_arr.size() >= 2:
+			piece.home_coord = Vector2i(int(h_coord_arr[0]), int(h_coord_arr[1]))
 		piece.has_promoted = bool(p_dict.get("has_promoted", false))
 		piece.ability_cooldown = int(p_dict.get("ability_cooldown", 0))
 		piece.joker_cooldown = int(p_dict.get("joker_cooldown", 0))

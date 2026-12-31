@@ -19,14 +19,15 @@ PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 THEMES_DIR = os.path.join(PROJECT_ROOT, "assets", "3d", "themes")
 
 BOARD_W = 8
-BOARD_H = 10
+BOARD_H = 8
 TILE_SIZE = 1.0
 TILE_GAP = 0.008
 TILE_HEIGHT = 0.08
 
-POWER_STAR_COORDS = {(2, 4), (4, 5), (6, 5)}
+POWER_STAR_COORDS = {(3, 3), (4, 4)}
+CENTER_2STAR_COORDS = {(4, 3), (3, 4)}
 ALPHA_KING_COORD = (4, 0)
-BRAVO_KING_COORD = (4, 9)
+BRAVO_KING_COORD = (4, 7)
 
 
 def hex_to_linear(hex_str: str) -> tuple:
@@ -767,7 +768,7 @@ def build_and_export_theme(theme_id: str):
                     bevel_w=0.001,
                 )
                 k_ring.location = (cx, cy, 0.0)
-            elif not light:
+            elif not light or (x, y) in CENTER_2STAR_COORDS:
                 acc = create_corner_accents_2star(f"Inlay_2Star_{x}_{y}", cx, cy, materials["bronze_2star"], col_inlays)
                 inlays_2star.append(acc)
 

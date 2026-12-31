@@ -10,6 +10,8 @@ signal ally_piece_selected(piece_id: String)
 signal piece_clicked(piece_id: String)
 signal invalid_piece_tapped(clicked_piece_id: String, coord: Vector2i)
 signal tile_category_hovered(coord: Vector2i, category: String)
+signal king_clicked(team: int)
+signal king_escape_selected(target_coord: Vector2i)
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const BoardTile = preload("res://scripts/core/tile_data.gd")
@@ -35,6 +37,8 @@ var _board: BoardState = null
 var _human_piece_id: String = "alpha_0"
 var _valid_moves: Array[Vector2i] = []
 var _show_valid_moves: bool = true
+var _king_escape_moves: Array[Vector2i] = []
+var _king_escape_mode: bool = false
 var _locked_target: Vector2i = Vector2i(-1, -1)
 var _interactive: bool = true
 var _resolution_highlights: Array[Dictionary] = []
@@ -237,6 +241,27 @@ func clear_valid_moves() -> void:
 	queue_redraw()
 
 
+func set_king_escape_moves(moves: Array[Vector2i]) -> void:
+	_king_escape_moves = moves.duplicate()
+	_king_escape_mode = not _king_escape_moves.is_empty()
+	queue_redraw()
+
+
+func clear_king_escape_moves() -> void:
+	_king_escape_moves.clear()
+	_king_escape_mode = false
+	queue_redraw()
+
+
+func clear_move_highlights() -> void:
+	_valid_moves.clear()
+	_show_valid_moves = false
+	_king_escape_moves.clear()
+	_king_escape_mode = false
+	_locked_target = Vector2i(-1, -1)
+	queue_redraw()
+
+
 func get_valid_moves() -> Array[Vector2i]:
 	return _valid_moves.duplicate()
 
@@ -254,8 +279,7 @@ func set_interactive(enabled: bool) -> void:
 	_interactive = enabled
 	if not enabled:
 		_attention_flash_remaining = 0.0
-		_valid_moves.clear()
-		_show_valid_moves = false
+		clear_move_highlights()
 	set_process(_interactive or _attention_flash_remaining > 0.0 or has_active_visual_effects())
 	queue_redraw()
 
@@ -368,8 +392,17 @@ func _gui_input(event: InputEvent) -> void:
 func _handle_tile_click(coord: Vector2i) -> void:
 	_selected_piece_id = _human_piece_id
 
+	if _king_escape_mode and coord in _king_escape_moves:
+		king_escape_selected.emit(coord)
+		return
+
 	var human_piece: BoardState.PieceState = _board.get_piece(_human_piece_id)
+	if human_piece != null and coord == _board.get_king_coord(human_piece.team):
+		king_clicked.emit(human_piece.team)
+		return
+
 	if human_piece != null and coord == human_piece.coord:
+		clear_king_escape_moves()
 		_show_valid_moves = not _show_valid_moves
 		piece_clicked.emit(_human_piece_id)
 		var sfx: Node = get_node_or_null("/root/SfxManager")
@@ -410,8 +443,9 @@ func _compute_board_metrics() -> void:
 
 
 func _coord_to_rect(coord: Vector2i) -> Rect2:
-	# Alpha perspective: y=9 (Bravo back row) at top, y=0 (Alpha back row) at bottom.
-	# Bravo perspective (180° flip): y=0 at top, y=9 at bottom, and x mirrored.
+	_compute_board_metrics()
+	# Alpha perspective: y=7 (Bravo back row) at top, y=0 (Alpha back row) at bottom.
+	# Bravo perspective (180° flip): y=0 at top, y=7 at bottom, and x mirrored.
 	var disp: Vector2i = grid_to_display(coord)
 	var pos := Vector2(
 		_board_origin.x + float(disp.x) * _tile_size,
@@ -452,7 +486,7 @@ func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var badge_font_size: int = maxi(14, int(_tile_size * 0.24))
 
-	# 1) Draw all 80 tiles.
+	# 1) Draw all 64 tiles (8x8).
 	for y: int in range(GameTypes.BOARD_HEIGHT):
 		for x: int in range(GameTypes.BOARD_WIDTH):
 			var coord := Vector2i(x, y)
@@ -477,7 +511,7 @@ func _draw() -> void:
 			# Subtle Category Icon (non-king, non-star tiles) + short tag on white tiles.
 			if not tile.is_king_base() and not tile.is_power_star() and not tile.category.is_empty():
 				_draw_tile_category_icon(rect, tile.category, tile.base_color_type)
-				if tile.base_color_type == GameTypes.TileType.WHITE and coord.y >= 1 and coord.y <= 8:
+				if tile.base_color_type == GameTypes.TileType.WHITE and coord.y >= 1 and coord.y <= 6:
 					_draw_tile_category_tag(rect, tile.category, font)
 
 			# Center 4-Square (d4, e4, d5, e5) warm amber frame + active control highlight.
@@ -532,6 +566,13 @@ func _draw() -> void:
 			draw_rect(m_rect, fill_col, true)
 			draw_rect(m_rect.grow(-3.0), border_col, false, 3.5)
 
+	# 2.5) Highlight King Escape moves (cyan).
+	if _interactive and _king_escape_mode:
+		for esc_coord: Vector2i in _king_escape_moves:
+			var e_rect: Rect2 = _coord_to_rect(esc_coord)
+			draw_rect(e_rect, Color(0.20, 0.78, 1.0, 0.40), true)
+			draw_rect(e_rect.grow(-3.0), Color(0.32, 0.90, 1.0, 0.96), false, 3.5)
+
 	# 3) Highlight locked target square.
 	if GameTypes.is_valid_coord(_locked_target):
 		var l_rect: Rect2 = _coord_to_rect(_locked_target)
@@ -543,7 +584,17 @@ func _draw() -> void:
 	# 3.5) Draw resolution phase attack lines and target highlights.
 	_draw_resolution_highlights(font, badge_font_size)
 
-	# 4) Draw all pieces on top.
+	# 4) Draw Guard Pawns and player pieces on top.
+	for g_coord_var: Variant in _board._guard_pawns.keys():
+		var gc: Vector2i = g_coord_var as Vector2i
+		var g_team: int = int(_board._guard_pawns[gc])
+		var g_rect: Rect2 = _coord_to_rect(gc)
+		var g_center: Vector2 = g_rect.get_center()
+		var g_r: float = _tile_size * 0.29
+		var g_fill: Color = Color(0.18, 0.40, 0.76, 0.92) if g_team == GameTypes.Team.ALPHA else Color(0.72, 0.24, 0.26, 0.92)
+		draw_circle(g_center, g_r, g_fill)
+		draw_arc(g_center, g_r, 0.0, TAU, 24, Color(0.92, 0.80, 0.46, 0.94), 2.2, true)
+		ChessPieceIcons.draw_role(self, GameTypes.PieceRole.PAWN, g_center, _tile_size * 0.42, Color(0.98, 0.96, 0.90, 1.0), Color(0.10, 0.10, 0.14, 0.92), 1.6)
 	for team: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 		for piece: BoardState.PieceState in _board.get_team_pieces(team):
 			_draw_piece(piece, font)

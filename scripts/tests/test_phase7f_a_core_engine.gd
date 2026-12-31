@@ -80,7 +80,7 @@ func _test_tile_categories_and_center_control() -> void:
 			if tile.base_color_type == GameTypes.TileType.WHITE:
 				white_cats[tile.category] = true
 
-	_assert_true(black_chess_count == 18 and trivia_count == 62, "Tactical black tiles (18) are 'chess' and majority (62) are general knowledge")
+	_assert_true(black_chess_count == 14 and trivia_count == 50, "Tactical black tiles (14) are 'chess' and majority (50) are general knowledge")
 	_assert_true(white_cats.size() == 5, "White tiles distribute across all 5 general categories")
 
 	var roundtrip := BoardState.new()

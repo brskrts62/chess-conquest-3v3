@@ -269,8 +269,8 @@ func _test_neutral_tile_advance_bot_balance_and_3d_sync() -> void:
 	mm.set_human_pieces(["alpha_0"])
 
 	var start_coord: Vector2i = mm.get_board().get_piece("alpha_0").coord
-	var target_coord: Vector2i = Vector2i(2, 2) # Neutral non-power-star square along Bishop diagonal from a1 (0,0)
-	_assert(mm.get_board().get_tile(target_coord).owner_team == GameTypes.Team.NONE, "Target c3 (2,2) is neutral before Turn 1")
+	var target_coord: Vector2i = Vector2i(6, 1) # Neutral non-power-star square along Bishop diagonal from f1 (5,0)
+	_assert(mm.get_board().get_tile(target_coord).owner_team == GameTypes.Team.NONE, "Target g2 (6,1) is neutral before Turn 1")
 	mm.submit_move("alpha_0", target_coord)
 	mm.advance_to_question_phase()
 	var q_id: String = str(mm.get_assigned_question("alpha_0").get("id", ""))
@@ -288,7 +288,7 @@ func _test_neutral_tile_advance_bot_balance_and_3d_sync() -> void:
 	mm.get_board().current_turn = GameTypes.ACT_2_START_TURN
 	mm._clear_turn_buffers()
 	mm._enter_phase(TurnResolver.TurnPhase.SELECTION)
-	var act2_target: Vector2i = Vector2i(3, 3) # Neutral square from c3 (2,2)
+	var act2_target: Vector2i = Vector2i(7, 2) # Neutral square along Bishop diagonal from g2 (6,1)
 	mm.submit_move("alpha_0", act2_target)
 	mm.advance_to_question_phase()
 	var q_id2: String = str(mm.get_assigned_question("alpha_0").get("id", ""))
@@ -320,7 +320,7 @@ func _test_early_question_close_protection() -> void:
 	mm.get_question_bank().configure_history_persistence("", false)
 	mm.start_match([GameTypes.PieceRole.BISHOP], [GameTypes.PieceRole.ROOK], "tr")
 	mm.set_human_pieces(["alpha_0"])
-	mm.submit_move("alpha_0", Vector2i(2, 2))
+	mm.submit_move("alpha_0", Vector2i(6, 1))
 
 	# Simulate Selection timer expiring via tick() -> enters QUESTION with full duration (> 10s), NOT immediately resolved
 	mm.turn_resolver.phase_time_remaining = 0.05

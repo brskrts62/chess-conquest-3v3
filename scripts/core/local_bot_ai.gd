@@ -446,6 +446,15 @@ func _execute_selection_for_bot(
 	if piece == null:
 		return {"accepted": false, "reason": "unknown_piece"}
 
+	# If own King is threatened and King Escape is ready, occasionally slide King to safety.
+	var my_king_coord: Vector2i = board.get_king_coord(piece.team)
+	var my_enemy_team: int = GameTypes.get_enemy_team(piece.team)
+	if board.can_use_king_escape(piece.team) and MoveRules.is_square_attacked_by_team(board, my_king_coord, my_enemy_team):
+		var esc_moves: Array[Vector2i] = MoveRules.get_king_escape_moves(board, piece.team)
+		if not esc_moves.is_empty():
+			var chosen_esc: Vector2i = esc_moves[_rng.randi_range(0, esc_moves.size() - 1)]
+			match_manager.execute_king_escape(piece_id, chosen_esc)
+
 	# Consider Rook castling when King is pressured or occasionally after turn 1.
 	if piece.role == GameTypes.PieceRole.ROOK and MoveRules.can_castle(board, piece.team, piece_id):
 		var king_tile: BoardTile = board.get_king_tile(piece.team)
@@ -495,6 +504,8 @@ func _pick_best_move(
 	var enemy_team: int = GameTypes.get_enemy_team(piece.team)
 	var forward_dir: int = GameTypes.get_forward_direction(piece.team)
 	var reserved: Array = _reserved_team_targets.get(piece.team, [])
+	var my_king_coord: Vector2i = board.get_king_coord(piece.team)
+	var king_threatened: bool = MoveRules.is_square_attacked_by_team(board, my_king_coord, enemy_team)
 
 	var best_score: float = -INF
 	var best_coord: Vector2i = valid_moves[0]
@@ -505,25 +516,41 @@ func _pick_best_move(
 			continue
 
 		var score: float = 0.0
-		if tile.is_king_base() and tile.owner_team == enemy_team:
-			score += 100.0
+		var target_piece: BoardState.PieceState = board.get_piece_at(coord)
+		var hits_enemy_guard: bool = board.get_guard_pawn_team(coord) == enemy_team
+
+		if tile.is_king_base() and tile.owner_team == enemy_team and not board.is_king_shielded(enemy_team):
+			score += 120.0
+		elif hits_enemy_guard:
+			score += 60.0
+		elif target_piece != null and target_piece.team == enemy_team:
+			score += 45.0
 		elif tile.is_power_star() and tile.owner_team != piece.team:
-			score += 50.0
+			score += 52.0
+		elif GameTypes.is_center_2_star_coord(coord) and tile.owner_team != piece.team:
+			score += 36.0
 		elif tile.owner_team == enemy_team:
-			score += 30.0
+			score += 24.0
 		elif tile.owner_team == GameTypes.Team.NONE:
-			score += 15.0
+			score += 14.0
 		else:
 			score += 2.0
 
+		# Reward screening a threatened King ray or capturing the sniper.
+		if king_threatened:
+			if target_piece != null and target_piece.team == enemy_team and MoveRules.is_square_attacked_by_team(board, my_king_coord, enemy_team):
+				var dx_t: int = absi(target_piece.coord.x - my_king_coord.x)
+				var dy_t: int = absi(target_piece.coord.y - my_king_coord.y)
+				if dx_t == 0 or dy_t == 0 or dx_t == dy_t or (dx_t == 1 and dy_t == 2) or (dx_t == 2 and dy_t == 1):
+					score += 40.0
+			var dx_c: int = absi(coord.x - my_king_coord.x)
+			var dy_c: int = absi(coord.y - my_king_coord.y)
+			if (dx_c == 0 or dy_c == 0 or dx_c == dy_c) and maxi(dx_c, dy_c) <= 2:
+				score += 22.0
+
 		# Reward advancing toward enemy back row.
 		var delta_y: int = (coord.y - piece.coord.y) * forward_dir
-		score += float(delta_y) * 2.5
-
-		# Prefer hitting enemy pieces directly.
-		var target_piece: BoardState.PieceState = board.get_piece_at(coord)
-		if target_piece != null and target_piece.team == enemy_team:
-			score += 12.0
+		score += float(delta_y) * 2.0
 
 		# Avoid stacking teammates onto the exact same square.
 		if coord in reserved:

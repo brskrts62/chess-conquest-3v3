@@ -61,7 +61,7 @@ func _test_invariants() -> void:
 	var menu := MainMenuView.new()
 	root.add_child(menu)
 	await process_frame
-	_assert(menu.get_version_text() == "v2.3.1", "MainMenuView version label is v2.3.1")
+	_assert(menu.get_version_text() == "v2.3.2", "MainMenuView version label is v2.3.2")
 	root.remove_child(menu)
 	menu.free()
 
@@ -301,7 +301,7 @@ func _test_five_signature_jokers() -> void:
 	var a_roles: Array[int] = [GameTypes.PieceRole.KNIGHT, GameTypes.PieceRole.PAWN, GameTypes.PieceRole.ROOK]
 	var b_roles: Array[int] = [GameTypes.PieceRole.QUEEN, GameTypes.PieceRole.BISHOP, GameTypes.PieceRole.ROOK]
 	mm.start_match(a_roles, b_roles, "tr")
-	mm.submit_move("alpha_0", Vector2i(1, 2))
+	mm.submit_move("alpha_0", Vector2i(2, 2))
 	mm.advance_to_question_phase()
 	var orig_q_id: String = str(mm.get_assigned_question("alpha_0").get("id", ""))
 	var k_res: Dictionary = mm.use_piece_joker("alpha_0")
@@ -334,7 +334,7 @@ func _test_five_signature_jokers() -> void:
 	# 5. Queen: Queen's Gambit (2x on win, +5 to enemy on miss, enemy time cap)
 	var mm_queen := MatchManager.new()
 	mm_queen.start_match([GameTypes.PieceRole.QUEEN], [GameTypes.PieceRole.ROOK], "tr")
-	mm_queen.submit_move("alpha_0", Vector2i(0, 1))
+	mm_queen.submit_move("alpha_0", Vector2i(2, 1))
 	mm_queen.advance_to_question_phase()
 	var q_res: Dictionary = mm_queen.use_piece_joker("alpha_0")
 	_assert(bool(q_res.get("ok", false)) and mm_queen.get_enemy_time_cap(GameTypes.Team.BRAVO) >= GameTypes.QUEEN_GAMBIT_MIN_OPPONENT_SEC, "Queen's Gambit sets enemy time cap >= 6s")
@@ -348,9 +348,9 @@ func _test_five_signature_jokers() -> void:
 
 func _test_question_mix_profiles() -> void:
 	for mix_cfg: Array in [
-		[GameTypes.QuestionMixProfile.BALANCED, 18, 62],
-		[GameTypes.QuestionMixProfile.PURE_TRIVIA, 4, 76],
-		[GameTypes.QuestionMixProfile.CHESS_PRO, 40, 40],
+		[GameTypes.QuestionMixProfile.BALANCED, 14, 50],
+		[GameTypes.QuestionMixProfile.PURE_TRIVIA, 4, 60],
+		[GameTypes.QuestionMixProfile.CHESS_PRO, 32, 32],
 	]:
 		var mix_id: int = int(mix_cfg[0])
 		var exp_chess: int = int(mix_cfg[1])
@@ -372,11 +372,12 @@ func _test_question_mix_profiles() -> void:
 func _test_hot_streak_speed_bonus_and_teammate_hints() -> void:
 	var mm := MatchManager.new()
 	mm.start_match([GameTypes.PieceRole.KNIGHT], [GameTypes.PieceRole.ROOK], "tr")
-	mm.submit_move("alpha_0", Vector2i(1, 2))
+	mm.submit_move("alpha_0", Vector2i(2, 2))
 	mm.advance_to_question_phase()
 	var q_id: String = str(mm.get_assigned_question("alpha_0").get("id", ""))
 	var raw: Dictionary = mm.get_question_bank().get_question_raw(q_id)
-	var corr_ans: Variant = int(raw.get("correct_index", 0)) if str(raw.get("type", "")) == "multiple_choice" else float(raw.get("correct_value", 0.0))
+	var qt: String = str(raw.get("type", ""))
+	var corr_ans: Variant = int(raw.get("correct_index", 0)) if qt == "multiple_choice" else (str(raw.get("solution_uci", "")) if (qt == "mate_in_1" or qt == "chess_tactic") else float(raw.get("correct_value", 0.0)))
 
 	# Simulate 2 prior streaks so this 3rd correct answer triggers Hot Streak x1.5 + Speed Bonus +2 within 2000ms
 	mm.player_streaks["alpha_0"] = 2

@@ -56,9 +56,9 @@ MENU_LANG_LABEL,Dil / Language / Язык,Dil / Language / Язык,Dil / Langua
 MENU_BTN_LOCAL_MATCH,Yerel Maç,Local Match,Локальный матч
 MENU_BTN_ONLINE_SOON,Online 3v3 (Yakında / Faz 4),Online 3v3 (Coming Soon / Phase 4),Онлайн 3v3 (Скоро / Фаза 4)
 MENU_BTN_HOW_TO_PLAY,Nasıl Oynanır?,How to Play?,Как играть?
-MENU_FOOTER_HINT,8x10 Dikey Tahta • 3 Dil • 5 Taş Rolü,8x10 Portrait Board • 3 Languages • 5 Piece Roles,Поле 8x10 • 3 языка • 5 ролей фигур
+MENU_FOOTER_HINT,8x8 Gerçek Satranç Tahtası • 3 Dil • 5 Taş Rolü,8x8 Real Chess Board • 3 Languages • 5 Piece Roles,Поле 8x8 • 3 языка • 5 ролей фигур
 HOWTO_TITLE,Nasıl Oynanır?,How to Play?,Как играть?
-HOWTO_BOARD_TITLE,1. 8x10 Tahta ve İkmal Hattı,1. 8x10 Board & Supply Line,1. Поле 8x10 и линия снабжения
+HOWTO_BOARD_TITLE,1. 8x8 Tahta ve İkmal Hattı,1. 8x8 Board & Supply Line,1. Поле 8x8 и линия снабжения
 HOWTO_BOARD_DESC,"Her takımda 3 taş vardır. Ana üsse (Şah) bağlı kareler ikmallidir; ikmali kesilen taşlar yalnızca 1 kare hareket edebilir.","Each team has 3 pieces. Tiles connected to your King remain supplied; isolated pieces can only move 1 tile.","В команде 3 фигуры. Клетки с выходом к Королю снабжаются; отрезанные фигуры ходят только на 1 клетку."
 HOWTO_KING_TITLE,2. 5 HP Şah ve 3v3 Final,2. 5 HP King & 3v3 Final,2. Король (5 HP) и финал 3v3
 HOWTO_KING_DESC,"Her takımın arka sırasındaki Şah karesi 5 HP'dir. Son 1 HP kaldığında 6 oyunculu 3v3 Ortak Final Sorusu açılır.","Each team's King base starts with 5 HP. At 1 HP remaining, a 6-player 3v3 Joint Final Question decides victory.","База Короля имеет 5 HP. Когда остаётся 1 HP, исход матча решает общий финальный вопрос 3v3."
@@ -480,3 +480,16 @@ TOOL_PAWN_E_DESC,Doğruda +2 puan ve yanlışta seri koruması.,+2 pts on correc
 FAIR_PLAY_WARN_1,Fair Play Uyarısı: Soru sırasında sekme değiştirildi. Bu tur +2 Hız Bonusu iptal edildi.,Fair Play Notice: Window left during question. +2 Speed Bonus revoked this turn.,Fair Play: Окно покинуто во время вопроса. Бонус скорости +2 снят.
 FAIR_PLAY_LOCKED_2,Fair Play: Soru sırasında pencere değiştirildi — bu turun cevabı geçersiz sayıldı.,Fair Play: Window changed during question — this turn answer is invalidated.,Fair Play: Окно переключено во время вопроса — ответ аннулирован.
 FAIR_PLAY_FEED_NOTE,Fair Play: Soru sırasında pencere değiştirildi,Fair Play: Window changed during question,Fair Play: Переключение окна во время вопроса
+GUARD_PAWN_NAME,Muhafız Piyon,Guard Pawn,Страж-пешка
+TILE_CARD_GUARD_PAWN_FMT,%s Muhafız Piyon,%s Guard Pawn,Страж-пешка %s
+TILE_CARD_CENTER_2STAR,[2*] Merkez,[2*] Center,[2*] Центр
+HUD_CHECK_CALL,ŞAH!,CHECK!,ШАХ!
+HUD_CHECK_TOAST_FMT,ŞAH! Rakip Şah -%d HP aldı.,CHECK! Enemy King took -%d HP.,ШАХ! Король врага получил -%d HP.
+MATCH_OVER_CHECKMATE,MAT! Rakip Şah devrildi.,CHECKMATE! Enemy King has fallen.,МАТ! Король врага повержен.
+KING_SHIELD_STATUS_FMT,Şah Kalkanı: %d tur,King Shield: %d turn,Щит короля: %d ход
+KING_ESCAPE_COOLDOWN_FMT,Şah Kaçışı beklemede: %d tur,King Escape on cooldown: %d turn(s),Побег короля: %d ход. перезарядка
+KING_ESCAPE_NO_SAFE_SQ,Şah için güvenli kaçış karesi yok.,No safe escape square for King.,Нет безопасной клетки для короля.
+KING_ESCAPE_HINT,Şah Kaçışı: Parlayan güvenli kareye tıklayın.,King Escape: Click a glowing safe square.,Побег короля: нажмите на безопасную клетку.
+KING_ESCAPE_DONE_FMT,%s Şah %s karesine kaçtı!,%s King escaped to %s!,Король %s отступил на %s!
+RES_SUMMARY_GUARD_BROKEN,%s -> %s Muhafız Piyon kırıldı!,%s broke Guard Pawn at %s!,%s пробил страж-пешку на %s!
+RES_SUMMARY_REPELLED,%s -> %s taşını püskürttü!,%s repelled enemy piece at %s!,%s оттеснил фигуру на %s!

@@ -31,22 +31,15 @@ static func get_valid_moves(board: BoardState, piece_id: String) -> Array[Vector
 	if piece == null:
 		return []
 
-	var supplied: bool = board.is_piece_supplied(piece_id)
 	match piece.role:
 		GameTypes.PieceRole.KNIGHT:
 			return _get_knight_moves(board, piece)
 		GameTypes.PieceRole.ROOK:
-			var rook_range: int = GameTypes.get_move_range(GameTypes.PieceRole.ROOK) if supplied else 1
-			return _get_ray_moves(board, piece, ORTHOGONAL_DIRS, rook_range)
+			return _get_ray_moves(board, piece, ORTHOGONAL_DIRS, GameTypes.get_move_range(GameTypes.PieceRole.ROOK))
 		GameTypes.PieceRole.BISHOP:
-			var bishop_range: int = GameTypes.get_move_range(GameTypes.PieceRole.BISHOP) if supplied else 1
-			var bishop_moves: Array[Vector2i] = _get_ray_moves(board, piece, DIAGONAL_DIRS, bishop_range)
-			var ortho_steps: Array[Vector2i] = _get_ray_moves(board, piece, ORTHOGONAL_DIRS, 1)
-			bishop_moves.append_array(ortho_steps)
-			return bishop_moves
+			return _get_ray_moves(board, piece, DIAGONAL_DIRS, GameTypes.get_move_range(GameTypes.PieceRole.BISHOP))
 		GameTypes.PieceRole.QUEEN:
-			var queen_range: int = GameTypes.get_move_range(GameTypes.PieceRole.QUEEN) if supplied else 1
-			return _get_ray_moves(board, piece, ALL_DIRS, queen_range)
+			return _get_ray_moves(board, piece, ALL_DIRS, GameTypes.get_move_range(GameTypes.PieceRole.QUEEN))
 		GameTypes.PieceRole.PAWN:
 			return _get_pawn_moves(board, piece)
 	return []
@@ -54,6 +47,7 @@ static func get_valid_moves(board: BoardState, piece_id: String) -> Array[Vector
 
 static func _get_knight_moves(board: BoardState, piece: BoardState.PieceState) -> Array[Vector2i]:
 	var moves: Array[Vector2i] = []
+	var enemy_team: int = GameTypes.get_enemy_team(piece.team)
 	for offset in KNIGHT_OFFSETS:
 		var target: Vector2i = piece.coord + offset
 		if not GameTypes.is_valid_coord(target):
@@ -61,10 +55,15 @@ static func _get_knight_moves(board: BoardState, piece: BoardState.PieceState) -
 		var occupying_piece: BoardState.PieceState = board.get_piece_at(target)
 		if occupying_piece != null and occupying_piece.team == piece.team:
 			continue
-		var target_tile: BoardTile = board.get_tile(target)
-		if target_tile != null and target_tile.is_king_base() and target_tile.owner_team == piece.team:
+		if board.get_guard_pawn_team(target) == piece.team:
 			continue
-		if target_tile != null and target_tile.owner_team == GameTypes.get_enemy_team(piece.team) and target_tile.is_shielded():
+		var target_tile: BoardTile = board.get_tile(target)
+		if target_tile != null and target_tile.is_king_base():
+			if target_tile.owner_team == piece.team:
+				continue
+			if target_tile.owner_team == enemy_team and board.is_king_shielded(enemy_team):
+				continue
+		elif target_tile != null and target_tile.owner_team == enemy_team and target_tile.is_shielded():
 			if not piece.shield_pierce_active:
 				continue
 		moves.append(target)
@@ -86,32 +85,39 @@ static func _get_ray_moves(
 			if not GameTypes.is_valid_coord(target):
 				break
 
-			var occupying_piece: BoardState.PieceState = board.get_piece_at(target)
 			var target_tile: BoardTile = board.get_tile(target)
 			if target_tile == null:
 				break
 
+			# Friendly Guard Pawn or enemy Guard Pawn blocks sliding ray.
+			var guard_team: int = board.get_guard_pawn_team(target)
+			if guard_team == piece.team:
+				break
+			if guard_team == enemy_team:
+				if not (target_tile.owner_team == enemy_team and target_tile.is_shielded()):
+					moves.append(target)
+				break
+
+			var occupying_piece: BoardState.PieceState = board.get_piece_at(target)
 			if occupying_piece != null:
 				if occupying_piece.team == piece.team:
 					break
-				if target_tile.owner_team == enemy_team and target_tile.is_shielded():
-					break
-				# Enemy piece blocks further ray movement, but its tile can be attacked.
-				moves.append(target)
+				if not (target_tile.owner_team == enemy_team and target_tile.is_shielded()):
+					moves.append(target)
 				break
 
-			if target_tile.is_king_base() and target_tile.owner_team == piece.team:
-				# Friendly King base cannot be stepped on and blocks ray.
-				break
+			if target_tile.is_king_base():
+				if target_tile.owner_team == piece.team:
+					break
+				if target_tile.owner_team == enemy_team:
+					if not board.is_king_shielded(enemy_team):
+						moves.append(target)
+					break
 
 			if target_tile.owner_team == enemy_team and target_tile.is_shielded():
 				break
 
 			moves.append(target)
-
-			if target_tile.owner_team == enemy_team or target_tile.is_fortified():
-				# Enemy territory or fortified tile stops sliding further.
-				break
 
 	return moves
 
@@ -120,29 +126,43 @@ static func _get_pawn_moves(board: BoardState, piece: BoardState.PieceState) -> 
 	var moves: Array[Vector2i] = []
 	var forward_y: int = GameTypes.get_forward_direction(piece.team)
 	var enemy_team: int = GameTypes.get_enemy_team(piece.team)
+	var start_y: int = 1 if piece.team == GameTypes.Team.ALPHA else 6
 
-	# 1 step forward onto neutral/friendly unoccupied non-enemy-king tile.
+	# 1 step forward onto unoccupied non-king, non-guard, non-shielded square.
 	var forward_coord: Vector2i = piece.coord + Vector2i(0, forward_y)
+	var step1_clear: bool = false
 	if GameTypes.is_valid_coord(forward_coord):
-		var forward_piece: BoardState.PieceState = board.get_piece_at(forward_coord)
 		var forward_tile: BoardTile = board.get_tile(forward_coord)
-		if forward_piece == null and forward_tile != null:
-			if forward_tile.owner_team != enemy_team:
-				if not (forward_tile.is_king_base() and forward_tile.owner_team == piece.team):
-					moves.append(forward_coord)
+		if forward_tile != null and not board.is_square_occupied_by_unit(forward_coord):
+			if not (forward_tile.owner_team == enemy_team and forward_tile.is_shielded()):
+				moves.append(forward_coord)
+				step1_clear = true
 
-	# 1 step forward-diagonal to attack enemy tile or enemy piece.
+	# 2 steps forward from starting rank if both squares are empty.
+	if step1_clear and piece.coord.y == start_y:
+		var double_coord: Vector2i = piece.coord + Vector2i(0, forward_y * 2)
+		if GameTypes.is_valid_coord(double_coord):
+			var double_tile: BoardTile = board.get_tile(double_coord)
+			if double_tile != null and not board.is_square_occupied_by_unit(double_coord):
+				if not (double_tile.owner_team == enemy_team and double_tile.is_shielded()):
+					moves.append(double_coord)
+
+	# 1 step forward-diagonal to attack enemy piece, enemy Guard Pawn, or unshielded enemy King.
 	for dx in [-1, 1]:
 		var diag_coord: Vector2i = piece.coord + Vector2i(dx, forward_y)
 		if not GameTypes.is_valid_coord(diag_coord):
 			continue
-		var diag_piece: BoardState.PieceState = board.get_piece_at(diag_coord)
 		var diag_tile: BoardTile = board.get_tile(diag_coord)
 		if diag_tile == null:
 			continue
+		var diag_piece: BoardState.PieceState = board.get_piece_at(diag_coord)
 		var has_enemy_piece: bool = diag_piece != null and diag_piece.team == enemy_team
-		var is_enemy_tile: bool = diag_tile.owner_team == enemy_team
-		if (has_enemy_piece or is_enemy_tile) and not (is_enemy_tile and diag_tile.is_shielded()):
+		var has_enemy_guard: bool = board.get_guard_pawn_team(diag_coord) == enemy_team
+		var is_enemy_king: bool = diag_tile.is_king_base() and diag_tile.owner_team == enemy_team
+		if is_enemy_king:
+			if not board.is_king_shielded(enemy_team):
+				moves.append(diag_coord)
+		elif (has_enemy_piece or has_enemy_guard) and not (diag_tile.owner_team == enemy_team and diag_tile.is_shielded()):
 			moves.append(diag_coord)
 
 	return moves
@@ -162,7 +182,8 @@ static func calculate_attack_damage(
 	if piece == null or target_tile == null:
 		return 0
 
-	var is_siege_target: bool = target_tile.is_fortified() or target_tile.is_king_base()
+	var is_king_target: bool = target_tile.is_king_base()
+	var is_siege_target: bool = target_tile.is_fortified() and not is_king_target
 	var damage: int = GameTypes.get_siege_damage(piece.role) if is_siege_target else GameTypes.get_normal_damage(piece.role)
 
 	if board.has_active_power_star(piece.team, GameTypes.PowerStarType.WAR_BANNER):
@@ -172,7 +193,7 @@ static func calculate_attack_damage(
 		damage += 1
 
 	var defender_team: int = target_tile.owner_team
-	if target_tile.is_king_base() and board.has_active_power_star(defender_team, GameTypes.PowerStarType.TACTICAL_SHIELD):
+	if is_king_target and board.has_active_power_star(defender_team, GameTypes.PowerStarType.TACTICAL_SHIELD):
 		damage = maxi(1, damage - 1)
 
 	return damage
@@ -191,8 +212,42 @@ static func execute_move(
 			"reason": "invalid_move",
 		}
 
+	var origin_coord: Vector2i = piece.coord
 	var target_tile: BoardTile = board.get_tile(target_coord)
 	var enemy_team: int = GameTypes.get_enemy_team(piece.team)
+	var is_enemy_king: bool = target_tile != null and target_tile.is_king_base() and target_tile.owner_team == enemy_team
+
+	if is_enemy_king:
+		if board.is_king_shielded(enemy_team):
+			return {
+				"success": false,
+				"reason": "king_shielded",
+			}
+		var king_dmg: int = calculate_attack_damage(board, piece_id, target_coord)
+		var king_dmg_res: Dictionary = target_tile.apply_damage(king_dmg)
+		# HIT-AND-RETREAT: Attacker ALWAYS remains at its origin square (never lands on King).
+		piece.coord = origin_coord
+		board.recalculate_supply_lines()
+		return {
+			"success": true,
+			"moved": false,
+			"hit_and_retreat": true,
+			"origin_coord": origin_coord,
+			"target_coord": target_coord,
+			"captured_tile": bool(king_dmg_res["captured"]),
+			"damage_dealt": int(king_dmg_res["damage_dealt"]),
+			"remaining_hp": int(king_dmg_res["remaining_hp"]),
+			"final_question_triggered": bool(king_dmg_res["king_at_final_hp"]),
+			"king_knockout": target_tile.king_hp <= 0,
+			"winner_team": piece.team if target_tile.king_hp <= 0 else GameTypes.Team.NONE,
+			"promoted": false,
+			"needs_promotion": false,
+			"guard_pawn_broken": false,
+			"repelled_piece_id": "",
+			"repelled_to": Vector2i(-1, -1),
+			"shield_pierced": false,
+		}
+
 	var pierced_shield: bool = false
 	if target_tile != null and target_tile.owner_team == enemy_team and target_tile.is_shielded():
 		if piece.role == GameTypes.PieceRole.KNIGHT and piece.shield_pierce_active:
@@ -202,35 +257,52 @@ static func execute_move(
 				"success": false,
 				"reason": "tile_shielded",
 			}
+
 	var captured_tile: bool = false
 	var damage_dealt: int = 0
 	var final_question_triggered: bool = false
+	var guard_pawn_broken: bool = false
+	var repelled_piece_id: String = ""
+	var repelled_to: Vector2i = Vector2i(-1, -1)
 
-	if target_tile.owner_team == enemy_team:
+	var had_enemy_guard: bool = board.get_guard_pawn_team(target_coord) == enemy_team
+	var occupying_enemy: BoardState.PieceState = board.get_piece_at(target_coord)
+	var has_enemy_piece: bool = occupying_enemy != null and occupying_enemy.team == enemy_team
+
+	if target_tile.owner_team == enemy_team or had_enemy_guard or has_enemy_piece:
 		var damage: int = calculate_attack_damage(board, piece_id, target_coord)
-		var dmg_result: Dictionary = target_tile.apply_damage(damage)
-		damage_dealt = dmg_result["damage_dealt"]
-		final_question_triggered = dmg_result["king_at_final_hp"]
+		var dmg_result: Dictionary = target_tile.apply_damage(damage) if target_tile.owner_team == enemy_team else {"damage_dealt": damage, "captured": true, "remaining_hp": 0, "king_at_final_hp": false}
+		damage_dealt = int(dmg_result["damage_dealt"])
+		final_question_triggered = bool(dmg_result["king_at_final_hp"])
 
-		if dmg_result["captured"]:
+		if bool(dmg_result["captured"]) or had_enemy_guard or has_enemy_piece:
+			if had_enemy_guard:
+				board.remove_guard_pawn(target_coord)
+				guard_pawn_broken = true
+			if has_enemy_piece:
+				repelled_to = board.find_safe_retreat_coord(occupying_enemy, target_coord)
+				occupying_enemy.coord = repelled_to
+				repelled_piece_id = occupying_enemy.piece_id
+			if pierced_shield:
+				target_tile.shield_turns = 0
+			var fort_bonus: int = GameTypes.get_fortification_bonus(piece.role)
+			board.set_tile_owner(target_coord, piece.team, fort_bonus)
+			piece.coord = target_coord
 			captured_tile = true
-			if not target_tile.is_king_base():
-				if pierced_shield:
-					target_tile.shield_turns = 0
-				var fort_bonus: int = GameTypes.get_fortification_bonus(piece.role)
-				board.set_tile_owner(target_coord, piece.team, fort_bonus)
-				piece.coord = target_coord
 		else:
-			# Tile survived the hit (e.g., fortified tile or King base); attacker stays on its square.
 			board.recalculate_supply_lines()
 			return {
 				"success": true,
 				"moved": false,
 				"captured_tile": false,
 				"damage_dealt": damage_dealt,
-				"remaining_hp": dmg_result["remaining_hp"],
+				"remaining_hp": int(dmg_result["remaining_hp"]),
 				"final_question_triggered": final_question_triggered,
 				"promoted": false,
+				"needs_promotion": false,
+				"guard_pawn_broken": false,
+				"repelled_piece_id": "",
+				"repelled_to": Vector2i(-1, -1),
 			}
 	else:
 		# Neutral or friendly tile: claim/reinforce and move piece.
@@ -251,12 +323,18 @@ static func execute_move(
 	return {
 		"success": true,
 		"moved": true,
+		"hit_and_retreat": false,
+		"origin_coord": origin_coord,
+		"target_coord": target_coord,
 		"captured_tile": captured_tile,
 		"damage_dealt": damage_dealt,
 		"remaining_hp": target_tile.get_total_hp(),
 		"final_question_triggered": final_question_triggered,
 		"promoted": promoted,
 		"needs_promotion": needs_promotion,
+		"guard_pawn_broken": guard_pawn_broken,
+		"repelled_piece_id": repelled_piece_id,
+		"repelled_to": repelled_to,
 		"shield_pierced": pierced_shield and captured_tile,
 	}
 
@@ -305,11 +383,123 @@ static func can_castle(board: BoardState, team: int, rook_id: String) -> bool:
 		var between_tile: BoardTile = board.get_tile(between_coord)
 		if between_tile == null or between_tile.owner_team != team:
 			return false
-		if board.get_piece_at(between_coord) != null:
+		if board.get_piece_at(between_coord) != null or board.has_guard_pawn(between_coord):
 			return false
 		x += step_dir
 
 	return true
+
+
+static func is_square_attacked_by_team(
+	board: BoardState,
+	target: Vector2i,
+	attacking_team: int,
+	ignore_coord: Vector2i = Vector2i(-1, -1)
+) -> bool:
+	if not GameTypes.is_valid_coord(target):
+		return false
+
+	# Check enemy player pieces
+	for attacker: BoardState.PieceState in board.get_team_pieces(attacking_team):
+		match attacker.role:
+			GameTypes.PieceRole.KNIGHT:
+				for offset: Vector2i in KNIGHT_OFFSETS:
+					if attacker.coord + offset == target:
+						return true
+			GameTypes.PieceRole.ROOK:
+				if _ray_attacks_target(board, attacker.coord, target, ORTHOGONAL_DIRS, ignore_coord):
+					return true
+			GameTypes.PieceRole.BISHOP:
+				if _ray_attacks_target(board, attacker.coord, target, DIAGONAL_DIRS, ignore_coord):
+					return true
+			GameTypes.PieceRole.QUEEN:
+				if _ray_attacks_target(board, attacker.coord, target, ALL_DIRS, ignore_coord):
+					return true
+			GameTypes.PieceRole.PAWN:
+				var fwd_y: int = GameTypes.get_forward_direction(attacking_team)
+				if attacker.coord + Vector2i(-1, fwd_y) == target or attacker.coord + Vector2i(1, fwd_y) == target:
+					return true
+
+	# Check enemy Guard Pawns (attack forward-diagonal)
+	var guard_fwd: int = GameTypes.get_forward_direction(attacking_team)
+	for g_coord: Vector2i in board.get_team_guard_pawn_coords(attacking_team):
+		if g_coord + Vector2i(-1, guard_fwd) == target or g_coord + Vector2i(1, guard_fwd) == target:
+			return true
+
+	# Check enemy King (1 step any direction)
+	var enemy_king_coord: Vector2i = board.get_king_coord(attacking_team)
+	if GameTypes.is_valid_coord(enemy_king_coord):
+		if maxi(absi(target.x - enemy_king_coord.x), absi(target.y - enemy_king_coord.y)) == 1:
+			return true
+
+	return false
+
+
+static func _ray_attacks_target(
+	board: BoardState,
+	from_coord: Vector2i,
+	target: Vector2i,
+	directions: Array[Vector2i],
+	ignore_coord: Vector2i
+) -> bool:
+	for dir: Vector2i in directions:
+		for step: int in range(1, 8):
+			var c: Vector2i = from_coord + dir * step
+			if not GameTypes.is_valid_coord(c):
+				break
+			if c == target:
+				return true
+			if c == ignore_coord:
+				continue
+			if board.is_square_occupied_by_unit(c):
+				break
+	return false
+
+
+static func get_king_escape_moves(board: BoardState, team: int) -> Array[Vector2i]:
+	var moves: Array[Vector2i] = []
+	if not board.can_use_king_escape(team):
+		return moves
+	var king_coord: Vector2i = board.get_king_coord(team)
+	if not GameTypes.is_valid_coord(king_coord):
+		return moves
+	var enemy_team: int = GameTypes.get_enemy_team(team)
+	for dir: Vector2i in ALL_DIRS:
+		var cand: Vector2i = king_coord + dir
+		if not GameTypes.is_valid_coord(cand):
+			continue
+		if board.is_square_occupied_by_unit(cand):
+			continue
+		var tile: BoardTile = board.get_tile(cand)
+		if tile == null or tile.is_king_base() or tile.is_power_star():
+			continue
+		if is_square_attacked_by_team(board, cand, enemy_team, king_coord):
+			continue
+		moves.append(cand)
+	return moves
+
+
+static func execute_king_escape(board: BoardState, team: int, target_coord: Vector2i) -> Dictionary:
+	if not (target_coord in get_king_escape_moves(board, team)):
+		return {
+			"success": false,
+			"reason": "king_escape_not_allowed",
+		}
+	var old_coord: Vector2i = board.get_king_coord(team)
+	if not board.set_king_coord(team, target_coord):
+		return {
+			"success": false,
+			"reason": "failed_to_move_king",
+		}
+	board.set_king_escape_cooldown(team, GameTypes.KING_ESCAPE_COOLDOWN_TURNS)
+	board.recalculate_supply_lines()
+	return {
+		"success": true,
+		"team": team,
+		"old_coord": old_coord,
+		"new_coord": target_coord,
+		"cooldown": GameTypes.KING_ESCAPE_COOLDOWN_TURNS,
+	}
 
 
 static func execute_castle(board: BoardState, team: int, rook_id: String) -> Dictionary:

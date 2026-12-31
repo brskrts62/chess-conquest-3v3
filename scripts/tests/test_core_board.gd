@@ -37,8 +37,8 @@ func _test_board_dimensions_and_kings() -> void:
 	var board := BoardState.new()
 	board.setup_default_board()
 
-	_assert_true(board.get_tile_count() == 80, "Board has 8x10 = 80 tiles")
-	_assert_true(board.get_power_star_tiles().size() == 3, "Board has 3 central power star tiles")
+	_assert_true(board.get_tile_count() == 64, "Board has 8x8 = 64 tiles")
+	_assert_true(board.get_power_star_tiles().size() == 2, "Board has 2 central power star tiles")
 
 	var alpha_king: BoardTile = board.get_king_tile(GameTypes.Team.ALPHA)
 	var bravo_king: BoardTile = board.get_king_tile(GameTypes.Team.BRAVO)
@@ -52,28 +52,33 @@ func _test_knight_jump_and_supply_cut() -> void:
 	var board := BoardState.new()
 	board.setup_default_board()
 
-	# Build a Bravo supply chain from King (4,9) -> (4,8) -> (4,7) -> (4,6).
-	board.set_tile_owner(Vector2i(4, 8), GameTypes.Team.BRAVO)
-	board.set_tile_owner(Vector2i(4, 7), GameTypes.Team.BRAVO)
+	# Build a Bravo supply chain from King (4,7) -> (4,6) -> (4,5) -> (4,4) (clear flanking Guard Pawns at d7/e7/f7).
+	board.remove_guard_pawn(Vector2i(3, 6))
+	board.remove_guard_pawn(Vector2i(4, 6))
+	board.remove_guard_pawn(Vector2i(5, 6))
+	board.set_tile_owner(Vector2i(3, 6), GameTypes.Team.NONE)
+	board.set_tile_owner(Vector2i(5, 6), GameTypes.Team.NONE)
 	board.set_tile_owner(Vector2i(4, 6), GameTypes.Team.BRAVO)
+	board.set_tile_owner(Vector2i(4, 5), GameTypes.Team.BRAVO)
+	board.set_tile_owner(Vector2i(4, 4), GameTypes.Team.BRAVO)
 	board.recalculate_supply_lines()
-	_assert_true(board.is_tile_supplied(Vector2i(4, 6)), "Bravo chain tip (4,6) is initially supplied")
+	_assert_true(board.is_tile_supplied(Vector2i(4, 4)), "Bravo chain tip (4,4) is initially supplied")
 
-	# Place blocking friendly/enemy tiles around an Alpha Knight at (3,6) to verify L-jump ignores blockers.
-	board.set_tile_owner(Vector2i(3, 7), GameTypes.Team.BRAVO, 1)
-	board.set_tile_owner(Vector2i(4, 6), GameTypes.Team.BRAVO)
-	var knight := board.add_piece("test_knight", GameTypes.Team.ALPHA, GameTypes.PieceRole.KNIGHT, Vector2i(3, 6))
-	board.set_tile_owner(Vector2i(3, 6), GameTypes.Team.ALPHA)
+	# Place blocking enemy tile at (2,5) around an Alpha Knight at (3,4) to verify L-jump ignores blockers.
+	board.set_tile_owner(Vector2i(2, 5), GameTypes.Team.BRAVO, 1)
+	board.set_tile_owner(Vector2i(4, 4), GameTypes.Team.BRAVO)
+	var knight := board.add_piece("test_knight", GameTypes.Team.ALPHA, GameTypes.PieceRole.KNIGHT, Vector2i(3, 4))
+	board.set_tile_owner(Vector2i(3, 4), GameTypes.Team.ALPHA)
 	board.recalculate_supply_lines()
 
-	# Knight jumps from (3,6) -> (4,8) in an L-shape, cutting the Bravo chain at (4,8).
+	# Knight jumps from (3,4) -> (4,6) in an L-shape, cutting the Bravo chain at (4,6).
 	var valid_moves: Array[Vector2i] = MoveRules.get_valid_moves(board, knight.piece_id)
-	_assert_true(Vector2i(4, 8) in valid_moves, "Knight can L-jump over obstacles to (4,8)")
+	_assert_true(Vector2i(4, 6) in valid_moves, "Knight can L-jump over obstacles to (4,6)")
 
-	var move_res: Dictionary = MoveRules.execute_move(board, knight.piece_id, Vector2i(4, 8))
-	_assert_true(move_res.get("success", false) and move_res.get("captured_tile", false), "Knight captures (4,8)")
-	_assert_true(not board.is_tile_supplied(Vector2i(4, 7)), "Bravo tile (4,7) becomes isolated after supply cut")
-	_assert_true(not board.is_tile_supplied(Vector2i(4, 6)), "Bravo tile (4,6) becomes isolated after supply cut")
+	var move_res: Dictionary = MoveRules.execute_move(board, knight.piece_id, Vector2i(4, 6))
+	_assert_true(move_res.get("success", false) and move_res.get("captured_tile", false), "Knight captures (4,6)")
+	_assert_true(not board.is_tile_supplied(Vector2i(4, 5)), "Bravo tile (4,5) becomes isolated after supply cut")
+	_assert_true(not board.is_tile_supplied(Vector2i(4, 4)), "Bravo tile (4,4) becomes isolated after supply cut")
 
 
 func _test_rook_fortification_and_castling() -> void:
@@ -83,17 +88,17 @@ func _test_rook_fortification_and_castling() -> void:
 		[GameTypes.PieceRole.KNIGHT, GameTypes.PieceRole.ROOK, GameTypes.PieceRole.QUEEN]
 	)
 
-	# Alpha Rook is at (7,0). Capture adjacent neutral (7,1) -> stays supplied and gains +1 fortification (total 2 HP).
-	var rook := board.get_piece_at(Vector2i(7, 0))
-	_assert_true(rook != null and rook.role == GameTypes.PieceRole.ROOK, "Alpha Rook spawns at (7,0)")
+	# Alpha Rook spawns at a1 (0,0). Capture adjacent neutral (0,1) -> stays supplied and gains +1 fortification (total 2 HP).
+	var rook := board.get_piece_at(Vector2i(0, 0))
+	_assert_true(rook != null and rook.role == GameTypes.PieceRole.ROOK, "Alpha Rook spawns at (0,0)")
 
-	var capture_res: Dictionary = MoveRules.execute_move(board, rook.piece_id, Vector2i(7, 1))
-	var captured_tile: BoardTile = board.get_tile(Vector2i(7, 1))
-	_assert_true(capture_res.get("success", false), "Rook moves to (7,1)")
+	var capture_res: Dictionary = MoveRules.execute_move(board, rook.piece_id, Vector2i(0, 1))
+	var captured_tile: BoardTile = board.get_tile(Vector2i(0, 1))
+	_assert_true(capture_res.get("success", false), "Rook moves to (0,1)")
 	_assert_true(captured_tile.fortification_hp == 1 and captured_tile.get_total_hp() == 2, "Rook adds +1 fortification HP (total 2 HP)")
 
-	# Move Rook back to (7,0) and test once-per-match King-Rook castling.
-	MoveRules.execute_move(board, rook.piece_id, Vector2i(7, 0))
+	# Position Rook at h1 (7,0) with clear kingside path to test once-per-match King-Rook castling.
+	rook.coord = Vector2i(7, 0)
 	_assert_true(MoveRules.can_castle(board, GameTypes.Team.ALPHA, rook.piece_id), "Alpha can castle when path is clear")
 
 	var castle_res: Dictionary = MoveRules.execute_castle(board, GameTypes.Team.ALPHA, rook.piece_id)
@@ -132,13 +137,13 @@ func _test_pawn_promotion_to_queen() -> void:
 	var board := BoardState.new()
 	board.setup_default_board()
 
-	board.set_tile_owner(Vector2i(1, 8), GameTypes.Team.ALPHA)
-	board.set_tile_owner(Vector2i(1, 9), GameTypes.Team.NONE)
-	var pawn := board.add_piece("test_pawn", GameTypes.Team.ALPHA, GameTypes.PieceRole.PAWN, Vector2i(1, 8))
+	board.set_tile_owner(Vector2i(1, 6), GameTypes.Team.ALPHA)
+	board.set_tile_owner(Vector2i(1, 7), GameTypes.Team.NONE)
+	var pawn := board.add_piece("test_pawn", GameTypes.Team.ALPHA, GameTypes.PieceRole.PAWN, Vector2i(1, 6))
 	board.recalculate_supply_lines()
 
-	var res: Dictionary = MoveRules.execute_move(board, pawn.piece_id, Vector2i(1, 9))
-	_assert_true(res.get("success", false), "Pawn advances to enemy back row (1,9)")
+	var res: Dictionary = MoveRules.execute_move(board, pawn.piece_id, Vector2i(1, 7))
+	_assert_true(res.get("success", false), "Pawn advances to enemy back row (1,7)")
 	_assert_true(res.get("promoted", false) and pawn.role == GameTypes.PieceRole.QUEEN, "Pawn promotes to Queen on enemy back row")
 	_assert_true(GameTypes.get_siege_damage(pawn.role) == 2, "Promoted Pawn gains Queen 2x siege damage")
 
@@ -149,16 +154,17 @@ func _test_bishop_diagonal_and_king_final_hp() -> void:
 
 	board.set_tile_owner(Vector2i(1, 1), GameTypes.Team.ALPHA)
 	board.set_tile_owner(Vector2i(2, 2), GameTypes.Team.BRAVO, 1)
+	board.add_guard_pawn(Vector2i(2, 2), GameTypes.Team.BRAVO)
 	var bishop := board.add_piece("test_bishop", GameTypes.Team.ALPHA, GameTypes.PieceRole.BISHOP, Vector2i(1, 1))
 	board.recalculate_supply_lines()
 
 	var bishop_moves: Array[Vector2i] = MoveRules.get_valid_moves(board, bishop.piece_id)
 	_assert_true(Vector2i(2, 2) in bishop_moves, "Bishop can attack enemy tile diagonally at (2,2)")
-	_assert_true(not (Vector2i(3, 3) in bishop_moves), "Bishop ray stops at enemy fortified tile (2,2)")
-	_assert_true(Vector2i(1, 2) in bishop_moves, "Bishop can step 1 tile orthogonally up to switch color")
-	_assert_true(Vector2i(2, 1) in bishop_moves, "Bishop can step 1 tile orthogonally right to switch color")
-	_assert_true(Vector2i(0, 1) in bishop_moves, "Bishop can step 1 tile orthogonally left to switch color")
-	_assert_true(Vector2i(1, 0) in bishop_moves, "Bishop can step 1 tile orthogonally down to switch color")
+	_assert_true(not (Vector2i(3, 3) in bishop_moves), "Bishop ray stops at enemy Guard Pawn (2,2)")
+	_assert_true(not (Vector2i(1, 2) in bishop_moves), "Bishop cannot move orthogonally up (real chess rule)")
+	_assert_true(not (Vector2i(2, 1) in bishop_moves), "Bishop cannot move orthogonally right (real chess rule)")
+	_assert_true(not (Vector2i(0, 1) in bishop_moves), "Bishop cannot move orthogonally left (real chess rule)")
+	_assert_true(not (Vector2i(1, 0) in bishop_moves), "Bishop cannot move orthogonally down (real chess rule)")
 	_assert_true(not (Vector2i(1, 3) in bishop_moves), "Bishop cannot move 2 tiles orthogonally")
 	_assert_true(not (Vector2i(3, 1) in bishop_moves), "Bishop cannot move 2 tiles orthogonally horizontally")
 

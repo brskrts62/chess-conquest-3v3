@@ -184,14 +184,15 @@ func _test_queen_critical_pressure_bonus_and_king_damage() -> void:
 		"Queen Critical Pressure grants +%d bonus points on capture and enters 3-turn cooldown" % GameTypes.QUEEN_CRITICAL_PRESSURE_BONUS_POINTS
 	)
 
-	# 2) King base strike: Queen normal siege damage (2) + extra Critical Pressure King damage (1) = 3 HP total!
+	# 2) King base strike: v2.3.2 capped hit-and-retreat King damage (1 base + 1 Critical Pressure = -2 HP total)
 	var mm_king := MatchManager.new()
 	mm_king.get_question_bank().configure_history_persistence("", false)
 	mm_king.start_match(alpha_roles, bravo_roles, "en")
 	var bk: BoardState = mm_king.get_board()
+	bk.remove_guard_pawn(Vector2i(4, 6))
 	var k_queen: BoardState.PieceState = bk.get_piece("alpha_0")
-	k_queen.coord = Vector2i(4, 8)
-	bk.set_tile_owner(Vector2i(4, 8), GameTypes.Team.ALPHA, 0)
+	k_queen.coord = Vector2i(4, 6)
+	bk.set_tile_owner(Vector2i(4, 6), GameTypes.Team.ALPHA, 0)
 	bk.recalculate_supply_lines()
 
 	mm_king.activate_queen_critical_pressure("alpha_0")
@@ -203,9 +204,9 @@ func _test_queen_critical_pressure_bonus_and_king_damage() -> void:
 
 	var bravo_king_tile: BoardTile = bk.get_king_tile(GameTypes.Team.BRAVO)
 	_assert_true(
-		bravo_king_tile.king_hp == GameTypes.KING_INITIAL_HP - 3
-		and mm_king.get_team_score(GameTypes.Team.ALPHA) == (GameTypes.KING_DAMAGE_BONUS_POINTS * 2) + GameTypes.QUEEN_CRITICAL_PRESSURE_BONUS_POINTS,
-		"Queen Critical Pressure deals extra -1 King HP (4 -> 1 HP) and +5 bonus points on King strike"
+		bravo_king_tile.king_hp == GameTypes.KING_INITIAL_HP - 2
+		and mm_king.get_team_score(GameTypes.Team.ALPHA) == GameTypes.KING_DAMAGE_BONUS_POINTS + GameTypes.QUEEN_CRITICAL_PRESSURE_BONUS_POINTS,
+		"Queen Critical Pressure deals capped -2 King HP (4 -> 2 HP) and +5 bonus points on King strike"
 	)
 
 
@@ -243,7 +244,7 @@ func _test_bravo_board_flip_bijection_and_pixels() -> void:
 				if bv._pixel_to_coord(center) != g:
 					pixel_roundtrip_ok = false
 
-	_assert_true(bijection_ok, "grid_to_display <-> display_to_grid is a strict bijection for all 80 (and 64 inner) squares in both orientations")
+	_assert_true(bijection_ok, "grid_to_display <-> display_to_grid is a strict bijection for all 64 squares in both orientations")
 	_assert_true(pixel_roundtrip_ok, "_pixel_to_coord(_coord_to_rect(c).get_center()) == c for all squares in both Alpha and Bravo perspectives")
 	bv.free()
 

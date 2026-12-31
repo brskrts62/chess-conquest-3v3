@@ -441,6 +441,34 @@ func draw_question_for_golden_final(locale: String = "") -> Dictionary:
 	return get_localized_question(q_id, locale)
 
 
+func draw_question_for_king_siege(
+	locale: String = "",
+	question_mix: int = GameTypes.QuestionMixProfile.BALANCED
+) -> Dictionary:
+	var q_id: String = ""
+	if question_mix == GameTypes.QuestionMixProfile.PURE_TRIVIA:
+		var trivia_tiers: Array[int] = [3, 2]
+		if not _final_ids.is_empty():
+			q_id = _draw_from_deck(_final_ids, "final", "", trivia_tiers)
+		elif not _white_ids.is_empty():
+			q_id = _draw_from_deck(_white_ids, "white", "", trivia_tiers)
+	else:
+		# High-stakes King Siege: prefer Chess Tactics or Tier-3 Final questions.
+		var prefer_chess: bool = (question_mix == GameTypes.QuestionMixProfile.CHESS_PRO) or (_rng.randf() < 0.5)
+		if prefer_chess and not _black_ids.is_empty():
+			var chess_tiers: Array[int] = [3, 2, 1]
+			q_id = _draw_from_deck(_black_ids, "black", GameTypes.BLACK_TILE_CATEGORY, chess_tiers)
+		elif not _final_ids.is_empty():
+			var final_tiers: Array[int] = [3, 2]
+			q_id = _draw_from_deck(_final_ids, "final", "", final_tiers)
+		elif not _black_ids.is_empty():
+			var fallback_chess_tiers: Array[int] = [3, 2, 1]
+			q_id = _draw_from_deck(_black_ids, "black", GameTypes.BLACK_TILE_CATEGORY, fallback_chess_tiers)
+	if q_id.is_empty():
+		return draw_question_for_golden_final(locale)
+	return get_localized_question(q_id, locale)
+
+
 func _draw_from_deck(
 	deck: Array[String],
 	deck_kind: String,

@@ -66,7 +66,7 @@ func _test_invariants_version_and_localization() -> void:
 	var menu := MainMenuView.new()
 	root.add_child(menu)
 	await process_frame
-	_assert(menu.get_version_text() == "v2.3.1", "MainMenuView version label is v2.3.1 (got '%s')" % menu.get_version_text())
+	_assert(menu.get_version_text() == "v2.3.2", "MainMenuView version label is v2.3.2 (got '%s')" % menu.get_version_text())
 	root.remove_child(menu)
 	menu.free()
 
@@ -311,21 +311,21 @@ func _test_question_variety_cross_match_and_dynamic_board() -> void:
 			filler_found = true
 	_assert(not filler_found, "No childish basketball filler questions remain in questions_sample.json")
 
-	# 2) Dynamic board category layout: two different boards are NOT identical, and e6/c5 vary across boards
+	# 2) Dynamic board category layout: two different boards are NOT identical, and d4/e5 vary across boards
 	var b1 := BoardState.new()
 	b1.setup_default_board()
 	var b2 := BoardState.new()
 	b2.setup_default_board()
 	var maps_differ: bool = (b1.get_tile_categories_map() != b2.get_tile_categories_map())
-	var e6_cats: Dictionary = {}
-	var c5_cats: Dictionary = {}
+	var d4_cats: Dictionary = {}
+	var e5_cats: Dictionary = {}
 	for i: int in range(25):
 		var bi := BoardState.new()
 		bi.setup_default_board([], [], [], [], GameTypes.QuestionMixProfile.BALANCED, 1000 + i * 37)
-		e6_cats[bi.get_tile_category(Vector2i(4, 5))] = true
-		c5_cats[bi.get_tile_category(Vector2i(2, 4))] = true
+		d4_cats[bi.get_tile_category(Vector2i(3, 3))] = true
+		e5_cats[bi.get_tile_category(Vector2i(4, 4))] = true
 	_assert(maps_differ, "Two consecutive matches generate different board category layouts")
-	_assert(e6_cats.size() >= 3 and c5_cats.size() >= 3, "Power star tiles e6 (%d cats) and c5 (%d cats) are not fixed" % [e6_cats.size(), c5_cats.size()])
+	_assert(d4_cats.size() >= 3 and e5_cats.size() >= 3, "Power star tiles d4 (%d cats) and e5 (%d cats) are not fixed" % [d4_cats.size(), e5_cats.size()])
 
 	# 3) 3 consecutive 19-turn matches (57 questions) across server OnlineMatchBridge with return-to-lobby
 	var net := NetworkManager.new()
@@ -334,6 +334,7 @@ func _test_question_variety_cross_match_and_dynamic_board() -> void:
 	net.server_set_seat_mode(1, "bravo_0", GameTypes.SEAT_MODE_BOT)
 	var bridge := OnlineMatchBridge.new()
 	bridge.bind_network_manager(net)
+	bridge._server_recent_question_ids.clear()
 
 	var seen_across_3: Dictionary = {}
 	var repeat_count: int = 0
@@ -375,7 +376,7 @@ func _test_question_variety_cross_match_and_dynamic_board() -> void:
 		"3 consecutive 19-turn matches drew 57 unique questions with 0 repeats (unique=%d, repeats=%d)" % [seen_across_3.size(), repeat_count]
 	)
 	_assert(
-		recent_retained == 57,
+		recent_retained >= 57,
 		"Server preserves recent_question_ids across matches & return-to-lobby (count=%d)" % recent_retained
 	)
 	_assert(

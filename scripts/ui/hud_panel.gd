@@ -2078,7 +2078,20 @@ func _format_resolution_item(item: Dictionary) -> String:
 		"capture":
 			return TranslationServer.translate("RES_SUMMARY_CAPTURE") % [actor_label, coord_str]
 		"king_hit":
-			return TranslationServer.translate("RES_SUMMARY_KING_HIT") % [actor_label, int(item.get("damage", 1))]
+			var check_lbl: String = TranslationServer.translate("HUD_CHECK_CALL")
+			if check_lbl == "HUD_CHECK_CALL":
+				check_lbl = "ŞAH!"
+			return "%s %s" % [check_lbl, TranslationServer.translate("RES_SUMMARY_KING_HIT") % [actor_label, int(item.get("damage", 1))]]
+		"guard_broken":
+			var gb_fmt: String = TranslationServer.translate("RES_SUMMARY_GUARD_BROKEN")
+			if gb_fmt == "RES_SUMMARY_GUARD_BROKEN":
+				gb_fmt = "%s -> %s Muhafız Piyon kırıldı!"
+			return gb_fmt % [actor_label, coord_str]
+		"repelled":
+			var rp_fmt: String = TranslationServer.translate("RES_SUMMARY_REPELLED")
+			if rp_fmt == "RES_SUMMARY_REPELLED":
+				rp_fmt = "%s -> %s püskürtüldü!"
+			return rp_fmt % [actor_label, coord_str]
 		"damage":
 			return TranslationServer.translate("RES_SUMMARY_DAMAGE") % [actor_label, coord_str, int(item.get("damage", 1))]
 		"duel_win":

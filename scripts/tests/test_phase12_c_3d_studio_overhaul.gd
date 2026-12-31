@@ -80,7 +80,7 @@ func _test_3d_valid_moves_shields_and_orbit_raycast() -> void:
 	_assert(mat_sanitized_ok, "Expected WebGL Compatibility material sanitization on all arena meshes (CULL_DISABLED, no clearcoat, metallic <= 0.65)")
 	_assert(bv3d.is_arena_metrics_loaded(), "Expected arena_metrics.json to be loaded in BoardView3D")
 	var metrics: Dictionary = bv3d.get_arena_metrics()
-	_assert(metrics.get("tile_centers", {}).size() == 80, "Expected 80 tile_centers in arena_metrics.json")
+	_assert(metrics.get("tile_centers", {}).size() == 64, "Expected 64 tile_centers in arena_metrics.json")
 
 	var board := BoardState.new()
 	board.setup_default_board()
@@ -118,10 +118,10 @@ func _test_3d_valid_moves_shields_and_orbit_raycast() -> void:
 	var sample_coords: Array[Vector2i] = [
 		Vector2i(0, 0),
 		Vector2i(7, 0),
-		Vector2i(3, 4),
-		Vector2i(4, 5),
-		Vector2i(0, 9),
-		Vector2i(7, 9),
+		Vector2i(3, 3),
+		Vector2i(4, 4),
+		Vector2i(0, 7),
+		Vector2i(7, 7),
 	]
 	for team in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
 		bv3d.set_perspective_for_team(team)

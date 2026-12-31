@@ -62,10 +62,10 @@ func _test_auction_bidding_and_tie_rules() -> void:
 	mm.team_scores[GameTypes.Team.ALPHA] = 15
 	mm.team_scores[GameTypes.Team.BRAVO] = 25
 
-	# Place Alpha Knight within L-jump of 3-star tile (2, 4)
+	# Place Alpha Knight within L-jump of 3-star tile d4 (3, 3)
 	var a0: BoardState.PieceState = mm.get_board().get_piece("alpha_0")
-	a0.coord = Vector2i(1, 2)
-	mm.submit_move("alpha_0", Vector2i(2, 4))
+	a0.coord = Vector2i(2, 1)
+	mm.submit_move("alpha_0", Vector2i(3, 3))
 	mm.advance_to_question_phase()
 
 	_assert_true(
@@ -147,8 +147,8 @@ func _test_auction_bidding_and_tie_rules() -> void:
 	# Non-tie winner (Bravo bids 8 vs Alpha bids 4) -> Bravo loses question -> Alpha seizes 8 pts from Bravo
 	mm.get_board().current_turn = 2
 	var b0_non_tie: BoardState.PieceState = mm.get_board().get_piece("bravo_0")
-	b0_non_tie.coord = Vector2i(5, 7)
-	mm.submit_move("bravo_0", Vector2i(6, 5))
+	b0_non_tie.coord = Vector2i(5, 6)
+	mm.submit_move("bravo_0", Vector2i(4, 4))
 	mm.advance_to_question_phase()
 	var alpha_before_nt: int = mm.get_team_score(GameTypes.Team.ALPHA)
 	var bravo_before_nt: int = mm.get_team_score(GameTypes.Team.BRAVO)
@@ -179,8 +179,8 @@ func _test_auction_bidding_and_tie_rules() -> void:
 	mm_surr.set_human_pieces(["alpha_0", "bravo_0"])
 	mm_surr.team_scores[GameTypes.Team.ALPHA] = 20
 	mm_surr.team_scores[GameTypes.Team.BRAVO] = 20
-	mm_surr.get_board().get_piece("alpha_0").coord = Vector2i(1, 2)
-	mm_surr.submit_move("alpha_0", Vector2i(2, 4))
+	mm_surr.get_board().get_piece("alpha_0").coord = Vector2i(2, 1)
+	mm_surr.submit_move("alpha_0", Vector2i(3, 3))
 	mm_surr.advance_to_question_phase()
 	mm_surr.submit_auction_bid(GameTypes.Team.ALPHA, 7)
 	mm_surr.submit_auction_bid(GameTypes.Team.BRAVO, 2)
@@ -196,8 +196,8 @@ func _test_auction_bidding_and_tie_rules() -> void:
 	# 0 vs 0 passes -> Team.NONE (standard question)
 	mm.get_board().current_turn = 2
 	var b0: BoardState.PieceState = mm.get_board().get_piece("bravo_0")
-	b0.coord = Vector2i(5, 7)
-	mm.submit_move("bravo_0", Vector2i(6, 5))
+	b0.coord = Vector2i(5, 6)
+	mm.submit_move("bravo_0", Vector2i(4, 4))
 	mm.advance_to_question_phase()
 	mm.submit_auction_bid(GameTypes.Team.ALPHA, 0)
 	mm.submit_auction_bid(GameTypes.Team.BRAVO, 0)
@@ -220,8 +220,8 @@ func _test_zero_score_auction_autoskip_and_bot_flexible_bid() -> void:
 	mm.team_scores[GameTypes.Team.BRAVO] = 0
 
 	var a0: BoardState.PieceState = mm.get_board().get_piece("alpha_0")
-	a0.coord = Vector2i(1, 2)
-	mm.submit_move("alpha_0", Vector2i(2, 4))
+	a0.coord = Vector2i(2, 1)
+	mm.submit_move("alpha_0", Vector2i(3, 3))
 	mm.advance_to_question_phase()
 	_assert_true(
 		mm.get_phase() == TurnResolver.TurnPhase.QUESTION,
@@ -266,8 +266,8 @@ func _test_power_star_shield_protection_and_decay() -> void:
 	mm.team_scores[GameTypes.Team.ALPHA] = 10
 	mm.team_scores[GameTypes.Team.BRAVO] = 10
 	var a0: BoardState.PieceState = mm.get_board().get_piece("alpha_0")
-	a0.coord = Vector2i(1, 2)
-	mm.submit_move("alpha_0", Vector2i(2, 4))
+	a0.coord = Vector2i(2, 1)
+	mm.submit_move("alpha_0", Vector2i(3, 3))
 	mm.advance_to_question_phase()
 	mm.submit_auction_bid(GameTypes.Team.ALPHA, 0)
 	mm.submit_auction_bid(GameTypes.Team.BRAVO, 0)
@@ -279,18 +279,18 @@ func _test_power_star_shield_protection_and_decay() -> void:
 	mm.submit_answer("alpha_0", ans, 500)
 	mm.resolve_current_turn()
 
-	var star_tile: BoardTile = mm.get_board().get_tile(Vector2i(2, 4))
+	var star_tile: BoardTile = mm.get_board().get_tile(Vector2i(3, 3))
 	_assert_true(
 		star_tile.owner_team == GameTypes.Team.ALPHA and star_tile.shield_turns == 1 and star_tile.is_shielded(),
 		"Capturing a 3-Star Power Tile grants a 1-turn shield (shield_turns == 1)"
 	)
 
-	# Bravo Knight adjacent to (2, 4) cannot target shielded tile
+	# Bravo Knight adjacent to (3, 3) cannot target shielded tile
 	var b0: BoardState.PieceState = mm.get_board().get_piece("bravo_0")
-	b0.coord = Vector2i(3, 6)
+	b0.coord = Vector2i(4, 5)
 	var bravo_moves: Array[Vector2i] = MoveRules.get_valid_moves(mm.get_board(), "bravo_0")
 	_assert_true(
-		not (Vector2i(2, 4) in bravo_moves),
+		not (Vector2i(3, 3) in bravo_moves),
 		"Enemy piece cannot target a shielded 3-Star Power Tile"
 	)
 
@@ -300,7 +300,7 @@ func _test_power_star_shield_protection_and_decay() -> void:
 	mm.resolve_current_turn()
 	_assert_true(
 		star_tile.shield_turns == 0 and not star_tile.is_shielded()
-		and (Vector2i(2, 4) in MoveRules.get_valid_moves(mm.get_board(), "bravo_0")),
+		and (Vector2i(3, 3) in MoveRules.get_valid_moves(mm.get_board(), "bravo_0")),
 		"1-Turn Shield expires cleanly after next turn and tile becomes targetable again"
 	)
 
@@ -313,9 +313,9 @@ func _test_pawn_promotion_choices_timeout_and_bot() -> void:
 	mm.set_human_pieces(["alpha_0"])
 
 	var pawn: BoardState.PieceState = mm.get_board().get_piece("alpha_0")
-	pawn.coord = Vector2i(1, 8)
-	mm.get_board().set_tile_owner(Vector2i(1, 9), GameTypes.Team.NONE, 0)
-	mm.submit_move("alpha_0", Vector2i(1, 9))
+	pawn.coord = Vector2i(1, 6)
+	mm.get_board().set_tile_owner(Vector2i(1, 7), GameTypes.Team.NONE, 0)
+	mm.submit_move("alpha_0", Vector2i(1, 7))
 	mm.advance_to_question_phase()
 	var q_id: String = str(mm.get_assigned_question("alpha_0").get("id", ""))
 	var ans: Variant = MatchManager.MatchStats._extract_correct_answer(mm.get_question_bank().get_question_raw(q_id))
@@ -335,7 +335,7 @@ func _test_pawn_promotion_choices_timeout_and_bot() -> void:
 		bool(promo_res.get("accepted", false))
 		and pawn.role == GameTypes.PieceRole.KNIGHT
 		and pawn.has_promoted
-		and (Vector2i(2, 7) in knight_moves or Vector2i(0, 7) in knight_moves)
+		and (Vector2i(2, 5) in knight_moves or Vector2i(0, 5) in knight_moves)
 		and mm.get_phase() == TurnResolver.TurnPhase.SELECTION,
 		"Choosing Knight promotion updates piece role, grants Knight moves, and advances to SELECTION"
 	)
@@ -346,9 +346,9 @@ func _test_pawn_promotion_choices_timeout_and_bot() -> void:
 	mm_to.start_match([GameTypes.PieceRole.PAWN, GameTypes.PieceRole.BISHOP, GameTypes.PieceRole.ROOK], [], "en")
 	mm_to.set_human_pieces(["alpha_0"])
 	var p_to: BoardState.PieceState = mm_to.get_board().get_piece("alpha_0")
-	p_to.coord = Vector2i(1, 8)
-	mm_to.get_board().set_tile_owner(Vector2i(1, 9), GameTypes.Team.NONE, 0)
-	mm_to.submit_move("alpha_0", Vector2i(1, 9))
+	p_to.coord = Vector2i(1, 6)
+	mm_to.get_board().set_tile_owner(Vector2i(1, 7), GameTypes.Team.NONE, 0)
+	mm_to.submit_move("alpha_0", Vector2i(1, 7))
 	mm_to.advance_to_question_phase()
 	var q_id2: String = str(mm_to.get_assigned_question("alpha_0").get("id", ""))
 	var ans2: Variant = MatchManager.MatchStats._extract_correct_answer(mm_to.get_question_bank().get_question_raw(q_id2))
@@ -367,9 +367,9 @@ func _test_pawn_promotion_choices_timeout_and_bot() -> void:
 	mm_bot.start_match([GameTypes.PieceRole.PAWN, GameTypes.PieceRole.BISHOP, GameTypes.PieceRole.ROOK], [], "en")
 	mm_bot.set_human_pieces(["bravo_0"])
 	var p_bot: BoardState.PieceState = mm_bot.get_board().get_piece("alpha_0")
-	p_bot.coord = Vector2i(3, 8)
-	mm_bot.get_board().set_tile_owner(Vector2i(3, 9), GameTypes.Team.NONE, 0)
-	mm_bot.submit_move("alpha_0", Vector2i(3, 9))
+	p_bot.coord = Vector2i(2, 6)
+	mm_bot.get_board().set_tile_owner(Vector2i(2, 7), GameTypes.Team.NONE, 0)
+	mm_bot.submit_move("alpha_0", Vector2i(2, 7))
 	mm_bot.advance_to_question_phase()
 	var q_id3: String = str(mm_bot.get_assigned_question("alpha_0").get("id", ""))
 	var ans3: Variant = MatchManager.MatchStats._extract_correct_answer(mm_bot.get_question_bank().get_question_raw(q_id3))
@@ -401,10 +401,10 @@ func _test_online_sync_reconnect_and_match_over_dismissal() -> void:
 	mm.team_scores[GameTypes.Team.ALPHA] = 10
 	mm.team_scores[GameTypes.Team.BRAVO] = 10
 	var a0: BoardState.PieceState = mm.get_board().get_piece("alpha_0")
-	a0.coord = Vector2i(1, 8)
-	mm.get_board().set_tile_owner(Vector2i(1, 9), GameTypes.Team.NONE, 0)
+	a0.coord = Vector2i(1, 6)
+	mm.get_board().set_tile_owner(Vector2i(1, 7), GameTypes.Team.NONE, 0)
 
-	bridge.server_handle_move(101, Vector2i(1, 9))
+	bridge.server_handle_move(101, Vector2i(1, 7))
 	mm.advance_to_question_phase()
 	var q_id: String = str(mm.get_assigned_question("alpha_0").get("id", ""))
 	var ans: Variant = MatchManager.MatchStats._extract_correct_answer(mm.get_question_bank().get_question_raw(q_id))
@@ -419,9 +419,9 @@ func _test_online_sync_reconnect_and_match_over_dismissal() -> void:
 		"OnlineMatchBridge server_handle_promotion_choice promotes human Pawn to Rook"
 	)
 
-	# Set active 1-turn shield on 3-Star tile and test reconnect snapshot
-	mm.get_board().get_tile(Vector2i(2, 4)).owner_team = GameTypes.Team.ALPHA
-	mm.get_board().get_tile(Vector2i(2, 4)).shield_turns = 1
+	# Set active 1-turn shield on 3-Star tile d4 (3, 3) and test reconnect snapshot
+	mm.get_board().get_tile(Vector2i(3, 3)).owner_team = GameTypes.Team.ALPHA
+	mm.get_board().get_tile(Vector2i(3, 3)).shield_turns = 1
 
 	# Reconnect mid-match -> shield_turns and promoted role preserved in snapshot
 	net.server_handle_peer_disconnected(101)
@@ -432,7 +432,7 @@ func _test_online_sync_reconnect_and_match_over_dismissal() -> void:
 	var client_board: BoardState = client_bridge.get_display_board()
 	_assert_true(
 		client_board.get_piece("alpha_0").role == GameTypes.PieceRole.ROOK
-		and client_board.get_tile(Vector2i(2, 4)).shield_turns == 1,
+		and client_board.get_tile(Vector2i(3, 3)).shield_turns == 1,
 		"F5 reconnect snapshot preserves both promoted piece role and active 1-turn tile shield"
 	)
 
@@ -570,8 +570,8 @@ func _test_question_modal_auction_summary_and_reconnect() -> void:
 	mm.team_scores[GameTypes.Team.ALPHA] = 15
 	mm.team_scores[GameTypes.Team.BRAVO] = 15
 	var a0: BoardState.PieceState = mm.get_board().get_piece("alpha_0")
-	a0.coord = Vector2i(1, 2)
-	bridge.server_handle_move(101, Vector2i(2, 4))
+	a0.coord = Vector2i(2, 1)
+	bridge.server_handle_move(101, Vector2i(3, 3))
 	mm.advance_to_question_phase()
 	bridge.server_handle_auction_bid(101, 4)
 	bridge.server_handle_auction_bid(102, 10)

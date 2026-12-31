@@ -164,8 +164,12 @@ func _test_match_manager_records_answer_history() -> void:
 	var bravo_roles: Array[int] = [GameTypes.PieceRole.KNIGHT, GameTypes.PieceRole.BISHOP, GameTypes.PieceRole.QUEEN]
 	manager.start_match(alpha_roles, bravo_roles, "en")
 
-	manager.submit_move("alpha_0", Vector2i(1, 2))
-	manager.submit_move("bravo_0", Vector2i(1, 7))
+	var t22 = manager.get_board().get_tile(Vector2i(2, 2))
+	if t22 != null:
+		t22.base_color_type = GameTypes.TileType.WHITE
+		t22.tile_type = GameTypes.TileType.WHITE
+		t22.category = "history"
+	manager.submit_move("alpha_0", Vector2i(2, 2))
 	var assigned: Dictionary = manager.advance_to_question_phase()
 	var q_a0: Dictionary = assigned.get("alpha_0", {})
 	var raw_q: Dictionary = manager.get_question_bank().get_question_raw(str(q_a0.get("id", "")))

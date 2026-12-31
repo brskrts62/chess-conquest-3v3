@@ -177,7 +177,7 @@ func _test_board_category_balance_and_trivia_bank() -> void:
 				chess_tiles += 1
 			else:
 				trivia_tiles += 1
-	_assert(trivia_tiles == 62 and chess_tiles == 18, "Board has ~78%% general knowledge (%d/80) and ~22%% chess (%d/80)" % [trivia_tiles, chess_tiles])
+	_assert(trivia_tiles == 50 and chess_tiles == 14, "Board has ~78%% general knowledge (%d/64) and ~22%% chess (%d/64)" % [trivia_tiles, chess_tiles])
 
 	var bank := QuestionBank.new()
 	_assert(bank.load_from_file() == OK, "QuestionBank loads upgraded questions_sample.json")
@@ -241,6 +241,6 @@ func _test_version_and_localization() -> void:
 	var menu := MainMenuView.new()
 	root.add_child(menu)
 	await process_frame
-	_assert(menu.get_version_text() == "v2.3.1", "MainMenuView version label is v2.3.1 (got '%s')" % menu.get_version_text())
+	_assert(menu.get_version_text() == "v2.3.2", "MainMenuView version label is v2.3.2 (got '%s')" % menu.get_version_text())
 	root.remove_child(menu)
 	menu.free()

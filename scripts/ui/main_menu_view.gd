@@ -378,7 +378,7 @@ func _build_ui() -> void:
 	overlay_vbox.add_child(overlay_spacer)
 
 	_version_label = Label.new()
-	_version_label.text = "v2.3.1"
+	_version_label.text = "v2.3.2"
 	_version_label.add_theme_font_size_override("font_size", 13)
 	_version_label.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
 	_version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE

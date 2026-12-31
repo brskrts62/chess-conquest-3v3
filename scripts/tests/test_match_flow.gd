@@ -129,15 +129,17 @@ func _test_rook_fortification_castling_and_sudden_death() -> void:
 	manager.start_match(alpha_roles, bravo_roles, "en")
 
 	var board: BoardState = manager.get_board()
-	# Check balanced middle power star placement across y=4 and y=5.
+	# Check balanced middle power star placement at d4 (3,3) and e5 (4,4).
 	var stars: Array[BoardTile] = board.get_power_star_tiles()
 	_assert_true(
-		stars.size() == 3 and stars[0].coord == Vector2i(2, 4) and stars[1].coord == Vector2i(4, 5) and stars[2].coord == Vector2i(6, 5),
-		"3 power stars are balanced across middle rows y=4 and y=5"
+		stars.size() == 2 and stars[0].coord == Vector2i(3, 3) and stars[1].coord == Vector2i(4, 4),
+		"2 power stars are symmetric at d4 (3,3) and e5 (4,4)"
 	)
 
-	# Turn 5: alpha_2 is active in Act 1 -> Alpha Rook castles via MatchManager.
+	# Turn 5: alpha_2 is active in Act 1 -> Alpha Rook castles kingside via MatchManager (clear Bishop at f1).
 	board.current_turn = 5
+	board.get_piece("alpha_1").coord = Vector2i(6, 1)
+	board.get_piece("alpha_2").coord = Vector2i(7, 0)
 	_assert_true(bool(manager.submit_castle("alpha_2").get("accepted", false)), "Alpha Rook submits castling on Turn 5")
 	manager.advance_to_question_phase()
 	manager.resolve_current_turn()
@@ -167,10 +169,11 @@ func _test_final_question_3v3_and_victory() -> void:
 	var board: BoardState = manager.get_board()
 	board.current_turn = 5 # alpha_2 is active in Act 1
 	var bravo_king: BoardTile = board.get_king_tile(GameTypes.Team.BRAVO)
-	bravo_king.king_hp = 2 # Queen deals 2 damage -> immediate King knockout!
+	bravo_king.king_hp = 1 # Direct King hit deals -1 HP -> immediate King knockout!
 
-	board.get_piece("alpha_2").coord = Vector2i(4, 8)
-	board.set_tile_owner(Vector2i(4, 8), GameTypes.Team.ALPHA)
+	board.remove_guard_pawn(Vector2i(4, 6))
+	board.get_piece("alpha_2").coord = Vector2i(4, 6)
+	board.set_tile_owner(Vector2i(4, 6), GameTypes.Team.ALPHA)
 	board.recalculate_supply_lines()
 
 	manager.submit_move("alpha_2", GameTypes.BRAVO_KING_START)

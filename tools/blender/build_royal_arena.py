@@ -28,32 +28,32 @@ BLEND_OUT = os.path.join(SCRIPT_DIR, "royal_arena.blend")
 PREVIEWS_DIR = os.path.join(SCRIPT_DIR, "previews")
 
 BOARD_W = 8
-BOARD_H = 10
+BOARD_H = 8
 TILE_SIZE = 1.0
 TILE_GAP = 0.008  # 0.992 tile width -> ~0.004 bevel/grout per edge
 TILE_HEIGHT = 0.08
 
 # Exact game coordinates from scripts/core/game_types.gd & board_state.gd
-POWER_STAR_COORDS = {(2, 4), (4, 5), (6, 5)}
+POWER_STAR_COORDS = {(3, 3), (4, 4)}
 ALPHA_KING_COORD = (4, 0)
-BRAVO_KING_COORD = (4, 9)
+BRAVO_KING_COORD = (4, 7)
 
 # Showcase layout: back row (Q/B/K/R) + central showcase pieces near 3-star & 2-star tiles
 SHOWCASE_PIECES = [
     # Alpha (y = 0, facing +Y)
-    ("knight", "alpha", (0, 0), 0.0),
-    ("bishop", "alpha", (2, 0), 0.0),
+    ("rook", "alpha", (0, 0), 0.0),
+    ("knight", "alpha", (1, 0), 0.0),
+    ("queen", "alpha", (3, 0), 0.0),
     ("king", "alpha", (4, 0), 0.0),
-    ("rook", "alpha", (7, 0), 0.0),
-    ("queen", "alpha", (3, 4), 0.0),
-    ("knight", "alpha", (5, 3), 0.0),
-    # Bravo (y = 9, facing -Y)
-    ("knight", "bravo", (0, 9), math.pi),
-    ("bishop", "bravo", (2, 9), math.pi),
-    ("king", "bravo", (4, 9), math.pi),
-    ("rook", "bravo", (7, 9), math.pi),
-    ("queen", "bravo", (4, 6), math.pi),
-    ("bishop", "bravo", (3, 5), math.pi),
+    ("bishop", "alpha", (5, 0), 0.0),
+    ("pawn", "alpha", (2, 1), 0.0),
+    # Bravo (y = 7, facing -Y)
+    ("queen", "bravo", (3, 7), math.pi),
+    ("king", "bravo", (4, 7), math.pi),
+    ("bishop", "bravo", (5, 7), math.pi),
+    ("knight", "bravo", (6, 7), math.pi),
+    ("rook", "bravo", (7, 7), math.pi),
+    ("pawn", "bravo", (2, 6), math.pi),
 ]
 
 

@@ -161,13 +161,13 @@ func _test_board_state_serialization_roundtrip() -> void:
 	var dst_tile: BoardTile = dst.get_tile(Vector2i(1, 2))
 	var dst_piece: BoardState.PieceState = dst.get_piece("alpha_0")
 	_assert_true(
-		dst.get_tile_count() == 80
+		dst.get_tile_count() == 64
 		and dst.current_turn == 7
 		and dst.get_king_coord(GameTypes.Team.ALPHA) == GameTypes.ALPHA_KING_START
 		and dst.get_king_coord(GameTypes.Team.BRAVO) == GameTypes.BRAVO_KING_START
 		and dst_tile != null and dst_tile.owner_team == GameTypes.Team.ALPHA and dst_tile.fortification_hp == 1
 		and dst_piece != null and dst_piece.coord == Vector2i(1, 2),
-		"BoardState to_dict/apply_dict round-trips all 80 tiles, kings, and pieces"
+		"BoardState to_dict/apply_dict round-trips all 64 tiles, kings, and pieces"
 	)
 
 
@@ -212,9 +212,15 @@ func _test_authoritative_match_bridge_and_validation() -> void:
 	)
 
 	# Turn 1 active player is alpha_0 (Host, peer 1):
-	# alpha_0 Knight at (0,0) -> (1,2) is accepted; bravo_0 (peer 202) is rejected as not_active_player on Turn 1.
-	var m1: Dictionary = bridge.server_handle_move(1, Vector2i(1, 2))
-	var m2: Dictionary = bridge.server_handle_move(202, Vector2i(1, 8))
+	# alpha_0 Knight at b1 (1,0) -> c3 (2,2) is accepted; bravo_0 (peer 202) is rejected as not_active_player on Turn 1.
+	# Ensure target c3 (2,2) is a trivia WHITE tile so Turn 1 assigns a multiple-choice question for Bishop support.
+	var target_tile: BoardTile = bridge.get_host_match_manager().get_board().get_tile(Vector2i(2, 2))
+	if target_tile != null:
+		target_tile.base_color_type = GameTypes.TileType.WHITE
+		target_tile.tile_type = GameTypes.TileType.WHITE
+		target_tile.category = "science"
+	var m1: Dictionary = bridge.server_handle_move(1, Vector2i(2, 2))
+	var m2: Dictionary = bridge.server_handle_move(202, Vector2i(4, 5))
 	_assert_true(
 		bool(m1.get("accepted", false)) and not bool(m2.get("accepted", true)) and str(m2.get("reason", "")) == "not_active_player",
 		"Server accepts active Host move on Turn 1 and rejects non-active Client move"
@@ -253,7 +259,7 @@ func _test_authoritative_match_bridge_and_validation() -> void:
 
 	var summary: Dictionary = mm.resolve_current_turn()
 	_assert_true(
-		not summary.is_empty() and mm.get_board().get_tile(Vector2i(1, 2)).owner_team == GameTypes.Team.ALPHA,
+		not summary.is_empty() and mm.get_board().get_tile(Vector2i(2, 2)).owner_team == GameTypes.Team.ALPHA,
 		"Turn resolution captures validated target tile for Alpha Knight"
 	)
 

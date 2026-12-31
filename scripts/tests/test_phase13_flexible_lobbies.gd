@@ -82,7 +82,7 @@ func _test_1v1_botless_board_and_solo_act2_lock() -> void:
 	mm._enter_phase(TurnResolver.TurnPhase.SELECTION)
 	mm._elect_initial_captains_for_act2()
 	var cap_transfer_res: Dictionary = mm.request_captain_transfer("alpha_0")
-	var vote_res: Dictionary = mm.submit_team_move_vote("alpha_0", "alpha_0", Vector2i(1, 2))
+	var vote_res: Dictionary = mm.submit_team_move_vote("alpha_0", "alpha_0", Vector2i(2, 2))
 
 	# HUD hides Change Leader for solo team
 	var hud := HudPanel.new()
@@ -331,7 +331,7 @@ func _test_2d_default_v13_label_and_local_quick_match_formats() -> void:
 	root.add_child(menu)
 	if menu._version_label == null:
 		menu._ready()
-	var ver_ok: bool = (menu.get_version_text() == "v2.3.1")
+	var ver_ok: bool = (menu.get_version_text() == "v2.3.2")
 	root.remove_child(menu)
 	menu.free()
 

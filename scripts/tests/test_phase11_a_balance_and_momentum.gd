@@ -128,9 +128,9 @@ func _test_economy_and_king_hp_balance() -> void:
 	mm.resolve_current_turn()
 	var bravo_after_std_def: int = mm.get_team_score(GameTypes.Team.BRAVO)
 
-	mm.get_board().get_piece("alpha_0").coord = Vector2i(1, 2)
+	mm.get_board().get_piece("alpha_0").coord = Vector2i(2, 1)
 	mm.get_board().current_turn = 1
-	mm.submit_move("alpha_0", Vector2i(2, 4)) # 3-star tile
+	mm.submit_move("alpha_0", Vector2i(3, 3)) # 3-star tile d4
 	mm.advance_to_question_phase()
 	mm.submit_auction_bid(GameTypes.Team.ALPHA, 0)
 	mm.submit_auction_bid(GameTypes.Team.BRAVO, 0)
@@ -150,7 +150,7 @@ func _test_economy_and_king_hp_balance() -> void:
 
 	# 4) King damage (+15 per -1 HP)
 	var alpha_before_king: int = mm.get_team_score(GameTypes.Team.ALPHA)
-	mm.get_board().get_piece("alpha_0").coord = Vector2i(3, 7)
+	mm.get_board().get_piece("alpha_0").coord = Vector2i(3, 5)
 	mm.get_board().current_turn = 1
 	mm.submit_move("alpha_0", GameTypes.BRAVO_KING_START)
 	mm.advance_to_question_phase()
@@ -258,8 +258,8 @@ func _test_speed_tiebreaker_and_reveal_card() -> void:
 	mm_auc.start_match([GameTypes.PieceRole.KNIGHT, GameTypes.PieceRole.BISHOP, GameTypes.PieceRole.ROOK], [], "tr")
 	mm_auc.team_scores[GameTypes.Team.ALPHA] = 15
 	mm_auc.team_scores[GameTypes.Team.BRAVO] = 15
-	mm_auc.get_board().get_piece("alpha_0").coord = Vector2i(1, 2)
-	mm_auc.submit_move("alpha_0", Vector2i(2, 4))
+	mm_auc.get_board().get_piece("alpha_0").coord = Vector2i(2, 1)
+	mm_auc.submit_move("alpha_0", Vector2i(3, 3))
 	mm_auc.advance_to_question_phase()
 	mm_auc.submit_auction_bid(GameTypes.Team.ALPHA, 5)
 	mm_auc.submit_auction_bid(GameTypes.Team.BRAVO, 2)
@@ -271,7 +271,7 @@ func _test_speed_tiebreaker_and_reveal_card() -> void:
 	var sum_auc: Dictionary = mm_auc.resolve_current_turn()
 	_assert_true(
 		not bool(sum_auc.get("speed_tiebreaker", {}).get("used", false))
-		and mm_auc.get_board().get_tile(Vector2i(2, 4)).owner_team == GameTypes.Team.ALPHA,
+		and mm_auc.get_board().get_tile(Vector2i(3, 3)).owner_team == GameTypes.Team.ALPHA,
 		"Auction priority overrides speed tie-breaker when auction was won"
 	)
 

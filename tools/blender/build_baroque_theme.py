@@ -251,7 +251,7 @@ def build_baroque_board():
                     bevel_w=0.001,
                 )
                 k_ring.location = (cx, cy, 0.0)
-            elif not light:
+            elif not light or (x, y) in btv.CENTER_2STAR_COORDS:
                 acc = btv.create_corner_accents_2star(f"Inlay_2Star_{x}_{y}", cx, cy, materials["bronze_2star"], col_inlays)
                 inlays_2star.append(acc)
 
@@ -542,6 +542,9 @@ def build_baroque_knight():
 
 def main():
     build_baroque_board()
+    if "--board-only" in sys.argv:
+        print("[BaroqueBuilder] Exported sculpted_baroque_board.glb (--board-only).")
+        return
     build_baroque_pawn()
     build_baroque_rook()
     build_baroque_bishop()
