@@ -22,11 +22,13 @@ signal lock_move_requested
 signal rules_requested
 signal view_mode_toggle_requested
 signal theme_cycle_requested
+signal tactical_tool_requested(slot_idx: int)
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
 const MatchStats = preload("res://scripts/core/match_stats.gd")
 const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
+const DiamondHpControl = preload("res://scripts/ui/diamond_hp_control.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 var _top_panel: PanelContainer
@@ -76,13 +78,21 @@ var _timer_bar: ProgressBar
 var _alpha_hp_card: PanelContainer
 var _alpha_hp_label: Label
 var _alpha_hp_bar: ProgressBar
+var _alpha_hp_diamonds: DiamondHpControl
 var _alpha_score_label: Label
 var _bravo_hp_card: PanelContainer
 var _bravo_hp_label: Label
 var _bravo_hp_bar: ProgressBar
+var _bravo_hp_diamonds: DiamondHpControl
 var _bravo_score_label: Label
 var _turn_banner_panel: PanelContainer
 var _turn_banner_label: Label
+var _tactical_bar_panel: PanelContainer
+var _tactical_header_icon: TextureRect
+var _tactical_header_label: Label
+var _tactical_charges_label: Label
+var _tactical_tool_buttons: Array[Button] = []
+var _last_tactical_state: Dictionary = {}
 
 var _stage_info_row: HBoxContainer
 var _stage_actor_label: Label
@@ -187,10 +197,11 @@ func _make_studio_panel_style(corner_radius: int = 6, pad_h: int = 14, pad_v: in
 
 func create_top_panel() -> PanelContainer:
 	_top_panel = PanelContainer.new()
+	_top_panel.theme = UiStyle.create_app_theme()
 	_top_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_top_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_top_panel.custom_minimum_size = Vector2(0, 46)
-	_top_panel.add_theme_stylebox_override("panel", UiStyle.make_docked_bar(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 16, 6))
+	_top_panel.custom_minimum_size = Vector2(0, 44)
+	_top_panel.add_theme_stylebox_override("panel", UiStyle.make_docked_bar(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, 14, 5))
 
 	_top_vbox = VBoxContainer.new()
 	_top_vbox.add_theme_constant_override("separation", 6)
@@ -355,8 +366,12 @@ func create_top_panel() -> PanelContainer:
 	_alpha_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	alpha_hdr.add_child(_alpha_score_label)
 
-	_alpha_hp_bar = _make_progress_bar(8, float(GameTypes.KING_INITIAL_HP), UiStyle.TEAM_ALPHA)
+	_alpha_hp_bar = _make_progress_bar(6, float(GameTypes.KING_INITIAL_HP), UiStyle.TEAM_ALPHA)
+	_alpha_hp_bar.visible = false
 	alpha_box.add_child(_alpha_hp_bar)
+	_alpha_hp_diamonds = DiamondHpControl.new(GameTypes.Team.ALPHA)
+	_alpha_hp_diamonds.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	alpha_box.add_child(_alpha_hp_diamonds)
 
 	_bravo_hp_card = PanelContainer.new()
 	_bravo_hp_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -385,8 +400,12 @@ func create_top_panel() -> PanelContainer:
 	_bravo_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	bravo_hdr.add_child(_bravo_score_label)
 
-	_bravo_hp_bar = _make_progress_bar(8, float(GameTypes.KING_INITIAL_HP), UiStyle.TEAM_BRAVO)
+	_bravo_hp_bar = _make_progress_bar(6, float(GameTypes.KING_INITIAL_HP), UiStyle.TEAM_BRAVO)
+	_bravo_hp_bar.visible = false
 	bravo_box.add_child(_bravo_hp_bar)
+	_bravo_hp_diamonds = DiamondHpControl.new(GameTypes.Team.BRAVO)
+	_bravo_hp_diamonds.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	bravo_box.add_child(_bravo_hp_diamonds)
 
 	# Stage Actor / Captain + Quiet Corner Controls (Captain Transfer & Surrender)
 	_stage_info_section = VBoxContainer.new()
@@ -517,9 +536,10 @@ func create_top_panel() -> PanelContainer:
 
 func create_side_command_panel() -> PanelContainer:
 	_side_panel = PanelContainer.new()
+	_side_panel.theme = UiStyle.create_app_theme()
 	_side_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_side_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_side_panel.add_theme_stylebox_override("panel", UiStyle.make_docked_side(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 14, 12))
+	_side_panel.add_theme_stylebox_override("panel", UiStyle.make_docked_side(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, 12, 10))
 
 	_side_vbox = VBoxContainer.new()
 	_side_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -577,10 +597,134 @@ func create_side_command_panel() -> PanelContainer:
 	reset_match_feed()
 
 	_side_actions_slot = VBoxContainer.new()
-	_side_actions_slot.add_theme_constant_override("separation", 8)
+	_side_actions_slot.add_theme_constant_override("separation", 6)
 	_side_vbox.add_child(_side_actions_slot)
 
+	_build_tactical_tools_bar()
+	if _tactical_bar_panel != null:
+		_side_actions_slot.add_child(_tactical_bar_panel)
+
 	return _side_panel
+
+
+func _build_tactical_tools_bar() -> void:
+	_tactical_bar_panel = PanelContainer.new()
+	_tactical_bar_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tactical_bar_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, Color(0.82, 0.67, 0.35, 0.32), UiStyle.RADIUS_SM, 1, 8, 6))
+
+	var bar_vbox := VBoxContainer.new()
+	bar_vbox.add_theme_constant_override("separation", 5)
+	_tactical_bar_panel.add_child(bar_vbox)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 6)
+	bar_vbox.add_child(hdr)
+
+	_tactical_header_icon = TextureRect.new()
+	_tactical_header_icon.custom_minimum_size = Vector2(16, 16)
+	_tactical_header_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tactical_header_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_tactical_header_icon.texture = UiStyle.get_piece_icon(_last_human_role)
+	_tactical_header_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hdr.add_child(_tactical_header_icon)
+
+	_tactical_header_label = Label.new()
+	_tactical_header_label.add_theme_font_size_override("font_size", 11)
+	_tactical_header_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+	_tactical_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tactical_header_label.clip_text = true
+	UiStyle.apply_display_font(_tactical_header_label, true)
+	hdr.add_child(_tactical_header_label)
+
+	_tactical_charges_label = Label.new()
+	_tactical_charges_label.add_theme_font_size_override("font_size", 11)
+	_tactical_charges_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	_tactical_charges_label.text = "3/3"
+	hdr.add_child(_tactical_charges_label)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	bar_vbox.add_child(row)
+
+	_tactical_tool_buttons.clear()
+	var hotkeys: Array[String] = ["Q", "W", "E"]
+	for i: int in range(3):
+		var slot_idx: int = i
+		var btn := Button.new()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 50)
+		btn.icon = UiStyle.get_tool_icon(i)
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		btn.expand_icon = true
+		btn.add_theme_constant_override("icon_max_width", 16)
+		btn.add_theme_font_size_override("font_size", 10)
+		btn.clip_text = true
+		btn.text = "[%s]" % hotkeys[i]
+		UiStyle.style_secondary_button(btn, UiStyle.RADIUS_SM, 4, 4)
+		btn.pressed.connect(func() -> void: tactical_tool_requested.emit(slot_idx))
+		row.add_child(btn)
+		_tactical_tool_buttons.append(btn)
+
+
+func update_tactical_tools(tools_state: Dictionary) -> void:
+	_last_tactical_state = tools_state.duplicate(true)
+	if _tactical_bar_panel == null or _tactical_tool_buttons.size() < 3:
+		return
+	var role_id: int = int(tools_state.get("role", _last_human_role))
+	var rem: int = int(tools_state.get("remaining_charges", GameTypes.TACTICAL_TOOL_MAX_CHARGES))
+	var max_c: int = int(tools_state.get("max_charges", GameTypes.TACTICAL_TOOL_MAX_CHARGES))
+	if _tactical_header_icon != null:
+		_tactical_header_icon.texture = UiStyle.get_piece_icon(role_id)
+	if _tactical_header_label != null:
+		_tactical_header_label.text = _get_piece_name(role_id)
+	if _tactical_charges_label != null:
+		var fmt: String = TranslationServer.translate("TACTICAL_CHARGES_FMT")
+		_tactical_charges_label.text = (fmt % [rem, max_c]) if fmt.contains("%d") else "%d/%d" % [rem, max_c]
+		_tactical_charges_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD if rem > 0 else UiStyle.TEXT_MUTED)
+
+	var tools: Array = tools_state.get("tools", [])
+	for i: int in range(3):
+		var btn: Button = _tactical_tool_buttons[i]
+		if i >= tools.size():
+			btn.disabled = true
+			continue
+		var td: Dictionary = tools[i] as Dictionary
+		var hotkey: String = str(td.get("hotkey", ["Q", "W", "E"][i]))
+		var name_key: String = str(td.get("name_key", ""))
+		var desc_key: String = str(td.get("desc_key", ""))
+		var t_name: String = TranslationServer.translate(name_key)
+		if t_name == name_key:
+			t_name = str(td.get("id", hotkey))
+		var t_desc: String = TranslationServer.translate(desc_key)
+		if t_desc == desc_key:
+			t_desc = t_name
+		var is_used: bool = bool(td.get("used", false))
+		var is_active: bool = bool(td.get("active_now", false))
+		var can_now: bool = bool(td.get("can_use_now", false))
+
+		var sealed_tag: String = TranslationServer.translate("TACTICAL_SEALED")
+		if sealed_tag == "TACTICAL_SEALED":
+			sealed_tag = "Mühürlü"
+		btn.text = "%s\n[%s]" % [t_name.substr(0, 11), sealed_tag if is_used else hotkey]
+		btn.tooltip_text = "%s [%s]\n%s" % [t_name, hotkey, t_desc]
+		btn.disabled = is_used or (not can_now and not is_active)
+		if is_active:
+			UiStyle.style_chip_button(btn, true, UiStyle.SUCCESS, UiStyle.RADIUS_SM, 3, 4)
+			btn.modulate = Color.WHITE
+		elif is_used:
+			UiStyle.style_secondary_button(btn, UiStyle.RADIUS_SM, 3, 4)
+			btn.modulate = Color(0.55, 0.52, 0.48, 0.62)
+		elif can_now:
+			UiStyle.style_chip_button(btn, true, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 3, 4)
+			btn.modulate = Color.WHITE
+		else:
+			UiStyle.style_secondary_button(btn, UiStyle.RADIUS_SM, 3, 4)
+			btn.modulate = Color(0.88, 0.84, 0.78, 0.82)
+
+
+func get_tactical_tool_buttons() -> Array[Button]:
+	return _tactical_tool_buttons.duplicate()
 
 
 func create_bottom_panel() -> PanelContainer:
@@ -975,12 +1119,12 @@ func create_board_turn_banner() -> PanelContainer:
 	_turn_banner_panel.anchor_right = 0.5
 	_turn_banner_panel.anchor_top = 0.0
 	_turn_banner_panel.anchor_bottom = 0.0
-	_turn_banner_panel.offset_left = -210.0
-	_turn_banner_panel.offset_right = 210.0
-	_turn_banner_panel.offset_top = 10.0
-	_turn_banner_panel.offset_bottom = 44.0
+	_turn_banner_panel.offset_left = -215.0
+	_turn_banner_panel.offset_right = 215.0
+	_turn_banner_panel.offset_top = 8.0
+	_turn_banner_panel.offset_bottom = 38.0
 	_turn_banner_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_turn_banner_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(Color(0.067, 0.063, 0.059, 0.88), UiStyle.BORDER_GOLD, 999, 2, 16, 6))
+	UiStyle.apply_crafted_panel(_turn_banner_panel, UiStyle.BORDER_GOLD, UiStyle.RADIUS_SM, 16, 4, true)
 
 	_turn_banner_label = Label.new()
 	_turn_banner_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -988,6 +1132,7 @@ func create_board_turn_banner() -> PanelContainer:
 	_turn_banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_turn_banner_label.add_theme_font_size_override("font_size", 13)
 	_turn_banner_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	UiStyle.apply_display_font(_turn_banner_label, true)
 	_turn_banner_panel.add_child(_turn_banner_label)
 	return _turn_banner_panel
 
@@ -1531,11 +1676,34 @@ func append_match_feed_turn(turn_num: int, items: Array[Dictionary], extra_note:
 	if lines.is_empty():
 		lines.append(TranslationServer.translate("RES_SUMMARY_QUIET"))
 
+	var primary_team: int = GameTypes.Team.NONE
+	for item_t: Dictionary in items:
+		var t_val: int = int(item_t.get("team", GameTypes.Team.NONE))
+		if t_val == GameTypes.Team.ALPHA or t_val == GameTypes.Team.BRAVO:
+			primary_team = t_val
+			break
+	var accent_bar: Color = UiStyle.ACCENT_GOLD
+	if primary_team == GameTypes.Team.ALPHA:
+		accent_bar = UiStyle.TEAM_ALPHA
+	elif primary_team == GameTypes.Team.BRAVO:
+		accent_bar = UiStyle.TEAM_BRAVO
+
 	var entry := PanelContainer.new()
 	entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	entry.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 8, 6))
+	var strip_sb := StyleBoxFlat.new()
+	strip_sb.bg_color = Color(0.095, 0.088, 0.078, 0.52)
+	strip_sb.border_color = accent_bar
+	strip_sb.border_width_left = 3
+	strip_sb.border_width_top = 0
+	strip_sb.border_width_right = 0
+	strip_sb.border_width_bottom = 0
+	strip_sb.content_margin_left = 8
+	strip_sb.content_margin_right = 6
+	strip_sb.content_margin_top = 4
+	strip_sb.content_margin_bottom = 4
+	entry.add_theme_stylebox_override("panel", strip_sb)
 	var entry_vbox := VBoxContainer.new()
-	entry_vbox.add_theme_constant_override("separation", 2)
+	entry_vbox.add_theme_constant_override("separation", 1)
 	entry.add_child(entry_vbox)
 
 	var turn_hdr := Label.new()
@@ -1839,8 +2007,14 @@ func _refresh_localized_texts() -> void:
 
 	_alpha_hp_label.text = TranslationServer.translate("HUD_ALPHA_KING") % [_last_alpha_hp, GameTypes.KING_MAX_HP]
 	_alpha_hp_bar.value = float(_last_alpha_hp)
+	if _alpha_hp_diamonds != null:
+		_alpha_hp_diamonds.set_hp(_last_alpha_hp, GameTypes.KING_MAX_HP)
 	_bravo_hp_label.text = TranslationServer.translate("HUD_BRAVO_KING") % [_last_bravo_hp, GameTypes.KING_MAX_HP]
 	_bravo_hp_bar.value = float(_last_bravo_hp)
+	if _bravo_hp_diamonds != null:
+		_bravo_hp_diamonds.set_hp(_last_bravo_hp, GameTypes.KING_MAX_HP)
+	if not _last_tactical_state.is_empty():
+		update_tactical_tools(_last_tactical_state)
 
 	var role_name: String = _get_piece_name(_last_human_role)
 	_role_label.text = TranslationServer.translate("HUD_YOU_LABEL") % [role_name, _get_team_short(_last_human_team)]

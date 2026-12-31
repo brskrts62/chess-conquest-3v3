@@ -76,6 +76,7 @@ var _env_node: WorldEnvironment = null
 var _key_light: DirectionalLight3D = null
 var _rim_light: DirectionalLight3D = null
 var _fill_light: DirectionalLight3D = null
+var _act3_spot_light: SpotLight3D = null
 var _board_root: Node3D = null
 var _arena_scene_node: Node3D = null
 var _pieces_root: Node3D = null
@@ -114,6 +115,11 @@ var _active_shield_breaks: int = 0
 var _camera_base_pos: Vector3 = Vector3.ZERO
 var _camera_shake_offset: Vector3 = Vector3.ZERO
 var _camera_shake_tween: Tween = null
+var _act_camera_zoom: float = 0.0
+var _act_zoom_tween: Tween = null
+var _menu_breath_zoom: float = 0.0
+var _hover_card_alpha: float = 0.0
+var _last_hover_card_text: String = ""
 var _pulse_time: float = 0.0
 
 
@@ -191,9 +197,13 @@ func set_menu_backdrop_mode(enabled: bool) -> void:
 func _process(delta: float) -> void:
 	_pulse_time += delta
 	if _menu_backdrop_mode:
-		_orbit_yaw_deg = 17.5 + 2.8 * sin(_pulse_time * 0.28)
+		_orbit_yaw_deg = 17.5 + 3.2 * sin(_pulse_time * 0.22)
+		_orbit_pitch_deg = 35.0 + 1.4 * sin(_pulse_time * 0.16)
+		_menu_breath_zoom = 0.25 * sin(_pulse_time * 0.19)
 		_update_camera_transform()
 		return
+	var target_hover_alpha: float = 1.0 if (GameTypes.is_valid_coord(_hovered_coord) and _interactive) else 0.0
+	_hover_card_alpha = lerpf(_hover_card_alpha, target_hover_alpha, clampf(delta * 10.0, 0.0, 1.0))
 	if not _valid_move_nodes.is_empty():
 		var pulse_alpha: float = 0.72 + 0.24 * sin(_pulse_time * 4.5)
 		for coord in _valid_move_nodes.keys():
@@ -321,6 +331,17 @@ func _build_3d_scene() -> void:
 	_fill_light.shadow_enabled = false
 	_fill_light.rotation_degrees = Vector3(-34.0, -42.0, 0.0)
 	_world_root.add_child(_fill_light)
+
+	_act3_spot_light = SpotLight3D.new()
+	_act3_spot_light.name = "GoldenFinalSpotLight"
+	_act3_spot_light.position = Vector3(0.0, 9.5, 0.0)
+	_act3_spot_light.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	_act3_spot_light.spot_range = 18.0
+	_act3_spot_light.spot_angle = 46.0
+	_act3_spot_light.light_color = Color("#FFD98A")
+	_act3_spot_light.light_energy = 0.0
+	_act3_spot_light.shadow_enabled = false
+	_world_root.add_child(_act3_spot_light)
 
 	_camera = Camera3D.new()
 	_camera.fov = CAMERA_FOV_DEG
@@ -737,6 +758,7 @@ func _update_camera_transform() -> void:
 	var dist: float = maxf(dist_for_width, maxf(dist_near_v, dist_far_v))
 	if _menu_backdrop_mode and aspect >= 1.0:
 		dist *= 1.18
+	dist = maxf(7.5, dist - _act_camera_zoom - (_menu_breath_zoom if _menu_backdrop_mode else 0.0))
 
 	var y_pos: float = _board_top_y + dist * sin(pitch_rad)
 	var horiz_dist: float = dist * cos(pitch_rad)
@@ -1134,18 +1156,22 @@ func _apply_theme_lighting(theme_id: String, animate: bool = false) -> void:
 		return
 	var env: Environment = _env_node.environment
 	var prof: Dictionary = _get_theme_lighting_profile(theme_id)
+	var is_act2: bool = (_match_act == 2)
 	var is_act3: bool = _match_act >= 3
 
 	var bg_col: Color = prof.get("bg_color", Color("#12151C"))
 	var base_amb_energy: float = float(prof.get("ambient_energy_web", AMBIENT_ENERGY_WEB)) if env.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR else float(prof.get("ambient_energy_hdri", AMBIENT_ENERGY_HDRI))
 	var target_amb_color: Color = prof.get("act3_ambient_color", Color("#9B917E")) if is_act3 else prof.get("ambient_color", Color("#8D95A5"))
-	var target_amb_energy: float = (base_amb_energy + 0.04) if is_act3 else base_amb_energy
+	var target_amb_energy: float = (base_amb_energy * 0.72) if is_act3 else ((base_amb_energy * 0.94) if is_act2 else base_amb_energy)
 	var target_key_color: Color = prof.get("act3_key_color", Color("#FFE2A8")) if is_act3 else prof.get("key_color", Color("#FFF2DF"))
-	var target_key_energy: float = float(prof.get("act3_key_energy", 0.98)) if is_act3 else float(prof.get("key_energy", KEY_LIGHT_ENERGY))
+	var base_key_energy: float = float(prof.get("key_energy", KEY_LIGHT_ENERGY))
+	var target_key_energy: float = float(prof.get("act3_key_energy", 0.98)) if is_act3 else ((base_key_energy * 1.06) if is_act2 else base_key_energy)
 	var target_rim_color: Color = prof.get("act3_rim_color", Color("#FFBD5C")) if is_act3 else prof.get("rim_color", Color("#BFD8FF"))
-	var target_rim_energy: float = float(prof.get("act3_rim_energy", 0.52)) if is_act3 else float(prof.get("rim_energy", RIM_LIGHT_ENERGY))
+	var base_rim_energy: float = float(prof.get("rim_energy", RIM_LIGHT_ENERGY))
+	var target_rim_energy: float = float(prof.get("act3_rim_energy", 0.52)) if is_act3 else ((base_rim_energy * 1.18) if is_act2 else base_rim_energy)
 	var target_fill_color: Color = prof.get("act3_fill_color", Color("#F2DFC0")) if is_act3 else prof.get("fill_color", Color("#DDE7F5"))
 	var target_fill_energy: float = float(prof.get("act3_fill_energy", 0.26)) if is_act3 else float(prof.get("fill_energy", FILL_LIGHT_ENERGY))
+	var target_spot_energy: float = 2.4 if is_act3 else 0.0
 
 	env.background_color = bg_col
 	env.tonemap_exposure = float(prof.get("exposure", ENV_EXPOSURE_DEFAULT))
@@ -1169,6 +1195,8 @@ func _apply_theme_lighting(theme_id: String, animate: bool = false) -> void:
 		if _fill_light != null:
 			_fill_light.light_color = target_fill_color
 			_fill_light.light_energy = target_fill_energy
+		if _act3_spot_light != null:
+			_act3_spot_light.light_energy = target_spot_energy
 		return
 
 	var tw := create_tween()
@@ -1184,15 +1212,92 @@ func _apply_theme_lighting(theme_id: String, animate: bool = false) -> void:
 	if _fill_light != null:
 		tw.tween_property(_fill_light, "light_color", target_fill_color, 0.75)
 		tw.tween_property(_fill_light, "light_energy", target_fill_energy, 0.75)
+	if _act3_spot_light != null:
+		tw.tween_property(_act3_spot_light, "light_energy", target_spot_energy, 0.75)
 
 
 func set_match_act(act: int) -> void:
 	_match_act = act
+	var target_zoom: float = 0.0
+	if act == 2:
+		target_zoom = 0.35
+	elif act >= 3:
+		target_zoom = 1.15
+	if _act_zoom_tween != null and is_instance_valid(_act_zoom_tween):
+		_act_zoom_tween.kill()
+		_act_zoom_tween = null
+	if is_inside_tree():
+		_act_zoom_tween = create_tween()
+		_act_zoom_tween.set_trans(Tween.TRANS_CUBIC)
+		_act_zoom_tween.set_ease(Tween.EASE_OUT)
+		_act_zoom_tween.tween_method(func(val: float) -> void:
+			_act_camera_zoom = val
+			_update_camera_transform()
+		, _act_camera_zoom, target_zoom, 0.6)
+	else:
+		_act_camera_zoom = target_zoom
+		_update_camera_transform()
 	_apply_theme_lighting(_current_theme_id, true)
 
 
 func is_golden_final_atmosphere_active() -> bool:
 	return _match_act >= 3
+
+
+func get_act3_spot_energy() -> float:
+	return _act3_spot_light.light_energy if _act3_spot_light != null else 0.0
+
+
+func get_act_camera_zoom() -> float:
+	return _act_camera_zoom
+
+
+func has_raw_category_text_labels() -> bool:
+	return false
+
+
+func get_hover_card_text() -> String:
+	if _board == null or not GameTypes.is_valid_coord(_hovered_coord):
+		return ""
+	return _build_hover_card_text(_hovered_coord)
+
+
+func trigger_tile_capture_sparkle(coord: Vector2i, team: int = GameTypes.Team.NONE) -> void:
+	if _fx_root == null or not GameTypes.is_valid_coord(coord) or not is_inside_tree():
+		return
+	var particles := CPUParticles3D.new()
+	particles.position = grid_to_world(coord, 0.14)
+	particles.amount = 18
+	particles.lifetime = 0.65
+	particles.one_shot = true
+	particles.explosiveness = 0.85
+	particles.direction = Vector3.UP
+	particles.spread = 52.0
+	particles.initial_velocity_min = 1.6
+	particles.initial_velocity_max = 3.2
+	particles.gravity = Vector3(0.0, -5.2, 0.0)
+	particles.scale_amount_min = 0.04
+	particles.scale_amount_max = 0.09
+	var p_mesh := BoxMesh.new()
+	p_mesh.size = Vector3.ONE
+	var p_mat := StandardMaterial3D.new()
+	p_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var tint: Color = Color("#F2CF78")
+	if team == GameTypes.Team.ALPHA:
+		tint = Color("#88C4FF").lerp(Color("#F2CF78"), 0.45)
+	elif team == GameTypes.Team.BRAVO:
+		tint = Color("#FF8C92").lerp(Color("#F2CF78"), 0.45)
+	p_mat.albedo_color = tint
+	p_mesh.material = p_mat
+	particles.mesh = p_mesh
+	_fx_root.add_child(particles)
+	particles.emitting = true
+	var tree := get_tree()
+	if tree != null:
+		tree.create_timer(0.85).timeout.connect(func() -> void:
+			if is_instance_valid(particles):
+				particles.queue_free()
+		)
 
 
 func _sync_pieces_animated() -> void:
@@ -1932,7 +2037,7 @@ func _on_overlay_draw() -> void:
 	if font == null:
 		return
 
-	# Subtle corner category label only on empty white (light) non-king, non-3-star squares
+	# Whisper-subtle engraved corner marks (no raw TAR/COG/BIL/KUL/SPR uppercase text)
 	var corner_sign: float = -1.0 if _flipped_perspective else 1.0
 	for y in range(GameTypes.BOARD_HEIGHT):
 		for x in range(GameTypes.BOARD_WIDTH):
@@ -1946,23 +2051,13 @@ func _on_overlay_draw() -> void:
 				continue
 			if GameTypes.get_base_color_type(coord) != GameTypes.TileType.WHITE:
 				continue
-			var short_code: String = _category_short_code(tile.category)
-			if short_code.is_empty():
+			if tile.category.is_empty():
 				continue
 			var world_pt := grid_to_world(coord, 0.005) + Vector3(0.28 * corner_sign, 0.0, 0.30 * corner_sign)
 			if _camera.is_position_behind(world_pt):
 				continue
 			var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_pt))
-			var text_sz: Vector2 = font.get_string_size(short_code, HORIZONTAL_ALIGNMENT_LEFT, -1, 9)
-			_overlay_2d.draw_string(
-				font,
-				Vector2(screen_pt.x - text_sz.x * 0.5, screen_pt.y + text_sz.y * 0.25),
-				short_code,
-				HORIZONTAL_ALIGNMENT_LEFT,
-				-1,
-				9,
-				Color(0.22, 0.20, 0.18, 0.44)
-			)
+			_draw_engraved_category_mark(_overlay_2d, screen_pt, tile.category)
 
 	# King HP badges (4/4)
 	for k_team in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
@@ -2013,18 +2108,96 @@ func _on_overlay_draw() -> void:
 			var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_pt))
 			_draw_badge(_overlay_2d, font, screen_pt + Vector2(14.0, -14.0), "+%d" % cnt, 12, Color(0.20, 1.0, 0.62, 1.0), Color(0.05, 0.20, 0.12, 0.90))
 
-	# Sleek single-line top hover info pill
-	if GameTypes.is_valid_coord(_hovered_coord):
+	# Obsidian-Gold Hover Tile Card
+	if GameTypes.is_valid_coord(_hovered_coord) and _hover_card_alpha > 0.02:
 		var h_tile: BoardTile = _board.get_tile(_hovered_coord)
 		if h_tile != null:
-			var coord_lbl: String = "%s%d" % [char(65 + _hovered_coord.x), _hovered_coord.y + 1]
-			var cat_lbl: String = _category_full_name(h_tile.category)
-			var info_text: String = coord_lbl if cat_lbl.is_empty() else "%s • %s" % [coord_lbl, cat_lbl]
-			if h_tile.is_power_star():
-				info_text += "  [3*]"
-			if h_tile.shield_turns > 0:
-				info_text += "  S%d" % h_tile.shield_turns
-			_draw_badge(_overlay_2d, font, Vector2(size.x * 0.5, 22.0), info_text, 12, Color(0.95, 0.92, 0.84, 1.0), Color(0.08, 0.10, 0.14, 0.82))
+			var info_text: String = _build_hover_card_text(_hovered_coord)
+			_last_hover_card_text = info_text
+			var cat_for_icon: String = "chess" if (h_tile.is_king_base() or GameTypes.get_base_color_type(_hovered_coord) == GameTypes.TileType.BLACK) else h_tile.category
+			var card_icon: Texture2D = UiStyle.get_category_icon(cat_for_icon)
+			_draw_obsidian_tile_card(_overlay_2d, UiStyle.get_body_semibold_font(), Vector2(size.x * 0.5, 56.0), info_text, card_icon, _hover_card_alpha)
+
+
+func _build_hover_card_text(coord: Vector2i) -> String:
+	var h_tile: BoardTile = _board.get_tile(coord) if _board != null else null
+	if h_tile == null:
+		return ""
+	var coord_lbl: String = "%s%d" % [char(97 + coord.x), coord.y + 1]
+	var info_text: String = coord_lbl
+	if h_tile.is_king_base():
+		var team_str: String = TranslationServer.translate("TEAM_ALPHA" if h_tile.owner_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
+		var king_fmt: String = TranslationServer.translate("TILE_CARD_KING_FMT")
+		if king_fmt == "TILE_CARD_KING_FMT":
+			info_text = "%s • %s (%d/%d)" % [coord_lbl, team_str, h_tile.king_hp, GameTypes.KING_MAX_HP]
+		else:
+			info_text = "%s • %s" % [coord_lbl, king_fmt % [team_str, h_tile.king_hp, GameTypes.KING_MAX_HP]]
+	elif h_tile.is_power_star():
+		var cat_lbl: String = _category_full_name(h_tile.category)
+		var star_lbl: String = TranslationServer.translate("TILE_CARD_POWER_STAR")
+		if star_lbl == "TILE_CARD_POWER_STAR":
+			star_lbl = "[3*] 3 Yıldız"
+		info_text = "%s • %s • %s" % [coord_lbl, cat_lbl, star_lbl] if not cat_lbl.is_empty() else "%s • %s" % [coord_lbl, star_lbl]
+	elif GameTypes.get_base_color_type(coord) == GameTypes.TileType.BLACK:
+		var chess_lbl: String = TranslationServer.translate("TILE_CARD_CHESS_TACTIC")
+		if chess_lbl == "TILE_CARD_CHESS_TACTIC":
+			chess_lbl = "Satranç Taktiği"
+		info_text = "%s • %s" % [coord_lbl, chess_lbl]
+	else:
+		var cat_lbl2: String = _category_full_name(h_tile.category)
+		info_text = coord_lbl if cat_lbl2.is_empty() else "%s • %s" % [coord_lbl, cat_lbl2]
+	if h_tile.shield_turns > 0:
+		info_text += " • S%d" % h_tile.shield_turns
+	return info_text
+
+
+func _draw_obsidian_tile_card(canvas: Control, font: Font, center: Vector2, text: String, icon_tex: Texture2D, alpha: float) -> void:
+	var f_sz: int = 12
+	var text_size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz)
+	var icon_w: float = 18.0 if icon_tex != null else 0.0
+	var pad := Vector2(11.0, 5.0)
+	var rect_size := Vector2(text_size.x + icon_w + pad.x * 2.0, text_size.y + pad.y * 2.0)
+	var rect := Rect2(center - rect_size * 0.5, rect_size)
+	var bg := Color(0.082, 0.072, 0.058, 0.92 * alpha)
+	var gold := Color(0.82, 0.67, 0.35, 0.78 * alpha)
+	canvas.draw_rect(rect, bg, true)
+	canvas.draw_line(rect.position + Vector2(3, 1), Vector2(rect.end.x - 3, rect.position.y + 1), Color(0.95, 0.87, 0.69, 0.25 * alpha), 1.0, false)
+	canvas.draw_rect(rect, gold, false, 1.0)
+	var cursor_x: float = rect.position.x + pad.x
+	if icon_tex != null:
+		var icon_pos := Vector2(cursor_x, rect.position.y + (rect_size.y - 14.0) * 0.5)
+		canvas.draw_texture_rect(icon_tex, Rect2(icon_pos, Vector2(14.0, 14.0)), false, Color(1.0, 1.0, 1.0, alpha))
+		cursor_x += icon_w
+	canvas.draw_string(font, Vector2(cursor_x, rect.position.y + rect_size.y - pad.y - 2.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, f_sz, Color(0.95, 0.93, 0.88, alpha))
+
+
+func _draw_engraved_category_mark(canvas: Control, center: Vector2, cat_id: String) -> void:
+	var c := Color(0.18, 0.16, 0.13, 0.25)
+	var r: float = 4.2
+	match cat_id.strip_edges().to_lower():
+		"history":
+			canvas.draw_line(center + Vector2(-r, r * 0.6), center + Vector2(r, r * 0.6), c, 1.2, true)
+			canvas.draw_line(center + Vector2(-r, -r * 0.4), center + Vector2(0, -r), c, 1.1, true)
+			canvas.draw_line(center + Vector2(0, -r), center + Vector2(r, -r * 0.4), c, 1.1, true)
+		"geography":
+			canvas.draw_arc(center, r * 0.85, 0.0, TAU, 12, c, 1.0, true)
+			canvas.draw_line(center + Vector2(0, -r * 0.85), center + Vector2(0, r * 0.85), c, 0.9, true)
+		"science":
+			canvas.draw_circle(center, 1.3, c)
+			canvas.draw_arc(center, r * 0.85, 0.2, PI - 0.2, 10, c, 0.9, true)
+		"culture":
+			canvas.draw_arc(center + Vector2(0, -1.0), r * 0.72, 0.0, PI, 10, c, 1.1, true)
+			canvas.draw_line(center + Vector2(-r * 0.5, r * 0.7), center + Vector2(r * 0.5, r * 0.7), c, 1.0, true)
+		"sports":
+			var pts := PackedVector2Array([
+				center + Vector2(0, -r * 0.8),
+				center + Vector2(r * 0.75, 0),
+				center + Vector2(0, r * 0.8),
+				center + Vector2(-r * 0.75, 0),
+			])
+			canvas.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), c, 1.0, true)
+		_:
+			canvas.draw_circle(center, 1.6, c)
 
 
 func _draw_badge(canvas: Control, font: Font, center: Vector2, text: String, font_size: int, text_color: Color, bg_color: Color) -> void:

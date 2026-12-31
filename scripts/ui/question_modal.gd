@@ -38,6 +38,7 @@ var _info_col: VBoxContainer
 var _title_label: Label
 var _lang_button: Button
 var _category_badge_panel: PanelContainer
+var _category_badge_icon: TextureRect
 var _category_badge_label: Label
 var _difficulty_badge_panel: PanelContainer
 var _difficulty_badge_label: Label
@@ -72,6 +73,7 @@ var _syncing_uci: bool = false
 
 func _ready() -> void:
 	_apply_full_rect(self)
+	theme = UiStyle.create_app_theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build_ui()
@@ -159,6 +161,7 @@ func open_question(
 		_mini_board.set_fen(str(_current_payload.get("fen", "")))
 	_render_question()
 	_schedule_height_fit()
+	UiStyle.animate_modal_open(_card_panel, 0.18)
 
 
 func set_joker_state(role_id: int, cooldown: int, can_use: bool, active_now: bool = false) -> void:
@@ -393,7 +396,7 @@ func _build_ui() -> void:
 	_card_panel = PanelContainer.new()
 	_card_panel.custom_minimum_size = Vector2(470, 0)
 	_card_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, 9, 1, 14, 14))
+	UiStyle.apply_crafted_panel(_card_panel, UiStyle.BORDER_GOLD, 8, 14, 12, true)
 	center.add_child(_card_panel)
 
 	_body_split = BoxContainer.new()
@@ -432,6 +435,7 @@ func _build_ui() -> void:
 	_title_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.apply_display_font(_title_label, true)
 	top_row.add_child(_title_label)
 
 	_lang_button = Button.new()
@@ -448,19 +452,33 @@ func _build_ui() -> void:
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top_row.add_child(_timer_label)
 
+	_info_col.add_child(UiStyle.make_diamond_divider(UiStyle.ACCENT_GOLD, 6.0))
+
 	var badge_row := HBoxContainer.new()
 	badge_row.add_theme_constant_override("separation", 8)
 	_info_col.add_child(badge_row)
 
 	_category_badge_panel = PanelContainer.new()
 	_category_badge_panel.visible = false
-	_category_badge_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_ELEVATED, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 10, 3))
+	_category_badge_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_ELEVATED, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 8, 2))
 	badge_row.add_child(_category_badge_panel)
+
+	var cat_badge_hbox := HBoxContainer.new()
+	cat_badge_hbox.add_theme_constant_override("separation", 5)
+	_category_badge_panel.add_child(cat_badge_hbox)
+
+	_category_badge_icon = TextureRect.new()
+	_category_badge_icon.custom_minimum_size = Vector2(14, 14)
+	_category_badge_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_category_badge_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_category_badge_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_category_badge_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cat_badge_hbox.add_child(_category_badge_icon)
 
 	_category_badge_label = Label.new()
 	_category_badge_label.add_theme_font_size_override("font_size", 12)
 	_category_badge_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
-	_category_badge_panel.add_child(_category_badge_label)
+	cat_badge_hbox.add_child(_category_badge_label)
 
 	_difficulty_badge_panel = PanelContainer.new()
 	_difficulty_badge_panel.visible = false
@@ -706,6 +724,9 @@ func _render_question() -> void:
 		if not cat.is_empty():
 			var cat_key: String = QuestionBank.get_category_localization_key(cat)
 			_category_badge_label.text = TranslationServer.translate(cat_key)
+			if _category_badge_icon != null:
+				_category_badge_icon.texture = UiStyle.get_category_icon(cat)
+				_category_badge_icon.visible = (_category_badge_icon.texture != null)
 			var accent: Color = _get_category_accent_color(cat)
 			var style := _category_badge_panel.get_theme_stylebox("panel") as StyleBoxFlat
 			if style != null:
@@ -785,7 +806,7 @@ func _render_question() -> void:
 				btn.visible = true
 				var is_elim: bool = i in eliminated
 				var is_first_pick: bool = (_double_answer_mode and _double_answer_first_idx == i)
-				btn.text = "%s) %s" % [letters[i], str(options[i])]
+				btn.text = "[%d] %s) %s" % [i + 1, letters[i], str(options[i])]
 				btn.disabled = is_locked or is_elim or is_first_pick
 				if is_first_pick:
 					UiStyle.style_chip_button(btn, true, UiStyle.ACCENT_GOLD, 5, 10, 6)
@@ -918,6 +939,52 @@ static func _get_joker_name_key(role_id: int) -> String:
 		GameTypes.PieceRole.QUEEN:
 			return "JOKER_QUEEN_NAME"
 	return "JOKER_KNIGHT_NAME"
+
+
+func trigger_mc_hotkey(idx: int) -> bool:
+	if not visible or _answered or _time_expired:
+		return false
+	if str(_current_payload.get("type", "")) != "multiple_choice":
+		return false
+	if idx < 0 or idx >= _mc_buttons.size():
+		return false
+	var btn: Button = _mc_buttons[idx]
+	if btn == null or not btn.visible or btn.disabled:
+		return false
+	btn.emit_signal("pressed")
+	return true
+
+
+func set_fair_play_notice(text: String) -> void:
+	_joker_hint_text = text
+	if _hint_banner_label != null:
+		_hint_banner_label.text = text
+		_hint_banner_label.add_theme_color_override("font_color", UiStyle.DANGER.lightened(0.28))
+		_hint_banner_label.visible = not text.is_empty()
+	_schedule_height_fit()
+
+
+func lock_for_fair_play(text: String) -> void:
+	_answered = true
+	_joker_hint_text = text
+	_render_question()
+	if _hint_banner_label != null:
+		_hint_banner_label.text = text
+		_hint_banner_label.add_theme_color_override("font_color", UiStyle.DANGER.lightened(0.28))
+		_hint_banner_label.visible = true
+	if _sent_label != null:
+		_sent_label.text = text
+		_sent_label.visible = true
+	_schedule_height_fit()
+
+
+func flash_correct_feedback() -> void:
+	if _card_panel == null or not is_inside_tree():
+		return
+	var orig_mod: Color = _card_panel.modulate
+	var tw := _card_panel.create_tween()
+	tw.tween_property(_card_panel, "modulate", Color(1.12, 1.07, 0.92, 1.0), 0.14)
+	tw.tween_property(_card_panel, "modulate", orig_mod, 0.22)
 
 
 static func sanitize_numeric_input(raw_text: String) -> String:

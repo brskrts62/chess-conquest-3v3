@@ -547,6 +547,8 @@ func _retry_ws_client_connection() -> void:
 	if _ws_pending_url.is_empty():
 		return
 	var ws_peer := WebSocketMultiplayerPeer.new()
+	ws_peer.inbound_buffer_size = 524288
+	ws_peer.outbound_buffer_size = 524288
 	var ws_err: Error = ws_peer.create_client(_ws_pending_url)
 	if ws_err == OK:
 		_peer = ws_peer
@@ -615,6 +617,8 @@ func host_game(
 		_ws_url = "ws://%s:%d" % [DEFAULT_HOST, port]
 
 		var ws_peer := WebSocketMultiplayerPeer.new()
+		ws_peer.inbound_buffer_size = 524288
+		ws_peer.outbound_buffer_size = 524288
 		var ws_err: Error = ws_peer.create_server(port, DEFAULT_WS_BIND_ADDRESS, null)
 		if ws_err != OK:
 			printerr("[NetworkManager] WebSocketMultiplayerPeer.create_server failed (port=%d, bind_address='%s', tls=null, err=%d:%s)" % [
@@ -699,6 +703,8 @@ func join_game(
 		_room_code_required = true
 
 		var ws_peer := WebSocketMultiplayerPeer.new()
+		ws_peer.inbound_buffer_size = 524288
+		ws_peer.outbound_buffer_size = 524288
 		var ws_err: Error = ws_peer.create_client(normalized_url)
 		if ws_err != OK:
 			connection_failed.emit("ERR_JOIN_FAILED")

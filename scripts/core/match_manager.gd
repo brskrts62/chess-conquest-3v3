@@ -88,6 +88,11 @@ var _rook_time_shield_pieces: Dictionary = {}
 var _queen_gambit_pieces: Dictionary = {}
 var _enemy_time_caps: Dictionary = {}
 var _turn_seat_bonuses: Dictionary = {}
+var _tactical_tool_used: Dictionary = {}
+var _blitz_focus_pieces: Dictionary = {}
+var _stone_wall_pieces: Dictionary = {}
+var _royal_surge_pieces: Dictionary = {}
+var _grit_seal_pieces: Dictionary = {}
 var _phase_seq: int = 0
 
 
@@ -188,6 +193,11 @@ func start_match(
 	_queen_gambit_pieces.clear()
 	_enemy_time_caps.clear()
 	_turn_seat_bonuses.clear()
+	_tactical_tool_used.clear()
+	_blitz_focus_pieces.clear()
+	_stone_wall_pieces.clear()
+	_royal_surge_pieces.clear()
+	_grit_seal_pieces.clear()
 	_pending_promotion.clear()
 	_clear_turn_buffers()
 	_final_question_payload.clear()
@@ -331,6 +341,7 @@ func get_stage_snapshot() -> Dictionary:
 		"pending_promotion": _pending_promotion.duplicate(true),
 		"player_streaks": player_streaks.duplicate(),
 		"piece_joker_cooldowns": get_piece_joker_cooldowns(),
+		"tactical_tools": get_all_tactical_tools_state(),
 		"tile_categories": board.get_tile_categories_map(),
 		"seats": match_stats.to_dict().get("seats", {}),
 		"match_settings": get_match_settings(),
@@ -1464,7 +1475,7 @@ func _get_seat_question_ids_map() -> Dictionary:
 	return out
 
 
-func submit_answer(piece_id: String, answer: Variant, response_time_ms: int = -1) -> Dictionary:
+func submit_answer(piece_id: String, answer: Variant, response_time_ms: int = -1, fair_play_flags: Dictionary = {}) -> Dictionary:
 	var phase: int = get_phase()
 	if phase != TurnResolver.TurnPhase.QUESTION and phase != TurnResolver.TurnPhase.FINAL_QUESTION:
 		return {"accepted": false, "reason": "wrong_phase"}
@@ -1483,12 +1494,18 @@ func submit_answer(piece_id: String, answer: Variant, response_time_ms: int = -1
 	else:
 		final_ms = clampi(response_time_ms, 0, max_ms)
 
+	var speed_revoked: bool = bool(fair_play_flags.get("speed_bonus_revoked", false))
+	var invalidated: bool = bool(fair_play_flags.get("answer_invalidated", false))
+	var stored_answer: Variant = null if invalidated else answer
+
 	_submitted_answers[piece_id] = {
-		"answer": answer,
+		"answer": stored_answer,
 		"response_time_ms": final_ms,
 		"answer_time_sec": float(final_ms) / 1000.0,
+		"speed_bonus_revoked": speed_revoked,
+		"answer_invalidated": invalidated,
 	}
-	return {"accepted": true}
+	return {"accepted": true, "answer_invalidated": invalidated, "speed_bonus_revoked": speed_revoked}
 
 
 func resolve_current_turn() -> Dictionary:
@@ -2330,9 +2347,15 @@ func _record_all_seat_question_scores(q_id: String, active_pid: String = "", atk
 				if p_obj != null and p_obj.joker_cooldown > 0:
 					p_obj.joker_cooldown = maxi(0, p_obj.joker_cooldown - 1)
 			var resp_ms: int = int(sub.get("response_time_ms", 999999))
-			var speed_ok: bool = resp_ms > 0 and resp_ms <= GameTypes.SPEED_BONUS_THRESHOLD_MS
+			var speed_revoked: bool = bool(sub.get("speed_bonus_revoked", false))
+			var speed_window: int = GameTypes.SPEED_BONUS_THRESHOLD_MS + (3000 if _blitz_focus_pieces.has(seat_id) else 0)
+			var speed_ok: bool = (not speed_revoked) and resp_ms > 0 and resp_ms <= speed_window
 			if speed_ok:
 				pts += GameTypes.SPEED_BONUS_POINTS
+			if _royal_surge_pieces.has(seat_id):
+				pts += 3
+			if _grit_seal_pieces.has(seat_id):
+				pts += 2
 			individual_scores[seat_id] = int(individual_scores.get(seat_id, 0)) + pts
 			if is_black_tile:
 				black_tile_correct[seat_id] = int(black_tile_correct.get(seat_id, 0)) + 1
@@ -2340,10 +2363,18 @@ func _record_all_seat_question_scores(q_id: String, active_pid: String = "", atk
 				"streak": prev_streak,
 				"streak_mult_active": hot_active,
 				"speed_bonus": speed_ok,
+				"speed_bonus_revoked": speed_revoked,
 			}
 		elif participated:
-			player_streaks[seat_id] = 0
-			_turn_seat_bonuses[seat_id] = {"streak": 0, "streak_mult_active": false, "speed_bonus": false}
+			if not (_stone_wall_pieces.has(seat_id) or _grit_seal_pieces.has(seat_id)):
+				player_streaks[seat_id] = 0
+			_turn_seat_bonuses[seat_id] = {
+				"streak": int(player_streaks.get(seat_id, 0)),
+				"streak_mult_active": false,
+				"speed_bonus": false,
+				"speed_bonus_revoked": bool(sub.get("speed_bonus_revoked", false)),
+				"answer_invalidated": bool(sub.get("answer_invalidated", false)),
+			}
 
 
 # --- Dynamic Captaincy & 2/3 Majority Helpers ---
@@ -2542,6 +2573,149 @@ func _get_shared_question_id() -> String:
 	return ""
 
 
+func get_all_tactical_tools_state() -> Dictionary:
+	var out: Dictionary = {}
+	for seat_id: String in board.get_all_piece_ids():
+		out[seat_id] = get_piece_tactical_tools_state(seat_id)
+	return out
+
+
+func get_piece_tactical_tools_state(piece_id: String) -> Dictionary:
+	var piece: BoardState.PieceState = board.get_piece(piece_id)
+	var role_id: int = piece.role if piece != null else GameTypes.PieceRole.KNIGHT
+	var defs: Array = GameTypes.get_piece_tactical_tools(role_id)
+	var used_map: Dictionary = _tactical_tool_used.get(piece_id, {}) as Dictionary
+	var phase: int = get_phase()
+	var in_selection: bool = (phase == TurnResolver.TurnPhase.SELECTION)
+	var in_question: bool = (phase == TurnResolver.TurnPhase.QUESTION or phase == TurnResolver.TurnPhase.FINAL_QUESTION)
+	var remaining: int = 0
+	var tools_out: Array[Dictionary] = []
+
+	for def_v: Variant in defs:
+		var def_d: Dictionary = def_v as Dictionary
+		var t_id: String = str(def_d.get("id", ""))
+		var is_used: bool = bool(used_map.get(t_id, false))
+		if not is_used:
+			remaining += 1
+		var target_phase: String = str(def_d.get("phase", "question"))
+		var can_now: bool = (not is_used) and (piece != null) and (
+			(target_phase == "selection" and in_selection)
+			or (target_phase == "question" and in_question and not _submitted_answers.has(piece_id))
+		)
+		var active_now: bool = false
+		match t_id:
+			"blitz_focus":
+				active_now = _blitz_focus_pieces.has(piece_id)
+			"stone_wall":
+				active_now = _stone_wall_pieces.has(piece_id)
+			"royal_surge":
+				active_now = _royal_surge_pieces.has(piece_id)
+			"grit_seal":
+				active_now = _grit_seal_pieces.has(piece_id)
+			"pawn_double_answer":
+				active_now = _pawn_double_answer_pieces.has(piece_id)
+			"rook_time_shield":
+				active_now = _rook_time_shield_pieces.has(piece_id)
+			"queen_gambit":
+				active_now = _queen_gambit_pieces.has(piece_id)
+			"shield_pierce":
+				active_now = (piece != null and piece.shield_pierce_active)
+			"critical_pressure":
+				active_now = (piece != null and piece.critical_pressure_active)
+		tools_out.append({
+			"id": t_id,
+			"slot": int(def_d.get("slot", 0)),
+			"hotkey": str(def_d.get("hotkey", "Q")),
+			"name_key": str(def_d.get("name_key", "")),
+			"desc_key": str(def_d.get("desc_key", "")),
+			"phase": target_phase,
+			"icon": str(def_d.get("icon", "tool_strike")),
+			"used": is_used,
+			"can_use_now": can_now,
+			"active_now": active_now,
+		})
+
+	return {
+		"role": role_id,
+		"remaining_charges": remaining,
+		"max_charges": GameTypes.TACTICAL_TOOL_MAX_CHARGES,
+		"tools": tools_out,
+	}
+
+
+func use_tactical_tool(piece_id: String, slot_idx: int) -> Dictionary:
+	var piece: BoardState.PieceState = board.get_piece(piece_id)
+	if piece == null or slot_idx < 0 or slot_idx > 2:
+		return {"ok": false, "reason": "invalid_slot"}
+	var defs: Array = GameTypes.get_piece_tactical_tools(piece.role)
+	if slot_idx >= defs.size():
+		return {"ok": false, "reason": "invalid_slot"}
+	var def_d: Dictionary = defs[slot_idx] as Dictionary
+	var t_id: String = str(def_d.get("id", ""))
+	var used_map: Dictionary = _tactical_tool_used.get(piece_id, {}) as Dictionary
+	if bool(used_map.get(t_id, false)):
+		return {"ok": false, "reason": "already_used"}
+
+	var phase: int = get_phase()
+	var target_phase: String = str(def_d.get("phase", "question"))
+	if target_phase == "selection" and phase != TurnResolver.TurnPhase.SELECTION:
+		return {"ok": false, "reason": "wrong_phase"}
+	if target_phase == "question" and phase != TurnResolver.TurnPhase.QUESTION and phase != TurnResolver.TurnPhase.FINAL_QUESTION:
+		return {"ok": false, "reason": "wrong_phase"}
+	if target_phase == "question" and _submitted_answers.has(piece_id):
+		return {"ok": false, "reason": "already_answered"}
+
+	var res: Dictionary = {"ok": false, "reason": "unsupported"}
+	match t_id:
+		"shield_pierce":
+			res = activate_knight_shield_pierce(piece_id)
+			res["ok"] = bool(res.get("accepted", res.get("ok", false)))
+		"royal_castle":
+			res = submit_castle(piece_id)
+			res["ok"] = bool(res.get("accepted", res.get("ok", false)))
+		"critical_pressure":
+			res = activate_queen_critical_pressure(piece_id)
+			res["ok"] = bool(res.get("accepted", res.get("ok", false)))
+		"bishop_support":
+			res = use_bishop_support(piece_id, piece_id)
+			res["ok"] = bool(res.get("accepted", res.get("ok", false)))
+		"knight_swap", "rook_time_shield", "bishop_insight", "queen_gambit", "pawn_double_answer":
+			res = use_piece_joker(piece_id)
+		"blitz_focus":
+			_blitz_focus_pieces[piece_id] = true
+			res = {"ok": true, "effect": "blitz_focus"}
+		"stone_wall":
+			_stone_wall_pieces[piece_id] = true
+			res = {"ok": true, "effect": "stone_wall"}
+		"royal_surge":
+			_royal_surge_pieces[piece_id] = true
+			res = {"ok": true, "effect": "royal_surge"}
+		"grit_seal":
+			_grit_seal_pieces[piece_id] = true
+			res = {"ok": true, "effect": "grit_seal"}
+		"scholar_grace", "vanguard_hint":
+			var assigned_q: Dictionary = _assigned_questions.get(piece_id, {}) as Dictionary
+			var q_id: String = str(assigned_q.get("id", ""))
+			if not q_id.is_empty():
+				var elim: Dictionary = question_bank.apply_bishop_elimination(q_id, 1)
+				var elim_arr: Array = elim.get("eliminated_indices", [])
+				if not elim_arr.is_empty():
+					assigned_q["eliminated_indices"] = elim_arr
+					_assigned_questions[piece_id] = assigned_q
+				res = {"ok": true, "effect": t_id, "eliminated_indices": elim_arr}
+			else:
+				res = {"ok": true, "effect": t_id}
+
+	if bool(res.get("ok", false)):
+		used_map[t_id] = true
+		_tactical_tool_used[piece_id] = used_map
+		var updated_state: Dictionary = get_piece_tactical_tools_state(piece_id)
+		res["tool_id"] = t_id
+		res["slot"] = slot_idx
+		res["remaining_charges"] = int(updated_state.get("remaining_charges", 0))
+	return res
+
+
 func _get_shared_question_type() -> String:
 	for pid: Variant in _assigned_questions.keys():
 		var q_dict: Dictionary = _assigned_questions[pid] as Dictionary
@@ -2611,6 +2785,10 @@ func _clear_turn_buffers() -> void:
 	_queen_gambit_pieces.clear()
 	_enemy_time_caps.clear()
 	_turn_seat_bonuses.clear()
+	_blitz_focus_pieces.clear()
+	_stone_wall_pieces.clear()
+	_royal_surge_pieces.clear()
+	_grit_seal_pieces.clear()
 
 
 func _pick_bot_promotion_role(p_board: BoardState, piece_id: String) -> int:

@@ -21,6 +21,8 @@ const GoldenFinalPanel = preload("res://scripts/ui/golden_final_panel.gd")
 const AuctionPanel = preload("res://scripts/ui/auction_panel.gd")
 const PromotionPanel = preload("res://scripts/ui/promotion_panel.gd")
 const OnboardingTracker = preload("res://scripts/core/onboarding_tracker.gd")
+const FairPlayGuard = preload("res://scripts/core/fair_play_guard.gd")
+const MomentumBar = preload("res://scripts/ui/momentum_bar.gd")
 const MainMenuView = preload("res://scripts/ui/main_menu_view.gd")
 const RoleSelectView = preload("res://scripts/ui/role_select_view.gd")
 const OnlineLobbyView = preload("res://scripts/ui/online_lobby_view.gd")
@@ -69,7 +71,9 @@ var _online_lobby_view: OnlineLobbyView
 var _board_stage: Control
 var _board_view: BoardView
 var _board_view_3d: BoardView3D
+var _momentum_bar: MomentumBar
 var _is_3d_board_mode: bool = true
+var _fair_play_guard: FairPlayGuard = FairPlayGuard.new()
 var _question_modal: QuestionModal
 var _turn_reveal_card: TurnRevealCard
 var _golden_final_panel: GoldenFinalPanel
@@ -79,6 +83,7 @@ var _rules_modal: RulesModal
 var _onboarding: OnboardingTracker = OnboardingTracker.new()
 var _match_over_overlay: Control
 var _match_over_card: PanelContainer
+var _match_over_body_box: VBoxContainer
 var _winner_label: Label
 var _match_over_reason_label: Label
 var _summary_label: Label
@@ -88,6 +93,8 @@ var _mvp_label: Label
 var _turning_point_panel: PanelContainer
 var _turning_point_header_label: Label
 var _turning_point_desc_label: Label
+var _mini_analysis_panel: PanelContainer
+var _mini_analysis_label: Label
 var _match_over_tab_row: HBoxContainer
 var _tab_stats_button: Button
 var _tab_answers_button: Button
@@ -158,6 +165,7 @@ func _ready() -> void:
 		return
 
 	_apply_full_rect(self)
+	theme = UiStyle.create_app_theme()
 	_build_scene_tree()
 	_connect_signals()
 	_hud.bind_locale_manager(self)
@@ -206,6 +214,9 @@ func _process(delta: float) -> void:
 
 	if _hud != null:
 		_hud.tick_signal_feedback(delta)
+
+	if _fair_play_guard != null and _fair_play_guard.is_question_active() and _fair_play_guard.poll_web_focus_loss():
+		_handle_fair_play_focus_loss()
 
 	if _share_copied_feedback_remaining > 0.0:
 		_share_copied_feedback_remaining = maxf(0.0, _share_copied_feedback_remaining - maxf(0.0, delta))
@@ -366,6 +377,18 @@ func _build_scene_tree() -> void:
 	var turn_banner := _hud.create_board_turn_banner()
 	_board_stage.add_child(turn_banner)
 
+	_momentum_bar = MomentumBar.new()
+	_momentum_bar.anchor_left = 0.0
+	_momentum_bar.anchor_right = 0.0
+	_momentum_bar.anchor_top = 0.0
+	_momentum_bar.anchor_bottom = 1.0
+	_momentum_bar.offset_left = 4.0
+	_momentum_bar.offset_right = 13.0
+	_momentum_bar.offset_top = 44.0
+	_momentum_bar.offset_bottom = -10.0
+	_momentum_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_board_stage.add_child(_momentum_bar)
+
 	set_board_3d_mode(_is_3d_board_mode)
 
 	_side_panel = _hud.create_side_command_panel()
@@ -516,8 +539,8 @@ func _build_match_over_overlay() -> void:
 	_apply_full_rect(center)
 
 	_match_over_card = PanelContainer.new()
-	_match_over_card.custom_minimum_size = Vector2(540, 416)
-	_match_over_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, 9, 1, 12, 10))
+	_match_over_card.custom_minimum_size = Vector2(540, 380)
+	UiStyle.apply_crafted_panel(_match_over_card, UiStyle.BORDER_GOLD, 8, 12, 10, true)
 	center.add_child(_match_over_card)
 
 	var vbox := VBoxContainer.new()
@@ -527,9 +550,10 @@ func _build_match_over_overlay() -> void:
 	_match_over_card.add_child(vbox)
 
 	_winner_label = Label.new()
-	_winner_label.add_theme_font_size_override("font_size", 18)
+	_winner_label.add_theme_font_size_override("font_size", 19)
 	_winner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_winner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.apply_display_font(_winner_label, false)
 	vbox.add_child(_winner_label)
 
 	_match_over_reason_label = Label.new()
@@ -547,6 +571,8 @@ func _build_match_over_overlay() -> void:
 	_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_summary_label)
 
+	vbox.add_child(UiStyle.make_diamond_divider(UiStyle.ACCENT_GOLD, 8.0))
+
 	_series_score_label = Label.new()
 	_series_score_label.add_theme_font_size_override("font_size", 11)
 	_series_score_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
@@ -554,9 +580,15 @@ func _build_match_over_overlay() -> void:
 	_series_score_label.visible = false
 	vbox.add_child(_series_score_label)
 
+	_match_over_body_box = VBoxContainer.new()
+	_match_over_body_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_match_over_body_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_match_over_body_box.add_theme_constant_override("separation", 4)
+	vbox.add_child(_match_over_body_box)
+
 	var highlights_row := HBoxContainer.new()
 	highlights_row.add_theme_constant_override("separation", 6)
-	vbox.add_child(highlights_row)
+	_match_over_body_box.add_child(highlights_row)
 
 	_mvp_panel = PanelContainer.new()
 	_mvp_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -602,14 +634,30 @@ func _build_match_over_overlay() -> void:
 	_turning_point_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tp_vbox.add_child(_turning_point_desc_label)
 
+	_mini_analysis_panel = PanelContainer.new()
+	_mini_analysis_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mini_analysis_panel.add_theme_stylebox_override(
+		"panel",
+		UiStyle.make_panel(Color(0.09, 0.082, 0.068, 0.85), Color(0.82, 0.67, 0.35, 0.32), UiStyle.RADIUS_SM, 1, 8, 3)
+	)
+	_mini_analysis_panel.visible = false
+	_match_over_body_box.add_child(_mini_analysis_panel)
+
+	_mini_analysis_label = Label.new()
+	_mini_analysis_label.add_theme_font_size_override("font_size", 10)
+	_mini_analysis_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	_mini_analysis_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mini_analysis_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mini_analysis_panel.add_child(_mini_analysis_label)
+
 	_match_over_tab_row = HBoxContainer.new()
 	_match_over_tab_row.add_theme_constant_override("separation", 8)
 	_match_over_tab_row.visible = false
-	vbox.add_child(_match_over_tab_row)
+	_match_over_body_box.add_child(_match_over_tab_row)
 
 	_tab_stats_button = Button.new()
 	_tab_stats_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tab_stats_button.custom_minimum_size = Vector2(0, 28)
+	_tab_stats_button.custom_minimum_size = Vector2(0, 26)
 	_tab_stats_button.clip_text = false
 	_tab_stats_button.add_theme_font_size_override("font_size", 12)
 	_tab_stats_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -618,7 +666,7 @@ func _build_match_over_overlay() -> void:
 
 	_tab_answers_button = Button.new()
 	_tab_answers_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tab_answers_button.custom_minimum_size = Vector2(0, 28)
+	_tab_answers_button.custom_minimum_size = Vector2(0, 26)
 	_tab_answers_button.clip_text = false
 	_tab_answers_button.add_theme_font_size_override("font_size", 12)
 	_tab_answers_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -631,7 +679,7 @@ func _build_match_over_overlay() -> void:
 	_stats_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stats_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_stats_panel.visible = false
-	vbox.add_child(_stats_panel)
+	_match_over_body_box.add_child(_stats_panel)
 
 	_stats_scroll = ScrollContainer.new()
 	_stats_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -652,7 +700,7 @@ func _build_match_over_overlay() -> void:
 	_answers_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_answers_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_answers_panel.visible = false
-	vbox.add_child(_answers_panel)
+	_match_over_body_box.add_child(_answers_panel)
 
 	var answers_vbox := VBoxContainer.new()
 	answers_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -667,7 +715,7 @@ func _build_match_over_overlay() -> void:
 	answers_vbox.add_child(_wrong_only_toggle)
 
 	_answers_scroll = ScrollContainer.new()
-	_answers_scroll.custom_minimum_size = Vector2(0, 140)
+	_answers_scroll.custom_minimum_size = Vector2(0, 180)
 	_answers_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_answers_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_answers_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -689,6 +737,7 @@ func _build_match_over_overlay() -> void:
 
 	_match_over_actions_row = HBoxContainer.new()
 	_match_over_actions_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_match_over_actions_row.size_flags_vertical = Control.SIZE_SHRINK_END
 	_match_over_actions_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(_match_over_actions_row)
 
@@ -781,11 +830,12 @@ func _update_match_over_card_width() -> void:
 	var vp_w: float = size.x if size.x > 0.0 else 1280.0
 	var vp_h: float = size.y if size.y > 0.0 else 720.0
 	if _match_over_card != null:
-		var target_w: float = minf(540.0, maxf(300.0, floorf(vp_w * 0.86)))
-		var max_h: float = floorf(vp_h * 0.58)
-		var target_h: float = clampf(max_h, 340.0, max_h)
-		_match_over_card.custom_minimum_size = Vector2(target_w, target_h)
-		_match_over_card.size = Vector2(target_w, target_h)
+		var target_w: float = minf(560.0, maxf(300.0, floorf(vp_w * 0.88)))
+		var cap_h: float = minf(430.0, floorf(vp_h * 0.62)) if vp_h <= 768.0 else minf(520.0, floorf(vp_h * 0.62))
+		var seat_cnt: int = maxi(1, (_cached_match_over_stats.get("seats", {}) as Dictionary).size())
+		var est_h: float = clampf(320.0 + float(seat_cnt) * 16.0, 380.0, maxf(380.0, cap_h))
+		_match_over_card.custom_minimum_size = Vector2(target_w, est_h)
+		_match_over_card.size = Vector2(target_w, est_h)
 	if _surrender_confirm_panel != null:
 		var surr_w: float = minf(480.0, maxf(280.0, floorf(vp_w * 0.86))) if size.x > 0.0 else 480.0
 		_surrender_confirm_panel.custom_minimum_size = Vector2(surr_w, 0.0)
@@ -829,6 +879,7 @@ func _connect_signals() -> void:
 	_hud.rules_requested.connect(_open_rules_modal)
 	_hud.view_mode_toggle_requested.connect(_on_view_mode_toggle_requested)
 	_hud.theme_cycle_requested.connect(_on_theme_cycle_requested)
+	_hud.tactical_tool_requested.connect(_on_tactical_tool_requested)
 
 	_turn_reveal_card.continue_requested.connect(_on_reveal_continue_requested)
 	_golden_final_panel.risk_selected.connect(_on_golden_risk_selected)
@@ -859,6 +910,7 @@ func _connect_signals() -> void:
 	_online_bridge.auction_resolved.connect(_on_auction_resolved)
 	_online_bridge.piece_promoted.connect(_on_piece_promoted)
 	_online_bridge.piece_joker_applied.connect(_on_online_piece_joker_applied)
+	_online_bridge.tactical_tool_applied.connect(_on_online_tactical_tool_applied)
 	_online_bridge.teammate_mc_hint_received.connect(_on_online_teammate_mc_hint)
 	_online_bridge.surrender_vote_updated.connect(_on_local_surrender_vote_updated)
 	_online_bridge.returned_to_lobby.connect(_on_online_returned_to_lobby)
@@ -1025,6 +1077,7 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 	_match_over_reason = ""
 	_match_over_overlay.visible = false
 	_reset_match_over_review_state(true)
+	_fair_play_guard.reset_match()
 	_question_modal.close_modal()
 	if _turn_reveal_card != null:
 		_turn_reveal_card.close_reveal()
@@ -1141,6 +1194,7 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 		_hud.show_info_toast(TranslationServer.translate("AUCTION_BID_SEIZED_FMT") % [s_name, int(summary.get("bid_seized", 0))])
 	_board_view.refresh_view()
 	_play_resolution_sfx(summary)
+	_trigger_resolution_juice(summary)
 
 	var reveal_data: Dictionary = summary.get("reveal_data", {})
 	var has_reveal_q: bool = not str(reveal_data.get("question_id", "")).is_empty()
@@ -1172,10 +1226,12 @@ func _on_match_ended(winner_team: int, reason: String) -> void:
 	_clear_selection_board_overlays("PHASE_MATCH_OVER")
 	_board_view.refresh_view()
 	_reset_match_over_review_state(false)
+	_fair_play_guard.end_question()
 	_update_match_over_texts(winner_team)
 	_refresh_match_over_online_controls()
 	_update_match_over_card_width()
 	_match_over_overlay.visible = true
+	UiStyle.animate_modal_open(_match_over_card, 0.18)
 	if _stats_scroll != null:
 		_stats_scroll.scroll_vertical = 0
 		_stats_scroll.call_deferred("set", "scroll_vertical", 0)
@@ -1323,6 +1379,7 @@ func _enter_visual_phase(phase: int) -> void:
 		_human_acted_this_phase = not _human_has_question
 		if _human_has_question:
 			_sync_question_modal_joker_state(false)
+			_fair_play_guard.begin_question()
 			_question_modal.open_question(q_payload, false, _can_alpha_bishop_support(), _match_manager.get_last_auction_summary())
 			_question_modal.update_timer(_match_manager.turn_resolver.phase_time_remaining, _match_manager.get_phase_duration(TurnResolver.TurnPhase.QUESTION))
 			_play_sfx("play_question_open")
@@ -1336,6 +1393,7 @@ func _enter_visual_phase(phase: int) -> void:
 		_human_acted_this_phase = false
 		var final_payload: Dictionary = _match_manager.get_final_question_payload()
 		_sync_question_modal_joker_state(true)
+		_fair_play_guard.begin_question()
 		_question_modal.open_question(final_payload, true, false, {})
 		_play_sfx("play_question_open")
 		_bot_ai.on_phase_started(phase, _match_manager)
@@ -1569,11 +1627,13 @@ func _sync_question_modal_joker_state(_is_final_q: bool = false) -> void:
 
 
 func _on_modal_answer_submitted(answer: Variant, response_time_ms: int) -> void:
+	var fp_flags: Dictionary = _fair_play_guard.get_fair_play_flags()
+	_fair_play_guard.mark_answer_submitted()
 	if _is_online_match:
-		_online_bridge.request_answer(answer, response_time_ms)
+		_online_bridge.request_answer(answer, response_time_ms, fp_flags)
 		_human_acted_this_phase = true
 		return
-	var res: Dictionary = _match_manager.submit_answer(HUMAN_PIECE_ID, answer, response_time_ms)
+	var res: Dictionary = _match_manager.submit_answer(HUMAN_PIECE_ID, answer, response_time_ms, fp_flags)
 	if bool(res.get("accepted", false)):
 		_human_acted_this_phase = true
 
@@ -1763,6 +1823,8 @@ func _refresh_hud(phase: int, time_remaining: float, phase_duration: float) -> v
 	stage_snap["human_lock_confirmed"] = _human_acted_this_phase
 	stage_snap["series_wins"] = _local_series_wins.duplicate(true)
 	_hud.update_stage_hud(stage_snap)
+	_hud.update_tactical_tools(_match_manager.get_piece_tactical_tools_state(HUMAN_PIECE_ID))
+	_update_momentum_bar(board, _match_manager.team_scores, _match_manager.get_player_streaks())
 
 
 func _on_board_team_vote_selected(target_piece_id: String, target_coord: Vector2i) -> void:
@@ -2139,10 +2201,18 @@ func _update_match_over_texts(winner_team: int) -> void:
 		if _is_online_match
 		else _match_manager.get_match_stats().to_dict()
 	)
+	if (stats_dict.get("seats", {}) as Dictionary).is_empty():
+		stats_dict = _build_fallback_match_over_stats(winner_team, turn_count)
 	_cached_match_over_stats = stats_dict
+	if _match_over_body_box != null:
+		_match_over_body_box.visible = true
 	_render_match_over_stats(stats_dict)
 	_render_match_over_answers(stats_dict)
 	_update_match_over_tabs(stats_dict)
+	if _mini_analysis_panel != null and _mini_analysis_label != null:
+		var analysis_txt: String = MatchStats.format_mini_analysis(stats_dict, _local_piece_id)
+		_mini_analysis_label.text = analysis_txt
+		_mini_analysis_panel.visible = not analysis_txt.is_empty()
 	_share_copied_feedback_remaining = 0.0
 	if _share_result_button != null:
 		_share_result_button.text = TranslationServer.translate("UI_BTN_SHARE_RESULT")
@@ -2874,6 +2944,7 @@ func _on_online_match_started(_roster: Dictionary, my_piece_id: String, my_team:
 
 	_match_over_overlay.visible = false
 	_reset_match_over_review_state(true)
+	_fair_play_guard.reset_match()
 	_play_again_button.visible = false
 	if _return_lobby_button != null:
 		_return_lobby_button.visible = false
@@ -3190,6 +3261,7 @@ func _on_online_question_received(payload: Dictionary, is_final: bool, can_bisho
 			if typeof(raw_auc) == TYPE_DICTIONARY:
 				auc_summary = (raw_auc as Dictionary).duplicate(true)
 		_sync_question_modal_joker_state(is_final)
+		_fair_play_guard.begin_question()
 		_question_modal.open_question(payload, is_final, can_bishop_support, auc_summary)
 		_play_sfx("play_question_open")
 	_refresh_online_hud(_online_bridge.get_current_phase(), _online_bridge.get_phase_time_remaining(), _online_bridge.get_phase_duration())
@@ -3294,6 +3366,7 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 		_hud.show_info_toast(TranslationServer.translate("AUCTION_BID_SEIZED_FMT") % [s_name, int(summary.get("bid_seized", 0))])
 	_board_view.refresh_view()
 	_play_resolution_sfx(summary)
+	_trigger_resolution_juice(summary)
 
 	if _online_bridge.get_current_phase() == TurnResolver.TurnPhase.MATCH_OVER:
 		_visual_resolution_remaining = 0.0
@@ -3323,10 +3396,12 @@ func _on_online_match_ended(winner_team: int, reason: String, final_turn: int) -
 	_clear_selection_board_overlays("PHASE_MATCH_OVER")
 	_board_view.set_board_state(_online_bridge.get_display_board(), _local_piece_id)
 	_reset_match_over_review_state(false)
+	_fair_play_guard.end_question()
 	_update_match_over_texts(winner_team)
 	_update_match_over_card_width()
 	_refresh_match_over_online_controls()
 	_match_over_overlay.visible = true
+	UiStyle.animate_modal_open(_match_over_card, 0.18)
 	if _stats_scroll != null:
 		_stats_scroll.scroll_vertical = 0
 		_stats_scroll.call_deferred("set", "scroll_vertical", 0)
@@ -3453,6 +3528,10 @@ func _refresh_online_hud(phase: int, time_remaining: float, phase_duration: floa
 	var joker_cd_on: int = _online_bridge.get_local_joker_cooldown()
 	var streaks_on: Dictionary = _online_bridge.get_player_streaks()
 	_hud.update_joker_and_streak_hud(my_role, joker_cd_on, false, int(streaks_on.get(_local_piece_id, 0)))
+	var tt_all: Dictionary = stage_snap.get("tactical_tools", {}) as Dictionary
+	if tt_all.has(_local_piece_id):
+		_hud.update_tactical_tools(tt_all[_local_piece_id] as Dictionary)
+	_update_momentum_bar(board, stage_snap.get("team_scores", {}), streaks_on)
 
 
 func _open_rules_modal() -> void:
@@ -3595,3 +3674,230 @@ func _on_share_result_pressed() -> void:
 	_share_copied_feedback_remaining = 1.5
 	if _share_result_button != null:
 		_share_result_button.text = TranslationServer.translate("LOBBY_BTN_COPIED")
+
+
+func _build_fallback_match_over_stats(winner_team: int, turn_count: int) -> Dictionary:
+	var board_ref: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
+	if board_ref != null and board_ref.get_all_piece_ids().is_empty():
+		board_ref = null
+	var seats_meta: Dictionary = _online_bridge.get_seats_metadata() if _is_online_match else {}
+	var fb := MatchStats.new()
+	fb.reset(board_ref, seats_meta)
+	fb.finalize_match(winner_team, _match_over_reason, maxi(1, turn_count))
+	var out: Dictionary = fb.to_dict()
+	out["series_wins"] = _get_active_series_wins(out)
+	return out
+
+
+func _update_momentum_bar(board: BoardState, scores: Dictionary, streaks: Dictionary) -> void:
+	if _momentum_bar == null or board == null:
+		return
+	var a_score: int = int(scores.get(GameTypes.Team.ALPHA, scores.get(str(GameTypes.Team.ALPHA), 0)))
+	var b_score: int = int(scores.get(GameTypes.Team.BRAVO, scores.get(str(GameTypes.Team.BRAVO), 0)))
+	var a_king: BoardTile = board.get_king_tile(GameTypes.Team.ALPHA)
+	var b_king: BoardTile = board.get_king_tile(GameTypes.Team.BRAVO)
+	var a_hp: int = a_king.king_hp if a_king != null else GameTypes.KING_INITIAL_HP
+	var b_hp: int = b_king.king_hp if b_king != null else GameTypes.KING_INITIAL_HP
+	var a_tiles: int = 0
+	var b_tiles: int = 0
+	for y in range(GameTypes.BOARD_HEIGHT):
+		for x in range(GameTypes.BOARD_WIDTH):
+			var t: BoardTile = board.get_tile(Vector2i(x, y))
+			if t == null:
+				continue
+			if t.owner_team == GameTypes.Team.ALPHA:
+				a_tiles += 1
+			elif t.owner_team == GameTypes.Team.BRAVO:
+				b_tiles += 1
+	var a_streak: int = 0
+	var b_streak: int = 0
+	for pid_v: Variant in streaks.keys():
+		var s_val: int = int(streaks[pid_v])
+		if str(pid_v).begins_with("alpha"):
+			a_streak = maxi(a_streak, s_val)
+		elif str(pid_v).begins_with("bravo"):
+			b_streak = maxi(b_streak, s_val)
+	var ratio: float = MomentumBar.compute_alpha_ratio(a_score, b_score, a_hp, b_hp, a_tiles, b_tiles, a_streak, b_streak)
+	_momentum_bar.set_momentum(ratio, true)
+
+
+func _trigger_resolution_juice(summary: Dictionary) -> void:
+	var events: Array = summary.get("events", [])
+	for ev_v: Variant in events:
+		if typeof(ev_v) != TYPE_DICTIONARY:
+			continue
+		var ev: Dictionary = ev_v as Dictionary
+		if str(ev.get("type", "")) == "move_succeeded":
+			var mr: Dictionary = ev.get("move_result", {})
+			if bool(mr.get("captured_tile", false)) and _board_view_3d != null:
+				var tc: Variant = ev.get("target_coord", Vector2i(-1, -1))
+				if typeof(tc) == TYPE_VECTOR2I:
+					_board_view_3d.trigger_tile_capture_sparkle(tc, int(ev.get("team", GameTypes.Team.NONE)))
+	var reveal_data: Dictionary = summary.get("reveal_data", {})
+	var seats: Dictionary = reveal_data.get("seats", {}) as Dictionary
+	var my_pid: String = _local_piece_id if _is_online_match else HUMAN_PIECE_ID
+	if seats.has(my_pid):
+		var me: Dictionary = seats[my_pid] as Dictionary
+		if bool(me.get("is_correct", false)):
+			var pts: int = 12 if bool(me.get("speed_bonus", false)) else 10
+			_spawn_floating_points(pts, true)
+
+
+func _spawn_floating_points(points: int, is_positive: bool = true) -> void:
+	if not is_inside_tree() or _board_stage == null:
+		return
+	var lbl := Label.new()
+	lbl.text = ("%+d" % points) if is_positive else ("%d" % points)
+	lbl.add_theme_font_size_override("font_size", 28)
+	lbl.add_theme_color_override("font_color", Color("#F2CF78") if is_positive else UiStyle.DANGER)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiStyle.apply_display_font(lbl, false)
+	var start_pos := Vector2(maxf(40.0, _board_stage.size.x * 0.5 - 24.0), maxf(60.0, _board_stage.size.y * 0.42))
+	lbl.position = start_pos
+	_board_stage.add_child(lbl)
+	var tw := lbl.create_tween()
+	tw.set_parallel(true)
+	tw.set_trans(Tween.TRANS_CUBIC)
+	tw.set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "position:y", start_pos.y - 44.0, 0.85)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.85)
+	tw.chain().tween_callback(lbl.queue_free)
+
+
+func _on_tactical_tool_requested(slot_idx: int) -> void:
+	if _is_online_match:
+		_online_bridge.request_tactical_tool(slot_idx)
+		return
+	var res: Dictionary = _match_manager.use_tactical_tool(HUMAN_PIECE_ID, slot_idx)
+	if bool(res.get("ok", false)):
+		_apply_tactical_tool_feedback(res)
+		var remaining: float = _match_manager.turn_resolver.phase_time_remaining
+		var dur: float = _match_manager.get_phase_duration(_match_manager.get_phase())
+		_refresh_hud(_match_manager.get_phase(), remaining, dur)
+
+
+func _on_online_tactical_tool_applied(piece_id: String, result: Dictionary) -> void:
+	if piece_id != _local_piece_id:
+		return
+	_apply_tactical_tool_feedback(result)
+
+
+func _apply_tactical_tool_feedback(res: Dictionary) -> void:
+	var eff: String = str(res.get("effect", res.get("tool_id", "")))
+	if res.has("eliminated_indices") and _question_modal != null and _question_modal.visible:
+		_question_modal.apply_bishop_elimination(res["eliminated_indices"])
+	elif res.has("hint_square") and _question_modal != null and _question_modal.visible:
+		_question_modal.apply_bishop_chess_hint(str(res["hint_square"]))
+	elif res.has("hint_range") and _question_modal != null and _question_modal.visible:
+		_question_modal.apply_bishop_numeric_range(res["hint_range"])
+	elif res.has("new_question") and _question_modal != null and _question_modal.visible:
+		_question_modal.replace_question_payload(res["new_question"])
+	elif eff == "pawn_double_answer" and _question_modal != null and _question_modal.visible:
+		_question_modal.set_double_answer_active(true)
+	elif eff == "rook_time_shield" and _question_modal != null and _question_modal.visible:
+		_question_modal.set_rook_time_shield_active(true)
+	elif eff == "queen_gambit" and _question_modal != null and _question_modal.visible:
+		_question_modal.set_queen_gambit_active(true)
+	_play_sfx("play_shield_gain")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_handle_fair_play_focus_loss()
+
+
+func _handle_fair_play_focus_loss() -> void:
+	if _screen_state != ScreenState.IN_MATCH or _fair_play_guard == null:
+		return
+	var res: Dictionary = _fair_play_guard.on_focus_lost()
+	if not bool(res.get("triggered", false)):
+		return
+	var msg_key: String = str(res.get("message_key", "FAIR_PLAY_WARN_1"))
+	var msg_text: String = TranslationServer.translate(msg_key)
+	if msg_text == msg_key:
+		msg_text = "Fair Play: Focus lost during question."
+	if bool(res.get("answer_invalidated", false)):
+		if _question_modal != null and _question_modal.visible:
+			_question_modal.lock_for_fair_play(msg_text)
+		var fp_flags: Dictionary = _fair_play_guard.get_fair_play_flags()
+		if _is_online_match:
+			_online_bridge.request_answer(null, 99999, fp_flags)
+			_human_acted_this_phase = true
+		else:
+			var sub_res: Dictionary = _match_manager.submit_answer(HUMAN_PIECE_ID, null, 99999, fp_flags)
+			if bool(sub_res.get("accepted", false)):
+				_human_acted_this_phase = true
+		if _hud != null:
+			_hud.show_info_toast(msg_text)
+			var feed_note: String = TranslationServer.translate("FAIR_PLAY_FEED_NOTE")
+			if feed_note == "FAIR_PLAY_FEED_NOTE":
+				feed_note = "Fair Play: Window changed during question"
+			var t_num: int = _match_manager.get_board().current_turn if not _is_online_match else (_online_bridge.get_display_board().current_turn if _online_bridge.get_display_board() != null else 1)
+			_hud.append_match_feed_turn(t_num, [], feed_note)
+	else:
+		if _question_modal != null and _question_modal.visible:
+			_question_modal.set_fair_play_notice(msg_text)
+		if _hud != null:
+			_hud.show_info_toast(msg_text)
+
+
+func _is_text_input_focused() -> bool:
+	var vp := get_viewport()
+	if vp == null:
+		return false
+	var focus_owner := vp.gui_get_focus_owner()
+	return (focus_owner is LineEdit) or (focus_owner is TextEdit)
+
+
+func _input(event: InputEvent) -> void:
+	if _screen_state != ScreenState.IN_MATCH:
+		return
+	if not (event is InputEventKey):
+		return
+	var key_ev := event as InputEventKey
+	if not key_ev.pressed or key_ev.echo or key_ev.ctrl_pressed or key_ev.alt_pressed or key_ev.meta_pressed:
+		return
+	if _is_text_input_focused():
+		return
+
+	if _turn_reveal_card != null and _turn_reveal_card.visible:
+		if key_ev.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+			_on_reveal_continue_requested()
+			get_viewport().set_input_as_handled()
+		return
+
+	if _question_modal != null and _question_modal.visible:
+		match key_ev.keycode:
+			KEY_1, KEY_A:
+				if _question_modal.trigger_mc_hotkey(0):
+					get_viewport().set_input_as_handled()
+			KEY_2, KEY_B:
+				if _question_modal.trigger_mc_hotkey(1):
+					get_viewport().set_input_as_handled()
+			KEY_3, KEY_C:
+				if _question_modal.trigger_mc_hotkey(2):
+					get_viewport().set_input_as_handled()
+			KEY_4, KEY_D:
+				if _question_modal.trigger_mc_hotkey(3):
+					get_viewport().set_input_as_handled()
+			KEY_Q:
+				_on_tactical_tool_requested(0)
+				get_viewport().set_input_as_handled()
+			KEY_W:
+				_on_tactical_tool_requested(1)
+				get_viewport().set_input_as_handled()
+			KEY_E:
+				_on_tactical_tool_requested(2)
+				get_viewport().set_input_as_handled()
+		return
+
+	match key_ev.keycode:
+		KEY_Q:
+			_on_tactical_tool_requested(0)
+			get_viewport().set_input_as_handled()
+		KEY_W:
+			_on_tactical_tool_requested(1)
+			get_viewport().set_input_as_handled()
+		KEY_E:
+			_on_tactical_tool_requested(2)
+			get_viewport().set_input_as_handled()

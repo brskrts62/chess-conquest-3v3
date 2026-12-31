@@ -129,7 +129,7 @@ func _build_ui() -> void:
 
 	_card_panel = PanelContainer.new()
 	_card_panel.custom_minimum_size = Vector2(820.0, 0.0)
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 1, 22, 18))
+	UiStyle.apply_crafted_panel(_card_panel, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 22, 18, true)
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()

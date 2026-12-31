@@ -180,6 +180,41 @@ const QUEEN_GAMBIT_FAIL_PENALTY_POINTS: int = 5
 const HOT_STREAK_SCORE_MULTIPLIER: float = 1.5
 const SPEED_BONUS_THRESHOLD_MS: int = 4000
 const SPEED_BONUS_POINTS: int = 2
+const TACTICAL_TOOL_MAX_CHARGES: int = 3
+
+const PIECE_TACTICAL_TOOLS: Dictionary = {
+	PieceRole.KNIGHT: [
+		{"id": "shield_pierce", "slot": 0, "hotkey": "Q", "name_key": "TOOL_KNIGHT_Q_NAME", "desc_key": "TOOL_KNIGHT_Q_DESC", "phase": "selection", "icon": "tool_strike"},
+		{"id": "knight_swap", "slot": 1, "hotkey": "W", "name_key": "TOOL_KNIGHT_W_NAME", "desc_key": "TOOL_KNIGHT_W_DESC", "phase": "question", "icon": "tool_shield"},
+		{"id": "blitz_focus", "slot": 2, "hotkey": "E", "name_key": "TOOL_KNIGHT_E_NAME", "desc_key": "TOOL_KNIGHT_E_DESC", "phase": "question", "icon": "tool_insight"},
+	],
+	PieceRole.ROOK: [
+		{"id": "royal_castle", "slot": 0, "hotkey": "Q", "name_key": "TOOL_ROOK_Q_NAME", "desc_key": "TOOL_ROOK_Q_DESC", "phase": "selection", "icon": "tool_strike"},
+		{"id": "rook_time_shield", "slot": 1, "hotkey": "W", "name_key": "TOOL_ROOK_W_NAME", "desc_key": "TOOL_ROOK_W_DESC", "phase": "question", "icon": "tool_shield"},
+		{"id": "stone_wall", "slot": 2, "hotkey": "E", "name_key": "TOOL_ROOK_E_NAME", "desc_key": "TOOL_ROOK_E_DESC", "phase": "question", "icon": "tool_insight"},
+	],
+	PieceRole.BISHOP: [
+		{"id": "bishop_support", "slot": 0, "hotkey": "Q", "name_key": "TOOL_BISHOP_Q_NAME", "desc_key": "TOOL_BISHOP_Q_DESC", "phase": "question", "icon": "tool_strike"},
+		{"id": "bishop_insight", "slot": 1, "hotkey": "W", "name_key": "TOOL_BISHOP_W_NAME", "desc_key": "TOOL_BISHOP_W_DESC", "phase": "question", "icon": "tool_shield"},
+		{"id": "scholar_grace", "slot": 2, "hotkey": "E", "name_key": "TOOL_BISHOP_E_NAME", "desc_key": "TOOL_BISHOP_E_DESC", "phase": "question", "icon": "tool_insight"},
+	],
+	PieceRole.QUEEN: [
+		{"id": "critical_pressure", "slot": 0, "hotkey": "Q", "name_key": "TOOL_QUEEN_Q_NAME", "desc_key": "TOOL_QUEEN_Q_DESC", "phase": "selection", "icon": "tool_strike"},
+		{"id": "queen_gambit", "slot": 1, "hotkey": "W", "name_key": "TOOL_QUEEN_W_NAME", "desc_key": "TOOL_QUEEN_W_DESC", "phase": "question", "icon": "tool_shield"},
+		{"id": "royal_surge", "slot": 2, "hotkey": "E", "name_key": "TOOL_QUEEN_E_NAME", "desc_key": "TOOL_QUEEN_E_DESC", "phase": "question", "icon": "tool_insight"},
+	],
+	PieceRole.PAWN: [
+		{"id": "pawn_double_answer", "slot": 0, "hotkey": "Q", "name_key": "TOOL_PAWN_Q_NAME", "desc_key": "TOOL_PAWN_Q_DESC", "phase": "question", "icon": "tool_strike"},
+		{"id": "vanguard_hint", "slot": 1, "hotkey": "W", "name_key": "TOOL_PAWN_W_NAME", "desc_key": "TOOL_PAWN_W_DESC", "phase": "question", "icon": "tool_shield"},
+		{"id": "grit_seal", "slot": 2, "hotkey": "E", "name_key": "TOOL_PAWN_E_NAME", "desc_key": "TOOL_PAWN_E_DESC", "phase": "question", "icon": "tool_insight"},
+	],
+}
+
+
+static func get_piece_tactical_tools(role_id: int) -> Array:
+	if PIECE_TACTICAL_TOOLS.has(role_id):
+		return PIECE_TACTICAL_TOOLS[role_id] as Array
+	return PIECE_TACTICAL_TOOLS[PieceRole.KNIGHT] as Array
 
 const QUESTION_SECONDS_MULTIPLE_CHOICE: int = 15
 const QUESTION_SECONDS_NUMERIC: int = 20

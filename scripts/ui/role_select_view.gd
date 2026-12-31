@@ -83,6 +83,7 @@ var _q_mix_buttons: Dictionary = {}
 
 func _ready() -> void:
 	_apply_full_rect(self)
+	theme = UiStyle.create_app_theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
 	if not resized.is_connected(_apply_responsive_layout):
@@ -197,10 +198,11 @@ func _build_ui() -> void:
 	header_row.add_child(title_vbox)
 
 	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 18)
+	_title_label.add_theme_font_size_override("font_size", 20)
 	_title_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.apply_display_font(_title_label, false)
 	title_vbox.add_child(_title_label)
 
 	_subtitle_label = Label.new()
@@ -248,7 +250,7 @@ func _build_ui() -> void:
 	_roles_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_roles_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_roles_panel.size_flags_stretch_ratio = 0.52
-	_roles_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 16, 14))
+	UiStyle.apply_crafted_panel(_roles_panel, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 14, 12, true)
 	_columns.add_child(_roles_panel)
 
 	var cards_vbox := VBoxContainer.new()
@@ -290,17 +292,15 @@ func _build_ui() -> void:
 		badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hbox.add_child(badge_panel)
 
-		var piece_icon := ChessPieceIcons.PieceIconControl.new()
-		piece_icon.custom_minimum_size = Vector2(30, 30)
-		piece_icon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		piece_icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		piece_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		piece_icon.configure(
-			ChessPieceIcons.role_to_kind(role_id),
-			UiStyle.TEXT_PRIMARY,
-			UiStyle.BG_CANVAS
-		)
-		badge_panel.add_child(piece_icon)
+		var svg_icon := TextureRect.new()
+		svg_icon.texture = UiStyle.get_piece_icon(role_id)
+		svg_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		svg_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		svg_icon.custom_minimum_size = Vector2(28, 28)
+		svg_icon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		svg_icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		svg_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge_panel.add_child(svg_icon)
 
 		var text_vbox := VBoxContainer.new()
 		text_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -359,7 +359,7 @@ func _build_ui() -> void:
 	_settings_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_settings_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_settings_panel.size_flags_stretch_ratio = 0.48
-	_settings_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 18, 16))
+	UiStyle.apply_crafted_panel(_settings_panel, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 16, 14, true)
 	_columns.add_child(_settings_panel)
 
 	var right_vbox := VBoxContainer.new()

@@ -23,6 +23,7 @@ signal player_reconnected(piece_id: String, player_name: String)
 signal auction_resolved(result: Dictionary)
 signal piece_promoted(piece_id: String, new_role: int)
 signal piece_joker_applied(piece_id: String, result: Dictionary)
+signal tactical_tool_applied(piece_id: String, result: Dictionary)
 signal teammate_mc_hint_received(piece_id: String, option_index: int)
 signal returned_to_lobby
 
@@ -65,6 +66,7 @@ var _player_streaks: Dictionary = {}
 var _last_winner_team: int = GameTypes.Team.NONE
 var _last_end_reason: String = ""
 var _last_final_turn: int = 1
+var _match_end_broadcasted: bool = false
 var _is_active: bool = false
 var _rematch_seen_question_ids: Array[String] = []
 var _server_seen_question_ids: Array[String] = []
@@ -116,6 +118,7 @@ func stop_match(reset_series: bool = true) -> void:
 	_last_winner_team = GameTypes.Team.NONE
 	_last_end_reason = ""
 	_last_final_turn = 1
+	_match_end_broadcasted = false
 	if reset_series:
 		reset_series_wins()
 	if _network_manager != null:
@@ -205,8 +208,41 @@ func get_player_streaks() -> Dictionary:
 	return _player_streaks.duplicate()
 
 
+static func sanitize_client_question_payload(payload: Dictionary) -> Dictionary:
+	var clean: Dictionary = payload.duplicate(true)
+	for secret_key: String in ["correct_index", "correct_value", "solution_uci", "answer", "correct_answer"]:
+		clean.erase(secret_key)
+	return clean
+
+
 func get_final_stats_dict() -> Dictionary:
-	return _final_stats_dict.duplicate(true)
+	var stored_seats: Variant = _final_stats_dict.get("seats", {})
+	if typeof(stored_seats) == TYPE_DICTIONARY and not (stored_seats as Dictionary).is_empty():
+		return _final_stats_dict.duplicate(true)
+	if _is_host_authoritative and _match_manager != null:
+		var host_stats: Dictionary = _match_manager.get_match_stats().to_dict()
+		var h_seats: Variant = host_stats.get("seats", {})
+		if typeof(h_seats) == TYPE_DICTIONARY and not (h_seats as Dictionary).is_empty():
+			host_stats["series_wins"] = _series_wins.duplicate(true)
+			_final_stats_dict = host_stats.duplicate(true)
+			return host_stats
+	var snap_stats_v: Variant = _client_stage_snapshot.get("final_stats_dict", {})
+	if typeof(snap_stats_v) == TYPE_DICTIONARY:
+		var snap_stats: Dictionary = snap_stats_v as Dictionary
+		var s_seats: Variant = snap_stats.get("seats", {})
+		if typeof(s_seats) == TYPE_DICTIONARY and not (s_seats as Dictionary).is_empty():
+			_final_stats_dict = snap_stats.duplicate(true)
+			return snap_stats.duplicate(true)
+	# Guaranteed fallback so Match Over modal can never render empty
+	var board_ref: BoardState = get_display_board()
+	if board_ref != null and board_ref.get_all_piece_ids().is_empty():
+		board_ref = null
+	var fallback_ms := MatchStats.new()
+	fallback_ms.reset(board_ref, get_seats_metadata())
+	fallback_ms.finalize_match(_last_winner_team, _last_end_reason, _last_final_turn)
+	var fb_dict: Dictionary = fallback_ms.to_dict()
+	fb_dict["series_wins"] = _series_wins.duplicate(true)
+	return fb_dict
 
 
 func get_stage_snapshot() -> Dictionary:
@@ -265,6 +301,7 @@ func host_start_match(
 	_last_winner_team = GameTypes.Team.NONE
 	_last_end_reason = ""
 	_last_final_turn = 1
+	_match_end_broadcasted = false
 
 	var alpha_roles: Array[int] = []
 	for r: Variant in roster.get("alpha_roles", []):
@@ -502,13 +539,22 @@ func get_match_settings() -> Dictionary:
 	return GameTypes.get_default_match_settings()
 
 
-func request_answer(answer: Variant, response_time_ms: int) -> void:
+func request_answer(answer: Variant, response_time_ms: int, fair_play_flags: Dictionary = {}) -> void:
 	if _is_host_authoritative:
-		var res: Dictionary = server_handle_answer(1, answer, response_time_ms)
+		var res: Dictionary = server_handle_answer(1, answer, response_time_ms, fair_play_flags)
 		action_acknowledged.emit("answer", bool(res.get("accepted", false)), str(res.get("reason", "")), Vector2i(-1, -1))
 		return
 	if _can_send_rpc():
-		_rpc_submit_answer.rpc_id(1, answer, response_time_ms)
+		_rpc_submit_answer.rpc_id(1, answer, response_time_ms, fair_play_flags)
+
+
+func request_tactical_tool(slot_idx: int) -> void:
+	if _is_host_authoritative:
+		var res: Dictionary = server_handle_tactical_tool(1, slot_idx)
+		action_acknowledged.emit("tactical_tool", bool(res.get("ok", false)), str(res.get("reason", "")), Vector2i(-1, -1))
+		return
+	if _can_send_rpc():
+		_rpc_use_tactical_tool.rpc_id(1, slot_idx)
 
 
 func request_team_move_vote(target_piece_id: String, target_coord: Vector2i) -> void:
@@ -863,7 +909,7 @@ func server_handle_piece_joker(sender_peer_id: int) -> Dictionary:
 	return res
 
 
-func server_handle_answer(sender_peer_id: int, answer: Variant, response_time_ms: int) -> Dictionary:
+func server_handle_answer(sender_peer_id: int, answer: Variant, response_time_ms: int, fair_play_flags: Dictionary = {}) -> Dictionary:
 	if not _is_host_authoritative or _match_manager == null:
 		return {"accepted": false, "reason": "not_host"}
 
@@ -873,14 +919,33 @@ func server_handle_answer(sender_peer_id: int, answer: Variant, response_time_ms
 
 	var max_ms: int = int(roundf(_match_manager.get_phase_duration(_match_manager.get_phase()) * 1000.0))
 	var clamped_ms: int = clampi(response_time_ms, 0, maxi(1000, max_ms))
-	var res: Dictionary = _match_manager.submit_answer(piece_id, answer, clamped_ms)
+	var res: Dictionary = _match_manager.submit_answer(piece_id, answer, clamped_ms, fair_play_flags)
 	if bool(res.get("accepted", false)):
 		_acted_humans[piece_id] = true
-		if typeof(answer) == TYPE_INT or typeof(answer) == TYPE_FLOAT:
+		if not bool(res.get("answer_invalidated", false)) and (typeof(answer) == TYPE_INT or typeof(answer) == TYPE_FLOAT):
 			var p_obj: BoardState.PieceState = _match_manager.get_board().get_piece(piece_id)
 			var q_d: Dictionary = _match_manager.get_assigned_question(piece_id)
 			if p_obj != null and str(q_d.get("type", "")) == "multiple_choice":
 				_broadcast_teammate_mc_hint(piece_id, p_obj.team, int(answer))
+	return res
+
+
+func server_handle_tactical_tool(sender_peer_id: int, slot_idx: int) -> Dictionary:
+	if not _is_host_authoritative or _match_manager == null:
+		return {"ok": false, "reason": "not_host"}
+	var piece_id: String = _get_piece_id_for_peer(sender_peer_id)
+	if piece_id.is_empty():
+		return {"ok": false, "reason": "unknown_peer"}
+	var res: Dictionary = _match_manager.use_tactical_tool(piece_id, slot_idx)
+	if bool(res.get("ok", false)):
+		if _can_send_rpc():
+			if sender_peer_id == 1:
+				tactical_tool_applied.emit(piece_id, res)
+			else:
+				_rpc_tactical_tool_applied.rpc_id(sender_peer_id, piece_id, res)
+		else:
+			tactical_tool_applied.emit(piece_id, res)
+		_broadcast_state_sync()
 	return res
 
 
@@ -1108,6 +1173,8 @@ func server_handle_reconnect_restore(new_peer_id: int, piece_id: String, player_
 		var auc_sum: Dictionary = _match_manager.get_last_auction_summary()
 		if not active_q.is_empty() and not auc_sum.is_empty():
 			active_q["auction_summary"] = auc_sum
+	if not active_q.is_empty():
+		active_q = sanitize_client_question_payload(active_q)
 	if phase == TurnResolver.TurnPhase.MATCH_OVER and _final_stats_dict.is_empty():
 		_final_stats_dict = _match_manager.get_match_stats().to_dict()
 
@@ -1308,8 +1375,10 @@ func _on_host_match_ended(winner_team: int, reason: String) -> void:
 	var final_turn: int = _match_manager.get_board().current_turn
 	var board_dict: Dictionary = _match_manager.get_board().to_dict()
 	var stats_dict: Dictionary = _match_manager.get_match_stats().to_dict()
-	if winner_team == GameTypes.Team.ALPHA or winner_team == GameTypes.Team.BRAVO:
-		_series_wins[winner_team] = int(_series_wins.get(winner_team, 0)) + 1
+	if not _match_end_broadcasted:
+		_match_end_broadcasted = true
+		if winner_team == GameTypes.Team.ALPHA or winner_team == GameTypes.Team.BRAVO:
+			_series_wins[winner_team] = int(_series_wins.get(winner_team, 0)) + 1
 	stats_dict["series_wins"] = _series_wins.duplicate(true)
 	_last_winner_team = winner_team
 	_last_end_reason = reason
@@ -1333,6 +1402,15 @@ func _broadcast_state_sync() -> void:
 	var stage_snap: Dictionary = _match_manager.get_stage_snapshot()
 	stage_snap["series_wins"] = _series_wins.duplicate(true)
 	var phase: int = _current_phase
+	if phase == TurnResolver.TurnPhase.MATCH_OVER:
+		var fin_seats: Variant = _final_stats_dict.get("seats", {})
+		if typeof(fin_seats) != TYPE_DICTIONARY or (fin_seats as Dictionary).is_empty():
+			_final_stats_dict = _match_manager.get_match_stats().to_dict()
+			_final_stats_dict["series_wins"] = _series_wins.duplicate(true)
+		stage_snap["final_stats_dict"] = _final_stats_dict.duplicate(true)
+		stage_snap["end_reason"] = _last_end_reason
+		stage_snap["winner_team"] = _last_winner_team
+		stage_snap["final_turn"] = _last_final_turn
 	var remaining: float = _phase_time_remaining
 	var dur: float = _phase_duration
 	var turn_num: int = board.current_turn
@@ -1377,6 +1455,8 @@ func _send_questions_to_humans(is_final: bool) -> void:
 
 		if localized_payload.is_empty():
 			_acted_humans[piece_id] = true
+		else:
+			localized_payload = sanitize_client_question_payload(localized_payload)
 
 		if _can_send_rpc():
 			if peer_id == 1:
@@ -1463,6 +1543,18 @@ func _apply_state_sync(phase: int, remaining: float, dur: float, turn_num: int, 
 		_client_stage_snapshot = stage_snap.duplicate(true)
 		if stage_snap.has("series_wins"):
 			_apply_series_wins_dict(stage_snap["series_wins"])
+		if stage_snap.has("final_stats_dict") and typeof(stage_snap["final_stats_dict"]) == TYPE_DICTIONARY:
+			var incoming_fin: Dictionary = stage_snap["final_stats_dict"] as Dictionary
+			var incoming_seats: Variant = incoming_fin.get("seats", {})
+			if typeof(incoming_seats) == TYPE_DICTIONARY and not (incoming_seats as Dictionary).is_empty():
+				_final_stats_dict = incoming_fin.duplicate(true)
+		if phase == TurnResolver.TurnPhase.MATCH_OVER:
+			if stage_snap.has("end_reason"):
+				_last_end_reason = str(stage_snap["end_reason"])
+			if stage_snap.has("winner_team"):
+				_last_winner_team = int(stage_snap["winner_team"])
+			if stage_snap.has("final_turn"):
+				_last_final_turn = int(stage_snap["final_turn"])
 		if stage_snap.has("player_streaks") and typeof(stage_snap["player_streaks"]) == TYPE_DICTIONARY:
 			_player_streaks = (stage_snap["player_streaks"] as Dictionary).duplicate()
 		if stage_snap.has("last_auction_summary") and typeof(stage_snap["last_auction_summary"]) == TYPE_DICTIONARY:
@@ -1484,7 +1576,7 @@ func _rpc_receive_question(payload: Dictionary, is_final: bool) -> void:
 
 
 func _apply_question_received(payload: Dictionary, is_final: bool) -> void:
-	_active_question = payload.duplicate(true)
+	_active_question = sanitize_client_question_payload(payload)
 	if not is_final and not _active_question.is_empty():
 		if _active_question.has("auction_summary") and typeof(_active_question["auction_summary"]) == TYPE_DICTIONARY:
 			_last_auction_summary = (_active_question["auction_summary"] as Dictionary).duplicate(true)
@@ -1547,7 +1639,9 @@ func _apply_match_ended(winner_team: int, reason: String, final_turn: int, board
 	_last_winner_team = winner_team
 	_last_end_reason = reason
 	_last_final_turn = final_turn
-	_final_stats_dict = stats_dict.duplicate(true)
+	var incoming_seats: Variant = stats_dict.get("seats", {})
+	if typeof(incoming_seats) == TYPE_DICTIONARY and not (incoming_seats as Dictionary).is_empty():
+		_final_stats_dict = stats_dict.duplicate(true)
 	if stats_dict.has("series_wins"):
 		_apply_series_wins_dict(stats_dict["series_wins"])
 	_phase_time_remaining = 0.0
@@ -1655,12 +1749,26 @@ func _rpc_teammate_mc_hint(piece_id: String, option_index: int) -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _rpc_submit_answer(answer: Variant, response_time_ms: int) -> void:
+func _rpc_submit_answer(answer: Variant, response_time_ms: int, fair_play_flags: Dictionary = {}) -> void:
 	if not _is_host_authoritative:
 		return
 	var sender_id: int = _get_rpc_sender_id()
-	var res: Dictionary = server_handle_answer(sender_id, answer, response_time_ms)
+	var res: Dictionary = server_handle_answer(sender_id, answer, response_time_ms, fair_play_flags)
 	_send_ack(sender_id, "answer", bool(res.get("accepted", false)), str(res.get("reason", "")), -1, -1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _rpc_use_tactical_tool(slot_idx: int) -> void:
+	if not _is_host_authoritative:
+		return
+	var sender_id: int = _get_rpc_sender_id()
+	var res: Dictionary = server_handle_tactical_tool(sender_id, slot_idx)
+	_send_ack(sender_id, "tactical_tool", bool(res.get("ok", false)), str(res.get("reason", "")), -1, -1)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_tactical_tool_applied(piece_id: String, result: Dictionary) -> void:
+	tactical_tool_applied.emit(piece_id, result)
 
 
 @rpc("any_peer", "call_local", "reliable")

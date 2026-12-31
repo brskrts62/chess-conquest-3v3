@@ -38,6 +38,7 @@ var _displayed_rows: Dictionary = {
 
 func _ready() -> void:
 	_apply_full_rect(self)
+	theme = UiStyle.create_app_theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build_ui()
@@ -199,6 +200,7 @@ func open_reveal(
 	_progress_bar.value = 100.0
 	visible = true
 	_update_card_width()
+	UiStyle.animate_modal_open(_card_panel, 0.18)
 
 
 func update_progress(time_remaining: float, total_duration: float) -> void:
@@ -249,7 +251,7 @@ func _build_ui() -> void:
 	_card_panel = PanelContainer.new()
 	_card_panel.custom_minimum_size = Vector2(440, 0)
 	_card_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_GOLD, 9, 1, 12, 10))
+	UiStyle.apply_crafted_panel(_card_panel, UiStyle.BORDER_GOLD, 8, 12, 10, true)
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()
@@ -261,7 +263,9 @@ func _build_ui() -> void:
 	_title_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.apply_display_font(_title_label, true)
 	vbox.add_child(_title_label)
+	vbox.add_child(UiStyle.make_diamond_divider(UiStyle.ACCENT_GOLD, 6.0))
 
 	_outcome_label = Label.new()
 	_outcome_label.add_theme_font_size_override("font_size", 12)

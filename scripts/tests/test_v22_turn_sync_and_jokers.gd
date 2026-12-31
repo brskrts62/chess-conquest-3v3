@@ -61,7 +61,7 @@ func _test_invariants() -> void:
 	var menu := MainMenuView.new()
 	root.add_child(menu)
 	await process_frame
-	_assert(menu.get_version_text() == "v2.2.3", "MainMenuView version label is v2.2.3")
+	_assert(menu.get_version_text() == "v2.3.1", "MainMenuView version label is v2.3.1")
 	root.remove_child(menu)
 	menu.free()
 

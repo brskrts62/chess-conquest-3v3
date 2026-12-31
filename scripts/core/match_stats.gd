@@ -49,6 +49,8 @@ func reset(board: BoardState = null, roster_seats: Dictionary = {}) -> void:
 			"mvp_score": 0,
 			"accuracy_pct": 0,
 			"answer_history": [],
+			"best_play": {},
+			"critical_loss": {},
 		}
 	if board != null:
 		sync_roles_from_board(board)
@@ -107,7 +109,9 @@ func record_answer_entry(
 	player_answer: Variant,
 	correct_answer: Variant,
 	is_correct: bool,
-	is_final: bool = false
+	is_final: bool = false,
+	response_time_ms: int = 0,
+	event_note: String = ""
 ) -> void:
 	if not _seats.has(piece_id):
 		return
@@ -121,8 +125,40 @@ func record_answer_entry(
 		"correct_answer": correct_answer,
 		"is_correct": is_correct,
 		"is_final": is_final,
+		"response_time_ms": response_time_ms,
+		"event_note": event_note,
 	})
 	entry["answer_history"] = history
+	if is_correct:
+		var clamped_ms: int = maxi(0, response_time_ms)
+		var speed_score: int = clampi(int((10000 - clamped_ms) / 200), 0, 30) if clamped_ms > 0 else 10
+		var impact: int = (92 if is_final else 60) + speed_score
+		var cur_best: Dictionary = entry.get("best_play", {}) as Dictionary
+		if cur_best.is_empty() or impact > int(cur_best.get("impact", 0)):
+			entry["best_play"] = {
+				"kind": "fast_correct",
+				"turn": maxi(1, turn),
+				"coord": "",
+				"time_ms": clamped_ms,
+				"impact": impact,
+			}
+	else:
+		var loss_kind: String = "wrong"
+		var loss_impact: int = 85 if is_final else 45
+		if event_note == "fair_play":
+			loss_kind = "fair_play"
+			loss_impact = 95 if is_final else 75
+		elif player_answer == null:
+			loss_kind = "timeout"
+			loss_impact = 88 if is_final else 55
+		var cur_loss: Dictionary = entry.get("critical_loss", {}) as Dictionary
+		if cur_loss.is_empty() or loss_impact > int(cur_loss.get("impact", 0)):
+			entry["critical_loss"] = {
+				"kind": loss_kind,
+				"turn": maxi(1, turn),
+				"coord": "",
+				"impact": loss_impact,
+			}
 	_seats[piece_id] = entry
 
 
@@ -283,13 +319,16 @@ func record_turn_summary(
 			var sub: Dictionary = submitted_answers.get(pid, {})
 			if sub.is_empty():
 				record_question_result(pid, false)
-				record_answer_entry(pid, turn_num, q_id, q_type, null, correct_ans, false, false)
+				record_answer_entry(pid, turn_num, q_id, q_type, null, correct_ans, false, false, 0, "")
 			else:
 				var player_ans: Variant = sub.get("answer", null)
+				var resp_ms: int = int(sub.get("response_time_ms", 0))
+				var invalidated: bool = bool(sub.get("answer_invalidated", false))
+				var ev_note: String = "fair_play" if invalidated else ""
 				var eval_res: Dictionary = question_bank.validate_answer(q_id, player_ans)
-				var ok: bool = bool(eval_res.get("is_correct", false))
+				var ok: bool = (not invalidated) and bool(eval_res.get("is_correct", false))
 				record_question_result(pid, ok)
-				record_answer_entry(pid, turn_num, q_id, q_type, player_ans, correct_ans, ok, false)
+				record_answer_entry(pid, turn_num, q_id, q_type, player_ans, correct_ans, ok, false, resp_ms, ev_note)
 
 	# 2) Record captures, King/fortification damage, duel wins, defenses, and turning point events.
 	var act: int = int(summary.get("act", GameTypes.MatchAct.ACT_1_OPENING))
@@ -312,6 +351,7 @@ func record_turn_summary(
 			var actor_team: int = int(seat_entry.get("team", GameTypes.Team.NONE))
 			if bool(ev.get("was_enemy_king", false)) and dmg > 0:
 				record_king_damage(pid, dmg)
+				_update_seat_best_play(pid, "king_hit", turn_num, "", 0, 100 + dmg * 5)
 				if bool(move_res.get("king_knockout", false)):
 					record_turning_point_event({
 						"event_key": "TP_EVENT_KING_KO",
@@ -333,6 +373,7 @@ func record_turn_summary(
 			if bool(ev.get("was_power_star", false)) and captured:
 				var coord_val: Variant = ev.get("target_coord", Vector2i(-1, -1))
 				var coord_lbl: String = coord_to_algebraic(coord_val) if typeof(coord_val) == TYPE_VECTOR2I else "?"
+				_update_seat_best_play(pid, "power_star", turn_num, coord_lbl, 0, 95)
 				var auc_win_team: int = int(ev.get("auction_winner_team", GameTypes.Team.NONE))
 				var auc_bid: int = int(ev.get("auction_winning_bid", 0))
 				if auc_win_team == actor_team and auc_bid > 0:
@@ -794,7 +835,15 @@ func from_dict(data: Dictionary) -> void:
 			"mvp_score": 0,
 			"accuracy_pct": 0,
 			"answer_history": [],
+			"best_play": {},
+			"critical_loss": {},
 		}
+		var raw_bp: Variant = src.get("best_play", {})
+		if typeof(raw_bp) == TYPE_DICTIONARY:
+			entry["best_play"] = (raw_bp as Dictionary).duplicate(true)
+		var raw_cl: Variant = src.get("critical_loss", {})
+		if typeof(raw_cl) == TYPE_DICTIONARY:
+			entry["critical_loss"] = (raw_cl as Dictionary).duplicate(true)
 		var hist_out: Array = []
 		var raw_hist: Variant = src.get("answer_history", [])
 		if typeof(raw_hist) == TYPE_ARRAY:
@@ -810,6 +859,8 @@ func from_dict(data: Dictionary) -> void:
 					"correct_answer": h.get("correct_answer", null),
 					"is_correct": bool(h.get("is_correct", false)),
 					"is_final": bool(h.get("is_final", false)),
+					"response_time_ms": int(h.get("response_time_ms", 0)),
+					"event_note": str(h.get("event_note", "")),
 				})
 		entry["answer_history"] = hist_out
 		_recompute_entry(entry)
@@ -909,3 +960,93 @@ static func format_turning_point(
 		"header": header,
 		"description": desc,
 	}
+
+
+func _update_seat_best_play(piece_id: String, kind: String, turn_num: int, coord_lbl: String, time_ms: int, impact: int) -> void:
+	if not _seats.has(piece_id):
+		return
+	var entry: Dictionary = _seats[piece_id]
+	var cur_best: Dictionary = entry.get("best_play", {}) as Dictionary
+	if cur_best.is_empty() or impact > int(cur_best.get("impact", 0)):
+		entry["best_play"] = {
+			"kind": kind,
+			"turn": maxi(1, turn_num),
+			"coord": coord_lbl,
+			"time_ms": maxi(0, time_ms),
+			"impact": impact,
+		}
+		_seats[piece_id] = entry
+
+
+static func format_mini_analysis(stats_dict: Dictionary, local_piece_id: String) -> String:
+	var seats: Dictionary = stats_dict.get("seats", {}) as Dictionary
+	if seats.is_empty():
+		return ""
+	var seat_id: String = local_piece_id
+	if not seats.has(seat_id):
+		seat_id = str(stats_dict.get("mvp_piece_id", ""))
+	if not seats.has(seat_id):
+		return ""
+	var entry: Dictionary = seats[seat_id] as Dictionary
+	var best_play: Dictionary = entry.get("best_play", {}) as Dictionary
+	var crit_loss: Dictionary = entry.get("critical_loss", {}) as Dictionary
+
+	# Fallback scan from answer_history if dicts were not pre-populated
+	var history: Array = entry.get("answer_history", []) if typeof(entry.get("answer_history", [])) == TYPE_ARRAY else []
+	if best_play.is_empty():
+		for item_v: Variant in history:
+			if typeof(item_v) != TYPE_DICTIONARY:
+				continue
+			var item: Dictionary = item_v as Dictionary
+			if bool(item.get("is_correct", false)):
+				var t_ms: int = int(item.get("response_time_ms", 0))
+				var cand_imp: int = (90 if bool(item.get("is_final", false)) else 60) + (clampi(int((10000 - t_ms) / 200), 0, 30) if t_ms > 0 else 10)
+				if best_play.is_empty() or cand_imp > int(best_play.get("impact", 0)):
+					best_play = {
+						"kind": "fast_correct",
+						"turn": maxi(1, int(item.get("turn", 1))),
+						"coord": "",
+						"time_ms": t_ms,
+						"impact": cand_imp,
+					}
+	if crit_loss.is_empty():
+		for item_v: Variant in history:
+			if typeof(item_v) != TYPE_DICTIONARY:
+				continue
+			var item: Dictionary = item_v as Dictionary
+			if not bool(item.get("is_correct", false)):
+				var ev_note: String = str(item.get("event_note", ""))
+				var l_kind: String = "fair_play" if ev_note == "fair_play" else ("timeout" if item.get("player_answer", null) == null else "wrong")
+				var l_imp: int = 90 if l_kind == "fair_play" else (85 if bool(item.get("is_final", false)) else (55 if l_kind == "timeout" else 45))
+				if crit_loss.is_empty() or l_imp > int(crit_loss.get("impact", 0)):
+					crit_loss = {
+						"kind": l_kind,
+						"turn": maxi(1, int(item.get("turn", 1))),
+						"coord": "",
+						"impact": l_imp,
+					}
+
+	var parts: Array[String] = []
+	if not best_play.is_empty():
+		var bp_kind: String = str(best_play.get("kind", "fast_correct"))
+		var bp_turn: int = maxi(1, int(best_play.get("turn", 1)))
+		if bp_kind == "king_hit":
+			parts.append(TranslationServer.translate("ANALYSIS_BEST_PLAY_KING_FMT") % bp_turn)
+		elif bp_kind == "power_star":
+			parts.append(TranslationServer.translate("ANALYSIS_BEST_PLAY_STAR_FMT") % [bp_turn, str(best_play.get("coord", "3*"))])
+		else:
+			var sec_val: float = float(best_play.get("time_ms", 0)) / 1000.0
+			var sec_str: String = ("%.1fs" % sec_val) if sec_val > 0.0 else "OK"
+			parts.append(TranslationServer.translate("ANALYSIS_BEST_PLAY_FAST_FMT") % [bp_turn, sec_str])
+
+	if not crit_loss.is_empty():
+		var cl_kind: String = str(crit_loss.get("kind", "wrong"))
+		var cl_turn: int = maxi(1, int(crit_loss.get("turn", 1)))
+		if cl_kind == "fair_play":
+			parts.append(TranslationServer.translate("ANALYSIS_CRIT_LOSS_FAIRPLAY_FMT") % cl_turn)
+		elif cl_kind == "timeout":
+			parts.append(TranslationServer.translate("ANALYSIS_CRIT_LOSS_TIMEOUT_FMT") % cl_turn)
+		else:
+			parts.append(TranslationServer.translate("ANALYSIS_CRIT_LOSS_WRONG_FMT") % cl_turn)
+
+	return "  •  ".join(parts)

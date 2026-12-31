@@ -436,3 +436,47 @@ REVEAL_SPEED_BONUS_BADGE,"+2 Hız","+2 Speed","+2 Скор."
 REVEAL_STREAK_BONUS_BADGE,"x1.5 Seri","x1.5 Streak","x1.5 Серия"
 TURN_BANNER_GOLDEN_FINAL,"3. PERDE — ALTIN FİNAL • Tahta hamlesi yok, riskini seç","ACT 3 — GOLDEN FINAL • No board move, pick your risk","АКТ 3 — ЗОЛОТОЙ ФИНАЛ • Без хода на доске, выберите риск"
 TURN_BANNER_OVERTIME,"UZATMA • Tahta hamlesi yok, final sorusu","OVERTIME • No board move, tiebreaker question","ОВЕРТАЙМ • Без хода на доске, решающий вопрос"
+ANALYSIS_BEST_PLAY_FAST_FMT,Parlak Hamle: T%d • %s,Best Play: T%d • %s,Лучший ход: Х%d • %s
+ANALYSIS_BEST_PLAY_STAR_FMT,Parlak Hamle: T%d • %s [3*],Best Play: T%d • %s [3*],Лучший ход: Х%d • %s [3*]
+ANALYSIS_BEST_PLAY_KING_FMT,Parlak Hamle: T%d • Şah Darbesi,Best Play: T%d • King Strike,Лучший ход: Х%d • Удар по королю
+ANALYSIS_CRIT_LOSS_WRONG_FMT,Kritik Kayıp: T%d • Yanlış,Critical Loss: T%d • Wrong,Крит. потеря: Х%d • Ошибка
+ANALYSIS_CRIT_LOSS_TIMEOUT_FMT,Kritik Kayıp: T%d • Süre Doldu,Critical Loss: T%d • Timeout,Крит. потеря: Х%d • Время вышло
+ANALYSIS_CRIT_LOSS_FAIRPLAY_FMT,Kritik Kayıp: T%d • Fair Play,Critical Loss: T%d • Fair Play,Крит. потеря: Х%d • Fair Play
+TILE_CARD_POWER_STAR,[3*] 3 Yıldız,[3*] 3 Stars,[3*] 3 звезды
+TILE_CARD_CHESS_TACTIC,Satranç Taktiği,Chess Tactic,Шахматная тактика
+TILE_CARD_KING_FMT,%s Şah (%d/%d),%s King (%d/%d),Король %s (%d/%d)
+TACTICAL_CHARGES_FMT,%d/%d Hak,%d/%d Uses,%d/%d Зар.
+TACTICAL_SEALED,Mühürlü,Sealed,Закрыто
+TOOL_KNIGHT_Q_NAME,Kalkan Del,Pierce,Пробой
+TOOL_KNIGHT_Q_DESC,Düşman kalkanını delerek saldırı açar.,Pierces an enemy tile shield on attack.,Пробивает щит вражеской клетки.
+TOOL_KNIGHT_W_NAME,Soru Değiş,Swap Q,Замена
+TOOL_KNIGHT_W_DESC,Mevcut soruyu taze bir soruyla değiştirir.,Swaps the current question for a fresh one.,Меняет текущий вопрос на новый.
+TOOL_KNIGHT_E_NAME,Hız Odak,Blitz+,Блиц+
+TOOL_KNIGHT_E_DESC,+2 Hız Bonusu penceresini 3 sn uzatır.,Extends the +2 Speed Bonus window by 3s.,Продлевает окно бонуса скорости на 3с.
+TOOL_ROOK_Q_NAME,Rok,Castle,Рокир.
+TOOL_ROOK_Q_DESC,Şah ile taktik rok hamlesi yapar.,Performs a tactical royal castling move.,Выполняет тактическую рокировку.
+TOOL_ROOK_W_NAME,Zaman Zırhı,TimeWall,Щит вр.
+TOOL_ROOK_W_DESC,Takımın bu turdaki puan kaybını korur.,Shields your team from losing points this turn.,Защищает команду от потери очков в ходу.
+TOOL_ROOK_E_NAME,Taş Duvar,Stonewall,Стена
+TOOL_ROOK_E_DESC,Yanlış cevapta sıcak seriyi korur.,Preserves your hot streak on a wrong answer.,Сохраняет серию при неверном ответе.
+TOOL_BISHOP_Q_NAME,50/50,50/50,50/50
+TOOL_BISHOP_Q_DESC,Çoktan seçmeli soruda 2 yanlış şıkkı eler.,Eliminates 2 wrong multiple-choice options.,Убирает 2 неверных варианта ответа.
+TOOL_BISHOP_W_NAME,İçgörü,Insight,Инсайт
+TOOL_BISHOP_W_DESC,Sayısal veya satranç sorusunda ipucu verir.,Reveals a hint on numeric or chess puzzles.,Дает подсказку в числе или задаче.
+TOOL_BISHOP_E_NAME,Bilge Lütuf,Grace,Мудрость
+TOOL_BISHOP_E_DESC,Bu tur 1 yanlış şıkkı daha eler.,Eliminates 1 extra wrong option this turn.,Убирает 1 лишний вариант в этом ходу.
+TOOL_QUEEN_Q_NAME,Kritik Baskı,Pressure,Натиск
+TOOL_QUEEN_Q_DESC,Seçilen karede ekstra kuşatma baskısı kurar.,Applies critical siege pressure on attack.,Усиливает осадное давление при атаке.
+TOOL_QUEEN_W_NAME,Gambit,Gambit,Гамбит
+TOOL_QUEEN_W_DESC,"Doğru cevapta ekstra ödül, yanlışta risk.",High-risk bonus points on a correct answer.,Бонусные очки за верный ответ с риском.
+TOOL_QUEEN_E_NAME,Kraliyet Hüc.,Surge,Рывок
+TOOL_QUEEN_E_DESC,Doğru cevapta +3 ekstra puan kazandırır.,Grants +3 bonus points on a correct answer.,Дает +3 дополнительных очка за верный ответ.
+TOOL_PAWN_Q_NAME,Çift Cevap,Double,Дубль
+TOOL_PAWN_Q_DESC,Çoktan seçmelide 2 şık seçme hakkı verir.,Allows picking 2 options on multiple choice.,Позволяет выбрать 2 варианта ответа.
+TOOL_PAWN_W_NAME,Öncü İpucu,Vanguard,Авангард
+TOOL_PAWN_W_DESC,1 yanlış şıkkı otomatik olarak eler.,Automatically removes 1 wrong option.,Автоматически убирает 1 неверный вариант.
+TOOL_PAWN_E_NAME,Azim Mührü,Grit,Стойкость
+TOOL_PAWN_E_DESC,Doğruda +2 puan ve yanlışta seri koruması.,+2 pts on correct and saves streak on miss.,+2 очка за верный и защита серии.
+FAIR_PLAY_WARN_1,Fair Play Uyarısı: Soru sırasında sekme değiştirildi. Bu tur +2 Hız Bonusu iptal edildi.,Fair Play Notice: Window left during question. +2 Speed Bonus revoked this turn.,Fair Play: Окно покинуто во время вопроса. Бонус скорости +2 снят.
+FAIR_PLAY_LOCKED_2,Fair Play: Soru sırasında pencere değiştirildi — bu turun cevabı geçersiz sayıldı.,Fair Play: Window changed during question — this turn answer is invalidated.,Fair Play: Окно переключено во время вопроса — ответ аннулирован.
+FAIR_PLAY_FEED_NOTE,Fair Play: Soru sırasında pencere değiştirildi,Fair Play: Window changed during question,Fair Play: Переключение окна во время вопроса

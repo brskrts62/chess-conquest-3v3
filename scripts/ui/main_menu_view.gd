@@ -45,6 +45,7 @@ var _rules_modal: RulesModal
 
 func _ready() -> void:
 	_apply_full_rect(self)
+	theme = UiStyle.create_app_theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
 	_build_howto_overlay()
@@ -201,16 +202,21 @@ func _build_ui() -> void:
 	_column_vbox.add_child(header_box)
 
 	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 40)
+	_title_label.add_theme_font_size_override("font_size", 42)
 	_title_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.apply_display_font(_title_label, false)
 	header_box.add_child(_title_label)
+
+	var brand_div := UiStyle.make_diamond_divider(UiStyle.ACCENT_GOLD, 10.0)
+	header_box.add_child(brand_div)
 
 	_brand_accent = ColorRect.new()
 	_brand_accent.color = UiStyle.ACCENT_GOLD
 	_brand_accent.custom_minimum_size = Vector2(44, 2)
 	_brand_accent.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_brand_accent.visible = false
 	header_box.add_child(_brand_accent)
 
 	_slogan_label = Label.new()
@@ -372,7 +378,7 @@ func _build_ui() -> void:
 	overlay_vbox.add_child(overlay_spacer)
 
 	_version_label = Label.new()
-	_version_label.text = "v2.2.3"
+	_version_label.text = "v2.3.1"
 	_version_label.add_theme_font_size_override("font_size", 13)
 	_version_label.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
 	_version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE

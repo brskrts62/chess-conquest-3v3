@@ -141,6 +141,7 @@ var _waiting_host_label: Label
 
 func _ready() -> void:
 	_apply_full_rect(self)
+	theme = UiStyle.create_app_theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
 	_apply_platform_constraints()
@@ -712,7 +713,7 @@ func _build_ui() -> void:
 	_connect_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_connect_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_connect_card.size_flags_stretch_ratio = 0.39
-	_connect_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 18, 16))
+	UiStyle.apply_crafted_panel(_connect_card, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 16, 14, true)
 	_lobby_columns.add_child(_connect_card)
 
 	var c_vbox := VBoxContainer.new()
@@ -726,10 +727,11 @@ func _build_ui() -> void:
 	c_vbox.add_child(title_row)
 
 	_title_label = Label.new()
-	_title_label.add_theme_font_size_override("font_size", 19)
+	_title_label.add_theme_font_size_override("font_size", 20)
 	_title_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.apply_display_font(_title_label, false)
 	title_row.add_child(_title_label)
 
 	_leave_button = Button.new()
@@ -882,7 +884,7 @@ func _build_ui() -> void:
 	_roster_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_roster_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_roster_card.size_flags_stretch_ratio = 0.61
-	_roster_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 18, 16))
+	UiStyle.apply_crafted_panel(_roster_card, UiStyle.BORDER_GOLD, UiStyle.RADIUS_MD, 16, 14, true)
 	_lobby_columns.add_child(_roster_card)
 
 	_room_vbox = VBoxContainer.new()
@@ -950,8 +952,11 @@ func _build_ui() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 40)
 		btn.clip_text = false
+		btn.icon = UiStyle.get_piece_icon(role_id)
+		btn.expand_icon = true
+		btn.add_theme_constant_override("icon_max_width", 16)
 		btn.add_theme_font_size_override("font_size", 13)
-		UiStyle.style_chip_button(btn, false, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 10, 6)
+		UiStyle.style_chip_button(btn, false, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 6)
 		btn.pressed.connect(func() -> void: _on_role_selected(role_id))
 		role_row.add_child(btn)
 		_role_buttons[role_id] = btn
