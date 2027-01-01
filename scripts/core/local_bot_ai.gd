@@ -19,6 +19,7 @@ var bot_difficulty: int = GameTypes.BotDifficulty.MEDIUM
 
 var _rng := RandomNumberGenerator.new()
 var _active_phase: int = -1
+var _active_turn_key: String = ""
 var _phase_elapsed: float = 0.0
 var _scheduled_actions: Array[Dictionary] = []
 
@@ -64,8 +65,20 @@ func set_piece_controlled_by_bot(seat_id: String, match_manager: MatchManager = 
 		_schedule_for_phase(match_manager, _active_phase)
 
 
+func _compute_turn_key(cur_phase: int, match_manager: MatchManager) -> String:
+	var b: BoardState = match_manager.get_board()
+	var fm: int = b.fullmove_number if b != null else 1
+	var stm: int = b.side_to_move if b != null else GameTypes.Team.ALPHA
+	return "%d|%d|%d|%s" % [cur_phase, fm, stm, match_manager.get_active_seat_id()]
+
+
+func on_phase_started(new_phase: int, match_manager: MatchManager) -> void:
+	on_phase_changed(new_phase, match_manager)
+
+
 func on_phase_changed(new_phase: int, match_manager: MatchManager) -> void:
 	_active_phase = new_phase
+	_active_turn_key = _compute_turn_key(new_phase, match_manager)
 	_phase_elapsed = 0.0
 	_scheduled_actions.clear()
 	_schedule_for_phase(match_manager, new_phase)
@@ -125,7 +138,8 @@ func tick(delta: float, match_manager: MatchManager) -> void:
 	if match_manager == null:
 		return
 	var cur_phase: int = match_manager.get_phase()
-	if cur_phase != _active_phase:
+	var turn_key: String = _compute_turn_key(cur_phase, match_manager)
+	if cur_phase != _active_phase or turn_key != _active_turn_key:
 		on_phase_changed(cur_phase, match_manager)
 	if cur_phase == MatchManager.TurnPhase.MATCH_OVER:
 		return

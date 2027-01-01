@@ -531,3 +531,14 @@ STAT_ACCURACY,İsabet,Accuracy,Точность
 STAT_PARRIES,Blok/Parry,Parries,Блоки
 STAT_AUCTIONS,Açık Artırma,Auctions,Аукционы
 STAT_MY_ANSWERS,Cevaplarım,My Answers,Мои ответы
+HUD_WHITE_ALPHA,BEYAZ (Alfa),WHITE (Alpha),БЕЛЫЕ (Альфа)
+HUD_BLACK_BRAVO,SİYAH (Bravo),BLACK (Bravo),ЧЁРНЫЕ (Браво)
+HUD_MOVE_NUM_FMT,Hamle %d,Move %d,Ход %d
+HUD_TACTICAL_TOOLS_TITLE,Taktik Araçlar,Tactical Tools,Тактика
+SETTING_QMIX_GK_DUEL,Genel Kültür Düellosu,General Knowledge Duel,Дуэль эрудиции
+DRAW_OFFER_RECEIVED_FMT,%s beraberlik teklif etti.,%s offered a draw.,%s предлагает ничью.
+DRAW_OFFER_SENT,Beraberlik teklifi gönderildi.,Draw offer sent.,Предложение ничьей отправлено.
+DRAW_OFFER_DECLINED,Rakip beraberlik teklifini reddetti.,Opponent declined the draw offer.,Соперник отклонил ничью.
+ERR_SERVER_VERSION_MISMATCH,Sunucu sürümü eski (v2) — v3.0.1 güncellemesi bekleniyor.,Remote server is on an older version — waiting for v3.0.1 update.,Сервер устарел — дождитесь обновления до v3.0.1.
+MATCH_OVER_DRAW_TITLE,MAÇ BERABERE BİTTİ!,MATCH ENDED IN A DRAW!,НИЧЬЯ!
+GAME_FINAL_SUMMARY_V3,Toplam %d hamlede tamamlandı,Completed in %d moves,Завершено за %d ход(ов)

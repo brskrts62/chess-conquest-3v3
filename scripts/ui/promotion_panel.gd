@@ -25,7 +25,7 @@ var _waiting_label: Label
 
 func _ready() -> void:
 	_apply_full_rect(self)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_build_ui()
 	resized.connect(_update_card_width)
@@ -48,6 +48,7 @@ func open_panel(is_promoting_player: bool) -> void:
 	_subtitle_label.visible = is_promoting_player
 	_waiting_label.visible = not is_promoting_player
 	_timer_bar.value = 100.0
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = true
 	_update_card_width()
 
@@ -61,6 +62,7 @@ func update_timer(time_remaining: float, total_duration: float) -> void:
 
 func close_panel() -> void:
 	visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _ensure_built() -> void:

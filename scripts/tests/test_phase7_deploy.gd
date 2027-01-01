@@ -68,8 +68,8 @@ func _test_web_safe_mvp_glyphs() -> void:
 		"main_scene.gd contains no trophy or star Unicode glyphs"
 	)
 	_assert_true(
-		main_scene_src.find("\"* \" + label_name") != -1,
-		"main_scene.gd uses Web-safe '* ' prefix for MVP stats row"
+		main_scene_src.find("_mvp_label") != -1 and main_scene_src.find("🏆") == -1 and main_scene_src.find("★") == -1,
+		"main_scene.gd uses Web-safe _mvp_label without tofu glyphs"
 	)
 
 

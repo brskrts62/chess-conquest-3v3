@@ -40,7 +40,7 @@ var _active_tab: int = 0
 
 func _ready() -> void:
 	_apply_full_rect(self)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_build_ui()
 	resized.connect(_update_card_dimensions)
@@ -68,11 +68,13 @@ func open_modal(initial_tab: int = 0) -> void:
 	_active_tab = clampi(initial_tab, 0, TAB_DEFS.size() - 1)
 	refresh_texts()
 	_update_card_dimensions()
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = true
 
 
 func close_modal() -> void:
 	visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func is_open() -> bool:

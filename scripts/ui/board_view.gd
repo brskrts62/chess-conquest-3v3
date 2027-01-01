@@ -17,6 +17,7 @@ signal king_escape_selected(target_coord: Vector2i)
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const BoardTile = preload("res://scripts/core/tile_data.gd")
 const BoardState = preload("res://scripts/core/board_state.gd")
+const ChessEngine = preload("res://scripts/core/chess_engine.gd")
 const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
 
 const COLOR_WHITE_TILE := Color(0.88, 0.87, 0.82, 1.0)
@@ -36,6 +37,9 @@ const ATTENTION_FLASH_DURATION: float = 0.6
 
 var _board: BoardState = null
 var _human_piece_id: String = "alpha_0"
+var _controlled_team: int = GameTypes.Team.ALPHA
+var _selected_from_coord: Vector2i = Vector2i(-1, -1)
+var _capture_move_coords: Dictionary = {}
 var _valid_moves: Array[Vector2i] = []
 var _show_valid_moves: bool = true
 var _king_escape_moves: Array[Vector2i] = []
@@ -390,7 +394,56 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 
 
+func set_controlled_team(team: int) -> void:
+	_controlled_team = team
+
+
+func clear_piece_selection() -> void:
+	_selected_from_coord = Vector2i(-1, -1)
+	_capture_move_coords.clear()
+	clear_valid_moves()
+
+
+func select_piece_at(coord: Vector2i) -> bool:
+	if _board == null or not _board.is_fide_mode() or not _interactive:
+		return false
+	if not GameTypes.is_valid_coord(coord):
+		clear_piece_selection()
+		return false
+	var piece: BoardState.PieceState = _board.get_piece_at(coord)
+	if piece == null or not piece.alive or piece.team != _controlled_team:
+		clear_piece_selection()
+		return false
+	_selected_piece_id = piece.piece_id
+	_selected_from_coord = coord
+	_capture_move_coords.clear()
+	var legal_moves: Array[Dictionary] = ChessEngine.get_legal_moves_for_piece(_board, piece.piece_id)
+	var coords: Array[Vector2i] = []
+	for mv: Dictionary in legal_moves:
+		var tc: Vector2i = mv["to"]
+		coords.append(tc)
+		if bool(mv.get("is_capture", false)):
+			_capture_move_coords[tc] = true
+	set_valid_moves(coords)
+	return true
+
+
 func _handle_tile_click(coord: Vector2i) -> void:
+	if _board != null and _board.is_fide_mode():
+		if GameTypes.is_valid_coord(_selected_from_coord) and coord in _valid_moves:
+			var from_c: Vector2i = _selected_from_coord
+			clear_piece_selection()
+			chess_move_selected.emit(from_c, coord)
+			return
+		var p_at: BoardState.PieceState = _board.get_piece_at(coord)
+		if p_at != null and p_at.alive and p_at.team == _controlled_team:
+			select_piece_at(coord)
+			var sfx_f: Node = get_node_or_null("/root/SfxManager")
+			if sfx_f != null and sfx_f.has_method("play_tile_select"):
+				sfx_f.call("play_tile_select")
+			return
+		clear_piece_selection()
+		return
 	_selected_piece_id = _human_piece_id
 
 	if _king_escape_mode and coord in _king_escape_moves:
@@ -517,21 +570,38 @@ func _draw() -> void:
 
 			# Center 4-Square (d4, e4, d5, e5) warm amber frame + active control highlight.
 			if coord in GameTypes.CENTER_CONTROL_COORDS:
-				var center_owner: int = _board.get_center_control_owner()
-				var center_col := Color(0.95, 0.76, 0.28, 0.76)
-				if center_owner == GameTypes.Team.ALPHA:
-					center_col = Color(0.32, 0.68, 1.0, 0.88)
-				elif center_owner == GameTypes.Team.BRAVO:
-					center_col = Color(1.0, 0.40, 0.36, 0.88)
-				draw_rect(rect.grow(-1.5), center_col, false, 2.2)
+				if _board.is_fide_mode():
+					var g_col := Color(0.84, 0.68, 0.34, 0.72)
+					var tl: float = _tile_size * 0.18
+					var ins: float = 3.0
+					var p0 := rect.position + Vector2(ins, ins)
+					var p1 := Vector2(rect.end.x - ins, rect.position.y + ins)
+					var p2 := Vector2(rect.position.x + ins, rect.end.y - ins)
+					var p3 := rect.end - Vector2(ins, ins)
+					draw_line(p0, p0 + Vector2(tl, 0), g_col, 2.0)
+					draw_line(p0, p0 + Vector2(0, tl), g_col, 2.0)
+					draw_line(p1, p1 + Vector2(-tl, 0), g_col, 2.0)
+					draw_line(p1, p1 + Vector2(0, tl), g_col, 2.0)
+					draw_line(p2, p2 + Vector2(tl, 0), g_col, 2.0)
+					draw_line(p2, p2 + Vector2(0, -tl), g_col, 2.0)
+					draw_line(p3, p3 + Vector2(-tl, 0), g_col, 2.0)
+					draw_line(p3, p3 + Vector2(0, -tl), g_col, 2.0)
+				else:
+					var center_owner: int = _board.get_center_control_owner()
+					var center_col := Color(0.95, 0.76, 0.28, 0.76)
+					if center_owner == GameTypes.Team.ALPHA:
+						center_col = Color(0.32, 0.68, 1.0, 0.88)
+					elif center_owner == GameTypes.Team.BRAVO:
+						center_col = Color(1.0, 0.40, 0.36, 0.88)
+					draw_rect(rect.grow(-1.5), center_col, false, 2.2)
 
-			# Special Power Star marker.
-			if tile.is_power_star():
+			# Special Power Star marker (legacy non-FIDE mode only).
+			if not _board.is_fide_mode() and tile.is_power_star():
 				var star_col: Color = COLOR_STAR_ACTIVE if tile.power_star_active else COLOR_STAR_IDLE
 				_draw_star(rect.get_center(), _tile_size * 0.30, _tile_size * 0.13, star_col)
 
-			# King Base crown + HP bar.
-			if tile.is_king_base():
+			# King Base crown + HP bar (legacy non-FIDE mode only).
+			if not _board.is_fide_mode() and tile.is_king_base():
 				draw_rect(rect.grow(-2.0), COLOR_KING_GOLD, false, 3.0)
 				ChessPieceIcons.draw_piece(
 					self,
@@ -559,10 +629,13 @@ func _draw() -> void:
 
 	# 2) Highlight valid moves (or ally suggestion targets in Act 2).
 	if _interactive and _show_valid_moves:
+		if _board.is_fide_mode() and GameTypes.is_valid_coord(_selected_from_coord):
+			draw_rect(_coord_to_rect(_selected_from_coord).grow(-2.5), Color(0.96, 0.80, 0.30, 0.96), false, 3.5)
 		var is_ally_pin: bool = is_suggesting_for_ally()
-		var fill_col: Color = COLOR_SUGGESTION_TILE if is_ally_pin else COLOR_VALID_MOVE
-		var border_col: Color = COLOR_SUGGESTION_BORDER if is_ally_pin else COLOR_VALID_BORDER
 		for move_coord: Vector2i in _valid_moves:
+			var is_cap: bool = _board.is_fide_mode() and (bool(_capture_move_coords.get(move_coord, false)) or _board.get_piece_at(move_coord) != null)
+			var fill_col: Color = Color(0.92, 0.24, 0.24, 0.42) if is_cap else (COLOR_SUGGESTION_TILE if is_ally_pin else COLOR_VALID_MOVE)
+			var border_col: Color = Color(0.98, 0.34, 0.30, 0.96) if is_cap else (COLOR_SUGGESTION_BORDER if is_ally_pin else COLOR_VALID_BORDER)
 			var m_rect: Rect2 = _coord_to_rect(move_coord)
 			draw_rect(m_rect, fill_col, true)
 			draw_rect(m_rect.grow(-3.0), border_col, false, 3.5)
@@ -642,7 +715,7 @@ func _draw_piece(piece: BoardState.PieceState, font: Font) -> void:
 	var rect: Rect2 = _coord_to_rect(piece.coord)
 	var center: Vector2 = rect.get_center()
 	var radius: float = _tile_size * 0.38
-	var is_human: bool = piece.piece_id == _human_piece_id
+	var is_human: bool = (not _board.is_fide_mode()) and (piece.piece_id == _human_piece_id)
 	var is_stage_focus: bool = (
 		(not _active_stage_piece_id.is_empty() and piece.piece_id == _active_stage_piece_id)
 		or (_selectable_team != GameTypes.Team.NONE and piece.piece_id == _selected_piece_id)
@@ -675,15 +748,26 @@ func _draw_piece(piece: BoardState.PieceState, font: Font) -> void:
 	draw_circle(center, radius, fill_col)
 	draw_arc(center, radius, 0.0, TAU, 36, border_col, 2.5, true)
 
-	ChessPieceIcons.draw_role(
-		self,
-		piece.role,
-		center,
-		_tile_size * 0.56,
-		Color(0.98, 0.99, 1.0, 1.0),
-		Color(0.08, 0.10, 0.16, 0.96),
-		2.0
-	)
+	if piece.role == GameTypes.PieceRole.KING:
+		ChessPieceIcons.draw_piece(
+			self,
+			ChessPieceIcons.PieceKind.KING,
+			center,
+			_tile_size * 0.56,
+			Color(0.98, 0.99, 1.0, 1.0),
+			Color(0.08, 0.10, 0.16, 0.96),
+			2.0
+		)
+	else:
+		ChessPieceIcons.draw_role(
+			self,
+			piece.role,
+			center,
+			_tile_size * 0.56,
+			Color(0.98, 0.99, 1.0, 1.0),
+			Color(0.08, 0.10, 0.16, 0.96),
+			2.0
+		)
 
 	if is_human:
 		_draw_local_you_badge(rect, font)

@@ -74,7 +74,7 @@ var _syncing_uci: bool = false
 func _ready() -> void:
 	_apply_full_rect(self)
 	theme = UiStyle.create_app_theme()
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_build_ui()
 	resized.connect(_update_card_width)
@@ -148,6 +148,7 @@ func open_question(
 	if _auction_summary.is_empty() and payload.has("auction_summary") and typeof(payload["auction_summary"]) == TYPE_DICTIONARY:
 		_auction_summary = (payload["auction_summary"] as Dictionary).duplicate(true)
 
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = true
 	if _answer_input != null:
 		_answer_input.text = ""
@@ -203,6 +204,13 @@ func replace_question_payload(new_payload: Dictionary) -> void:
 		_mini_board.set_fen(str(_current_payload.get("fen", "")))
 	_render_question()
 	_schedule_height_fit()
+
+
+func set_hint_text(hint_str: String) -> void:
+	_joker_hint_text = hint_str
+	if visible:
+		_render_question()
+		_schedule_height_fit()
 
 
 func set_double_answer_active(enabled: bool) -> void:
@@ -288,6 +296,7 @@ func update_timer(time_remaining: float, total_duration: float) -> void:
 
 func close_modal() -> void:
 	visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_current_payload.clear()
 	_auction_summary.clear()
 	if _auction_banner_panel != null:

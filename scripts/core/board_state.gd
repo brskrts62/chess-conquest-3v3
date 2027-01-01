@@ -116,6 +116,13 @@ func setup_standard_fide_board() -> void:
 	ChessEngineScript.setup_standard_position(self)
 
 
+func is_fide_mode() -> bool:
+	for p: PieceState in _pieces.values():
+		if p != null and p.role == GameTypes.PieceRole.KING:
+			return true
+	return false
+
+
 func get_all_pieces() -> Array[PieceState]:
 	var result: Array[PieceState] = []
 	for p: PieceState in _pieces.values():

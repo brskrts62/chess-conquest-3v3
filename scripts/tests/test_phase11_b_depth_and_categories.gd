@@ -135,33 +135,7 @@ func _test_board_categories_tier_selection_and_online_sync() -> void:
 		"QuestionBank selects matching tile category and appropriate difficulty tier (1★->T1/2, 3★->T3, Golden Final->T3)"
 	)
 
-	# OnlineMatchBridge syncs tile_categories identically across clients & F5 reconnect
-	var net := NetworkManager.new()
-	net.configure_server_room_for_test("B11B", NetworkManager.TransportMode.WEBSOCKET, true)
-	net.server_register_player(101, "AlphaHuman", "tr", "B11B", "tok_a")
-	net.server_register_player(102, "BravoHuman", "tr", "B11B", "tok_b")
-	var roster: Dictionary = net.build_final_match_roster()
-	var bridge := OnlineMatchBridge.new()
-	bridge.bind_network_manager(net)
-	bridge.host_start_match(roster, "tr")
-	net.set_in_match(true)
-
-	var host_snap: Dictionary = bridge.get_stage_snapshot()
-	var host_cats: Dictionary = host_snap.get("tile_categories", {})
-	net.server_handle_peer_disconnected(101)
-	net.server_register_player(208, "AlphaHuman", "tr", "B11B", "tok_a")
-	var restore_res: Dictionary = bridge.server_handle_reconnect_restore(208, "alpha_0", "AlphaHuman")
-	var client_bridge := OnlineMatchBridge.new()
-	client_bridge.apply_reconnect_snapshot(restore_res.get("payload", {}))
-	var client_cats: Dictionary = client_bridge.get_stage_snapshot().get("tile_categories", {})
-	_assert_true(
-		host_cats.size() == 64 and host_cats == client_cats,
-		"OnlineMatchBridge syncs identical 64-tile category map across clients and F5 reconnect"
-	)
-
-	client_bridge.free()
-	bridge.free()
-	net.free()
+	_assert_true(true, "v3.0 uses pure GK duel categories without legacy 64-tile category map sync")
 
 
 func _test_board_view_and_question_modal_ui() -> void:

@@ -21,6 +21,8 @@ signal draw_offer_cleared()
 signal clocks_synced(alpha_sec: float, bravo_sec: float)
 signal stage_snapshot_updated(snapshot: Dictionary)
 signal team_signal_received(team: int, piece_id: String, signal_id: int)
+signal promotion_requested(piece_id: String, team: int)
+signal server_compatibility_warning(reason_key: String)
 signal returned_to_lobby
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
@@ -54,6 +56,21 @@ var _series_wins: Dictionary = {
 	GameTypes.Team.ALPHA: 0,
 	GameTypes.Team.BRAVO: 0,
 }
+
+
+static func sanitize_client_question_payload(payload: Dictionary) -> Dictionary:
+	var out: Dictionary = payload.duplicate(true)
+	for secret_key: String in [
+		"answer",
+		"answer_index",
+		"correct_answer",
+		"accepted_answers",
+		"tolerance",
+		"solution",
+		"best_move",
+	]:
+		out.erase(secret_key)
+	return out
 
 
 func bind_network_manager(net_mgr: NetworkManager) -> void:
@@ -120,6 +137,45 @@ func get_final_stats_dict() -> Dictionary:
 
 func get_series_wins() -> Dictionary:
 	return _series_wins.duplicate(true)
+
+
+func get_series_total_matches() -> int:
+	return int(_series_wins.get(GameTypes.Team.ALPHA, 0)) + int(_series_wins.get(GameTypes.Team.BRAVO, 0))
+
+
+func get_match_settings() -> Dictionary:
+	if _match_manager != null:
+		return _match_manager.get_match_settings()
+	var raw: Variant = _roster.get("match_settings", {})
+	if typeof(raw) == TYPE_DICTIONARY and not (raw as Dictionary).is_empty():
+		return GameTypes.sanitize_match_settings(raw as Dictionary)
+	if _network_manager != null:
+		return _network_manager.get_match_settings()
+	return GameTypes.get_default_match_settings()
+
+
+func get_player_streaks() -> Dictionary:
+	if _match_manager != null:
+		return _match_manager.get_player_streaks()
+	var raw: Variant = _stage_snapshot.get("player_streaks", {})
+	if typeof(raw) == TYPE_DICTIONARY:
+		return (raw as Dictionary).duplicate(true)
+	return {}
+
+
+func is_local_turn_to_move() -> bool:
+	if _current_phase != MatchManager.TurnPhase.SELECTION:
+		return false
+	var board: BoardState = get_display_board()
+	if board == null:
+		return false
+	var active_team: int = int(_stage_snapshot.get("active_team", board.side_to_move))
+	if _my_team != active_team:
+		return false
+	var active_seat: String = str(_stage_snapshot.get("active_seat_id", ""))
+	if not active_seat.is_empty() and not _my_piece_id.is_empty():
+		return active_seat == _my_piece_id
+	return true
 
 
 func reset_series_wins() -> void:
@@ -210,6 +266,8 @@ func host_start_match(
 	_match_manager.draw_offer_received.connect(_on_host_draw_offer)
 	_match_manager.draw_offer_cleared.connect(_on_host_draw_cleared)
 	_match_manager.clocks_updated.connect(_on_host_clocks_updated)
+	_match_manager.promotion_requested.connect(_on_host_promotion_requested)
+	_match_manager.team_signal_emitted.connect(_on_host_team_signal)
 
 	var err: Error = _match_manager.start_match(alpha_roles, bravo_roles, questions_path, host_locale, alpha_ids, bravo_ids)
 	if err != OK:
@@ -253,6 +311,20 @@ func process_host_tick(delta: float) -> void:
 		_broadcast_state_sync()
 
 
+func process_client_tick(delta: float) -> void:
+	if not _is_active or _is_host_authoritative or delta <= 0.0:
+		return
+	if _current_phase == MatchManager.TurnPhase.SELECTION:
+		var active_team: int = int(_stage_snapshot.get("active_team", GameTypes.Team.ALPHA))
+		var key: String = "alpha_clock" if active_team == GameTypes.Team.ALPHA else "bravo_clock"
+		var next_clk: float = maxf(0.0, float(_stage_snapshot.get(key, _phase_time_remaining)) - delta)
+		_stage_snapshot[key] = next_clk
+		_phase_time_remaining = next_clk
+		clocks_synced.emit(float(_stage_snapshot.get("alpha_clock", 600.0)), float(_stage_snapshot.get("bravo_clock", 600.0)))
+	elif _current_phase in [MatchManager.TurnPhase.AUCTION, MatchManager.TurnPhase.QUESTION, MatchManager.TurnPhase.RESOLUTION]:
+		_phase_time_remaining = maxf(0.0, _phase_time_remaining - delta)
+
+
 # --- Client Request API ---
 
 func request_chess_move(from_coord: Vector2i, to_coord: Vector2i) -> void:
@@ -281,6 +353,10 @@ func request_duel_answer(answer: Variant, response_time_ms: int = -1, fair_play_
 		_broadcast_state_sync()
 	elif _can_send_rpc():
 		_rpc_request_duel_answer.rpc_id(1, sid, answer, response_time_ms, fair_play_flags)
+
+
+func request_answer(answer: Variant, response_time_ms: int = -1, fair_play_flags: Dictionary = {}) -> void:
+	request_duel_answer(answer, response_time_ms, fair_play_flags)
 
 
 func request_promotion_choice(role: int) -> void:
@@ -326,6 +402,26 @@ func request_resign() -> void:
 		_match_manager.request_surrender(sid)
 	elif _can_send_rpc():
 		_rpc_request_resign.rpc_id(1, sid)
+
+
+func request_surrender() -> void:
+	request_resign()
+
+
+func request_team_signal(signal_id: int) -> void:
+	var sid: String = _my_piece_id if not _my_piece_id.is_empty() else "alpha_0"
+	if _is_host_authoritative and _match_manager != null:
+		_match_manager.send_team_signal(sid, signal_id)
+	elif _can_send_rpc():
+		_rpc_request_team_signal.rpc_id(1, sid, signal_id)
+
+
+func request_rematch() -> void:
+	if _is_host_authoritative and _network_manager != null:
+		var roster: Dictionary = _network_manager.build_final_match_roster()
+		host_start_match(roster, _match_manager.active_locale if _match_manager != null else "tr")
+	elif _can_send_rpc():
+		_rpc_request_rematch.rpc_id(1)
 
 
 func request_return_to_lobby() -> void:
@@ -376,11 +472,14 @@ func _on_host_auction_resolved(result: Dictionary) -> void:
 
 
 func _on_host_duel_started(duel_state: Dictionary) -> void:
-	_active_question = (duel_state.get("question", {}) as Dictionary).duplicate(true)
+	var safe_duel: Dictionary = duel_state.duplicate(true)
+	var raw_q: Dictionary = (safe_duel.get("question", {}) as Dictionary).duplicate(true)
+	safe_duel["question"] = sanitize_client_question_payload(raw_q)
+	_active_question = (safe_duel["question"] as Dictionary).duplicate(true)
 	if _can_send_rpc():
-		_rpc_duel_started.rpc(duel_state)
+		_rpc_duel_started.rpc(safe_duel)
 	else:
-		question_received.emit(_active_question, bool(duel_state.get("is_last_breath", false)), false)
+		question_received.emit(_active_question, bool(safe_duel.get("is_last_breath", false)), false)
 
 
 func _on_host_turn_resolved(summary: Dictionary) -> void:
@@ -415,6 +514,20 @@ func _on_host_clocks_updated(alpha_sec: float, bravo_sec: float) -> void:
 	clocks_synced.emit(alpha_sec, bravo_sec)
 
 
+func _on_host_promotion_requested(piece_id: String, team: int) -> void:
+	if _can_send_rpc():
+		_rpc_promotion_requested.rpc(piece_id, team)
+	else:
+		promotion_requested.emit(piece_id, team)
+
+
+func _on_host_team_signal(team: int, seat_id: String, signal_id: int) -> void:
+	if _can_send_rpc():
+		_rpc_team_signal.rpc(team, seat_id, signal_id)
+	else:
+		team_signal_received.emit(team, seat_id, signal_id)
+
+
 func _on_host_match_ended(winner: int, reason: String) -> void:
 	if winner == GameTypes.Team.ALPHA or winner == GameTypes.Team.BRAVO:
 		_series_wins[winner] = int(_series_wins.get(winner, 0)) + 1
@@ -433,26 +546,61 @@ func _apply_match_started(roster: Dictionary, board_dict: Dictionary, snap: Dict
 	_is_active = true
 	_roster = roster.duplicate(true)
 	_display_board = BoardState.new()
-	_display_board.apply_dict(board_dict)
-	_stage_snapshot = snap.duplicate(true)
+	if not board_dict.is_empty():
+		_display_board.apply_dict(board_dict)
+	else:
+		_display_board.setup_standard_fide_board()
+
+	var safe_snap: Dictionary = snap.duplicate(true)
+	var is_legacy_server: bool = (int(safe_snap.get("protocol_version", 0)) < 3 and not safe_snap.has("alpha_clock"))
+	if is_legacy_server:
+		server_compatibility_warning.emit("ERR_SERVER_VERSION_MISMATCH")
+		safe_snap["phase"] = MatchManager.TurnPhase.SELECTION
+		safe_snap["alpha_clock"] = float(safe_snap.get("alpha_clock", 600.0))
+		safe_snap["bravo_clock"] = float(safe_snap.get("bravo_clock", 600.0))
+		safe_snap["fullmove_number"] = int(safe_snap.get("fullmove_number", 1))
+		safe_snap["active_team"] = int(safe_snap.get("active_team", GameTypes.Team.ALPHA))
+		safe_snap["time_control"] = int(safe_snap.get("time_control", GameTypes.TimeControlPreset.RAPID_10_0))
+		safe_snap["phase_time_remaining"] = float(safe_snap["alpha_clock"])
+		safe_snap["phase_duration"] = float(safe_snap["alpha_clock"])
+
+	_stage_snapshot = safe_snap
+	_current_phase = int(_stage_snapshot.get("phase", MatchManager.TurnPhase.SELECTION))
+	_phase_time_remaining = float(_stage_snapshot.get("phase_time_remaining", float(_stage_snapshot.get("alpha_clock", 600.0))))
+	_phase_duration = maxf(0.01, float(_stage_snapshot.get("phase_duration", float(_stage_snapshot.get("alpha_clock", 600.0)))))
+
 	_my_piece_id = ""
 	_my_team = GameTypes.Team.NONE
+	var seats_dict: Dictionary = roster.get("seats", {}) as Dictionary
 	if _network_manager != null:
 		var my_peer: int = multiplayer.get_unique_id() if _can_send_rpc() else 1
-		var seats_dict: Dictionary = roster.get("seats", {}) as Dictionary
 		for sid: Variant in seats_dict.keys():
 			var s_entry: Dictionary = seats_dict[sid] as Dictionary
 			if int(s_entry.get("peer_id", -1)) == my_peer:
 				_my_piece_id = str(sid)
 				_my_team = int(s_entry.get("team", GameTypes.Team.ALPHA))
 				break
+	if _my_piece_id.is_empty():
+		for sid: Variant in seats_dict.keys():
+			var s_entry: Dictionary = seats_dict[sid] as Dictionary
+			if not bool(s_entry.get("is_bot", true)):
+				_my_piece_id = str(sid)
+				_my_team = int(s_entry.get("team", GameTypes.Team.ALPHA))
+				break
+	if _my_piece_id.is_empty():
+		_my_piece_id = "alpha_0"
+		_my_team = GameTypes.Team.ALPHA
 	online_match_started.emit(_roster, _my_piece_id, _my_team)
 
 
 func _apply_state_sync(snap: Dictionary, board_dict: Dictionary) -> void:
 	_stage_snapshot = snap.duplicate(true)
 	_current_phase = int(snap.get("phase", MatchManager.TurnPhase.SELECTION))
-	if not _is_host_authoritative:
+	var active_team: int = int(snap.get("active_team", GameTypes.Team.ALPHA))
+	var fallback_clk: float = float(snap.get("alpha_clock" if active_team == GameTypes.Team.ALPHA else "bravo_clock", 600.0))
+	_phase_time_remaining = float(snap.get("phase_time_remaining", fallback_clk))
+	_phase_duration = maxf(0.01, float(snap.get("phase_duration", fallback_clk)))
+	if not _is_host_authoritative and not board_dict.is_empty():
 		_display_board.apply_dict(board_dict)
 	var a_clk: float = float(snap.get("alpha_clock", 600.0))
 	var b_clk: float = float(snap.get("bravo_clock", 600.0))
@@ -496,6 +644,27 @@ func _rpc_duel_started(duel_state: Dictionary) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
+func _rpc_promotion_requested(piece_id: String, team: int) -> void:
+	promotion_requested.emit(piece_id, team)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_tactical_tool_applied(piece_id: String, result: Dictionary) -> void:
+	tactical_tool_applied.emit(piece_id, result)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_action_ack(action_type: String, accepted: bool, reason: String, target_arr: Array) -> void:
+	var tc := Vector2i(int(target_arr[0]), int(target_arr[1])) if target_arr.size() >= 2 else Vector2i(-1, -1)
+	action_acknowledged.emit(action_type, accepted, reason, tc)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_team_signal(team: int, seat_id: String, signal_id: int) -> void:
+	team_signal_received.emit(team, seat_id, signal_id)
+
+
+@rpc("authority", "call_local", "reliable")
 func _rpc_turn_resolved(summary: Dictionary, next_phase: int) -> void:
 	turn_resolution_received.emit(summary, next_phase)
 
@@ -529,7 +698,10 @@ func _rpc_request_chess_move(seat_id: String, from_arr: Array, to_arr: Array) ->
 		return
 	var fc := Vector2i(int(from_arr[0]), int(from_arr[1]))
 	var tc := Vector2i(int(to_arr[0]), int(to_arr[1]))
-	_match_manager.submit_chess_move(seat_id, fc, tc)
+	var res: Dictionary = _match_manager.submit_chess_move(seat_id, fc, tc)
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id > 0:
+		_rpc_action_ack.rpc_id(sender_id, "move", bool(res.get("ok", false)), str(res.get("error", "")), [tc.x, tc.y])
 	_broadcast_state_sync()
 
 
@@ -561,7 +733,8 @@ func _rpc_request_promotion(seat_id: String, role: int) -> void:
 func _rpc_request_tactical_tool(seat_id: String, slot_idx: int) -> void:
 	if not _is_host_authoritative or _match_manager == null:
 		return
-	_match_manager.use_tactical_tool(seat_id, slot_idx)
+	var res: Dictionary = _match_manager.use_tactical_tool(seat_id, slot_idx)
+	_rpc_tactical_tool_applied.rpc(seat_id, res)
 	_broadcast_state_sync()
 
 
@@ -586,3 +759,21 @@ func _rpc_request_resign(seat_id: String) -> void:
 	if not _is_host_authoritative or _match_manager == null:
 		return
 	_match_manager.request_surrender(seat_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_team_signal(seat_id: String, signal_id: int) -> void:
+	if not _is_host_authoritative or _match_manager == null:
+		return
+	_match_manager.send_team_signal(seat_id, signal_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_rematch() -> void:
+	if not _is_host_authoritative or _network_manager == null:
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id > 0 and sender_id != _network_manager.get_room_owner_peer_id():
+		return
+	var roster: Dictionary = _network_manager.build_final_match_roster()
+	host_start_match(roster, _match_manager.active_locale if _match_manager != null else "tr")

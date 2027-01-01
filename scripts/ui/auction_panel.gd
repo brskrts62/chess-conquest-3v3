@@ -31,7 +31,7 @@ var _is_locked: bool = false
 
 func _ready() -> void:
 	_apply_full_rect(self)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_build_ui()
 	resized.connect(_update_card_width)
@@ -66,6 +66,7 @@ func open_panel(coord_str: String, remaining_clock_sec: float, already_submitted
 		_locked_label.text = TranslationServer.translate("AUCTION_BID_LOCKED_SEC_FMT") % _selected_bid
 	_timer_bar.value = 100.0
 	_sync_controls()
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = true
 	_update_card_width()
 
@@ -91,6 +92,7 @@ func set_locked_bid(amount: int) -> void:
 
 func close_panel() -> void:
 	visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_selected_bid = -1
 	_current_bid = 0
 	_is_locked = false

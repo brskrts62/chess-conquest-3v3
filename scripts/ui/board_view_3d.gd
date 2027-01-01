@@ -40,11 +40,16 @@ const ARENA_GLB_PATH: String = "res://assets/3d/themes/royal_gold_board.glb"
 const ARENA_GLB_SCENE: PackedScene = preload("res://assets/3d/themes/royal_gold_board.glb")
 const ARENA_METRICS_PATH: String = "res://assets/3d/arena/arena_metrics.json"
 const ThemeManagerScript = preload("res://scripts/core/theme_manager.gd")
+const ChessEngine = preload("res://scripts/core/chess_engine.gd")
 
 var _current_theme_id: String = ThemeManagerScript.DEFAULT_THEME
 
 var _board: BoardState = null
 var _human_piece_id: String = "alpha_0"
+var _controlled_team: int = GameTypes.Team.ALPHA
+var _selected_from_coord: Vector2i = Vector2i(-1, -1)
+var _capture_move_coords: Dictionary = {}
+var _selected_origin_marker: Node3D = null
 var _flipped_perspective: bool = false
 var _active_stage_piece_id: String = ""
 var _selectable_team: int = GameTypes.Team.NONE
@@ -168,6 +173,7 @@ func set_board_theme(theme_id: String) -> void:
 		_load_arena_theme_scene(target)
 	_apply_theme_lighting(target, false)
 	_refresh_all_piece_theme_materials()
+	ensure_center_gold_ticks()
 	if _overlay_2d != null:
 		_overlay_2d.queue_redraw()
 
@@ -521,6 +527,7 @@ func _build_board_geometry() -> void:
 	_load_arena_theme_scene(_current_theme_id)
 	_spawn_king_node("king_alpha", GameTypes.ALPHA_KING_START, GameTypes.Team.ALPHA)
 	_spawn_king_node("king_bravo", GameTypes.BRAVO_KING_START, GameTypes.Team.BRAVO)
+	ensure_center_gold_ticks()
 
 
 func _sanitize_arena_materials(root_node: Node3D, theme_id: String = ThemeManagerScript.DEFAULT_THEME) -> void:
@@ -531,7 +538,8 @@ func _sanitize_arena_materials(root_node: Node3D, theme_id: String = ThemeManage
 		var n: Node = stack.pop_back()
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
-			mi.visible = true
+			# v3.0.1: Hide legacy 3-star yellow inlays on d4 and e5; center 4 squares use antique gold corner ticks.
+			mi.visible = not mi.name.contains("3Star")
 			mi.layers = 1
 			if mi.mesh != null:
 				var surface_count: int = mi.mesh.get_surface_count()
@@ -968,6 +976,57 @@ func get_grouped_vote_pins() -> Array[Dictionary]:
 	return out
 
 
+func set_controlled_team(team: int) -> void:
+	_controlled_team = team
+
+
+func clear_piece_selection() -> void:
+	_selected_from_coord = Vector2i(-1, -1)
+	_capture_move_coords.clear()
+	if _selected_origin_marker != null and is_instance_valid(_selected_origin_marker):
+		_selected_origin_marker.queue_free()
+		_selected_origin_marker = null
+	clear_valid_moves()
+
+
+func select_piece_at(coord: Vector2i) -> bool:
+	if _board == null or not _board.is_fide_mode() or not _interactive:
+		return false
+	if not GameTypes.is_valid_coord(coord):
+		clear_piece_selection()
+		return false
+	var piece: BoardState.PieceState = _board.get_piece_at(coord)
+	if piece == null or not piece.alive or piece.team != _controlled_team:
+		clear_piece_selection()
+		return false
+	_selected_piece_id = piece.piece_id
+	_selected_from_coord = coord
+	_capture_move_coords.clear()
+	var legal_moves: Array[Dictionary] = ChessEngine.get_legal_moves_for_piece(_board, piece.piece_id)
+	var coords: Array[Vector2i] = []
+	for mv: Dictionary in legal_moves:
+		var tc: Vector2i = mv["to"]
+		coords.append(tc)
+		if bool(mv.get("is_capture", false)):
+			_capture_move_coords[tc] = true
+	if _selected_origin_marker != null and is_instance_valid(_selected_origin_marker):
+		_selected_origin_marker.queue_free()
+		_selected_origin_marker = null
+	if _markers_root != null:
+		_selected_origin_marker = Node3D.new()
+		_selected_origin_marker.name = "SelectedOriginMarker"
+		_selected_origin_marker.position = grid_to_world(coord, 0.024)
+		_markers_root.add_child(_selected_origin_marker)
+		var o_mat := StandardMaterial3D.new()
+		o_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		o_mat.albedo_color = Color(0.96, 0.80, 0.30, 0.96)
+		o_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		o_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_add_tile_border_frame(_selected_origin_marker, Vector3.ZERO, 0.44, 0.052, 0.018, o_mat)
+	set_valid_moves(coords)
+	return true
+
+
 func set_valid_moves(moves: Array[Vector2i]) -> void:
 	clear_valid_moves()
 	_valid_moves = moves.duplicate()
@@ -986,7 +1045,7 @@ func _rebuild_valid_move_markers() -> void:
 		marker_root.visible = true
 		_markers_root.add_child(marker_root)
 
-		var is_capture: bool = (_board != null and _board.get_piece_at(coord) != null)
+		var is_capture: bool = bool(_capture_move_coords.get(coord, false)) or (_board != null and _board.get_piece_at(coord) != null)
 		var frame_mat := StandardMaterial3D.new()
 		frame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		frame_mat.albedo_color = Color(0.96, 0.32, 0.30, 0.96) if is_capture else Color(0.14, 1.0, 0.56, 0.96)
@@ -2258,10 +2317,15 @@ func is_piece_dragging() -> bool:
 func begin_piece_drag(piece_id: String) -> bool:
 	if not _interactive or _board == null or piece_id.is_empty():
 		return false
-	if piece_id != _human_piece_id:
-		return false
 	var piece: BoardState.PieceState = _board.get_piece(piece_id)
-	if piece == null:
+	if piece == null or not piece.alive:
+		return false
+	if _board.is_fide_mode():
+		if piece.team != _controlled_team:
+			return false
+		if _selected_from_coord != piece.coord:
+			select_piece_at(piece.coord)
+	elif piece_id != _human_piece_id:
 		return false
 	_is_piece_dragging = true
 	_drag_piece_id = piece_id
@@ -2313,7 +2377,10 @@ func end_piece_drag(drop_coord: Vector2i) -> Dictionary:
 					p_node.visible = true
 					p_node.position = origin_pos
 			)
-		if _selectable_team != GameTypes.Team.NONE:
+		if _board != null and _board.is_fide_mode():
+			clear_piece_selection()
+			chess_move_selected.emit(origin, drop_coord)
+		elif _selectable_team != GameTypes.Team.NONE:
 			team_vote_selected.emit(piece_id, drop_coord)
 		else:
 			move_selected.emit(piece_id, drop_coord)
@@ -2368,6 +2435,23 @@ func _gui_input(event: InputEvent) -> void:
 				var clicked: Vector2i = screen_point_to_grid(mb.position)
 				if _interactive and _board != null and GameTypes.is_valid_coord(clicked):
 					var p_at: BoardState.PieceState = _board.get_piece_at(clicked)
+					if _board.is_fide_mode():
+						if GameTypes.is_valid_coord(_selected_from_coord) and clicked in _valid_moves:
+							var from_c: Vector2i = _selected_from_coord
+							clear_piece_selection()
+							chess_move_selected.emit(from_c, clicked)
+							return
+						if p_at != null and p_at.alive and p_at.team == _controlled_team:
+							select_piece_at(clicked)
+							_drag_candidate_piece_id = p_at.piece_id
+							_drag_start_mouse = mb.position
+							_drag_origin_coord = clicked
+							var sfx: Node = get_node_or_null("/root/SfxManager")
+							if sfx != null and sfx.has_method("play_tile_select"):
+								sfx.call("play_tile_select")
+							return
+						clear_piece_selection()
+						return
 					if p_at != null and p_at.piece_id == _human_piece_id:
 						_drag_candidate_piece_id = p_at.piece_id
 						_drag_start_mouse = mb.position
@@ -2383,12 +2467,22 @@ func _gui_input(event: InputEvent) -> void:
 				if not _drag_candidate_piece_id.is_empty():
 					var orig_c: Vector2i = _drag_origin_coord
 					_drag_candidate_piece_id = ""
+					if _board != null and _board.is_fide_mode():
+						return
 					if GameTypes.is_valid_coord(orig_c):
 						_handle_coord_pressed(orig_c)
 
 
 func _handle_coord_pressed(coord: Vector2i) -> void:
 	if not _interactive or _board == null:
+		return
+	if _board.is_fide_mode():
+		if GameTypes.is_valid_coord(_selected_from_coord) and coord in _valid_moves:
+			var from_c: Vector2i = _selected_from_coord
+			clear_piece_selection()
+			chess_move_selected.emit(from_c, coord)
+			return
+		select_piece_at(coord)
 		return
 	_selected_piece_id = _human_piece_id
 
@@ -2471,22 +2565,23 @@ func _on_overlay_draw() -> void:
 			var r_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(r_world))
 			_overlay_2d.draw_string(coord_font, r_pt + Vector2(-4.0, 4.0), str(y + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, label_col)
 
-	# King HP badges (4/4) + Recovery Shield badge
-	for k_team in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
-		var k_coord: Vector2i = _board.get_king_coord(k_team)
-		var k_tile: BoardTile = _board.get_tile(k_coord)
-		var k_hp: int = k_tile.king_hp if k_tile != null else GameTypes.KING_INITIAL_HP
-		var world_top := grid_to_world(k_coord, 1.28)
-		if not _camera.is_position_behind(world_top):
-			var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_top))
-			var hp_text: String = "%d/%d" % [k_hp, GameTypes.KING_MAX_HP]
-			var k_sh: int = _board.get_king_shield_turns(k_team)
-			if k_sh > 0:
-				hp_text += " • K%d" % k_sh
-			var hp_bg: Color = Color(0.10, 0.24, 0.52, 0.90) if k_team == GameTypes.Team.ALPHA else Color(0.52, 0.12, 0.18, 0.90)
-			_draw_badge(_overlay_2d, font, screen_pt + Vector2(0.0, -8.0), hp_text, 13, Color.WHITE, hp_bg)
+	# King HP badges (4/4) + Recovery Shield badge (legacy non-FIDE mode only)
+	if not _board.is_fide_mode():
+		for k_team in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+			var k_coord: Vector2i = _board.get_king_coord(k_team)
+			var k_tile: BoardTile = _board.get_tile(k_coord)
+			var k_hp: int = k_tile.king_hp if k_tile != null else GameTypes.KING_INITIAL_HP
+			var world_top := grid_to_world(k_coord, 1.28)
+			if not _camera.is_position_behind(world_top):
+				var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_top))
+				var hp_text: String = "%d/%d" % [k_hp, GameTypes.KING_MAX_HP]
+				var k_sh: int = _board.get_king_shield_turns(k_team)
+				if k_sh > 0:
+					hp_text += " • K%d" % k_sh
+				var hp_bg: Color = Color(0.10, 0.24, 0.52, 0.90) if k_team == GameTypes.Team.ALPHA else Color(0.52, 0.12, 0.18, 0.90)
+				_draw_badge(_overlay_2d, font, screen_pt + Vector2(0.0, -8.0), hp_text, 13, Color.WHITE, hp_bg)
 
-	# Piece badges: SEN/YOU/ВЫ, x3+ streak
+	# Piece badges: SEN/YOU/ВЫ (legacy non-FIDE), x3+ streak
 	for piece in _board._pieces.values():
 		var world_top: Vector3 = grid_to_world(piece.coord, (_piece_base_y - _board_top_y) + 0.98)
 		if _is_piece_dragging and piece.piece_id == _drag_piece_id and _piece_nodes.has(piece.piece_id):
@@ -2496,7 +2591,7 @@ func _on_overlay_draw() -> void:
 		if _camera.is_position_behind(world_top):
 			continue
 		var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_top))
-		if piece.piece_id == _human_piece_id and not _human_piece_id.is_empty():
+		if not _board.is_fide_mode() and piece.piece_id == _human_piece_id and not _human_piece_id.is_empty():
 			_draw_badge(_overlay_2d, font, screen_pt + Vector2(0.0, -8.0), TranslationServer.translate("BOARD_BADGE_YOU"), 11, Color(0.15, 0.96, 1.0, 1.0), Color(0.06, 0.12, 0.18, 0.88))
 		var streak: int = int(_player_streaks.get(piece.piece_id, 0))
 		if streak >= GameTypes.HOT_STREAK_THRESHOLD:
@@ -2539,6 +2634,19 @@ func _build_hover_card_text(coord: Vector2i) -> String:
 	if h_tile == null:
 		return ""
 	var coord_lbl: String = "%s%d" % [char(97 + coord.x), coord.y + 1]
+	if _board.is_fide_mode():
+		var info_fide: String = coord_lbl
+		var p_here: BoardState.PieceState = _board.get_piece_at(coord)
+		if p_here != null and p_here.alive:
+			var t_lbl: String = TranslationServer.translate("TEAM_ALPHA" if p_here.team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
+			var r_key: String = GameTypes.get_role_label_key(p_here.role)
+			var r_lbl: String = TranslationServer.translate(r_key)
+			if r_lbl == r_key:
+				r_lbl = GameTypes.get_role_short_code(p_here.role)
+			info_fide = "%s • %s %s" % [coord_lbl, t_lbl, r_lbl]
+		if GameTypes.is_center_auction_square(coord):
+			info_fide += " • %s" % TranslationServer.translate("TILE_CENTER_AUCTION_ZONE")
+		return info_fide
 	var info_text: String = coord_lbl
 	if h_tile.is_king_base():
 		var team_str: String = TranslationServer.translate("TEAM_ALPHA" if h_tile.owner_team == GameTypes.Team.ALPHA else "TEAM_BRAVO")

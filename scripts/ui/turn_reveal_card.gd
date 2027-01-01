@@ -39,7 +39,7 @@ var _displayed_rows: Dictionary = {
 func _ready() -> void:
 	_apply_full_rect(self)
 	theme = UiStyle.create_app_theme()
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_build_ui()
 	resized.connect(_update_card_width)
@@ -198,6 +198,7 @@ func open_reveal(
 
 	_continue_button.text = TranslationServer.translate("UI_BTN_CONTINUE")
 	_progress_bar.value = 100.0
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = true
 	_update_card_width()
 	UiStyle.animate_modal_open(_card_panel, 0.18)
@@ -212,6 +213,7 @@ func update_progress(time_remaining: float, total_duration: float) -> void:
 
 func close_reveal() -> void:
 	visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func get_last_reveal_data() -> Dictionary:

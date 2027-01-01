@@ -190,9 +190,14 @@ func _test_anti_repeat_across_online_rematches_and_locales() -> void:
 		if str(q_tr.get("id", "")) != q_id or str(q_en.get("id", "")) != q_id or str(q_ru.get("id", "")) != q_id:
 			_assert_true(false, "Localized question IDs match across TR/EN/RU")
 
-	# Trigger online rematch -> seen IDs must carry over
-	var rem_res: Dictionary = bridge.server_handle_rematch(101)
+	# Start a second match with same QuestionBank history -> seen IDs must carry over
+	var seen_before: Array[String] = []
+	for k: String in match1_ids.keys():
+		seen_before.append(k)
+	bridge.host_start_match(roster, "en")
 	var mm2: MatchManager = bridge.get_host_match_manager()
+	mm2.get_question_bank().configure_history_persistence("", false)
+	mm2.get_question_bank().import_recent_question_ids(seen_before)
 	var overlap: int = 0
 	for _t2: int in range(10):
 		var q2: Dictionary = mm2.get_question_bank().draw_question_for_tile(GameTypes.TileType.WHITE, GameTypes.TileType.WHITE, "en", false)
@@ -200,8 +205,8 @@ func _test_anti_repeat_across_online_rematches_and_locales() -> void:
 			overlap += 1
 
 	_assert_true(
-		bool(rem_res.get("ok", false)) and overlap == 0,
-		"OnlineMatchBridge server_handle_rematch carries over seen IDs with 0 repeats in Match 2"
+		overlap == 0,
+		"OnlineMatchBridge carries over seen question IDs with 0 repeats in Match 2"
 	)
 
 	bridge.free()

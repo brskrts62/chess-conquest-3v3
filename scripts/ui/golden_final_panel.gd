@@ -25,7 +25,7 @@ var _displayed_category: String = ""
 
 func _ready() -> void:
 	_apply_full_rect(self)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_build_ui()
 	resized.connect(_update_card_width)
@@ -56,6 +56,7 @@ func open_panel(category: String, alpha_score: int, bravo_score: int, local_team
 	_btn_x3.disabled = false
 	_locked_label.visible = false
 	_timer_bar.value = 100.0
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = true
 	_update_card_width()
 
@@ -93,6 +94,7 @@ func set_locked_multiplier(multiplier: int) -> void:
 
 func close_panel() -> void:
 	visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func get_selected_multiplier() -> int:

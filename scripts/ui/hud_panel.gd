@@ -15,6 +15,7 @@ signal mute_toggle_requested
 signal team_signal_requested(signal_id: int)
 signal surrender_requested
 signal offer_draw_requested
+signal draw_response_submitted(accept: bool)
 signal surrender_vote_submitted(agree: bool)
 signal captain_transfer_requested
 signal captain_transfer_vote_submitted(agree: bool)
@@ -91,7 +92,16 @@ var _bravo_score_label: Label
 var _bravo_clock_label: Label
 var _bravo_captured_label: Label
 var _offer_draw_button: Button
+var _draw_offer_bar: PanelContainer
+var _draw_offer_label: Label
+var _draw_accept_btn: Button
+var _draw_decline_btn: Button
 var _check_badge_label: Label
+var _v3_mode: bool = false
+var _v3_time_control: int = GameTypes.TimeControlPreset.RAPID_10_0
+var _v3_fullmove: int = 1
+var _v3_active_team: int = GameTypes.Team.ALPHA
+var _v3_phase: int = 0
 var _clock_pulse_time: float = 0.0
 var _turn_banner_panel: PanelContainer
 var _turn_banner_label: Label
@@ -477,13 +487,9 @@ func create_top_panel() -> PanelContainer:
 	_captain_transfer_button.pressed.connect(func() -> void: captain_transfer_requested.emit())
 	_stage_info_row.add_child(_captain_transfer_button)
 
-	_surrender_button = Button.new()
-	_surrender_button.custom_minimum_size = Vector2(0, 30)
-	_surrender_button.clip_text = false
-	_surrender_button.add_theme_font_size_override("font_size", 13)
-	UiStyle.style_danger_button(_surrender_button, UiStyle.RADIUS_SM, 10, 4)
-	_surrender_button.pressed.connect(func() -> void: surrender_requested.emit())
-	_stage_info_row.add_child(_surrender_button)
+	_surrender_button = null
+	_stage_info_row.visible = false
+	_stage_info_section.visible = false
 
 	# Unified Toast / Notification Slot (mutually exclusive banners, never stacking over board)
 	_toast_slot = VBoxContainer.new()
@@ -568,6 +574,30 @@ func create_top_panel() -> PanelContainer:
 	)
 	tip_row.add_child(_tip_close_btn)
 	_toast_slot.add_child(_tip_panel)
+
+	_draw_offer_bar = _make_compact_banner(Color(0.14, 0.19, 0.28, 0.96), UiStyle.BORDER_GOLD)
+	var do_row := HBoxContainer.new()
+	do_row.add_theme_constant_override("separation", 6)
+	_draw_offer_bar.add_child(do_row)
+	_draw_offer_label = Label.new()
+	_draw_offer_label.add_theme_font_size_override("font_size", 13)
+	_draw_offer_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+	_draw_offer_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_draw_offer_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	do_row.add_child(_draw_offer_label)
+	_draw_accept_btn = Button.new()
+	_draw_accept_btn.custom_minimum_size = Vector2(64, 30)
+	_draw_accept_btn.add_theme_font_size_override("font_size", 12)
+	UiStyle.style_primary_button(_draw_accept_btn, UiStyle.RADIUS_SM, 8, 2)
+	_draw_accept_btn.pressed.connect(func() -> void: draw_response_submitted.emit(true))
+	do_row.add_child(_draw_accept_btn)
+	_draw_decline_btn = Button.new()
+	_draw_decline_btn.custom_minimum_size = Vector2(64, 30)
+	_draw_decline_btn.add_theme_font_size_override("font_size", 12)
+	UiStyle.style_secondary_button(_draw_decline_btn, UiStyle.RADIUS_SM, 8, 2)
+	_draw_decline_btn.pressed.connect(func() -> void: draw_response_submitted.emit(false))
+	do_row.add_child(_draw_decline_btn)
+	_toast_slot.add_child(_draw_offer_bar)
 
 	return _top_panel
 
@@ -690,14 +720,15 @@ func _build_tactical_tools_bar() -> void:
 		var slot_idx: int = i
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 50)
+		btn.custom_minimum_size = Vector2(0, 62)
 		btn.icon = UiStyle.get_tool_icon(i)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 16)
-		btn.add_theme_font_size_override("font_size", 10)
-		btn.clip_text = true
+		btn.add_theme_constant_override("icon_max_width", 18)
+		btn.add_theme_font_size_override("font_size", 11)
+		btn.clip_text = false
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.text = "[%s]" % hotkeys[i]
 		UiStyle.style_secondary_button(btn, UiStyle.RADIUS_SM, 4, 4)
 		btn.pressed.connect(func() -> void: tactical_tool_requested.emit(slot_idx))
@@ -709,19 +740,29 @@ func update_tactical_tools(tools_state: Dictionary) -> void:
 	_last_tactical_state = tools_state.duplicate(true)
 	if _tactical_bar_panel == null or _tactical_tool_buttons.size() < 3:
 		return
+	var tools: Array = tools_state.get("slots", tools_state.get("tools", []))
 	var role_id: int = int(tools_state.get("role", _last_human_role))
-	var rem: int = int(tools_state.get("remaining_charges", GameTypes.TACTICAL_TOOL_MAX_CHARGES))
+	var rem: int = int(tools_state.get("remaining_charges", -1))
 	var max_c: int = int(tools_state.get("max_charges", GameTypes.TACTICAL_TOOL_MAX_CHARGES))
+	if rem < 0:
+		rem = 0
+		max_c = 0
+		for td_c: Variant in tools:
+			if td_c is Dictionary:
+				rem += int((td_c as Dictionary).get("charges", 0))
+				max_c += int((td_c as Dictionary).get("max_charges", GameTypes.TACTICAL_TOOL_MAX_CHARGES))
 	if _tactical_header_icon != null:
 		_tactical_header_icon.texture = UiStyle.get_piece_icon(role_id)
 	if _tactical_header_label != null:
-		_tactical_header_label.text = _get_piece_name(role_id)
+		if _v3_mode:
+			var t_title: String = TranslationServer.translate("HUD_TACTICAL_TOOLS_TITLE")
+			_tactical_header_label.text = t_title if t_title != "HUD_TACTICAL_TOOLS_TITLE" else "Taktik Araçlar"
+		else:
+			_tactical_header_label.text = _get_piece_name(role_id)
 	if _tactical_charges_label != null:
-		var fmt: String = TranslationServer.translate("TACTICAL_CHARGES_FMT")
-		_tactical_charges_label.text = (fmt % [rem, max_c]) if fmt.contains("%d") else "%d/%d" % [rem, max_c]
+		_tactical_charges_label.text = "%d/%d" % [rem, max_c]
 		_tactical_charges_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD if rem > 0 else UiStyle.TEXT_MUTED)
 
-	var tools: Array = tools_state.get("tools", [])
 	for i: int in range(3):
 		var btn: Button = _tactical_tool_buttons[i]
 		if i >= tools.size():
@@ -732,19 +773,24 @@ func update_tactical_tools(tools_state: Dictionary) -> void:
 		var name_key: String = str(td.get("name_key", ""))
 		var desc_key: String = str(td.get("desc_key", ""))
 		var t_name: String = TranslationServer.translate(name_key)
-		if t_name == name_key:
+		if t_name == name_key or t_name.is_empty():
 			t_name = str(td.get("id", hotkey))
 		var t_desc: String = TranslationServer.translate(desc_key)
-		if t_desc == desc_key:
+		if t_desc == desc_key or t_desc.is_empty():
 			t_desc = t_name
-		var is_used: bool = bool(td.get("used", false))
+		var has_charges_field: bool = td.has("charges")
+		var charges_val: int = int(td.get("charges", 0))
+		var is_used: bool = (charges_val <= 0) if has_charges_field else bool(td.get("used", false))
 		var is_active: bool = bool(td.get("active_now", false))
-		var can_now: bool = bool(td.get("can_use_now", false))
+		var can_now: bool = bool(td.get("usable", td.get("can_use_now", false)))
 
 		var sealed_tag: String = TranslationServer.translate("TACTICAL_SEALED")
 		if sealed_tag == "TACTICAL_SEALED":
 			sealed_tag = "Mühürlü"
-		btn.text = "%s\n[%s]" % [t_name.substr(0, 11), sealed_tag if is_used else hotkey]
+		if has_charges_field:
+			btn.text = "%s\n[%s] · %d" % [t_name, hotkey, charges_val]
+		else:
+			btn.text = "%s\n[%s]" % [t_name, sealed_tag if is_used else hotkey]
 		btn.tooltip_text = "%s [%s]\n%s" % [t_name, hotkey, t_desc]
 		btn.disabled = is_used or (not can_now and not is_active)
 		if is_active:
@@ -831,17 +877,16 @@ func create_bottom_panel() -> PanelContainer:
 	_offer_draw_button.pressed.connect(func() -> void: offer_draw_requested.emit())
 	_actions_grid.add_child(_offer_draw_button)
 
-	var resign_btn := Button.new()
-	resign_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	resign_btn.custom_minimum_size = Vector2(0, 34)
-	resign_btn.add_theme_font_size_override("font_size", 12)
-	resign_btn.clip_text = false
-	resign_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	resign_btn.text = TranslationServer.translate("UI_BTN_SURRENDER")
-	UiStyle.style_ghost_button(resign_btn, UiStyle.RADIUS_SM, 8, 4)
-	resign_btn.add_theme_color_override("font_color", UiStyle.DANGER)
-	resign_btn.pressed.connect(func() -> void: surrender_requested.emit())
-	_actions_grid.add_child(resign_btn)
+	_surrender_button = Button.new()
+	_surrender_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_surrender_button.custom_minimum_size = Vector2(0, 34)
+	_surrender_button.add_theme_font_size_override("font_size", 12)
+	_surrender_button.clip_text = false
+	_surrender_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_surrender_button.text = TranslationServer.translate("UI_BTN_SURRENDER")
+	UiStyle.style_danger_button(_surrender_button, UiStyle.RADIUS_SM, 8, 4)
+	_surrender_button.pressed.connect(func() -> void: surrender_requested.emit())
+	_actions_grid.add_child(_surrender_button)
 
 	# 4 Noble Tactical Team Signals (Act 2 Selection)
 	_signal_row = GridContainer.new()
@@ -1372,6 +1417,30 @@ func show_surrender_vote_bar(initiator_label: String, can_vote: bool = true) -> 
 func hide_surrender_vote_bar() -> void:
 	if _surrender_vote_bar != null:
 		_surrender_vote_bar.visible = false
+
+
+func show_draw_offer_bar(sender_label: String, can_respond: bool = true) -> void:
+	if _draw_offer_bar == null or _draw_offer_label == null:
+		return
+	hide_onboarding_tip()
+	if _signal_toast_panel != null:
+		_signal_toast_panel.visible = false
+	var fmt: String = TranslationServer.translate("DRAW_OFFER_RECEIVED_FMT")
+	_draw_offer_label.text = (fmt % sender_label) if fmt != "DRAW_OFFER_RECEIVED_FMT" else ("%s beraberlik teklif etti." % sender_label)
+	if _draw_accept_btn != null:
+		_draw_accept_btn.text = TranslationServer.translate("UI_BTN_AGREE")
+		_draw_accept_btn.visible = can_respond
+		_draw_accept_btn.disabled = not can_respond
+	if _draw_decline_btn != null:
+		_draw_decline_btn.text = TranslationServer.translate("UI_BTN_DECLINE")
+		_draw_decline_btn.visible = can_respond
+		_draw_decline_btn.disabled = not can_respond
+	_draw_offer_bar.visible = true
+
+
+func hide_draw_offer_bar() -> void:
+	if _draw_offer_bar != null:
+		_draw_offer_bar.visible = false
 
 
 func show_leader_vote_bar(message: String, can_vote: bool = false, auto_hide_sec: float = 0.0) -> void:
@@ -1978,11 +2047,14 @@ func _refresh_localized_texts() -> void:
 	if _turn_label == null:
 		return
 
-	_turn_label.text = TranslationServer.translate("HUD_TURN") % _last_turn
+	if _v3_mode:
+		_refresh_v3_topbar_texts()
+	else:
+		_turn_label.text = TranslationServer.translate("HUD_TURN") % _last_turn
 	if _match_feed_title != null:
 		_match_feed_title.text = TranslationServer.translate("HUD_MATCH_FEED_TITLE")
 	_sudden_death_label.text = TranslationServer.translate("HUD_SUDDEN_DEATH")
-	_sudden_death_label.visible = _last_turn > GameTypes.SUDDEN_DEATH_TURN
+	_sudden_death_label.visible = (not _v3_mode) and (_last_turn > GameTypes.SUDDEN_DEATH_TURN)
 	_lang_button.text = TranslationServer.translate("UI_BTN_LANG")
 	if _mute_button != null:
 		_mute_button.tooltip_text = TranslationServer.translate("UI_BTN_SOUND_OFF" if _is_muted else "UI_BTN_SOUND_ON")
@@ -2004,6 +2076,45 @@ func _refresh_localized_texts() -> void:
 			_theme_button.tooltip_text = TranslationServer.translate("HUD_BTN_THEME_SHORT")
 	if _resolution_banner != null and _resolution_banner.visible:
 		_refresh_resolution_banner_texts()
+
+	if _v3_mode:
+		var show_sub_timer: bool = _v3_phase in [1, 2, 4] # AUCTION, QUESTION, RESOLUTION
+		_phase_label.visible = show_sub_timer
+		_timer_label.visible = show_sub_timer
+		_timer_bar.visible = show_sub_timer
+		if show_sub_timer:
+			_phase_label.text = _get_v3_phase_short(_v3_phase)
+			_timer_label.text = TranslationServer.translate("HUD_TIMER_SEC") % int(ceilf(_last_time_remaining))
+			_timer_bar.value = clampf((_last_time_remaining / _last_phase_duration) * 100.0, 0.0, 100.0)
+		_alpha_hp_label.text = TranslationServer.translate("HUD_WHITE_ALPHA")
+		_bravo_hp_label.text = TranslationServer.translate("HUD_BLACK_BRAVO")
+		if _alpha_hp_bar != null:
+			_alpha_hp_bar.visible = false
+		if _bravo_hp_bar != null:
+			_bravo_hp_bar.visible = false
+		if _alpha_hp_diamonds != null:
+			_alpha_hp_diamonds.visible = false
+		if _bravo_hp_diamonds != null:
+			_bravo_hp_diamonds.visible = false
+		if _role_label != null:
+			_role_label.visible = false
+		if _stage_info_section != null:
+			_stage_info_section.visible = false
+		if _signal_row != null:
+			_signal_row.visible = false
+		if not _last_tactical_state.is_empty():
+			update_tactical_tools(_last_tactical_state)
+		if _status_label != null:
+			_status_label.text = _format_status_text(_last_status_key, "")
+			_status_label.add_theme_color_override("font_color", _get_status_color(_last_status_key))
+		if _offer_draw_button != null:
+			_offer_draw_button.text = TranslationServer.translate("UI_BTN_OFFER_DRAW")
+		if _surrender_button != null:
+			_surrender_button.text = TranslationServer.translate("UI_BTN_SURRENDER")
+			_surrender_button.visible = (_v3_phase != 5)
+			_surrender_button.disabled = (_v3_phase == 5)
+			_surrender_button.tooltip_text = ""
+		return
 
 	_phase_label.text = _get_phase_text(_last_phase)
 	_timer_label.text = TranslationServer.translate("HUD_TIMER_SEC") % int(ceilf(_last_time_remaining))
@@ -2057,6 +2168,52 @@ func has_legacy_action_buttons() -> bool:
 	return _castle_button != null or _bishop_button != null or _knight_button != null or _queen_button != null or _joker_status_label != null
 
 
+func _get_v3_phase_short(phase: int) -> String:
+	match phase:
+		1:
+			return TranslationServer.translate("PHASE_AUCTION")
+		2:
+			return TranslationServer.translate("DUEL_CAPTURE_TITLE")
+		3:
+			return TranslationServer.translate("PHASE_PROMOTION")
+		4:
+			return TranslationServer.translate("PHASE_RESOLUTION")
+		5:
+			return TranslationServer.translate("PHASE_MATCH_OVER")
+	var t_key: String = "HUD_WHITE_TURN" if _v3_active_team == GameTypes.Team.ALPHA else "HUD_BLACK_TURN"
+	return TranslationServer.translate(t_key)
+
+
+func _refresh_v3_topbar_texts() -> void:
+	if _turn_label == null:
+		return
+	var tc_str: String = TranslationServer.translate(GameTypes.get_time_control_label_key(_v3_time_control))
+	var mv_fmt: String = TranslationServer.translate("HUD_MOVE_NUM_FMT")
+	var mv_str: String = (mv_fmt % maxi(1, _v3_fullmove)) if mv_fmt != "HUD_MOVE_NUM_FMT" else ("Hamle %d" % maxi(1, _v3_fullmove))
+	var ph_str: String = _get_v3_phase_short(_v3_phase)
+	_turn_label.text = "%s • %s • %s" % [tc_str, mv_str, ph_str]
+
+
+func update_v3_match_hud(
+	snapshot: Dictionary,
+	local_team: int,
+	phase_remaining: float,
+	phase_duration: float,
+	status_key: String = ""
+) -> void:
+	_v3_mode = true
+	_v3_time_control = int(snapshot.get("time_control", GameTypes.TimeControlPreset.RAPID_10_0))
+	_v3_fullmove = maxi(1, int(snapshot.get("fullmove_number", 1)))
+	_v3_active_team = int(snapshot.get("active_team", GameTypes.Team.ALPHA))
+	_v3_phase = int(snapshot.get("phase", 0))
+	_last_human_team = local_team
+	_last_time_remaining = maxf(0.0, phase_remaining)
+	_last_phase_duration = maxf(0.01, phase_duration)
+	if not status_key.is_empty():
+		_last_status_key = status_key
+	_refresh_localized_texts()
+
+
 func update_grandmaster_clocks(
 	alpha_sec: float,
 	bravo_sec: float,
@@ -2086,10 +2243,14 @@ func update_grandmaster_clocks(
 		var b_border: Color = UiStyle.DANGER if b_low else (UiStyle.BORDER_GOLD if b_active else UiStyle.BORDER_SUBTLE)
 		_bravo_hp_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, b_border, UiStyle.RADIUS_SM, 2 if b_active else 1, 8, 5))
 
+	if _alpha_hp_label != null:
+		_alpha_hp_label.text = TranslationServer.translate("HUD_WHITE_ALPHA")
+	if _bravo_hp_label != null:
+		_bravo_hp_label.text = TranslationServer.translate("HUD_BLACK_BRAVO")
 	if _alpha_score_label != null:
-		_alpha_score_label.text = ("+%d" % material_diff) if material_diff > 0 else ""
+		_alpha_score_label.text = "+%d" % maxi(0, material_diff)
 	if _bravo_score_label != null:
-		_bravo_score_label.text = ("+%d" % (-material_diff)) if material_diff < 0 else ""
+		_bravo_score_label.text = "+%d" % maxi(0, -material_diff)
 
 	if _alpha_captured_label != null:
 		_alpha_captured_label.text = _format_captured_tray(captured_pieces.get(GameTypes.Team.ALPHA, []))

@@ -31,7 +31,7 @@ static func get_valid_moves(board: BoardState, piece_id: String) -> Array[Vector
 	if piece == null:
 		return []
 
-	if not board.castling_rights.is_empty():
+	if board.is_fide_mode():
 		var ChessEngineScript = load("res://scripts/core/chess_engine.gd")
 		var legal_dicts: Array[Dictionary] = ChessEngineScript.get_legal_moves_for_piece(board, piece_id)
 		var coords: Array[Vector2i] = []

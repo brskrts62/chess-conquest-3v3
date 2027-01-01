@@ -159,8 +159,9 @@ func start_match(
 	_tactical_charges.clear()
 	_player_streaks.clear()
 
-	var resolved_a_roles: Array[int] = alpha_roles if not alpha_roles.is_empty() else [GameTypes.PieceRole.QUEEN]
-	var resolved_b_roles: Array[int] = bravo_roles if not bravo_roles.is_empty() else [GameTypes.PieceRole.QUEEN]
+	var default_role: Array[int] = [GameTypes.PieceRole.QUEEN]
+	var resolved_a_roles: Array[int] = alpha_roles if not alpha_roles.is_empty() else default_role
+	var resolved_b_roles: Array[int] = bravo_roles if not bravo_roles.is_empty() else default_role
 
 	for i: int in range(mini(resolved_a_roles.size(), GameTypes.MAX_TEAM_SIZE)):
 		var sid: String = alpha_seat_ids[i] if alpha_seat_ids.size() == resolved_a_roles.size() else ("alpha_%d" % i)
@@ -355,6 +356,37 @@ func get_team_duel_deadline(team: int) -> float:
 	return float(_team_deadlines.get(team, 10.0))
 
 
+func get_team_duel_time_remaining(team: int) -> float:
+	return maxf(0.0, get_team_duel_deadline(team) - _duel_elapsed)
+
+
+func get_phase_time_remaining() -> float:
+	match _phase:
+		TurnPhase.SELECTION:
+			return get_team_clock(get_active_team())
+		TurnPhase.AUCTION:
+			return maxf(0.0, _auction_time_remaining)
+		TurnPhase.QUESTION:
+			var max_dl: float = maxf(get_team_duel_deadline(GameTypes.Team.ALPHA), get_team_duel_deadline(GameTypes.Team.BRAVO))
+			return maxf(0.0, max_dl - _duel_elapsed)
+		TurnPhase.RESOLUTION:
+			return maxf(0.0, _phase_time_remaining)
+	return 0.0
+
+
+func get_phase_total_duration() -> float:
+	match _phase:
+		TurnPhase.SELECTION:
+			return GameTypes.get_time_control_base_seconds(time_control_preset)
+		TurnPhase.AUCTION:
+			return float(GameTypes.AUCTION_PHASE_SECONDS)
+		TurnPhase.QUESTION:
+			return maxf(get_team_duel_deadline(GameTypes.Team.ALPHA), get_team_duel_deadline(GameTypes.Team.BRAVO))
+		TurnPhase.RESOLUTION:
+			return REVEAL_DURATION_SECONDS
+	return 0.0
+
+
 func get_duel_question_for_team(team: int) -> Dictionary:
 	if _pending_duel.is_empty():
 		return {}
@@ -395,6 +427,7 @@ func get_stage_snapshot() -> Dictionary:
 	var active_team: int = get_active_team()
 	var mats: Dictionary = get_material_totals()
 	return {
+		"protocol_version": 3,
 		"phase": _phase,
 		"active_team": active_team,
 		"active_seat_id": get_active_seat_id(),
@@ -402,6 +435,8 @@ func get_stage_snapshot() -> Dictionary:
 		"bravo_clock": get_team_clock(GameTypes.Team.BRAVO),
 		"time_control": time_control_preset,
 		"increment_sec": clock_increment_sec,
+		"phase_time_remaining": get_phase_time_remaining(),
+		"phase_duration": get_phase_total_duration(),
 		"material": mats,
 		"alpha_in_check": is_in_check(GameTypes.Team.ALPHA),
 		"bravo_in_check": is_in_check(GameTypes.Team.BRAVO),
@@ -410,9 +445,13 @@ func get_stage_snapshot() -> Dictionary:
 		"winner_team": winner_team,
 		"end_reason": end_reason,
 		"pending_draw_offer": get_pending_draw_offer(),
+		"pending_promotion": get_pending_promotion(),
 		"eval_cp": ChessEngine.evaluate_position_cp(board),
 		"auction": get_public_auction_snapshot(),
 		"last_move": board.last_move.duplicate(true),
+		"tactical_tools": get_all_tactical_tools_state(),
+		"player_streaks": get_player_streaks(),
+		"seats": seats.duplicate(true),
 	}
 
 
@@ -659,7 +698,7 @@ func submit_answer(
 	var is_correct: bool = false
 	var invalidated: bool = bool(fair_play_flags.get("answer_invalidated", false))
 	if not invalidated and not q_id.is_empty():
-		var eval_res: Dictionary = question_bank.evaluate_answer(q_id, answer)
+		var eval_res: Dictionary = question_bank.validate_answer(q_id, answer)
 		is_correct = bool(eval_res.get("is_correct", false))
 
 	_submitted_answers[seat_id] = {
@@ -991,15 +1030,20 @@ func get_all_tactical_tools_state() -> Dictionary:
 
 func get_piece_tactical_tools_state(seat_id: String) -> Dictionary:
 	var charges: Array = _tactical_charges.get(seat_id, [3, 3, 3])
+	var total_rem: int = int(charges[0]) + int(charges[1]) + int(charges[2])
+	var total_max: int = GameTypes.TACTICAL_TOOL_MAX_CHARGES * 3
 	var slots: Array[Dictionary] = [
-		{"slot": 0, "hotkey": "Q", "id": "eliminate_two", "name_key": "TOOL_V3_ELIM_NAME", "desc_key": "TOOL_V3_ELIM_DESC", "charges": int(charges[0]), "max_charges": GameTypes.TACTICAL_TOOL_MAX_CHARGES, "usable": _phase == TurnPhase.QUESTION and int(charges[0]) > 0},
-		{"slot": 1, "hotkey": "W", "id": "extra_time", "name_key": "TOOL_V3_TIME_NAME", "desc_key": "TOOL_V3_TIME_DESC", "charges": int(charges[1]), "max_charges": GameTypes.TACTICAL_TOOL_MAX_CHARGES, "usable": _phase == TurnPhase.QUESTION and int(charges[1]) > 0},
-		{"slot": 2, "hotkey": "E", "id": "insight_hint", "name_key": "TOOL_V3_HINT_NAME", "desc_key": "TOOL_V3_HINT_DESC", "charges": int(charges[2]), "max_charges": GameTypes.TACTICAL_TOOL_MAX_CHARGES, "usable": _phase == TurnPhase.QUESTION and int(charges[2]) > 0},
+		{"slot": 0, "hotkey": "Q", "id": "eliminate_two", "name_key": "TOOL_V3_ELIM_NAME", "desc_key": "TOOL_V3_ELIM_DESC", "charges": int(charges[0]), "max_charges": GameTypes.TACTICAL_TOOL_MAX_CHARGES, "usable": _phase == TurnPhase.QUESTION and int(charges[0]) > 0, "can_use_now": _phase == TurnPhase.QUESTION and int(charges[0]) > 0, "used": int(charges[0]) <= 0, "active_now": false},
+		{"slot": 1, "hotkey": "W", "id": "extra_time", "name_key": "TOOL_V3_TIME_NAME", "desc_key": "TOOL_V3_TIME_DESC", "charges": int(charges[1]), "max_charges": GameTypes.TACTICAL_TOOL_MAX_CHARGES, "usable": _phase == TurnPhase.QUESTION and int(charges[1]) > 0, "can_use_now": _phase == TurnPhase.QUESTION and int(charges[1]) > 0, "used": int(charges[1]) <= 0, "active_now": false},
+		{"slot": 2, "hotkey": "E", "id": "insight_hint", "name_key": "TOOL_V3_HINT_NAME", "desc_key": "TOOL_V3_HINT_DESC", "charges": int(charges[2]), "max_charges": GameTypes.TACTICAL_TOOL_MAX_CHARGES, "usable": _phase == TurnPhase.QUESTION and int(charges[2]) > 0, "can_use_now": _phase == TurnPhase.QUESTION and int(charges[2]) > 0, "used": int(charges[2]) <= 0, "active_now": false},
 	]
 	return {
 		"seat_id": seat_id,
 		"slots": slots,
+		"tools": slots,
 		"charges": charges.duplicate(),
+		"remaining_charges": total_rem,
+		"max_charges": total_max,
 	}
 
 

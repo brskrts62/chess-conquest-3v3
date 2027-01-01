@@ -1870,16 +1870,15 @@ func _build_room_settings_panel(parent: VBoxContainer) -> void:
 	var mix_row := HBoxContainer.new()
 	mix_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(mix_row)
-	for mix_id: int in [GameTypes.QuestionMixProfile.BALANCED, GameTypes.QuestionMixProfile.PURE_TRIVIA, GameTypes.QuestionMixProfile.CHESS_PRO]:
-		var b := Button.new()
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 24)
-		b.clip_text = false
-		b.add_theme_font_size_override("font_size", 11)
-		var captured_mix: int = mix_id
-		b.pressed.connect(func() -> void: _on_setting_changed("question_mix", captured_mix))
-		mix_row.add_child(b)
-		_q_mix_buttons[mix_id] = b
+	var b_gk := Button.new()
+	b_gk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_gk.custom_minimum_size = Vector2(0, 26)
+	b_gk.clip_text = false
+	b_gk.add_theme_font_size_override("font_size", 11)
+	b_gk.disabled = true
+	UiStyle.style_chip_button(b_gk, true, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
+	mix_row.add_child(b_gk)
+	_q_mix_buttons[GameTypes.QuestionMixProfile.PURE_TRIVIA] = b_gk
 
 
 func _on_format_preset_pressed(preset: int) -> void:
@@ -1952,12 +1951,10 @@ func _refresh_settings_texts() -> void:
 		(_timer_preset_buttons[k] as Button).text = tr(str(timer_keys[int(k)]))
 
 	var mix_keys: Dictionary = {
-		GameTypes.QuestionMixProfile.BALANCED: "SETTING_QMIX_BALANCED",
-		GameTypes.QuestionMixProfile.PURE_TRIVIA: "SETTING_QMIX_TRIVIA",
-		GameTypes.QuestionMixProfile.CHESS_PRO: "SETTING_QMIX_CHESS",
+		GameTypes.QuestionMixProfile.PURE_TRIVIA: "SETTING_QMIX_GK_DUEL",
 	}
 	for k: Variant in _q_mix_buttons.keys():
-		(_q_mix_buttons[k] as Button).text = tr(str(mix_keys[int(k)]))
+		(_q_mix_buttons[k] as Button).text = tr(str(mix_keys.get(int(k), "SETTING_QMIX_GK_DUEL")))
 
 
 func _refresh_settings_visuals() -> void:
@@ -1985,11 +1982,10 @@ func _refresh_settings_visuals() -> void:
 		btn.disabled = _is_connected_view and not editable
 		UiStyle.style_chip_button(btn, int(k) == cur_timer, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
 
-	var cur_mix: int = int(_current_match_settings.get("question_mix", GameTypes.QuestionMixProfile.BALANCED))
 	for k: Variant in _q_mix_buttons.keys():
 		var btn: Button = _q_mix_buttons[k] as Button
-		btn.disabled = _is_connected_view and not editable
-		UiStyle.style_chip_button(btn, int(k) == cur_mix, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
+		btn.disabled = true
+		UiStyle.style_chip_button(btn, true, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 8, 4)
 
 
 func _set_status(key: String, args: Array) -> void:

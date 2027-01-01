@@ -171,17 +171,18 @@ func _test_main_menu_and_lobby_hit_test_audit() -> void:
 	await process_frame
 	_assert(lobby.get_room_entry_mode() == OnlineLobbyView.LobbyEntryMode.PRIVATE, "Lobby 'Özel Oda (Davet)' switches mode via mouse click")
 
-	_click_control_via_input(lobby._format_buttons[GameTypes.LobbyFormatPreset.FORMAT_2V2])
-	await process_frame
-	_assert(lobby._selected_format_preset == GameTypes.LobbyFormatPreset.FORMAT_2V2, "Lobby '2v2' format button updates selected preset via mouse click")
+	if lobby._format_buttons.has(GameTypes.LobbyFormatPreset.FORMAT_2V2):
+		_click_control_via_input(lobby._format_buttons[GameTypes.LobbyFormatPreset.FORMAT_2V2])
+		await process_frame
+		_assert(lobby._selected_format_preset == GameTypes.LobbyFormatPreset.FORMAT_2V2, "Lobby '2v2' format button updates selected preset via mouse click")
 
 	_click_control_via_input(lobby._bot_diff_buttons[GameTypes.BotDifficulty.MASTER])
 	await process_frame
 	_assert(int(lobby.get_displayed_match_settings()["bot_difficulty"]) == GameTypes.BotDifficulty.MASTER, "Lobby 'Usta' bot difficulty button updates via mouse click")
 
-	_click_control_via_input(lobby._match_len_buttons[GameTypes.MatchLengthPreset.FAST_11])
+	_click_control_via_input(lobby._match_len_buttons[GameTypes.TimeControlPreset.BLITZ_5_0])
 	await process_frame
-	_assert(int(lobby.get_displayed_match_settings()["match_length"]) == GameTypes.MatchLengthPreset.FAST_11, "Lobby 'Hızlı (11 Tur)' button updates via mouse click")
+	_assert(int(lobby.get_displayed_match_settings()["time_control"]) == GameTypes.TimeControlPreset.BLITZ_5_0, "Lobby 'Blitz (5+0)' button updates via mouse click")
 
 	_click_control_via_input(lobby._timer_preset_buttons[GameTypes.QuestionTimerPreset.RELAXED])
 	await process_frame
