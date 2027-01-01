@@ -12,6 +12,7 @@ signal match_ended(winner_team: int, reason: String)
 signal auction_started(auction_state: Dictionary)
 signal auction_resolved(result: Dictionary)
 signal duel_started(duel_state: Dictionary)
+signal duel_question_updated(duel_state: Dictionary)
 signal promotion_requested(piece_id: String, team: int)
 signal piece_promoted(piece_id: String, new_role: int)
 signal quiet_move_executed(move_info: Dictionary)
@@ -34,6 +35,7 @@ const BoardState = preload("res://scripts/core/board_state.gd")
 const ChessEngine = preload("res://scripts/core/chess_engine.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
 const MatchStats = preload("res://scripts/core/match_stats.gd")
+const DoctrineManager = preload("res://scripts/core/doctrine_manager.gd")
 
 const REVEAL_DURATION_SECONDS: float = 3.5
 
@@ -86,6 +88,17 @@ var _hint_text_by_team: Dictionary = {
 	GameTypes.Team.BRAVO: "",
 }
 var _used_question_ids: Dictionary = {}
+var _used_topic_keys: Dictionary = {}
+var _iron_defense_team: int = GameTypes.Team.NONE
+var _counter_strike_team: int = GameTypes.Team.NONE
+var _shield_seal_teams: Dictionary = {}
+var _silenced_teams: Dictionary = {}
+var _double_answer_teams: Dictionary = {}
+var _plunder_teams: Dictionary = {}
+var _gambit_teams: Dictionary = {}
+var _tempo_cuts_by_team: Dictionary = {}
+var _numeric_range_by_team: Dictionary = {}
+var _doctrine_effects_log: Array[Dictionary] = []
 
 var _pending_promotion: Dictionary = {}
 var _pending_draw_offer: Dictionary = {}
@@ -133,6 +146,7 @@ func start_match(
 	question_bank.reset_match_used_questions()
 	question_bank.reset_decks(true)
 	_used_question_ids.clear()
+	_used_topic_keys.clear()
 	_clear_all_buffers()
 
 	time_control_preset = int(match_settings.get("time_control", GameTypes.TimeControlPreset.RAPID_10_0))
@@ -650,14 +664,64 @@ func resolve_auction() -> Dictionary:
 	return {"ok": true, "auction_result": _last_auction_summary.duplicate(true)}
 
 
-func _start_capture_duel() -> void:
-	var tier: int = int(_pending_duel.get("tier", 1))
-	var base_sec: float = float(_pending_duel.get("base_seconds", 10.0))
-	var q: Dictionary = question_bank.draw_general_knowledge_question(tier, active_locale, _used_question_ids)
+func _reset_duel_doctrine_state() -> void:
+	_iron_defense_team = GameTypes.Team.NONE
+	_counter_strike_team = GameTypes.Team.NONE
+	_shield_seal_teams.clear()
+	_silenced_teams.clear()
+	_double_answer_teams.clear()
+	_plunder_teams.clear()
+	_gambit_teams.clear()
+	_tempo_cuts_by_team.clear()
+	_numeric_range_by_team.clear()
+	_doctrine_effects_log.clear()
+
+
+func _draw_and_track_duel_question(tier: int, preferred_category: String = "", exclude_category: String = "") -> Dictionary:
+	var q: Dictionary = question_bank.draw_general_knowledge_question(
+		tier,
+		active_locale,
+		_used_question_ids,
+		preferred_category,
+		exclude_category,
+		_used_topic_keys
+	)
 	if not q.is_empty():
 		var qid: String = str(q.get("id", ""))
 		if not qid.is_empty():
 			_used_question_ids[qid] = true
+		var tkey: String = str(q.get("topic_key", "")).strip_edges().to_lower()
+		if not tkey.is_empty():
+			_used_topic_keys[tkey] = true
+	return q
+
+
+func _build_duel_payload() -> Dictionary:
+	var auc: Dictionary = _pending_duel.get("auction_result", {})
+	var mv: Dictionary = _pending_duel.get("move", {})
+	var to_coord: Vector2i = _pending_duel.get("target_coord", mv.get("to", Vector2i(-1, -1)))
+	return {
+		"move": mv,
+		"attacker_team": _pending_duel.get("attacker_team", GameTypes.Team.ALPHA),
+		"defender_team": _pending_duel.get("defender_team", GameTypes.Team.BRAVO),
+		"attacker_role": int(_pending_duel.get("attacker_role", GameTypes.PieceRole.PAWN)),
+		"captured_role": int(_pending_duel.get("captured_role", GameTypes.PieceRole.PAWN)),
+		"from_coord": _pending_duel.get("from_coord", Vector2i(-1, -1)),
+		"target_coord": to_coord,
+		"target_square": GameTypes.coord_to_algebraic(to_coord),
+		"is_last_breath": bool(_pending_duel.get("is_last_breath", false)),
+		"tier": int(_pending_duel.get("tier", 1)),
+		"alpha_deadline": float(_team_deadlines.get(GameTypes.Team.ALPHA, 10.0)),
+		"bravo_deadline": float(_team_deadlines.get(GameTypes.Team.BRAVO, 10.0)),
+		"auction_result": auc,
+		"question": _pending_duel.get("question", {}),
+	}
+
+
+func _start_capture_duel() -> void:
+	var tier: int = int(_pending_duel.get("tier", 1))
+	var base_sec: float = float(_pending_duel.get("base_seconds", 10.0))
+	var q: Dictionary = _draw_and_track_duel_question(tier)
 	_pending_duel["question"] = q
 
 	var auc: Dictionary = _pending_duel.get("auction_result", {})
@@ -673,25 +737,11 @@ func _start_capture_duel() -> void:
 	_submitted_answers.clear()
 	_eliminated_indices_by_team = {GameTypes.Team.ALPHA: [], GameTypes.Team.BRAVO: []}
 	_hint_text_by_team = {GameTypes.Team.ALPHA: "", GameTypes.Team.BRAVO: ""}
+	_reset_duel_doctrine_state()
 
 	var max_deadline: float = maxf(float(_team_deadlines[GameTypes.Team.ALPHA]), float(_team_deadlines[GameTypes.Team.BRAVO]))
 	_enter_phase(TurnPhase.QUESTION, max_deadline)
-	duel_started.emit({
-		"move": _pending_duel["move"],
-		"attacker_team": _pending_duel["attacker_team"],
-		"defender_team": _pending_duel["defender_team"],
-		"attacker_role": int(_pending_duel.get("attacker_role", GameTypes.PieceRole.PAWN)),
-		"captured_role": _pending_duel["captured_role"],
-		"from_coord": _pending_duel.get("from_coord", Vector2i(-1, -1)),
-		"target_coord": _pending_duel.get("target_coord", Vector2i(-1, -1)),
-		"target_square": GameTypes.coord_to_algebraic(_pending_duel.get("target_coord", Vector2i(-1, -1))),
-		"is_last_breath": _pending_duel["is_last_breath"],
-		"tier": tier,
-		"alpha_deadline": _team_deadlines[GameTypes.Team.ALPHA],
-		"bravo_deadline": _team_deadlines[GameTypes.Team.BRAVO],
-		"auction_result": auc,
-		"question": q,
-	})
+	duel_started.emit(_build_duel_payload())
 
 
 func submit_answer(
@@ -715,16 +765,20 @@ func submit_answer(
 
 	var q: Dictionary = _pending_duel.get("question", {})
 	var q_id: String = str(q.get("id", ""))
+	var safe_answer: Variant = answer
+	if typeof(safe_answer) == TYPE_ARRAY and not bool(_double_answer_teams.get(team, false)):
+		var arr_in: Array = safe_answer as Array
+		safe_answer = arr_in[0] if not arr_in.is_empty() else -1
 	var is_correct: bool = false
 	var invalidated: bool = bool(fair_play_flags.get("answer_invalidated", false))
 	if not invalidated and not q_id.is_empty():
-		var eval_res: Dictionary = question_bank.validate_answer(q_id, answer)
+		var eval_res: Dictionary = question_bank.validate_answer(q_id, safe_answer)
 		is_correct = bool(eval_res.get("is_correct", false))
 
 	_submitted_answers[seat_id] = {
 		"seat_id": seat_id,
 		"team": team,
-		"answer": answer,
+		"answer": safe_answer,
 		"is_correct": is_correct,
 		"response_time_ms": elapsed_ms,
 		"invalidated": invalidated,
@@ -782,8 +836,8 @@ func resolve_current_turn() -> Dictionary:
 		def_team_lbl = "Beyaz"
 	elif def_team_lbl == "TEAM_BLACK_SHORT":
 		def_team_lbl = "Siyah"
-	var atk_role_name: String = TranslationServer.translate(GameTypes.get_role_label_key(atk_role))
-	var cap_role_name: String = TranslationServer.translate(GameTypes.get_role_label_key(cap_role))
+	var atk_role_name: String = GameTypes.translate_piece_role(atk_role)
+	var cap_role_name: String = GameTypes.translate_piece_role(cap_role)
 	var capture_summary: String = "%s %s × %s %s • %s" % [atk_team_lbl, atk_role_name, def_team_lbl, cap_role_name, target_sq]
 
 	# Compute team best answer summaries first so we can store opponent_answer_text on each entry
@@ -872,26 +926,76 @@ func resolve_current_turn() -> Dictionary:
 			bluff_penalty_transferred = auc_bid
 			clocks_updated.emit(get_team_clock(GameTypes.Team.ALPHA), get_team_clock(GameTypes.Team.BRAVO))
 
-	# Determine duel winner
+	# Determine duel winner (v3.0-B: Attacker-wins capture rule)
 	var attacker_wins: bool = false
 	var tiebreak_reason: String = ""
+	var defender_clock_bonus: int = 0
+	var iron_defense_triggered: bool = false
+	var counter_strike_triggered: bool = false
+	var clock_dirty: bool = false
+
 	if atk_correct and not def_correct:
 		attacker_wins = true
 	elif def_correct and not atk_correct:
 		attacker_wins = false
+		defender_clock_bonus = int(GameTypes.DEFENDER_PARRY_CLOCK_BONUS_SECONDS)
+		team_clocks[def_team] = get_team_clock(def_team) + GameTypes.DEFENDER_PARRY_CLOCK_BONUS_SECONDS
+		clock_dirty = true
 	elif atk_correct and def_correct:
-		if auc_winner == atk_team and auc_bid > 0:
-			attacker_wins = true
-			tiebreak_reason = "auction"
-		elif auc_winner == def_team and auc_bid > 0:
+		# Exception 1: Defender won Time Auction priority
+		if auc_winner == def_team and auc_bid > 0:
 			attacker_wins = false
-			tiebreak_reason = "auction"
+			tiebreak_reason = "auction_defense"
+		# Exception 2: Strategist [W] Iron Defense (unless Attacker cancelled with Shield Seal)
+		elif _iron_defense_team == def_team and not _shield_seal_teams.has(atk_team):
+			attacker_wins = false
+			tiebreak_reason = "iron_defense"
+			iron_defense_triggered = true
 		else:
-			attacker_wins = (atk_best_ms <= def_best_ms)
-			tiebreak_reason = "speed"
+			# New v3.0-B rule: Attacker captures even if defender also answers correctly!
+			attacker_wins = true
+			tiebreak_reason = "attacker_priority"
 	else:
 		# Both wrong or timeout -> Parry (defender survives!)
 		attacker_wins = false
+		tiebreak_reason = "both_wrong"
+
+	# Post-duel Doctrine clock effects: Tactician [E] Clock Plunder & Champion [Q] Queen's Gambit
+	var clock_deltas: Dictionary = {GameTypes.Team.ALPHA: 0.0, GameTypes.Team.BRAVO: 0.0}
+	if defender_clock_bonus > 0:
+		clock_deltas[def_team] = float(clock_deltas[def_team]) + float(defender_clock_bonus)
+
+	for p_team_var: Variant in _plunder_teams.keys():
+		var p_team: int = int(p_team_var)
+		var p_enemy: int = GameTypes.get_enemy_team(p_team)
+		if _shield_seal_teams.has(p_enemy):
+			continue
+		var p_won: bool = (p_team == atk_team and attacker_wins) or (p_team == def_team and not attacker_wins and def_correct)
+		if p_won:
+			var steal: float = minf(GameTypes.DOCTRINE_CLOCK_PLUNDER_SECONDS, get_team_clock(p_enemy))
+			if steal > 0.0:
+				team_clocks[p_enemy] = maxf(0.0, get_team_clock(p_enemy) - steal)
+				team_clocks[p_team] = get_team_clock(p_team) + steal
+				clock_deltas[p_enemy] = float(clock_deltas[p_enemy]) - steal
+				clock_deltas[p_team] = float(clock_deltas[p_team]) + steal
+				clock_dirty = true
+
+	for g_team_var: Variant in _gambit_teams.keys():
+		var g_team: int = int(g_team_var)
+		var g_won: bool = (g_team == atk_team and attacker_wins) or (g_team == def_team and not attacker_wins and def_correct)
+		var g_ok: bool = atk_correct if g_team == atk_team else def_correct
+		if g_won:
+			team_clocks[g_team] = get_team_clock(g_team) + GameTypes.DOCTRINE_GAMBIT_WIN_CLOCK_BONUS
+			clock_deltas[g_team] = float(clock_deltas[g_team]) + GameTypes.DOCTRINE_GAMBIT_WIN_CLOCK_BONUS
+			clock_dirty = true
+		elif not g_ok:
+			var pen: float = minf(GameTypes.DOCTRINE_GAMBIT_LOSS_CLOCK_PENALTY, get_team_clock(g_team))
+			team_clocks[g_team] = maxf(0.0, get_team_clock(g_team) - pen)
+			clock_deltas[g_team] = float(clock_deltas[g_team]) - pen
+			clock_dirty = true
+
+	if clock_dirty:
+		clocks_updated.emit(get_team_clock(GameTypes.Team.ALPHA), get_team_clock(GameTypes.Team.BRAVO))
 
 	var parried: bool = not attacker_wins
 	var applied_move: Dictionary = {}
@@ -919,8 +1023,19 @@ func resolve_current_turn() -> Dictionary:
 			_advance_team_seat_cursor(atk_team)
 			match_stats.record_move(atk_seat, true)
 	else:
-		# PARRY (BLOK!): target survives, castling rights untouched, turn passes to defender
-		applied_move = ChessEngine.apply_parry(board, move)
+		# Check Opportunist [W] Counter-Strike (defender right, attacker wrong, King immune)
+		if (
+			def_correct
+			and not atk_correct
+			and _counter_strike_team == def_team
+			and not _shield_seal_teams.has(atk_team)
+			and atk_role != GameTypes.PieceRole.KING
+		):
+			applied_move = ChessEngine.apply_counter_strike(board, move)
+			counter_strike_triggered = bool(applied_move.get("counter_struck", false))
+		else:
+			# PARRY (BLOK!): target survives, castling rights untouched, turn passes to defender
+			applied_move = ChessEngine.apply_parry(board, move)
 		_advance_team_seat_cursor(atk_team)
 		var parry_seat: String = def_best_seat
 		if parry_seat.is_empty():
@@ -946,6 +1061,11 @@ func resolve_current_turn() -> Dictionary:
 		"attacker_wins": attacker_wins,
 		"parried": parried,
 		"tiebreak_reason": tiebreak_reason,
+		"defender_clock_bonus": defender_clock_bonus,
+		"iron_defense_triggered": iron_defense_triggered,
+		"counter_strike_triggered": counter_strike_triggered,
+		"doctrine_effects": _doctrine_effects_log.duplicate(true),
+		"clock_deltas": clock_deltas,
 		"attacker_correct": atk_correct,
 		"defender_correct": def_correct,
 		"attacker_best_ms": atk_best_ms if atk_correct else -1,
@@ -1132,13 +1252,57 @@ func get_piece_tactical_tools_state(seat_id: String) -> Dictionary:
 	var charges: Array = _tactical_charges.get(seat_id, [per_slot, per_slot, per_slot])
 	var total_rem: int = int(charges[0]) + int(charges[1]) + int(charges[2])
 	var total_max: int = GameTypes.TACTICAL_TOOL_MAX_CHARGES
-	var slots: Array[Dictionary] = [
-		{"slot": 0, "hotkey": "Q", "id": "eliminate_two", "name_key": "TOOL_V3_ELIM_NAME", "desc_key": "TOOL_V3_ELIM_DESC", "charges": int(charges[0]), "max_charges": per_slot, "usable": _phase == TurnPhase.QUESTION and int(charges[0]) > 0, "can_use_now": _phase == TurnPhase.QUESTION and int(charges[0]) > 0, "used": int(charges[0]) <= 0, "active_now": false},
-		{"slot": 1, "hotkey": "W", "id": "extra_time", "name_key": "TOOL_V3_TIME_NAME", "desc_key": "TOOL_V3_TIME_DESC", "charges": int(charges[1]), "max_charges": per_slot, "usable": _phase == TurnPhase.QUESTION and int(charges[1]) > 0, "can_use_now": _phase == TurnPhase.QUESTION and int(charges[1]) > 0, "used": int(charges[1]) <= 0, "active_now": false},
-		{"slot": 2, "hotkey": "E", "id": "insight_hint", "name_key": "TOOL_V3_HINT_NAME", "desc_key": "TOOL_V3_HINT_DESC", "charges": int(charges[2]), "max_charges": per_slot, "usable": _phase == TurnPhase.QUESTION and int(charges[2]) > 0, "can_use_now": _phase == TurnPhase.QUESTION and int(charges[2]) > 0, "used": int(charges[2]) <= 0, "active_now": false},
-	]
+	var role: int = int((seats.get(seat_id, {}) as Dictionary).get("role", GameTypes.PieceRole.KNIGHT))
+	var doc: Dictionary = DoctrineManager.get_doctrine(role)
+	var raw_seals: Array = doc.get("seals", [])
+	var team: int = get_seat_team(seat_id)
+	var in_duel: bool = (_phase == TurnPhase.QUESTION and not _pending_duel.is_empty())
+	var is_defender: bool = in_duel and (team == int(_pending_duel.get("defender_team", GameTypes.Team.NONE)))
+	var q: Dictionary = _pending_duel.get("question", {}) if in_duel else {}
+	var q_type: String = str(q.get("type", "multiple_choice"))
+	var tier: int = int(_pending_duel.get("tier", 1)) if in_duel else 1
+	var is_silenced: bool = in_duel and bool(_silenced_teams.get(team, false))
+	var already_answered: bool = in_duel and _submitted_answers.has(seat_id)
+
+	var slots: Array[Dictionary] = []
+	for i: int in range(mini(raw_seals.size(), 3)):
+		var s: Dictionary = raw_seals[i] as Dictionary
+		var rem: int = int(charges[i])
+		var chk: Dictionary = DoctrineManager.can_use_seal(s, {
+			"charges": rem,
+			"in_duel": in_duel,
+			"already_answered": already_answered,
+			"silenced": is_silenced,
+			"is_defender": is_defender,
+			"q_type": q_type,
+			"tier": tier,
+		})
+		var can_use: bool = bool(chk.get("ok", false))
+		slots.append({
+			"slot": i,
+			"hotkey": str(s.get("hotkey", ["Q", "W", "E"][i])),
+			"id": str(s.get("id", "")),
+			"name_key": str(s.get("name_key", "")),
+			"desc_key": str(s.get("desc_key", "")),
+			"icon": str(s.get("icon", "tool_strike")),
+			"defense_only": bool(s.get("defense_only", false)),
+			"mc_only": bool(s.get("mc_only", false)),
+			"requires_tier_below_3": bool(s.get("requires_tier_below_3", false)),
+			"needs_category_choice": bool(s.get("needs_category_choice", false)),
+			"charges": rem,
+			"max_charges": per_slot,
+			"usable": can_use,
+			"can_use_now": can_use,
+			"used": rem <= 0,
+			"active_now": false,
+		})
 	return {
 		"seat_id": seat_id,
+		"role": role,
+		"doctrine_id": str(doc.get("id", "tactician")),
+		"doctrine_name_key": str(doc.get("name_key", "DOCTRINE_TACTICIAN_NAME")),
+		"doctrine_crest_key": str(doc.get("crest_key", "DOCTRINE_TACTICIAN_CREST")),
+		"silenced": is_silenced,
 		"slots": slots,
 		"tools": slots,
 		"charges": charges.duplicate(),
@@ -1147,7 +1311,7 @@ func get_piece_tactical_tools_state(seat_id: String) -> Dictionary:
 	}
 
 
-func use_tactical_tool(seat_id: String, slot_idx: int) -> Dictionary:
+func use_tactical_tool(seat_id: String, slot_idx: int, extra_param: String = "") -> Dictionary:
 	if _phase != TurnPhase.QUESTION or _pending_duel.is_empty():
 		return {"ok": false, "error": "only_during_duel"}
 	if slot_idx < 0 or slot_idx > 2:
@@ -1156,31 +1320,211 @@ func use_tactical_tool(seat_id: String, slot_idx: int) -> Dictionary:
 	if int(charges[slot_idx]) <= 0:
 		return {"ok": false, "error": "no_charges"}
 	var team: int = get_seat_team(seat_id)
+	if team != GameTypes.Team.ALPHA and team != GameTypes.Team.BRAVO:
+		return {"ok": false, "error": "invalid_seat"}
+	if _submitted_answers.has(seat_id):
+		return {"ok": false, "error": "already_answered"}
+
+	var role: int = int((seats.get(seat_id, {}) as Dictionary).get("role", GameTypes.PieceRole.KNIGHT))
+	var seal: Dictionary = DoctrineManager.get_seal(role, slot_idx)
+	var seal_id: String = str(seal.get("id", ""))
+	var enemy_team: int = GameTypes.get_enemy_team(team)
+	var is_defender: bool = (team == int(_pending_duel.get("defender_team", GameTypes.Team.NONE)))
 	var q: Dictionary = _pending_duel.get("question", {})
 	var q_id: String = str(q.get("id", ""))
-	if slot_idx == 0 and str(q.get("type", "multiple_choice")) != "multiple_choice":
+	var q_type: String = str(q.get("type", "multiple_choice"))
+	var q_cat: String = str(q.get("category", ""))
+	var tier: int = int(_pending_duel.get("tier", 1))
+	var is_silenced: bool = bool(_silenced_teams.get(team, false))
+
+	if is_silenced:
+		return {"ok": false, "error": "silenced"}
+	if bool(seal.get("defense_only", false)) and not is_defender:
+		return {"ok": false, "error": "defense_only"}
+	if bool(seal.get("mc_only", false)) and q_type != "multiple_choice":
 		return {"ok": false, "error": "only_multiple_choice"}
+	if bool(seal.get("requires_tier_below_3", false)) and tier >= 3:
+		return {"ok": false, "error": "already_tier_3"}
 
 	charges[slot_idx] = int(charges[slot_idx]) - 1
 	_tactical_charges[seat_id] = charges
 
-	if slot_idx == 0:
-		# Eliminate 2 wrong options on multiple choice
-		var elim: Array = question_bank.get_bishop_eliminated_indices(q_id)
-		_eliminated_indices_by_team[team] = elim
-		return {"ok": true, "effect": "eliminate_two", "eliminated_indices": elim, "tools_state": get_piece_tactical_tools_state(seat_id)}
-	elif slot_idx == 1:
-		# +5 seconds to team's duel deadline
-		_team_deadlines[team] = float(_team_deadlines.get(team, 10.0)) + GameTypes.DUEL_TIME_TOOL_BONUS_SECONDS
-		return {"ok": true, "effect": "extra_time", "new_deadline": _team_deadlines[team], "tools_state": get_piece_tactical_tools_state(seat_id)}
-	else:
-		# Hint / fact or first-letter clue
-		var fact: String = question_bank.get_question_fact(q_id, active_locale)
-		if fact.is_empty():
-			var cat_key: String = QuestionBank.get_category_localization_key(str(q.get("category", "")))
-			fact = "%s • S%d" % [TranslationServer.translate(cat_key), int(_pending_duel.get("tier", 1))]
-		_hint_text_by_team[team] = fact
-		return {"ok": true, "effect": "insight_hint", "hint_text": fact, "tools_state": get_piece_tactical_tools_state(seat_id)}
+	var res: Dictionary = {
+		"ok": true,
+		"seal_id": seal_id,
+		"effect": seal_id,
+		"slot": slot_idx,
+		"team": team,
+		"seat_id": seat_id,
+		"name_key": str(seal.get("name_key", "")),
+	}
+
+	match seal_id:
+		"tactician_swap":
+			var new_q: Dictionary = _draw_and_track_duel_question(tier)
+			_pending_duel["question"] = new_q
+			_duel_elapsed = 0.0
+			_submitted_answers.clear()
+			_eliminated_indices_by_team = {GameTypes.Team.ALPHA: [], GameTypes.Team.BRAVO: []}
+			_hint_text_by_team = {GameTypes.Team.ALPHA: "", GameTypes.Team.BRAVO: ""}
+			_numeric_range_by_team.clear()
+			_phase_time_remaining = maxf(float(_team_deadlines[GameTypes.Team.ALPHA]), float(_team_deadlines[GameTypes.Team.BRAVO]))
+			var payload_swap: Dictionary = _build_duel_payload()
+			duel_question_updated.emit(payload_swap)
+			res["replace_question"] = true
+			res["duel_state"] = payload_swap
+
+		"tactician_tempo":
+			if not _shield_seal_teams.has(enemy_team):
+				var cur_dl: float = float(_team_deadlines.get(enemy_team, 10.0))
+				var floor_dl: float = maxf(_duel_elapsed + 1.0, GameTypes.DOCTRINE_MIN_DUEL_SECONDS)
+				var new_dl: float = maxf(floor_dl, cur_dl - GameTypes.DOCTRINE_TEMPO_CUT_SECONDS)
+				var applied_cut: float = maxf(0.0, cur_dl - new_dl)
+				_team_deadlines[enemy_team] = new_dl
+				_tempo_cuts_by_team[enemy_team] = float(_tempo_cuts_by_team.get(enemy_team, 0.0)) + applied_cut
+				res["target_team"] = enemy_team
+				res["new_deadline"] = new_dl
+				res["cut_seconds"] = applied_cut
+			else:
+				res["blocked_by_shield"] = true
+
+		"tactician_plunder":
+			_plunder_teams[team] = true
+			res["plunder_active"] = true
+
+		"analyst_split":
+			if q_type == "multiple_choice":
+				var elim: Array = question_bank.get_bishop_eliminated_indices(q_id)
+				_eliminated_indices_by_team[team] = elim
+				res["kind"] = "mc_eliminate"
+				res["eliminated_indices"] = elim
+			else:
+				var rng_info: Dictionary = question_bank.get_numeric_narrow_range(q_id, active_locale)
+				_numeric_range_by_team[team] = rng_info
+				res["kind"] = "numeric_range"
+				res["numeric_range"] = rng_info
+
+		"analyst_hint":
+			var hint_txt: String = question_bank.get_question_hint(q_id, active_locale)
+			if hint_txt.is_empty():
+				var cat_key: String = QuestionBank.get_category_localization_key(q_cat)
+				hint_txt = "%s • S%d" % [TranslationServer.translate(cat_key), tier]
+			_hint_text_by_team[team] = hint_txt
+			res["hint_text"] = hint_txt
+
+		"analyst_domain_shift":
+			var shifted_q: Dictionary = _draw_and_track_duel_question(tier, "", q_cat)
+			_pending_duel["question"] = shifted_q
+			_duel_elapsed = 0.0
+			_submitted_answers.clear()
+			_eliminated_indices_by_team = {GameTypes.Team.ALPHA: [], GameTypes.Team.BRAVO: []}
+			_hint_text_by_team = {GameTypes.Team.ALPHA: "", GameTypes.Team.BRAVO: ""}
+			_numeric_range_by_team.clear()
+			_phase_time_remaining = maxf(float(_team_deadlines[GameTypes.Team.ALPHA]), float(_team_deadlines[GameTypes.Team.BRAVO]))
+			var payload_shift: Dictionary = _build_duel_payload()
+			duel_question_updated.emit(payload_shift)
+			res["replace_question"] = true
+			res["duel_state"] = payload_shift
+
+		"strategist_time":
+			var own_dl: float = float(_team_deadlines.get(team, 10.0)) + GameTypes.DOCTRINE_EXTRA_TIME_SECONDS
+			_team_deadlines[team] = own_dl
+			_phase_time_remaining = maxf(_phase_time_remaining, own_dl - _duel_elapsed)
+			res["new_deadline"] = own_dl
+
+		"strategist_iron_defense":
+			_iron_defense_team = team
+			res["iron_defense_active"] = true
+
+		"strategist_shield_seal":
+			_shield_seal_teams[team] = true
+			_plunder_teams.erase(enemy_team)
+			_gambit_teams.erase(enemy_team)
+			_double_answer_teams.erase(enemy_team)
+			_silenced_teams.erase(team)
+			if _iron_defense_team == enemy_team:
+				_iron_defense_team = GameTypes.Team.NONE
+			if _counter_strike_team == enemy_team:
+				_counter_strike_team = GameTypes.Team.NONE
+			var restored: float = float(_tempo_cuts_by_team.get(team, 0.0))
+			if restored > 0.0:
+				_team_deadlines[team] = float(_team_deadlines.get(team, 10.0)) + restored
+				_tempo_cuts_by_team.erase(team)
+			res["shield_seal_active"] = true
+
+		"champion_gambit":
+			_gambit_teams[team] = true
+			if not _shield_seal_teams.has(enemy_team):
+				var g_cur_dl: float = float(_team_deadlines.get(enemy_team, 10.0))
+				var g_floor: float = maxf(_duel_elapsed + 1.0, GameTypes.DOCTRINE_MIN_DUEL_SECONDS)
+				var g_new_dl: float = maxf(g_floor, g_cur_dl - GameTypes.DOCTRINE_GAMBIT_CUT_SECONDS)
+				var g_cut: float = maxf(0.0, g_cur_dl - g_new_dl)
+				_team_deadlines[enemy_team] = g_new_dl
+				_tempo_cuts_by_team[enemy_team] = float(_tempo_cuts_by_team.get(enemy_team, 0.0)) + g_cut
+				res["target_team"] = enemy_team
+				res["new_deadline"] = g_new_dl
+			else:
+				res["blocked_by_shield"] = true
+
+		"champion_escalate":
+			_pending_duel["tier"] = 3
+			var hard_q: Dictionary = _draw_and_track_duel_question(3)
+			_pending_duel["question"] = hard_q
+			_duel_elapsed = 0.0
+			_submitted_answers.clear()
+			_eliminated_indices_by_team = {GameTypes.Team.ALPHA: [], GameTypes.Team.BRAVO: []}
+			_hint_text_by_team = {GameTypes.Team.ALPHA: "", GameTypes.Team.BRAVO: ""}
+			_numeric_range_by_team.clear()
+			_phase_time_remaining = maxf(float(_team_deadlines[GameTypes.Team.ALPHA]), float(_team_deadlines[GameTypes.Team.BRAVO]))
+			var payload_esc: Dictionary = _build_duel_payload()
+			duel_question_updated.emit(payload_esc)
+			res["replace_question"] = true
+			res["duel_state"] = payload_esc
+
+		"champion_domain_will":
+			var target_cat: String = extra_param.strip_edges().to_lower()
+			if not (target_cat in QuestionBank.GENERAL_KNOWLEDGE_CATEGORIES):
+				for cand: String in QuestionBank.GENERAL_KNOWLEDGE_CATEGORIES:
+					if cand != q_cat:
+						target_cat = cand
+						break
+			var chosen_q: Dictionary = _draw_and_track_duel_question(tier, target_cat)
+			_pending_duel["question"] = chosen_q
+			_duel_elapsed = 0.0
+			_submitted_answers.clear()
+			_eliminated_indices_by_team = {GameTypes.Team.ALPHA: [], GameTypes.Team.BRAVO: []}
+			_hint_text_by_team = {GameTypes.Team.ALPHA: "", GameTypes.Team.BRAVO: ""}
+			_numeric_range_by_team.clear()
+			_phase_time_remaining = maxf(float(_team_deadlines[GameTypes.Team.ALPHA]), float(_team_deadlines[GameTypes.Team.BRAVO]))
+			var payload_will: Dictionary = _build_duel_payload()
+			duel_question_updated.emit(payload_will)
+			res["replace_question"] = true
+			res["preferred_category"] = target_cat
+			res["duel_state"] = payload_will
+
+		"opportunist_double":
+			_double_answer_teams[team] = true
+			res["double_answer_active"] = true
+
+		"opportunist_counter":
+			_counter_strike_team = team
+			res["counter_strike_active"] = true
+
+		"opportunist_silence":
+			if not _shield_seal_teams.has(enemy_team):
+				_silenced_teams[enemy_team] = true
+				res["silenced_team"] = enemy_team
+			else:
+				res["blocked_by_shield"] = true
+
+	_doctrine_effects_log.append({
+		"team": team,
+		"seat_id": seat_id,
+		"seal_id": seal_id,
+		"name_key": str(seal.get("name_key", "")),
+	})
+	res["tools_state"] = get_piece_tactical_tools_state(seat_id)
+	return res
 
 
 func _pick_team_best_submission(team: int) -> Dictionary:
@@ -1205,5 +1549,6 @@ func _finish_match(w_team: int, reason: String) -> void:
 	winner_team = w_team
 	end_reason = reason
 	_pending_draw_offer.clear()
+	question_bank.save_seen_history()
 	_enter_phase(TurnPhase.MATCH_OVER, 0.0)
 	match_ended.emit(winner_team, reason)

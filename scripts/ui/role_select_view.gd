@@ -12,41 +12,43 @@ const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
 const BoardView3D = preload("res://scripts/ui/board_view_3d.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
+const DoctrineManager = preload("res://scripts/core/doctrine_manager.gd")
+
 const ROLE_DEFS: Array[Dictionary] = [
 	{
 		"role": GameTypes.PieceRole.KNIGHT,
 		"code": "N",
-		"name_key": "PIECE_KNIGHT_NAME",
-		"move_key": "ROLE_KNIGHT_MOVE",
-		"skill_key": "ROLE_KNIGHT_SKILL",
-	},
-	{
-		"role": GameTypes.PieceRole.ROOK,
-		"code": "R",
-		"name_key": "PIECE_ROOK_NAME",
-		"move_key": "ROLE_ROOK_MOVE",
-		"skill_key": "ROLE_ROOK_SKILL",
+		"name_key": "DOCTRINE_TACTICIAN_NAME",
+		"move_key": "DOCTRINE_TACTICIAN_CREST",
+		"skill_key": "DOCTRINE_TACTICIAN_DESC",
 	},
 	{
 		"role": GameTypes.PieceRole.BISHOP,
 		"code": "B",
-		"name_key": "PIECE_BISHOP_NAME",
-		"move_key": "ROLE_BISHOP_MOVE",
-		"skill_key": "ROLE_BISHOP_SKILL",
+		"name_key": "DOCTRINE_ANALYST_NAME",
+		"move_key": "DOCTRINE_ANALYST_CREST",
+		"skill_key": "DOCTRINE_ANALYST_DESC",
+	},
+	{
+		"role": GameTypes.PieceRole.ROOK,
+		"code": "R",
+		"name_key": "DOCTRINE_STRATEGIST_NAME",
+		"move_key": "DOCTRINE_STRATEGIST_CREST",
+		"skill_key": "DOCTRINE_STRATEGIST_DESC",
 	},
 	{
 		"role": GameTypes.PieceRole.QUEEN,
 		"code": "Q",
-		"name_key": "PIECE_QUEEN_NAME",
-		"move_key": "ROLE_QUEEN_MOVE",
-		"skill_key": "ROLE_QUEEN_SKILL",
+		"name_key": "DOCTRINE_CHAMPION_NAME",
+		"move_key": "DOCTRINE_CHAMPION_CREST",
+		"skill_key": "DOCTRINE_CHAMPION_DESC",
 	},
 	{
 		"role": GameTypes.PieceRole.PAWN,
 		"code": "P",
-		"name_key": "PIECE_PAWN_NAME",
-		"move_key": "ROLE_PAWN_MOVE",
-		"skill_key": "ROLE_PAWN_SKILL",
+		"name_key": "DOCTRINE_OPPORTUNIST_NAME",
+		"move_key": "DOCTRINE_OPPORTUNIST_CREST",
+		"skill_key": "DOCTRINE_OPPORTUNIST_DESC",
 	},
 ]
 
@@ -126,8 +128,10 @@ func refresh_texts() -> void:
 		return
 
 	_back_button.text = tr("UI_BTN_BACK")
-	_title_label.text = tr("ROLE_SELECT_TITLE")
-	_subtitle_label.text = tr("ROLE_SELECT_SUBTITLE")
+	var doc_title: String = tr("DOCTRINE_SELECT_TITLE")
+	_title_label.text = doc_title if doc_title != "DOCTRINE_SELECT_TITLE" else tr("ROLE_SELECT_TITLE")
+	var doc_sub: String = tr("DOCTRINE_SELECT_SUBTITLE")
+	_subtitle_label.text = doc_sub if doc_sub != "DOCTRINE_SELECT_SUBTITLE" else tr("ROLE_SELECT_SUBTITLE")
 	_start_button.text = tr("ROLE_BTN_START_MATCH")
 
 	for card_info: Dictionary in _role_cards:

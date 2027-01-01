@@ -1,5 +1,5 @@
 extends SceneTree
-## Comprehensive v3.0.2 verification suite:
+## Comprehensive v3.0.3 verification suite:
 ## - Strict FIDE pawn legality (NO straight capture, double push blocked when mid occupied, diagonal only on enemy/EP)
 ## - Strict FIDE piece legality (slider blocking, pin, castling check, bot strictly legal)
 ## - No false early threefold repetition draw after 3 consecutive Parries
@@ -185,7 +185,7 @@ func _test_bot_only_returns_strictly_legal_moves() -> void:
 func _test_version_is_v30_2() -> void:
 	var menu := MainMenuView.new()
 	menu._ready()
-	_assert(menu.get_version_text() == "v3.0.2", "MainMenuView version must be v3.0.2 (got '%s')" % menu.get_version_text())
+	_assert(menu.get_version_text() == "v3.0.3", "MainMenuView version must be v3.0.3 (got '%s')" % menu.get_version_text())
 	menu.free()
 
 

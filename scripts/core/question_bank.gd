@@ -9,7 +9,8 @@ const SUPPORTED_LOCALES: PackedStringArray = ["tr", "en", "ru"]
 const DEFAULT_LOCALE: String = "tr"
 const DEFAULT_QUESTIONS_PATH: String = "res://data/questions_sample.json"
 const DEFAULT_SEEN_HISTORY_PATH: String = "user://seen_questions.json"
-const RECENT_QUESTION_COOLDOWN_LIMIT: int = 120
+const RECENT_QUESTION_COOLDOWN_LIMIT: int = 400
+const WEB_SEEN_STORAGE_KEY: String = "lc_seen_q_v30b"
 const VALID_CATEGORIES: PackedStringArray = ["history", "geography", "science", "culture", "sports", "chess"]
 const GENERAL_KNOWLEDGE_CATEGORIES: PackedStringArray = ["history", "geography", "science", "culture", "sports"]
 
@@ -29,6 +30,8 @@ var _recent_question_ids: Array[String] = []
 var _recent_question_set: Dictionary = {}
 var _session_seen_ids: Dictionary = {}
 var _used_question_ids: Dictionary = {}
+var _used_topic_keys: Dictionary = {}
+var _recent_topic_keys: Dictionary = {}
 var _used_prompt_hashes: Dictionary = {}
 var _last_drawn_by_deck: Dictionary = {}
 
@@ -157,41 +160,50 @@ func configure_history_persistence(path: String = DEFAULT_SEEN_HISTORY_PATH, ena
 func load_seen_history() -> bool:
 	if not _persistence_enabled:
 		return false
-	if not FileAccess.file_exists(_seen_history_path):
-		return false
-	var file := FileAccess.open(_seen_history_path, FileAccess.READ)
-	if file == null:
-		_disk_fallback_active = true
-		return false
-	var text: String = file.get_as_text()
-	var parsed: Variant = JSON.parse_string(text)
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return false
-	var data: Dictionary = parsed as Dictionary
-	var raw_seen: Variant = data.get("seen_ids", [])
-	if typeof(raw_seen) != TYPE_ARRAY:
-		return false
-	_seen_question_ids.clear()
-	for entry: Variant in (raw_seen as Array):
-		var q_id: String = str(entry)
-		if not q_id.is_empty():
-			_seen_question_ids[q_id] = true
-	var raw_recent: Variant = data.get("recent_question_ids", [])
-	if typeof(raw_recent) == TYPE_ARRAY:
-		import_recent_question_ids(raw_recent as Array)
-	return true
+	var loaded: bool = false
+	if FileAccess.file_exists(_seen_history_path):
+		var file := FileAccess.open(_seen_history_path, FileAccess.READ)
+		if file == null:
+			_disk_fallback_active = true
+		else:
+			var text: String = file.get_as_text()
+			var parsed: Variant = JSON.parse_string(text)
+			if typeof(parsed) == TYPE_DICTIONARY:
+				var data: Dictionary = parsed as Dictionary
+				var raw_seen: Variant = data.get("seen_ids", [])
+				if typeof(raw_seen) == TYPE_ARRAY:
+					_seen_question_ids.clear()
+					for entry: Variant in (raw_seen as Array):
+						var q_id: String = str(entry)
+						if not q_id.is_empty():
+							_seen_question_ids[q_id] = true
+				var raw_recent: Variant = data.get("recent_question_ids", [])
+				if typeof(raw_recent) == TYPE_ARRAY:
+					import_recent_question_ids(raw_recent as Array)
+				loaded = true
+	if OS.has_feature("web"):
+		var raw_web: Variant = JavaScriptBridge.eval("window.localStorage.getItem('" + WEB_SEEN_STORAGE_KEY + "') || ''", true)
+		if raw_web != null and str(raw_web).length() > 2:
+			var parsed_web: Variant = JSON.parse_string(str(raw_web))
+			if typeof(parsed_web) == TYPE_ARRAY:
+				import_recent_question_ids(parsed_web as Array)
+				loaded = true
+	return loaded
 
 
 func save_seen_history() -> bool:
 	if not _persistence_enabled:
 		return false
+	if OS.has_feature("web"):
+		var js_payload: String = JSON.stringify(_recent_question_ids.duplicate()).replace("\\", "\\\\").replace("'", "\\'")
+		JavaScriptBridge.eval("try { window.localStorage.setItem('" + WEB_SEEN_STORAGE_KEY + "', '" + js_payload + "'); } catch(e) {}", true)
 	var file := FileAccess.open(_seen_history_path, FileAccess.WRITE)
 	if file == null:
 		_disk_fallback_active = true
-		return false
+		return OS.has_feature("web")
 	var seen_list: Array[String] = get_seen_question_ids()
 	var payload: Dictionary = {
-		"version": 2,
+		"version": 3,
 		"seen_ids": seen_list,
 		"recent_question_ids": _recent_question_ids.duplicate(),
 	}
@@ -205,15 +217,19 @@ func clear_seen_history(save_to_disk: bool = true) -> void:
 	_seen_question_ids.clear()
 	_recent_question_ids.clear()
 	_recent_question_set.clear()
+	_recent_topic_keys.clear()
 	_session_seen_ids.clear()
 	reset_match_used_questions()
 	_last_drawn_by_deck.clear()
 	if save_to_disk and _persistence_enabled:
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("try { window.localStorage.removeItem('" + WEB_SEEN_STORAGE_KEY + "'); } catch(e) {}", true)
 		save_seen_history()
 
 
 func reset_match_used_questions() -> void:
 	_used_question_ids.clear()
+	_used_topic_keys.clear()
 	_used_prompt_hashes.clear()
 
 
@@ -256,6 +272,13 @@ func _is_used_in_match(question_id: String) -> bool:
 	return false
 
 
+func _get_topic_key(question_id: String) -> String:
+	var raw: Dictionary = _questions_by_id.get(question_id, {})
+	if raw.is_empty():
+		return ""
+	return str(raw.get("topic_key", "")).strip_edges().to_lower()
+
+
 func _record_recent_question(question_id: String) -> void:
 	if question_id.is_empty():
 		return
@@ -264,15 +287,24 @@ func _record_recent_question(question_id: String) -> void:
 		_recent_question_ids.remove_at(existing_idx)
 	_recent_question_ids.append(question_id)
 	_recent_question_set[question_id] = true
+	var t_key: String = _get_topic_key(question_id)
+	if not t_key.is_empty():
+		_recent_topic_keys[t_key] = true
 	while _recent_question_ids.size() > RECENT_QUESTION_COOLDOWN_LIMIT:
 		var dropped: String = _recent_question_ids.pop_front()
 		_recent_question_set.erase(dropped)
+		var dropped_topic: String = _get_topic_key(dropped)
+		if not dropped_topic.is_empty():
+			_recent_topic_keys.erase(dropped_topic)
 
 
 func _mark_used_in_match(question_id: String) -> void:
 	if question_id.is_empty():
 		return
 	_used_question_ids[question_id] = true
+	var t_key: String = _get_topic_key(question_id)
+	if not t_key.is_empty():
+		_used_topic_keys[t_key] = true
 	var p_key: String = _compute_prompt_key(question_id)
 	if not p_key.is_empty():
 		_used_prompt_hashes[p_key] = true
@@ -374,15 +406,38 @@ func resolve_locale(requested_locale: String = "") -> String:
 	return DEFAULT_LOCALE
 
 
+func get_question_hint(question_id: String, locale: String = "") -> String:
+	var raw: Dictionary = _questions_by_id.get(question_id, {})
+	if raw.is_empty():
+		return ""
+	var raw_hint: Variant = raw.get("hint", null)
+	if typeof(raw_hint) != TYPE_DICTIONARY:
+		return ""
+	var hint_dict: Dictionary = raw_hint as Dictionary
+	var loc: String = resolve_locale(locale)
+	var val: String = str(hint_dict.get(loc, "")).strip_edges()
+	if val.is_empty():
+		val = str(hint_dict.get("tr", hint_dict.get("en", ""))).strip_edges()
+	return val
+
+
 func draw_general_knowledge_question(
 	tier: int = 1,
 	locale: String = "",
-	excluded_ids: Dictionary = {}
+	excluded_ids: Dictionary = {},
+	preferred_category: String = "",
+	exclude_category: String = "",
+	excluded_topic_keys: Dictionary = {}
 ) -> Dictionary:
 	var target_tier: int = clampi(tier, 1, 3)
-	var exact_pool: Array[String] = []
-	var near_pool: Array[String] = []
-	var any_pool: Array[String] = []
+	var pref_cat: String = preferred_category.strip_edges().to_lower()
+	var excl_cat: String = exclude_category.strip_edges().to_lower()
+
+	var tier_fresh: Array[String] = []
+	var near_fresh: Array[String] = []
+	var any_fresh: Array[String] = []
+	var tier_fallback: Array[String] = []
+	var any_fallback: Array[String] = []
 
 	for q_id: String in _questions_by_id.keys():
 		if excluded_ids.has(q_id):
@@ -391,26 +446,47 @@ func draw_general_knowledge_question(
 		var cat: String = str(q.get("category", "")).strip_edges().to_lower()
 		if not (cat in GENERAL_KNOWLEDGE_CATEGORIES):
 			continue
+		if not pref_cat.is_empty() and cat != pref_cat:
+			continue
+		if not excl_cat.is_empty() and cat == excl_cat:
+			continue
 		var q_type: String = str(q.get("type", "multiple_choice")).strip_edges().to_lower()
 		if q_type != "multiple_choice" and q_type != "numeric_estimation":
 			continue
+		var t_key: String = str(q.get("topic_key", "")).strip_edges().to_lower()
+		if not t_key.is_empty() and (excluded_topic_keys.has(t_key) or _used_topic_keys.has(t_key)):
+			continue
 		var q_tier: int = _parse_difficulty_tier(q)
-		any_pool.append(q_id)
-		if q_tier == target_tier:
-			exact_pool.append(q_id)
-		elif absi(q_tier - target_tier) == 1:
-			near_pool.append(q_id)
+		var is_recent: bool = _recent_question_set.has(q_id) or (not t_key.is_empty() and _recent_topic_keys.has(t_key))
+		if is_recent:
+			any_fallback.append(q_id)
+			if q_tier == target_tier:
+				tier_fallback.append(q_id)
+		else:
+			any_fresh.append(q_id)
+			if q_tier == target_tier:
+				tier_fresh.append(q_id)
+			elif absi(q_tier - target_tier) == 1:
+				near_fresh.append(q_id)
 
-	var pool: Array[String] = exact_pool
+	var pool: Array[String] = tier_fresh
 	if pool.is_empty():
-		pool = near_pool
+		pool = near_fresh
 	if pool.is_empty():
-		pool = any_pool
+		pool = any_fresh
+	if pool.is_empty():
+		pool = tier_fallback
+	if pool.is_empty():
+		pool = any_fallback
+	# If strict category preference/exclusion left nothing, retry without category filter.
+	if pool.is_empty() and (not pref_cat.is_empty() or not excl_cat.is_empty()):
+		return draw_general_knowledge_question(target_tier, locale, excluded_ids, "", "", excluded_topic_keys)
 	if pool.is_empty():
 		return {}
 
-	var picked_id: String = pool[_rng.randi_range(0, pool.size() - 1)]
-	_used_question_ids[picked_id] = true
+	_shuffle_array(pool)
+	var picked_id: String = pool[0]
+	_mark_used_in_match(picked_id)
 	return get_localized_question(picked_id, locale)
 
 
@@ -636,6 +712,7 @@ func get_localized_question(question_id: String, locale: String = "") -> Diction
 	var prompt_map: Dictionary = q.get("prompt", {})
 	var payload: Dictionary = {
 		"id": question_id,
+		"topic_key": str(q.get("topic_key", "")),
 		"tile_color": q.get("tile_color", "white"),
 		"type": q.get("type", "multiple_choice"),
 		"difficulty": _parse_difficulty_tier(q),
@@ -832,6 +909,35 @@ func compare_duel_answers(
 	if time_a != time_b:
 		return 1 if time_a < time_b else -1
 	return 0
+
+
+func get_numeric_narrow_range(question_id: String, locale: String = "") -> Dictionary:
+	var q: Dictionary = get_question_raw(question_id)
+	if q.is_empty() or str(q.get("type", "")) != "numeric_estimation":
+		return {"ok": false, "reason": "not_numeric"}
+	var target: float = float(q.get("correct_value", 0.0))
+	var tol: float = maxf(float(q.get("tolerance", 1.0)), 1.0)
+	var span: float = maxf(tol * 3.0, absf(target) * 0.12)
+	span = maxf(span, 2.0)
+	var lang: String = resolve_locale(locale)
+	var unit_map: Dictionary = q.get("unit", {})
+	var unit_str: String = str(unit_map.get(lang, unit_map.get(DEFAULT_LOCALE, "")))
+	# Deterministic slight offset so target isn't trivially always the exact midpoint
+	var hash_offset: float = float((question_id.hash() & 31) - 15) / 100.0
+	var center: float = target + span * hash_offset
+	var min_val: int = int(floor(center - span))
+	var max_val: int = int(ceil(center + span))
+	if min_val > int(floor(target)):
+		min_val = int(floor(target)) - 1
+	if max_val < int(ceil(target)):
+		max_val = int(ceil(target)) + 1
+	return {
+		"ok": true,
+		"kind": "numeric_range",
+		"min_val": min_val,
+		"max_val": max_val,
+		"unit": unit_str,
+	}
 
 
 func apply_bishop_elimination(question_id: String, remove_count: int = 2) -> Dictionary:

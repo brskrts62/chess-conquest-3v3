@@ -767,9 +767,13 @@ func update_tactical_tools(tools_state: Dictionary) -> void:
 	if _tactical_header_icon != null:
 		_tactical_header_icon.texture = UiStyle.get_piece_icon(role_id)
 	if _tactical_header_label != null:
-		if _v3_mode:
+		var doc_name_key: String = str(tools_state.get("doctrine_name_key", ""))
+		if not doc_name_key.is_empty():
+			var d_title: String = TranslationServer.translate(doc_name_key)
+			_tactical_header_label.text = d_title if d_title != doc_name_key else _get_piece_name(role_id)
+		elif _v3_mode:
 			var t_title: String = TranslationServer.translate("HUD_TACTICAL_TOOLS_TITLE")
-			_tactical_header_label.text = t_title if t_title != "HUD_TACTICAL_TOOLS_TITLE" else "Taktik Araçlar"
+			_tactical_header_label.text = t_title if t_title != "HUD_TACTICAL_TOOLS_TITLE" else "Komutan Mühürleri"
 		else:
 			_tactical_header_label.text = _get_piece_name(role_id)
 	if _tactical_charges_label != null:

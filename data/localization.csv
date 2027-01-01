@@ -539,7 +539,7 @@ SETTING_QMIX_GK_DUEL,Genel Kültür Düellosu,General Knowledge Duel,Дуэль 
 DRAW_OFFER_RECEIVED_FMT,%s beraberlik teklif etti.,%s offered a draw.,%s предлагает ничью.
 DRAW_OFFER_SENT,Beraberlik teklifi gönderildi.,Draw offer sent.,Предложение ничьей отправлено.
 DRAW_OFFER_DECLINED,Rakip beraberlik teklifini reddetti.,Opponent declined the draw offer.,Соперник отклонил ничью.
-ERR_SERVER_VERSION_MISMATCH,Sunucu sürümü eski (v2) — v3.0.2 güncellemesi bekleniyor.,Remote server is on an older version — waiting for v3.0.2 update.,Сервер устарел — дождитесь обновления до v3.0.2.
+ERR_SERVER_VERSION_MISMATCH,Sunucu sürümü eski (v2) — v3.0.3 güncellemesi bekleniyor.,Remote server is on an older version — waiting for v3.0.3 update.,Сервер устарел — дождитесь обновления до v3.0.3.
 MATCH_OVER_DRAW_TITLE,MAÇ BERABERE BİTTİ!,MATCH ENDED IN A DRAW!,НИЧЬЯ!
 GAME_FINAL_SUMMARY_V3,Toplam %d hamlede tamamlandı,Completed in %d moves,Завершено за %d ход(ов)
 BOARD_PIECE_SELECTED_HINT,Yeşil: Sakin Hamle • Kırmızı: Bilgi Düellosu,Green: Quiet Move • Red: Knowledge Duel,Зелёный: тихий ход • Красный: дуэль знаний
@@ -563,3 +563,59 @@ TOOL_V3_TIME_APPLIED,+5 sn eklendi!,+5s added!,+5 с добавлено!
 QUIZ_AUCTION_TIME_WINNER,Açık Artırma: Beyaz %d sn vs Siyah %d sn • Öncelik: %s (+3 sn),Auction: White %ds vs Black %ds • Priority: %s (+3s),Аукцион: Белые %d с vs Чёрные %d с • Приоритет: %s (+3 с)
 TEAM_WHITE_SHORT,Beyaz,White,Белые
 TEAM_BLACK_SHORT,Siyah,Black,Чёрные
+PROMOTION_TOAST_QUEEN,Piyon Vezir'e terfi etti!,Pawn promoted to Queen!,Пешка превратилась в Ферзя!
+PROMOTION_TOAST_ROOK,Piyon Kale'ye terfi etti!,Pawn promoted to Rook!,Пешка превратилась в Ладью!
+PROMOTION_TOAST_BISHOP,Piyon Fil'e terfi etti!,Pawn promoted to Bishop!,Пешка превратилась в Слона!
+PROMOTION_TOAST_KNIGHT,Piyon At'a terfi etti!,Pawn promoted to Knight!,Пешка превратилась в Коня!
+REVEAL_DEFENSE_CLOCK_BONUS,Savunma ödülü: +%d sn,Defense bonus: +%ds,Бонус защиты: +%d с
+REVEAL_TIEBREAK_ATTACKER,Saldıran önceliğiyle taşı yedi!,Attacker wins capture priority!,Атакующий забрал фигуру по приоритету!
+REVEAL_TIEBREAK_AUCTION_DEF,Açık Artırma Savunması: %s (%d sn),Auction Defense: %s (%ds),Защита аукциона: %s (%d с)
+REVEAL_TIEBREAK_IRON_DEFENSE,Demir Savunma taşı kurtardı!,Iron Defense saved the piece!,Железная защита спасла фигуру!
+REVEAL_COUNTER_STRIKE,Karşı Darbe! Saldıran taş silindi!,Counter-Strike! Attacker removed!,Контрудар! Атакующая фигура снята!
+DOCTRINE_SELECT_TITLE,Komutan Doktrinini Seç,Choose Commander Doctrine,Выберите доктрину командира
+DOCTRINE_SELECT_SUBTITLE,"Maçta 3/3 mühür hakkı — %100 FIDE uyumlu Bilgi Düellosu taktikleri","3/3 seals per match — 100% FIDE-safe trivia duel tactics","3/3 печати на матч — тактика дуэли без нарушения правил ФИДЕ"
+DOCTRINE_TACTICIAN_NAME,Taktikçi,Tactician,Тактик
+DOCTRINE_TACTICIAN_CREST,At Mührü • Tempo & Baskı,Knight Crest • Tempo & Pressure,Печать Коня • Темп и давление
+DOCTRINE_TACTICIAN_DESC,"[Q] Soru Değiş • [W] Tempo Baskı (-4s) • [E] Saat Yağması (+12s)","[Q] Swap Q • [W] Tempo Cut (-4s) • [E] Clock Plunder (12s)","[Q] Смена • [W] Прессинг (-4с) • [E] Кража времени (12с)"
+DOCTRINE_ANALYST_NAME,Analist,Analyst,Аналитик
+DOCTRINE_ANALYST_CREST,Fil Mührü • Bilgi & İçgörü,Bishop Crest • Insight & Precision,Печать Слона • Анализ и точность
+DOCTRINE_ANALYST_DESC,"[Q] 50:50 Ele • [W] Bağlam İpucu • [E] Alan Değiş","[Q] 50:50 Split • [W] Context Hint • [E] Domain Shift","[Q] 50:50 • [W] Подсказка • [E] Смена темы"
+DOCTRINE_STRATEGIST_NAME,Stratejist,Strategist,Стратег
+DOCTRINE_STRATEGIST_CREST,Kale Mührü • Savunma & Kalkan,Rook Crest • Defense & Shield,Печать Ладьи • Защита и щит
+DOCTRINE_STRATEGIST_DESC,"[Q] Ek Süre (+6s) • [W] Demir Savunma • [E] Kalkan Mührü","[Q] Extra Time (+6s) • [W] Iron Defense • [E] Shield Seal","[Q] +6 сек • [W] Железная защита • [E] Щит печати"
+DOCTRINE_CHAMPION_NAME,Şampiyon,Champion,Чемпион
+DOCTRINE_CHAMPION_CREST,Vezir Mührü • Risk & Hakimiyet,Queen Crest • Risk & Mastery,Печать Ферзя • Риск и власть
+DOCTRINE_CHAMPION_DESC,"[Q] Vezir Gambiti • [W] Zorluk Artır • [E] Alan İradesi","[Q] Queen's Gambit • [W] Escalate T3 • [E] Domain Will","[Q] Ферзевый гамбит • [W] Ур. 3 • [E] Выбор темы"
+DOCTRINE_OPPORTUNIST_NAME,Fırsatçı,Opportunist,Оппортунист
+DOCTRINE_OPPORTUNIST_CREST,Piyon Mührü • Karşı Hamle,Pawn Crest • Counterplay,Печать Пешки • Контригра
+DOCTRINE_OPPORTUNIST_DESC,"[Q] Çift Tercih • [W] Karşı Darbe • [E] Susturma","[Q] Double Choice • [W] Counter-Strike • [E] Silence","[Q] Двойной выбор • [W] Контрудар • [E] Молчание"
+SEAL_TAC_Q_NAME,Soru Değiş,Swap Question,Смена вопроса
+SEAL_TAC_Q_DESC,"Düello sorusunu aynı seviyeden yeni soruyla değiştirir ve süreyi tazeler.","Replaces the duel question with a fresh one at the same tier and resets the timer.","Заменяет вопрос новым того же уровня и обновляет таймер."
+SEAL_TAC_W_NAME,Tempo Baskı,Tempo Cut,Прессинг темпа
+SEAL_TAC_W_DESC,"Rakibin bu düellodaki soru süresini -4 sn kısaltır (min 6 sn).","Cuts the opponent's duel timer by 4s (minimum 6s).","Сокращает время соперника в дуэли на 4 с (мин. 6 с)."
+SEAL_TAC_E_NAME,Saat Yağması,Clock Plunder,Кража времени
+SEAL_TAC_E_DESC,"Düelloyu kazanırsan rakip satranç saatinden 12 sn alıp sana ekler.","If you win the duel, steals 12s from the opponent's chess clock.","При победе переносит 12 с с часов соперника на ваши."
+SEAL_ANA_Q_NAME,50:50 Ele,50:50 Split,50:50 Отсев
+SEAL_ANA_Q_DESC,"Çoktan seçmelide 2 yanlış şıkkı eler; sayısalda dar aralık verir.","Eliminates 2 wrong options (or gives a narrow range on numeric questions).","Убирает 2 неверных варианта (или сужает диапазон числа)."
+SEAL_ANA_W_NAME,Bağlam İpucu,Context Hint,Подсказка
+SEAL_ANA_W_DESC,"Soruya ait kısa mantıksal bağlam ipucunu açar.","Reveals the question's concise contextual hint.","Открывает краткую логическую подсказку к вопросу."
+SEAL_ANA_E_NAME,Alan Değiş,Domain Shift,Смена темы
+SEAL_ANA_E_DESC,"Soruyu farklı bir genel kültür kategorisinden yenisiyle değiştirir.","Swaps the duel question for one from a different category.","Заменяет вопрос на новый из другой категории."
+SEAL_STR_Q_NAME,Ek Süre (+6s),Extra Time (+6s),+6 секунд
+SEAL_STR_Q_DESC,"Kendi takımının bu düellodaki soru süresine +6 sn ekler.","Adds +6 seconds to your team's duel timer.","Добавляет 6 секунд к времени вашей команды в дуэли."
+SEAL_STR_W_NAME,Demir Savunma,Iron Defense,Железная защита
+SEAL_STR_W_DESC,"Savunmadayken kullanılır; ikiniz de doğru bilirseniz taşı kurtarır.","Defense only: if both answer correctly, saves your piece from capture.","Только в защите: спасает фигуру при обоих верных ответах."
+SEAL_STR_E_NAME,Kalkan Mührü,Shield Seal,Щит печати
+SEAL_STR_E_DESC,"Rakibin bu düellodaki doktrin etkilerini iptal eder.","Cancels the opponent's active doctrine effects for this duel.","Отменяет эффекты доктрины соперника в этой дуэли."
+SEAL_CHA_Q_NAME,Vezir Gambiti,Queen's Gambit,Ферзевый гамбит
+SEAL_CHA_Q_DESC,"Rakip süresini -5 sn kısaltır; kazan +15 sn, yanlış bil -30 sn.","Cuts foe timer by 5s; win for +15s clock, miss for -30s.","Срезает врагу 5 с; победа +15 с к часам, ошибка -30 с."
+SEAL_CHA_W_NAME,Zorluk Artır,Escalate T3,Усиление (Ур. 3)
+SEAL_CHA_W_DESC,"Düşük seviyeli düelloyu anında Seviye 3 (Zor) soruya çevirir.","Escalates a Tier 1–2 duel immediately to a Tier 3 question.","Повышает сложность вопроса до 3-го уровня."
+SEAL_CHA_E_NAME,Alan İradesi,Domain Will,Воля темы
+SEAL_CHA_E_DESC,"Bu düellonun kategorisini kendin seçersin.","Lets you choose the category of the duel question.","Позволяет выбрать категорию вопроса в дуэли."
+SEAL_OPP_Q_NAME,Çift Tercih,Double Choice,Двойной выбор
+SEAL_OPP_Q_DESC,"Çoktan seçmelide 2 şık seçme hakkı verir; biri doğruysa geçer.","Allows selecting 2 multiple-choice options; either right counts.","Позволяет выбрать 2 варианта ответа; засчитается любой верный."
+SEAL_OPP_W_NAME,Karşı Darbe,Counter-Strike,Контрудар
+SEAL_OPP_W_DESC,"Savunmadayken rakip yanlış, sen doğru bilirsen saldıran taşı siler (Şah hariç).","Defense only: if attacker misses and you answer right, removes attacker (except King).","Только в защите: при ошибке атакующего снимает его фигуру (кроме Короля)."
+SEAL_OPP_E_NAME,Susturma,Silence,Молчание
+SEAL_OPP_E_DESC,"Rakibin bu düelloda doktrin mührü kullanmasını engeller.","Prevents the opponent from activating any doctrine seal this duel.","Запрещает сопернику применять печати доктрины в этой дуэли."

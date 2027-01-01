@@ -792,6 +792,7 @@ func _connect_signals() -> void:
 	_match_manager.auction_started.connect(_on_local_auction_started)
 	_match_manager.auction_resolved.connect(_on_auction_resolved)
 	_match_manager.duel_started.connect(_on_local_duel_started)
+	_match_manager.duel_question_updated.connect(_on_duel_question_updated)
 	_match_manager.promotion_requested.connect(_on_local_promotion_requested)
 	_match_manager.piece_promoted.connect(_on_piece_promoted)
 	_match_manager.quiet_move_executed.connect(_on_local_quiet_move_executed)
@@ -834,6 +835,7 @@ func _connect_signals() -> void:
 	_online_bridge.online_match_started.connect(_on_online_match_started)
 	_online_bridge.state_synced.connect(_on_online_state_synced)
 	_online_bridge.question_received.connect(_on_online_question_received)
+	_online_bridge.duel_question_updated.connect(_on_duel_question_updated)
 	_online_bridge.auction_started.connect(_on_online_auction_started)
 	_online_bridge.auction_resolved.connect(_on_auction_resolved)
 	_online_bridge.promotion_requested.connect(_on_online_promotion_requested)
@@ -853,6 +855,7 @@ func _connect_signals() -> void:
 
 	_question_modal.answer_submitted.connect(_on_modal_answer_submitted)
 	_question_modal.tactical_tool_requested.connect(_on_tactical_tool_requested)
+	_question_modal.tactical_tool_with_param_requested.connect(_on_tactical_tool_with_param_requested)
 
 	var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
 	if locale_mgr != null and locale_mgr.has_signal("locale_changed"):
@@ -1277,16 +1280,32 @@ func _on_piece_promoted(piece_id: String, new_role: int) -> void:
 	if _promotion_panel != null:
 		_promotion_panel.close_panel()
 	_play_sfx("play_promotion")
+	var sq_str: String = ""
 	var board: BoardState = _online_bridge.get_display_board() if _is_online_match else _match_manager.get_board()
 	_sync_boards_with_state(board, _local_piece_id if _is_online_match else HUMAN_PIECE_ID, _local_team)
 	if board != null:
 		var piece: BoardState.PieceState = board.get_piece(piece_id)
 		if piece != null:
+			sq_str = GameTypes.coord_to_algebraic(piece.coord)
 			if _board_view != null:
 				_board_view.trigger_promotion_glow(piece.coord)
 			if _board_view_3d != null:
 				_board_view_3d.trigger_promotion_glow(piece.coord)
-	_hud.show_info_toast(TranslationServer.translate("PROMOTION_DONE_FMT") % [_get_role_localized_name(new_role), _get_role_localized_name(new_role)])
+	var promo_key: String = "PROMOTION_TOAST_QUEEN"
+	match new_role:
+		GameTypes.PieceRole.ROOK:
+			promo_key = "PROMOTION_TOAST_ROOK"
+		GameTypes.PieceRole.BISHOP:
+			promo_key = "PROMOTION_TOAST_BISHOP"
+		GameTypes.PieceRole.KNIGHT:
+			promo_key = "PROMOTION_TOAST_KNIGHT"
+	var promo_txt: String = TranslationServer.translate(promo_key)
+	if promo_txt == promo_key:
+		var pawn_lbl: String = GameTypes.translate_piece_role(GameTypes.PieceRole.PAWN)
+		var target_lbl: String = GameTypes.translate_piece_role(new_role)
+		promo_txt = "%s -> %s!" % [pawn_lbl, target_lbl]
+	var toast_msg: String = ("%s (%s)" % [promo_txt, sq_str]) if not sq_str.is_empty() else promo_txt
+	_hud.show_info_toast(toast_msg)
 
 
 func _on_turn_resolved(summary: Dictionary) -> void:
@@ -1417,11 +1436,26 @@ func _on_surrender_confirm_cancelled() -> void:
 		_surrender_confirm_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+func _on_duel_question_updated(duel_state: Dictionary) -> void:
+	if _question_modal != null and _question_modal.visible:
+		_question_modal.replace_question_payload(duel_state)
+	if not _is_online_match and _match_manager != null:
+		var ts: Dictionary = _match_manager.get_piece_tactical_tools_state(HUMAN_PIECE_ID)
+		if _hud != null:
+			_hud.update_tactical_tools(ts)
+		if _question_modal != null:
+			_question_modal.set_tactical_tools_state(ts)
+
+
 func _on_tactical_tool_requested(slot_idx: int) -> void:
+	_on_tactical_tool_with_param_requested(slot_idx, "")
+
+
+func _on_tactical_tool_with_param_requested(slot_idx: int, extra_param: String) -> void:
 	if _is_online_match:
-		_online_bridge.request_tactical_tool(slot_idx)
+		_online_bridge.request_tactical_tool(slot_idx, extra_param)
 		return
-	var res: Dictionary = _match_manager.use_tactical_tool(HUMAN_PIECE_ID, slot_idx)
+	var res: Dictionary = _match_manager.use_tactical_tool(HUMAN_PIECE_ID, slot_idx, extra_param)
 	if bool(res.get("ok", false)):
 		_apply_tactical_tool_feedback(res)
 		_refresh_hud(_match_manager.get_phase_time_remaining(), _match_manager.get_phase_total_duration())
@@ -1443,13 +1477,27 @@ func _apply_tactical_tool_feedback(res: Dictionary) -> void:
 			_question_modal.set_tactical_tools_state(ts)
 	if _question_modal == null or not _question_modal.visible:
 		return
+	var eff: String = str(res.get("seal_id", res.get("effect", "")))
 	if res.has("eliminated_indices"):
 		_question_modal.apply_bishop_elimination(res["eliminated_indices"])
-	elif res.has("effect") and str(res["effect"]) == "extra_time":
-		var t_msg: String = TranslationServer.translate("TOOL_V3_TIME_APPLIED")
-		_question_modal.set_hint_text(t_msg if t_msg != "TOOL_V3_TIME_APPLIED" else "+5 sn eklendi!")
+	elif res.has("numeric_range") and res["numeric_range"] is Dictionary:
+		var nr: Dictionary = res["numeric_range"] as Dictionary
+		var rng_msg: String = "%s–%s %s" % [str(nr.get("min_val", "")), str(nr.get("max_val", "")), str(nr.get("unit", ""))]
+		_question_modal.set_hint_text(rng_msg)
+	elif res.has("double_answer_active") and bool(res.get("double_answer_active", false)):
+		_question_modal.set_double_answer_active(true)
+		var da_msg: String = TranslationServer.translate("SEAL_OPP_Q_NAME")
+		_question_modal.set_hint_text(da_msg if da_msg != "SEAL_OPP_Q_NAME" else "Çift Tercih aktif!")
 	elif res.has("hint_text"):
 		_question_modal.set_hint_text(str(res["hint_text"]))
+	elif eff == "strategist_time" or eff == "extra_time":
+		var t_msg: String = TranslationServer.translate("SEAL_STR_Q_NAME")
+		_question_modal.set_hint_text((t_msg if t_msg != "SEAL_STR_Q_NAME" else "+6 sn") + "!")
+	elif not bool(res.get("replace_question", false)):
+		var nk: String = str(res.get("name_key", ""))
+		if not nk.is_empty():
+			var tr_n: String = TranslationServer.translate(nk)
+			_question_modal.set_hint_text((tr_n if tr_n != nk else nk) + " [OK]")
 	_play_sfx("play_shield_gain")
 
 
@@ -2148,9 +2196,7 @@ func _on_locale_changed(new_locale: String) -> void:
 
 
 func _get_role_localized_name(role_id: int) -> String:
-	var key: String = GameTypes.get_role_label_key(role_id)
-	var tr_val: String = TranslationServer.translate(key)
-	return tr_val if tr_val != key else GameTypes.get_role_short_code(role_id)
+	return GameTypes.translate_piece_role(role_id)
 
 
 func _get_active_locale() -> String:

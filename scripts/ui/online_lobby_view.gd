@@ -23,11 +23,11 @@ const DEFAULT_WEB_INVITE_BASE_URL: String = "https://loreconquest.com/"
 const INVITE_COPIED_FEEDBACK_SECONDS: float = 2.0
 
 const ROLE_DEFS: Array[Dictionary] = [
-	{"role": GameTypes.PieceRole.KNIGHT, "code": "N", "name_key": "PIECE_KNIGHT_NAME"},
-	{"role": GameTypes.PieceRole.ROOK, "code": "R", "name_key": "PIECE_ROOK_NAME"},
-	{"role": GameTypes.PieceRole.BISHOP, "code": "B", "name_key": "PIECE_BISHOP_NAME"},
-	{"role": GameTypes.PieceRole.QUEEN, "code": "Q", "name_key": "PIECE_QUEEN_NAME"},
-	{"role": GameTypes.PieceRole.PAWN, "code": "P", "name_key": "PIECE_PAWN_NAME"},
+	{"role": GameTypes.PieceRole.KNIGHT, "code": "N", "name_key": "DOCTRINE_TACTICIAN_NAME"},
+	{"role": GameTypes.PieceRole.BISHOP, "code": "B", "name_key": "DOCTRINE_ANALYST_NAME"},
+	{"role": GameTypes.PieceRole.ROOK, "code": "R", "name_key": "DOCTRINE_STRATEGIST_NAME"},
+	{"role": GameTypes.PieceRole.QUEEN, "code": "Q", "name_key": "DOCTRINE_CHAMPION_NAME"},
+	{"role": GameTypes.PieceRole.PAWN, "code": "P", "name_key": "DOCTRINE_OPPORTUNIST_NAME"},
 ]
 
 var _network_manager: NetworkManager = null

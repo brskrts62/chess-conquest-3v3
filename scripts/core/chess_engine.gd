@@ -618,6 +618,54 @@ static func apply_parry(board: BoardState, move: Dictionary) -> Dictionary:
 	return result
 
 
+static func apply_counter_strike(board: BoardState, move: Dictionary) -> Dictionary:
+	# Opportunist [W] Counter-Strike: if attacker is wrong and defender is right,
+	# the attacking piece is removed from the board. KING is strictly immune (FIDE-safe).
+	var attacker_id: String = str(move.get("piece_id", ""))
+	var attacker: BoardState.PieceState = board.get_piece(attacker_id)
+	if attacker == null or attacker.role == GameTypes.PieceRole.KING:
+		return apply_parry(board, move)
+
+	var attacker_team: int = int(move.get("team", board.side_to_move))
+	var defender_team: int = GameTypes.get_enemy_team(attacker_team)
+	var atk_coord: Vector2i = attacker.coord
+
+	# Remove attacking piece from the board
+	attacker.alive = false
+	attacker.coord = Vector2i(-1, -1)
+	var src_tile := board.get_tile(atk_coord)
+	if src_tile != null and src_tile.occupant_id == attacker_id:
+		src_tile.occupant_id = ""
+	if board.captured_pieces.has(defender_team):
+		var cap_list: Array = board.captured_pieces[defender_team]
+		cap_list.append({
+			"piece_id": attacker.piece_id,
+			"role": attacker.role,
+			"team": attacker.team,
+			"counter_struck": true,
+		})
+		board.captured_pieces[defender_team] = cap_list
+
+	board.en_passant_target = Vector2i(-1, -1)
+	board.en_passant_pawn_id = ""
+	board.halfmove_clock = 0
+	if attacker_team == GameTypes.Team.BRAVO:
+		board.fullmove_number += 1
+	board.side_to_move = defender_team
+	board.current_turn += 1
+	board.position_history.clear()
+	var cs_key: String = compute_position_key(board)
+	board.position_history[cs_key] = 1
+
+	var result: Dictionary = move.duplicate(true)
+	result["parried"] = true
+	result["counter_struck"] = true
+	result["removed_attacker_id"] = attacker_id
+	result["notation"] = format_move_notation(move)
+	board.last_move = result
+	return result
+
+
 static func does_capture_deliver_checkmate(board: BoardState, move: Dictionary) -> bool:
 	if not bool(move.get("is_capture", false)):
 		return false

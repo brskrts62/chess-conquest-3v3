@@ -8,6 +8,7 @@ extends Node
 signal online_match_started(roster: Dictionary, my_piece_id: String, my_team: int)
 signal state_synced(phase: int, time_remaining: float, phase_duration: float, turn_number: int)
 signal question_received(question_payload: Dictionary, is_final: bool, can_bishop_support: bool)
+signal duel_question_updated(duel_state: Dictionary)
 signal action_acknowledged(action_type: String, accepted: bool, reason: String, target_coord: Vector2i)
 signal turn_resolution_received(summary: Dictionary, next_phase: int)
 signal online_match_ended(winner_team: int, reason: String, final_turn: int)
@@ -43,6 +44,8 @@ var _is_active: bool = false
 var _is_host_authoritative: bool = false
 var _roster: Dictionary = {}
 var _my_piece_id: String = ""
+var _remote_question_bank_dict: Dictionary = {}
+var _server_recent_question_ids: Array[String] = []
 var _my_team: int = GameTypes.Team.NONE
 var _current_phase: int = MatchManager.TurnPhase.SELECTION
 var _phase_time_remaining: float = 600.0
@@ -265,6 +268,7 @@ func host_start_match(
 	_match_manager.auction_started.connect(_on_host_auction_started)
 	_match_manager.auction_resolved.connect(_on_host_auction_resolved)
 	_match_manager.duel_started.connect(_on_host_duel_started)
+	_match_manager.duel_question_updated.connect(_on_host_duel_question_updated)
 	_match_manager.piece_promoted.connect(_on_host_piece_promoted)
 	_match_manager.quiet_move_executed.connect(_on_host_quiet_move)
 	_match_manager.draw_offer_received.connect(_on_host_draw_offer)
@@ -277,6 +281,10 @@ func host_start_match(
 	if err != OK:
 		stop_match()
 		return err
+	if not _remote_question_bank_dict.is_empty():
+		_match_manager.question_bank.load_from_dict(_remote_question_bank_dict)
+	if not _server_recent_question_ids.is_empty():
+		_match_manager.question_bank.import_recent_question_ids(_server_recent_question_ids)
 	_match_manager.set_human_pieces(human_ids)
 	_match_manager.set_roster_metadata(roster.get("seats", {}))
 
@@ -372,14 +380,14 @@ func request_promotion_choice(role: int) -> void:
 		_rpc_request_promotion.rpc_id(1, sid, role)
 
 
-func request_tactical_tool(slot_idx: int) -> void:
+func request_tactical_tool(slot_idx: int, extra_param: String = "") -> void:
 	var sid: String = _my_piece_id if not _my_piece_id.is_empty() else "alpha_0"
 	if _is_host_authoritative and _match_manager != null:
-		var res: Dictionary = _match_manager.use_tactical_tool(sid, slot_idx)
+		var res: Dictionary = _match_manager.use_tactical_tool(sid, slot_idx, extra_param)
 		tactical_tool_applied.emit(sid, res)
 		_broadcast_state_sync()
 	elif _can_send_rpc():
-		_rpc_request_tactical_tool.rpc_id(1, sid, slot_idx)
+		_rpc_request_tactical_tool.rpc_id(1, sid, slot_idx, extra_param)
 
 
 func request_draw_offer() -> void:
@@ -483,7 +491,28 @@ func _on_host_auction_resolved(result: Dictionary) -> void:
 		auction_resolved.emit(result)
 
 
-func _on_host_duel_started(duel_state: Dictionary) -> void:
+func set_remote_question_bank_dict(bank_dict: Dictionary) -> void:
+	_remote_question_bank_dict = bank_dict.duplicate(true)
+	if _is_host_authoritative and _match_manager != null and not _remote_question_bank_dict.is_empty():
+		_match_manager.question_bank.load_from_dict(_remote_question_bank_dict)
+		if not _server_recent_question_ids.is_empty():
+			_match_manager.question_bank.import_recent_question_ids(_server_recent_question_ids)
+
+
+func _record_server_recent_questions() -> void:
+	if _match_manager == null:
+		return
+	var exported: Array[String] = _match_manager.question_bank.export_recent_question_ids()
+	for q_id: String in exported:
+		var idx: int = _server_recent_question_ids.find(q_id)
+		if idx >= 0:
+			_server_recent_question_ids.remove_at(idx)
+		_server_recent_question_ids.append(q_id)
+	while _server_recent_question_ids.size() > QuestionBank.RECENT_QUESTION_COOLDOWN_LIMIT:
+		_server_recent_question_ids.pop_front()
+
+
+func _sanitize_duel_state_for_client(duel_state: Dictionary) -> Dictionary:
 	var safe_duel: Dictionary = duel_state.duplicate(true)
 	var raw_q: Dictionary = (safe_duel.get("question", {}) as Dictionary).duplicate(true)
 	var safe_q: Dictionary = sanitize_client_question_payload(raw_q)
@@ -501,14 +530,29 @@ func _on_host_duel_started(duel_state: Dictionary) -> void:
 	safe_q["alpha_deadline"] = float(safe_duel.get("alpha_deadline", 10.0))
 	safe_q["bravo_deadline"] = float(safe_duel.get("bravo_deadline", 10.0))
 	safe_duel["question"] = safe_q
-	_active_question = safe_q.duplicate(true)
+	return safe_duel
+
+
+func _on_host_duel_started(duel_state: Dictionary) -> void:
+	var safe_duel: Dictionary = _sanitize_duel_state_for_client(duel_state)
+	_active_question = (safe_duel.get("question", {}) as Dictionary).duplicate(true)
 	if _can_send_rpc():
 		_rpc_duel_started.rpc(safe_duel)
 	else:
 		question_received.emit(_active_question, bool(safe_duel.get("is_last_breath", false)), false)
 
 
+func _on_host_duel_question_updated(duel_state: Dictionary) -> void:
+	var safe_duel: Dictionary = _sanitize_duel_state_for_client(duel_state)
+	_active_question = (safe_duel.get("question", {}) as Dictionary).duplicate(true)
+	if _can_send_rpc():
+		_rpc_duel_question_updated.rpc(safe_duel)
+	else:
+		duel_question_updated.emit(safe_duel)
+
+
 func _on_host_turn_resolved(summary: Dictionary) -> void:
+	_record_server_recent_questions()
 	if _can_send_rpc():
 		_rpc_turn_resolved.rpc(summary, _match_manager.get_phase())
 	else:
@@ -672,6 +716,14 @@ func _rpc_duel_started(duel_state: Dictionary) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
+func _rpc_duel_question_updated(duel_state: Dictionary) -> void:
+	_active_question = (duel_state.get("question", {}) as Dictionary).duplicate(true)
+	var my_dl: float = float(duel_state.get("alpha_deadline" if _my_team == GameTypes.Team.ALPHA else "bravo_deadline", 10.0))
+	_active_question["time_limit_sec"] = my_dl
+	duel_question_updated.emit(duel_state)
+
+
+@rpc("authority", "call_local", "reliable")
 func _rpc_promotion_requested(piece_id: String, team: int) -> void:
 	promotion_requested.emit(piece_id, team)
 
@@ -758,10 +810,12 @@ func _rpc_request_promotion(seat_id: String, role: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_request_tactical_tool(seat_id: String, slot_idx: int) -> void:
+func _rpc_request_tactical_tool(seat_id: String, slot_idx: int, extra_param: String = "") -> void:
 	if not _is_host_authoritative or _match_manager == null:
 		return
-	var res: Dictionary = _match_manager.use_tactical_tool(seat_id, slot_idx)
+	var res: Dictionary = _match_manager.use_tactical_tool(seat_id, slot_idx, extra_param)
+	if res.has("duel_state") and typeof(res["duel_state"]) == TYPE_DICTIONARY:
+		res["duel_state"] = _sanitize_duel_state_for_client(res["duel_state"] as Dictionary)
 	_rpc_tactical_tool_applied.rpc(seat_id, res)
 	_broadcast_state_sync()
 

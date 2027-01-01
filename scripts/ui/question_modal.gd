@@ -7,6 +7,7 @@ signal answer_submitted(answer: Variant, response_time_ms: int)
 signal bishop_support_requested
 signal joker_requested
 signal tactical_tool_requested(slot_idx: int)
+signal tactical_tool_with_param_requested(slot_idx: int, extra_param: String)
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
@@ -59,6 +60,8 @@ var _tactical_tools_row: HBoxContainer
 var _tactical_tools_count_lbl: Label
 var _tactical_tool_buttons: Array[Button] = []
 var _tactical_tools_state: Dictionary = {}
+var _category_picker_row: HBoxContainer
+var _pending_category_slot: int = -1
 var _hint_banner_label: Label
 var _prompt_label: Label
 
@@ -209,12 +212,22 @@ func apply_bishop_numeric_range(hint_range: Array) -> void:
 
 
 func replace_question_payload(new_payload: Dictionary) -> void:
+	var unpacked: Dictionary = new_payload
+	if new_payload.has("question") and typeof(new_payload["question"]) == TYPE_DICTIONARY:
+		unpacked = (new_payload["question"] as Dictionary).duplicate(true)
+		unpacked["attacker_role"] = int(new_payload.get("attacker_role", _current_payload.get("attacker_role", GameTypes.PieceRole.PAWN)))
+		unpacked["captured_role"] = int(new_payload.get("captured_role", _current_payload.get("captured_role", GameTypes.PieceRole.PAWN)))
+		unpacked["target_square"] = str(new_payload.get("target_square", _current_payload.get("target_square", "")))
+		unpacked["target_coord"] = new_payload.get("target_coord", _current_payload.get("target_coord", Vector2i(-1, -1)))
+		unpacked["tier"] = int(new_payload.get("tier", unpacked.get("difficulty", 1)))
 	var active_loc: String = _get_active_locale()
-	_current_payload = _localize_payload_for_locale(new_payload, active_loc) if not active_loc.is_empty() else new_payload.duplicate(true)
+	_current_payload = _localize_payload_for_locale(unpacked, active_loc) if not active_loc.is_empty() else unpacked.duplicate(true)
 	_answered = false
+	_time_expired = false
+	_double_answer_mode = false
 	_double_answer_first_idx = -1
 	_teammate_mc_hints.clear()
-	_joker_hint_text = TranslationServer.translate("JOKER_KNIGHT_SWAPPED")
+	_joker_hint_text = ""
 	if _answer_input != null:
 		_answer_input.text = ""
 	var q_type_open: String = str(_current_payload.get("type", ""))
@@ -602,7 +615,17 @@ func _build_ui() -> void:
 		t_btn.clip_text = false
 		t_btn.text = "[%s]" % t_hotkeys[slot_i]
 		UiStyle.style_secondary_button(t_btn, UiStyle.RADIUS_SM, 6, 3)
-		t_btn.pressed.connect(func() -> void: tactical_tool_requested.emit(captured_slot))
+		t_btn.pressed.connect(func() -> void:
+			var tools_arr: Array = _tactical_tools_state.get("slots", _tactical_tools_state.get("tools", []))
+			if captured_slot < tools_arr.size():
+				var td_c: Dictionary = tools_arr[captured_slot] as Dictionary
+				if bool(td_c.get("needs_category_choice", false)):
+					_pending_category_slot = captured_slot
+					if _category_picker_row != null:
+						_category_picker_row.visible = not _category_picker_row.visible
+					return
+			tactical_tool_requested.emit(captured_slot)
+		)
 		_tactical_tools_row.add_child(t_btn)
 		_tactical_tool_buttons.append(t_btn)
 
@@ -612,6 +635,27 @@ func _build_ui() -> void:
 	_tactical_tools_count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_tactical_tools_count_lbl.text = "3/3"
 	_tactical_tools_row.add_child(_tactical_tools_count_lbl)
+
+	# Inline category picker for Champion [E] Domain Will
+	_category_picker_row = HBoxContainer.new()
+	_category_picker_row.add_theme_constant_override("separation", 5)
+	_category_picker_row.visible = false
+	_info_col.add_child(_category_picker_row)
+	for cat_id: String in QuestionBank.GENERAL_KNOWLEDGE_CATEGORIES:
+		var c_id: String = cat_id
+		var c_btn := Button.new()
+		c_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c_btn.custom_minimum_size = Vector2(0, 26)
+		c_btn.add_theme_font_size_override("font_size", 11)
+		c_btn.text = TranslationServer.translate(QuestionBank.get_category_localization_key(c_id))
+		UiStyle.style_chip_button(c_btn, true, UiStyle.ACCENT_GOLD, UiStyle.RADIUS_SM, 4, 2)
+		c_btn.pressed.connect(func() -> void:
+			_category_picker_row.visible = false
+			var s_idx: int = _pending_category_slot if _pending_category_slot >= 0 else 2
+			_pending_category_slot = -1
+			tactical_tool_with_param_requested.emit(s_idx, c_id)
+		)
+		_category_picker_row.add_child(c_btn)
 
 	_hint_banner_label = Label.new()
 	_hint_banner_label.add_theme_font_size_override("font_size", 13)
@@ -824,8 +868,8 @@ func _render_question() -> void:
 
 	if _clash_badge_panel != null and _clash_badge_label != null:
 		if _current_payload.has("captured_role"):
-			var atk_r_name: String = TranslationServer.translate(GameTypes.get_role_label_key(int(_current_payload.get("attacker_role", GameTypes.PieceRole.PAWN))))
-			var cap_r_name: String = TranslationServer.translate(GameTypes.get_role_label_key(int(_current_payload.get("captured_role", GameTypes.PieceRole.PAWN))))
+			var atk_r_name: String = GameTypes.translate_piece_role(int(_current_payload.get("attacker_role", GameTypes.PieceRole.PAWN)))
+			var cap_r_name: String = GameTypes.translate_piece_role(int(_current_payload.get("captured_role", GameTypes.PieceRole.PAWN)))
 			var sq_str: String = str(_current_payload.get("target_square", ""))
 			if sq_str.is_empty() and _current_payload.has("target_coord") and _current_payload["target_coord"] is Vector2i:
 				sq_str = GameTypes.coord_to_algebraic(_current_payload["target_coord"])
@@ -1019,8 +1063,10 @@ func _render_tactical_tools_row() -> void:
 	if _tactical_tools_count_lbl != null:
 		_tactical_tools_count_lbl.text = "%d/%d" % [rem, max_c]
 		_tactical_tools_count_lbl.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD if rem > 0 else UiStyle.TEXT_MUTED)
-	var q_type: String = str(_current_payload.get("type", "multiple_choice"))
 	var is_locked: bool = _answered or _time_expired
+	var is_silenced: bool = bool(_tactical_tools_state.get("silenced", false))
+	if _category_picker_row != null and (is_locked or is_silenced):
+		_category_picker_row.visible = false
 	for i: int in range(mini(3, _tactical_tool_buttons.size())):
 		var btn: Button = _tactical_tool_buttons[i]
 		if i >= tools.size():
@@ -1030,17 +1076,20 @@ func _render_tactical_tools_row() -> void:
 		var td: Dictionary = tools[i] as Dictionary
 		var hotkey: String = str(td.get("hotkey", ["Q", "W", "E"][i]))
 		var name_key: String = str(td.get("name_key", ""))
+		var desc_key: String = str(td.get("desc_key", ""))
 		var t_name: String = TranslationServer.translate(name_key)
 		if t_name == name_key or t_name.is_empty():
 			t_name = hotkey
+		var t_desc: String = TranslationServer.translate(desc_key)
+		btn.tooltip_text = t_desc if t_desc != desc_key else t_name
 		var charges_val: int = int(td.get("charges", 0))
 		var is_used: bool = charges_val <= 0
-		var mc_only_block: bool = (i == 0 and q_type != "multiple_choice")
+		var server_can_use: bool = bool(td.get("can_use_now", td.get("usable", true)))
 		var sealed_tag: String = TranslationServer.translate("TACTICAL_SEALED")
 		if sealed_tag == "TACTICAL_SEALED":
 			sealed_tag = "Mühürlü"
-		btn.text = ("%s (%s)" % [t_name, sealed_tag]) if is_used else ("[%s] %s" % [hotkey, t_name])
-		btn.disabled = is_locked or is_used or mc_only_block
+		btn.text = ("%s\n(%s)" % [t_name, sealed_tag]) if is_used else ("[%s] %s" % [hotkey, t_name])
+		btn.disabled = is_locked or is_used or is_silenced or not server_can_use
 		if is_used:
 			UiStyle.style_secondary_button(btn, UiStyle.RADIUS_SM, 6, 3)
 			btn.modulate = Color(0.55, 0.52, 0.48, 0.62)

@@ -1,4 +1,4 @@
-# LoreConquest — Asset & Third-Party Licenses (`v2.3.1`)
+# LoreConquest — Asset & Third-Party Licenses (`v3.0.3`)
 
 All assets bundled in LoreConquest are 100% royalty-free and safe for commercial & open distribution: either **SIL Open Font License 1.1**, **CC0 1.0 Universal (Public Domain)**, or **original project-authored code/vectors/procedural audio**. No paid, NC (Non-Commercial), or SA (Share-Alike) third-party assets are included.
 
@@ -33,11 +33,27 @@ All 14 minimalist monochrome antique-gold vector icons (`24×24 viewBox`) were a
 
 ---
 
+## 5. Original Trivia Question Bank & Supabase Schema (`data/questions_sample.json`, `supabase/`)
+
+All 1,257 live-duel General Knowledge questions (Turkish, English, Russian) authored via `tools/question_data/*.py` and exported to `supabase/seed_questions.sql` consist exclusively of **original, public-domain encyclopedic factual knowledge** (history, geography, science & technology, culture/art/literature, sports, and numeric estimation). No copyrighted trivia packs or third-party question texts are copied or redistributed.
+
+**License:** Original compilation of public-domain facts (Project-Owned, Royalty-Free).
+
+---
+
 ## 3. Original Procedural UI Ornaments & Controls (`scripts/ui/`)
 
 All panel surfaces, antique brass corner filigree, diamond dividers (`── ◆ ──`), faceted Sapphire/Ruby King Armor diamonds (`DiamondHpControl`), vertical Lichess-style dominance bar (`MomentumBar`), tile-corner engraved category marks, and vector piece silhouettes (`ChessPieceIcons`) are procedurally drawn at runtime via Godot `CanvasItem._draw()` with zero external image dependencies.
 
 **License:** Original (Project-Owned, Royalty-Free).
+
+---
+
+## 5. Original Trivia Question Bank & Supabase Schema (`data/questions_sample.json`, `supabase/`)
+
+All 1,257 live-duel General Knowledge questions (Turkish, English, Russian) authored via `tools/question_data/*.py` and exported to `supabase/seed_questions.sql` consist exclusively of **original, public-domain encyclopedic factual knowledge** (history, geography, science & technology, culture/art/literature, sports, and numeric estimation). No copyrighted trivia packs or third-party question texts are copied or redistributed.
+
+**License:** Original compilation of public-domain facts (Project-Owned, Royalty-Free).
 
 ---
 
@@ -59,6 +75,14 @@ Detailed per-file provenance is maintained in [`assets/3d/LICENSES.md`](assets/3
 All sound effects — including theme-reactive material acoustics for wood (`classic_walnut`), marble (`veined_marble`), glass (`crystal_glass`), and obsidian (`royal_gold` / `sculpted_baroque`) — are synthesized in memory as 16-bit mono PCM `AudioStreamWAV` streams. Zero external audio samples are used.
 
 **License:** Original (Project-Owned, Royalty-Free).
+
+---
+
+## 5. Original Trivia Question Bank & Supabase Schema (`data/questions_sample.json`, `supabase/`)
+
+All 1,257 live-duel General Knowledge questions (Turkish, English, Russian) authored via `tools/question_data/*.py` and exported to `supabase/seed_questions.sql` consist exclusively of **original, public-domain encyclopedic factual knowledge** (history, geography, science & technology, culture/art/literature, sports, and numeric estimation). No copyrighted trivia packs or third-party question texts are copied or redistributed.
+
+**License:** Original compilation of public-domain facts (Project-Owned, Royalty-Free).
 
 ---
 

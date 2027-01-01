@@ -98,6 +98,14 @@ const AUCTION_BONUS_TIME_SECONDS: float = 3.0
 const AUCTION_BID_OPTIONS: Array[int] = [0, 5, 10, 15, 20, 30]
 const CLOCK_LOW_TIME_THRESHOLD_SECONDS: float = 30.0
 const DUEL_TIME_TOOL_BONUS_SECONDS: float = 5.0
+const DEFENDER_PARRY_CLOCK_BONUS_SECONDS: float = 5.0
+const DOCTRINE_TEMPO_CUT_SECONDS: float = 4.0
+const DOCTRINE_MIN_DUEL_SECONDS: float = 6.0
+const DOCTRINE_CLOCK_PLUNDER_SECONDS: float = 12.0
+const DOCTRINE_EXTRA_TIME_SECONDS: float = 6.0
+const DOCTRINE_GAMBIT_CUT_SECONDS: float = 5.0
+const DOCTRINE_GAMBIT_WIN_CLOCK_BONUS: float = 15.0
+const DOCTRINE_GAMBIT_LOSS_CLOCK_PENALTY: float = 30.0
 const POWER_STAR_SHIELD_TURNS: int = 1
 const PROMOTION_PHASE_SECONDS: int = 10
 const TILE_CAPTURE_POINTS_1_STAR: int = 5
@@ -504,16 +512,40 @@ static func get_role_label_key(role: int) -> String:
 		PieceRole.KING:
 			return "ROLE_KING"
 		PieceRole.QUEEN:
-			return "ROLE_QUEEN"
+			return "PIECE_QUEEN_NAME"
 		PieceRole.ROOK:
-			return "ROLE_ROOK"
+			return "PIECE_ROOK_NAME"
 		PieceRole.BISHOP:
-			return "ROLE_BISHOP"
+			return "PIECE_BISHOP_NAME"
 		PieceRole.KNIGHT:
-			return "ROLE_KNIGHT"
+			return "PIECE_KNIGHT_NAME"
 		PieceRole.PAWN:
-			return "ROLE_PAWN"
-	return "ROLE_PAWN"
+			return "PIECE_PAWN_NAME"
+	return "PIECE_PAWN_NAME"
+
+
+static func translate_piece_role(role: int) -> String:
+	var key: String = get_role_label_key(role)
+	var translated: String = TranslationServer.translate(key)
+	if not translated.is_empty() and translated != key and not translated.begins_with("ROLE_") and not translated.begins_with("PIECE_"):
+		return translated
+	var loc: String = TranslationServer.get_locale().strip_edges().to_lower()
+	var is_tr: bool = loc.begins_with("tr")
+	var is_ru: bool = loc.begins_with("ru")
+	match role:
+		PieceRole.KING:
+			return "Şah" if is_tr else ("Король" if is_ru else "King")
+		PieceRole.QUEEN:
+			return "Vezir" if is_tr else ("Ферзь" if is_ru else "Queen")
+		PieceRole.ROOK:
+			return "Kale" if is_tr else ("Ладья" if is_ru else "Rook")
+		PieceRole.BISHOP:
+			return "Fil" if is_tr else ("Слон" if is_ru else "Bishop")
+		PieceRole.KNIGHT:
+			return "At" if is_tr else ("Конь" if is_ru else "Knight")
+		PieceRole.PAWN:
+			return "Piyon" if is_tr else ("Пешка" if is_ru else "Pawn")
+	return "Piyon" if is_tr else ("Пешка" if is_ru else "Pawn")
 
 
 static func format_clock_mmss(seconds: float) -> String:

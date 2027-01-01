@@ -2644,10 +2644,7 @@ func _build_hover_card_text(coord: Vector2i) -> String:
 		var p_here: BoardState.PieceState = _board.get_piece_at(coord)
 		if p_here != null and p_here.alive:
 			var t_lbl: String = TranslationServer.translate("TEAM_ALPHA" if p_here.team == GameTypes.Team.ALPHA else "TEAM_BRAVO")
-			var r_key: String = GameTypes.get_role_label_key(p_here.role)
-			var r_lbl: String = TranslationServer.translate(r_key)
-			if r_lbl == r_key:
-				r_lbl = GameTypes.get_role_short_code(p_here.role)
+			var r_lbl: String = GameTypes.translate_piece_role(p_here.role)
 			info_fide = "%s • %s %s" % [coord_lbl, t_lbl, r_lbl]
 		if GameTypes.is_center_auction_square(coord):
 			info_fide += " • %s" % TranslationServer.translate("TILE_CENTER_AUCTION_ZONE")

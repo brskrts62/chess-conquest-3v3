@@ -8,6 +8,7 @@ signal idle_room_cleaned(room_code: String)
 const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
+const RemoteQuestionProvider = preload("res://scripts/core/remote_question_provider.gd")
 
 const DEFAULT_CLOUD_PORT: int = 8080
 const DEFAULT_BIND_ADDRESS: String = NetworkManager.DEFAULT_WS_BIND_ADDRESS
@@ -170,6 +171,12 @@ func start_server(config: Dictionary) -> Error:
 		_network_manager.get_room_code(),
 		_locale,
 	])
+	if RemoteQuestionProvider.is_configured():
+		RemoteQuestionProvider.load_questions_async(self, func(bank_dict: Dictionary, source: String) -> void:
+			if _online_bridge != null and not bank_dict.is_empty() and _online_bridge.has_method("set_remote_question_bank_dict"):
+				_online_bridge.call("set_remote_question_bank_dict", bank_dict)
+			print("[DedicatedServer] Question bank source ready: %s" % source)
+		)
 	return OK
 
 

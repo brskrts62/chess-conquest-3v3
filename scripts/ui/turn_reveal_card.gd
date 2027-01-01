@@ -277,25 +277,54 @@ func _open_duel_reveal(reveal_data: Dictionary, active_bank: QuestionBank) -> vo
 	if _seats_scroll != null:
 		_seats_scroll.custom_minimum_size = Vector2(0.0, 108.0)
 
-	# Single-line modifier strip: tiebreak / auction / bluff clock transfer
+	# Single-line modifier strip: tiebreak / defense +5s / counter-strike / auction / bluff / doctrines
 	var mod_parts: Array[String] = []
 	var tiebreak_reason: String = str(reveal_data.get("tiebreak_reason", ""))
 	var auc: Dictionary = reveal_data.get("auction_result", {}) as Dictionary
 	var auc_winner: int = int(auc.get("winner_team", GameTypes.Team.NONE))
 	var auc_bid: int = int(auc.get("winning_bid", 0))
-	if tiebreak_reason == "auction" and auc_winner != GameTypes.Team.NONE and auc_bid > 0:
+	if tiebreak_reason == "attacker_priority":
+		var ap_lbl: String = TranslationServer.translate("REVEAL_TIEBREAK_ATTACKER")
+		mod_parts.append(ap_lbl if ap_lbl != "REVEAL_TIEBREAK_ATTACKER" else "Saldıran önceliğiyle taşı aldı!")
+	elif tiebreak_reason == "iron_defense" or bool(reveal_data.get("iron_defense_triggered", false)):
+		var id_lbl: String = TranslationServer.translate("REVEAL_TIEBREAK_IRON_DEFENSE")
+		mod_parts.append(id_lbl if id_lbl != "REVEAL_TIEBREAK_IRON_DEFENSE" else "Demir Savunma taşı kurtardı!")
+	elif (tiebreak_reason == "auction_defense" or tiebreak_reason == "auction") and auc_winner != GameTypes.Team.NONE and auc_bid > 0:
 		var aw_lbl: String = TranslationServer.translate("TEAM_ALPHA" if auc_winner == GameTypes.Team.ALPHA else "TEAM_BRAVO")
-		mod_parts.append(TranslationServer.translate("DUEL_MOD_AUCTION_FMT") % [aw_lbl, auc_bid])
+		if tiebreak_reason == "auction_defense":
+			var ad_fmt: String = TranslationServer.translate("REVEAL_TIEBREAK_AUCTION_DEF")
+			mod_parts.append((ad_fmt % [aw_lbl, auc_bid]) if ad_fmt != "REVEAL_TIEBREAK_AUCTION_DEF" else (TranslationServer.translate("DUEL_MOD_AUCTION_FMT") % [aw_lbl, auc_bid]))
+		else:
+			mod_parts.append(TranslationServer.translate("DUEL_MOD_AUCTION_FMT") % [aw_lbl, auc_bid])
 	elif tiebreak_reason == "speed":
 		var win_team_s: int = atk_team if atk_wins else def_team
 		var win_lbl_s: String = TranslationServer.translate("TEAM_ALPHA" if win_team_s == GameTypes.Team.ALPHA else "TEAM_BRAVO")
 		var win_ms: int = int(reveal_data.get("attacker_best_ms" if atk_wins else "defender_best_ms", 0))
 		mod_parts.append(TranslationServer.translate("DUEL_MOD_SPEED_FMT") % [win_lbl_s, maxf(0.0, float(win_ms) / 1000.0)])
+	var def_clock_bonus: int = int(reveal_data.get("defender_clock_bonus", 0))
+	if def_clock_bonus > 0:
+		var db_fmt: String = TranslationServer.translate("REVEAL_DEFENSE_CLOCK_BONUS")
+		mod_parts.append((db_fmt % def_clock_bonus) if db_fmt != "REVEAL_DEFENSE_CLOCK_BONUS" else ("Savunma ödülü: +%d sn" % def_clock_bonus))
+	if bool(reveal_data.get("counter_strike_triggered", false)):
+		var cs_lbl: String = TranslationServer.translate("REVEAL_COUNTER_STRIKE")
+		mod_parts.append(cs_lbl if cs_lbl != "REVEAL_COUNTER_STRIKE" else "Karşı Darbe! Saldıran taş silindi!")
 	var bluff_sec: int = int(reveal_data.get("bluff_penalty_transferred", 0))
 	var bluff_rec: int = int(reveal_data.get("bluff_recipient", GameTypes.Team.NONE))
 	if bluff_sec > 0 and bluff_rec != GameTypes.Team.NONE:
 		var rec_lbl: String = TranslationServer.translate("TEAM_ALPHA" if bluff_rec == GameTypes.Team.ALPHA else "TEAM_BRAVO")
 		mod_parts.append(TranslationServer.translate("DUEL_MOD_BLUFF_FMT") % [bluff_sec, rec_lbl])
+	var doc_effects: Array = reveal_data.get("doctrine_effects", [])
+	if not doc_effects.is_empty():
+		var seal_names: Array[String] = []
+		for eff_var: Variant in doc_effects:
+			if typeof(eff_var) != TYPE_DICTIONARY:
+				continue
+			var nk: String = str((eff_var as Dictionary).get("name_key", ""))
+			if not nk.is_empty():
+				var tr_n: String = TranslationServer.translate(nk)
+				seal_names.append(tr_n if tr_n != nk else nk)
+		if not seal_names.is_empty():
+			mod_parts.append("⚔ " + ", ".join(seal_names))
 
 	var mod_line: String = "  •  ".join(mod_parts)
 	if _scores_panel != null:
