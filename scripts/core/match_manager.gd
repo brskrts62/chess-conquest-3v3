@@ -35,7 +35,7 @@ const ChessEngine = preload("res://scripts/core/chess_engine.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
 const MatchStats = preload("res://scripts/core/match_stats.gd")
 
-const REVEAL_DURATION_SECONDS: float = 3.2
+const REVEAL_DURATION_SECONDS: float = 3.5
 
 var board: BoardState = BoardState.new()
 var question_bank: QuestionBank = QuestionBank.new()
@@ -191,9 +191,9 @@ func _register_seat(seat_id: String, team: int, doctrine_role: int, display_name
 	}
 	(team_seat_order[team] as Array).append(seat_id)
 	_tactical_charges[seat_id] = [
-		GameTypes.TACTICAL_TOOL_MAX_CHARGES,
-		GameTypes.TACTICAL_TOOL_MAX_CHARGES,
-		GameTypes.TACTICAL_TOOL_MAX_CHARGES,
+		GameTypes.TACTICAL_TOOL_CHARGES_PER_SLOT,
+		GameTypes.TACTICAL_TOOL_CHARGES_PER_SLOT,
+		GameTypes.TACTICAL_TOOL_CHARGES_PER_SLOT,
 	]
 	_player_streaks[seat_id] = 0
 
@@ -396,7 +396,15 @@ func get_duel_question_for_team(team: int) -> Dictionary:
 	q["eliminated_indices"] = (_eliminated_indices_by_team.get(team, []) as Array).duplicate()
 	q["hint_text"] = str(_hint_text_by_team.get(team, ""))
 	q["is_last_breath"] = bool(_pending_duel.get("is_last_breath", false))
+	q["attacker_role"] = int(_pending_duel.get("attacker_role", GameTypes.PieceRole.PAWN))
+	q["attacker_team"] = int(_pending_duel.get("attacker_team", GameTypes.Team.ALPHA))
+	q["defender_team"] = int(_pending_duel.get("defender_team", GameTypes.Team.BRAVO))
 	q["captured_role"] = int(_pending_duel.get("captured_role", GameTypes.PieceRole.PAWN))
+	var mv_duel: Dictionary = _pending_duel.get("move", {}) as Dictionary
+	var to_c: Vector2i = mv_duel.get("to", Vector2i(-1, -1))
+	q["from_coord"] = mv_duel.get("from", Vector2i(-1, -1))
+	q["target_coord"] = to_c
+	q["target_square"] = GameTypes.coord_to_algebraic(to_c)
 	q["tier"] = int(_pending_duel.get("tier", 1))
 	q["time_limit_sec"] = get_team_duel_deadline(team)
 	return q
@@ -411,7 +419,9 @@ func get_public_auction_snapshot() -> Dictionary:
 		"active": _phase == TurnPhase.AUCTION,
 		"attacker_team": atk_team,
 		"defender_team": def_team,
+		"attacker_role": int(_auction_state.get("attacker_role", GameTypes.PieceRole.PAWN)),
 		"captured_role": int(_auction_state.get("captured_role", GameTypes.PieceRole.PAWN)),
+		"from_coord": _auction_state.get("from_coord", Vector2i(-1, -1)),
 		"target_coord": _auction_state.get("target_coord", Vector2i(-1, -1)),
 		"is_last_breath": bool(_auction_state.get("is_last_breath", false)),
 		"reason_key": str(_auction_state.get("reason_key", "AUCTION_REASON_CENTER")),
@@ -523,12 +533,16 @@ func submit_chess_move(seat_id: String, from_coord: Vector2i, to_coord: Vector2i
 	var def_team: int = GameTypes.get_enemy_team(team)
 	var needs_auction: bool = ChessEngine.should_trigger_auction(move, is_last_breath)
 
+	var attacker_role: int = int(move.get("role", GameTypes.PieceRole.PAWN))
 	_pending_duel = {
 		"move": move,
 		"attacker_seat_id": seat_id,
 		"attacker_team": team,
 		"defender_team": def_team,
+		"attacker_role": attacker_role,
 		"captured_role": captured_role,
+		"from_coord": move["from"],
+		"target_coord": move["to"],
 		"is_last_breath": is_last_breath,
 		"tier": tier,
 		"base_seconds": base_sec,
@@ -548,7 +562,9 @@ func submit_chess_move(seat_id: String, from_coord: Vector2i, to_coord: Vector2i
 		_auction_state = {
 			"attacker_team": team,
 			"defender_team": def_team,
+			"attacker_role": attacker_role,
 			"captured_role": captured_role,
+			"from_coord": move["from"],
 			"target_coord": move["to"],
 			"is_last_breath": is_last_breath,
 			"reason_key": reason_key,
@@ -664,7 +680,11 @@ func _start_capture_duel() -> void:
 		"move": _pending_duel["move"],
 		"attacker_team": _pending_duel["attacker_team"],
 		"defender_team": _pending_duel["defender_team"],
+		"attacker_role": int(_pending_duel.get("attacker_role", GameTypes.PieceRole.PAWN)),
 		"captured_role": _pending_duel["captured_role"],
+		"from_coord": _pending_duel.get("from_coord", Vector2i(-1, -1)),
+		"target_coord": _pending_duel.get("target_coord", Vector2i(-1, -1)),
+		"target_square": GameTypes.coord_to_algebraic(_pending_duel.get("target_coord", Vector2i(-1, -1))),
 		"is_last_breath": _pending_duel["is_last_breath"],
 		"tier": tier,
 		"alpha_deadline": _team_deadlines[GameTypes.Team.ALPHA],
@@ -727,9 +747,14 @@ func resolve_current_turn() -> Dictionary:
 		return {"ok": false, "error": "not_in_duel"}
 
 	var move: Dictionary = _pending_duel["move"]
+	var move_num: int = board.fullmove_number
 	var atk_team: int = int(_pending_duel["attacker_team"])
 	var def_team: int = int(_pending_duel["defender_team"])
 	var atk_seat: String = str(_pending_duel["attacker_seat_id"])
+	var atk_role: int = int(_pending_duel.get("attacker_role", move.get("role", GameTypes.PieceRole.PAWN)))
+	var cap_role: int = int(_pending_duel.get("captured_role", GameTypes.PieceRole.PAWN))
+	var to_coord: Vector2i = move.get("to", Vector2i(-1, -1))
+	var target_sq: String = GameTypes.coord_to_algebraic(to_coord)
 	var is_last_breath: bool = bool(_pending_duel.get("is_last_breath", false))
 	var auc: Dictionary = _pending_duel.get("auction_result", {})
 	var auc_winner: int = int(auc.get("winner_team", GameTypes.Team.NONE))
@@ -737,8 +762,52 @@ func resolve_current_turn() -> Dictionary:
 	var q: Dictionary = _pending_duel.get("question", {})
 	var q_id: String = str(q.get("id", ""))
 	var q_type: String = str(q.get("type", "multiple_choice"))
+	var q_cat: String = str(q.get("category", ""))
 	var raw_q: Dictionary = question_bank.get_question_raw(q_id)
-	var correct_answer: Variant = raw_q.get("answer_index", raw_q.get("answer", null))
+	if q_cat.is_empty():
+		q_cat = str(raw_q.get("category", ""))
+	var loc_q: Dictionary = question_bank.get_localized_question(q_id, active_locale) if not q_id.is_empty() else q
+	var q_prompt: String = str(loc_q.get("prompt", q.get("prompt", "")))
+	var correct_answer: Variant = MatchStats._extract_correct_answer(raw_q)
+	var correct_answer_text: String = QuestionBank.format_answer_text(raw_q, loc_q, correct_answer)
+	var fact_text: String = question_bank.get_question_fact(q_id, active_locale) if not q_id.is_empty() else ""
+
+	var atk_team_lbl: String = TranslationServer.translate("TEAM_WHITE_SHORT" if atk_team == GameTypes.Team.ALPHA else "TEAM_BLACK_SHORT")
+	if atk_team_lbl == "TEAM_WHITE_SHORT":
+		atk_team_lbl = "Beyaz"
+	elif atk_team_lbl == "TEAM_BLACK_SHORT":
+		atk_team_lbl = "Siyah"
+	var def_team_lbl: String = TranslationServer.translate("TEAM_WHITE_SHORT" if def_team == GameTypes.Team.ALPHA else "TEAM_BLACK_SHORT")
+	if def_team_lbl == "TEAM_WHITE_SHORT":
+		def_team_lbl = "Beyaz"
+	elif def_team_lbl == "TEAM_BLACK_SHORT":
+		def_team_lbl = "Siyah"
+	var atk_role_name: String = TranslationServer.translate(GameTypes.get_role_label_key(atk_role))
+	var cap_role_name: String = TranslationServer.translate(GameTypes.get_role_label_key(cap_role))
+	var capture_summary: String = "%s %s × %s %s • %s" % [atk_team_lbl, atk_role_name, def_team_lbl, cap_role_name, target_sq]
+
+	# Compute team best answer summaries first so we can store opponent_answer_text on each entry
+	var alpha_best: Dictionary = _pick_team_best_submission(GameTypes.Team.ALPHA)
+	var bravo_best: Dictionary = _pick_team_best_submission(GameTypes.Team.BRAVO)
+	var alpha_ans_text: String = QuestionBank.format_answer_text(raw_q, loc_q, alpha_best.get("answer", null)) if not alpha_best.is_empty() else TranslationServer.translate("REVEAL_NO_ANSWER")
+	var bravo_ans_text: String = QuestionBank.format_answer_text(raw_q, loc_q, bravo_best.get("answer", null)) if not bravo_best.is_empty() else TranslationServer.translate("REVEAL_NO_ANSWER")
+
+	var alpha_summary: Dictionary = {
+		"team": GameTypes.Team.ALPHA,
+		"answered": not alpha_best.is_empty(),
+		"is_correct": bool(alpha_best.get("is_correct", false)),
+		"answer_text": alpha_ans_text,
+		"response_time_ms": int(alpha_best.get("response_time_ms", 0)),
+		"response_time": float(alpha_best.get("response_time_ms", 0)) / 1000.0,
+	}
+	var bravo_summary: Dictionary = {
+		"team": GameTypes.Team.BRAVO,
+		"answered": not bravo_best.is_empty(),
+		"is_correct": bool(bravo_best.get("is_correct", false)),
+		"answer_text": bravo_ans_text,
+		"response_time_ms": int(bravo_best.get("response_time_ms", 0)),
+		"response_time": float(bravo_best.get("response_time_ms", 0)) / 1000.0,
+	}
 
 	# Team-mode best answer aggregation (fastest correct answer on each team counts)
 	var atk_correct: bool = false
@@ -751,29 +820,42 @@ func resolve_current_turn() -> Dictionary:
 		var sub: Dictionary = _submitted_answers.get(sid, {})
 		var s_team: int = get_seat_team(sid)
 		var s_ok: bool = bool(sub.get("is_correct", false))
-		var s_ms: int = int(sub.get("response_time_ms", 999999))
+		var s_ms: int = int(sub.get("response_time_ms", 0)) if not sub.is_empty() else 0
+		var s_ans_text: String = QuestionBank.format_answer_text(raw_q, loc_q, sub.get("answer", null)) if not sub.is_empty() else TranslationServer.translate("REVEAL_NO_ANSWER")
+		var opp_ans_text: String = bravo_ans_text if s_team == GameTypes.Team.ALPHA else alpha_ans_text
 		match_stats.record_question_result(sid, s_ok)
 		match_stats.record_answer_entry(
 			sid,
-			board.fullmove_number,
+			move_num,
 			q_id,
 			q_type,
 			sub.get("answer", null),
 			correct_answer,
 			s_ok,
 			is_last_breath,
-			s_ms if not sub.is_empty() else 0,
-			""
+			s_ms,
+			"",
+			{
+				"move_number": move_num,
+				"category": q_cat,
+				"question_text": q_prompt,
+				"player_answer_text": s_ans_text,
+				"opponent_answer_text": opp_ans_text,
+				"correct_answer_text": correct_answer_text,
+				"response_time": float(s_ms) / 1000.0,
+				"capture_summary": capture_summary,
+				"fact": fact_text,
+			}
 		)
 		if s_ok:
 			_player_streaks[sid] = int(_player_streaks.get(sid, 0)) + 1
 			if s_team == atk_team:
 				atk_correct = true
-				atk_best_ms = mini(atk_best_ms, s_ms)
+				atk_best_ms = mini(atk_best_ms, s_ms if s_ms > 0 else 999999)
 			elif s_team == def_team:
 				def_correct = true
-				if s_ms < def_best_ms:
-					def_best_ms = s_ms
+				if (s_ms if s_ms > 0 else 999999) < def_best_ms:
+					def_best_ms = s_ms if s_ms > 0 else 999999
 					def_best_seat = sid
 		else:
 			_player_streaks[sid] = 0
@@ -792,6 +874,7 @@ func resolve_current_turn() -> Dictionary:
 
 	# Determine duel winner
 	var attacker_wins: bool = false
+	var tiebreak_reason: String = ""
 	if atk_correct and not def_correct:
 		attacker_wins = true
 	elif def_correct and not atk_correct:
@@ -799,10 +882,13 @@ func resolve_current_turn() -> Dictionary:
 	elif atk_correct and def_correct:
 		if auc_winner == atk_team and auc_bid > 0:
 			attacker_wins = true
+			tiebreak_reason = "auction"
 		elif auc_winner == def_team and auc_bid > 0:
 			attacker_wins = false
+			tiebreak_reason = "auction"
 		else:
 			attacker_wins = (atk_best_ms <= def_best_ms)
+			tiebreak_reason = "speed"
 	else:
 		# Both wrong or timeout -> Parry (defender survives!)
 		attacker_wins = false
@@ -845,24 +931,37 @@ func resolve_current_turn() -> Dictionary:
 			match_stats.record_parry(parry_seat)
 
 	_last_turn_summary = {
+		"is_duel_reveal": true,
 		"move": applied_move,
+		"move_number": move_num,
 		"attacker_team": atk_team,
 		"defender_team": def_team,
 		"attacker_seat_id": atk_seat,
-		"captured_role": int(_pending_duel.get("captured_role", GameTypes.PieceRole.PAWN)),
+		"attacker_role": atk_role,
+		"captured_role": cap_role,
+		"target_coord": to_coord,
+		"target_square": target_sq,
+		"capture_summary": capture_summary,
 		"is_last_breath": is_last_breath,
 		"attacker_wins": attacker_wins,
 		"parried": parried,
+		"tiebreak_reason": tiebreak_reason,
 		"attacker_correct": atk_correct,
 		"defender_correct": def_correct,
 		"attacker_best_ms": atk_best_ms if atk_correct else -1,
 		"defender_best_ms": def_best_ms if def_correct else -1,
+		"alpha_summary": alpha_summary,
+		"bravo_summary": bravo_summary,
 		"auction_result": auc.duplicate(true),
 		"bluff_penalty_transferred": bluff_penalty_transferred,
 		"bluff_recipient": bluff_recipient,
+		"category": q_cat,
 		"question_id": q_id,
-		"question_prompt": str(q.get("prompt", "")),
+		"question_type": q_type,
+		"question_prompt": q_prompt,
 		"correct_answer": correct_answer,
+		"correct_answer_text": correct_answer_text,
+		"fact": fact_text,
 		"submitted_answers": _submitted_answers.duplicate(true),
 		"needs_promotion": needs_promotion,
 	}
@@ -1029,13 +1128,14 @@ func get_all_tactical_tools_state() -> Dictionary:
 
 
 func get_piece_tactical_tools_state(seat_id: String) -> Dictionary:
-	var charges: Array = _tactical_charges.get(seat_id, [3, 3, 3])
+	var per_slot: int = GameTypes.TACTICAL_TOOL_CHARGES_PER_SLOT
+	var charges: Array = _tactical_charges.get(seat_id, [per_slot, per_slot, per_slot])
 	var total_rem: int = int(charges[0]) + int(charges[1]) + int(charges[2])
-	var total_max: int = GameTypes.TACTICAL_TOOL_MAX_CHARGES * 3
+	var total_max: int = GameTypes.TACTICAL_TOOL_MAX_CHARGES
 	var slots: Array[Dictionary] = [
-		{"slot": 0, "hotkey": "Q", "id": "eliminate_two", "name_key": "TOOL_V3_ELIM_NAME", "desc_key": "TOOL_V3_ELIM_DESC", "charges": int(charges[0]), "max_charges": GameTypes.TACTICAL_TOOL_MAX_CHARGES, "usable": _phase == TurnPhase.QUESTION and int(charges[0]) > 0, "can_use_now": _phase == TurnPhase.QUESTION and int(charges[0]) > 0, "used": int(charges[0]) <= 0, "active_now": false},
-		{"slot": 1, "hotkey": "W", "id": "extra_time", "name_key": "TOOL_V3_TIME_NAME", "desc_key": "TOOL_V3_TIME_DESC", "charges": int(charges[1]), "max_charges": GameTypes.TACTICAL_TOOL_MAX_CHARGES, "usable": _phase == TurnPhase.QUESTION and int(charges[1]) > 0, "can_use_now": _phase == TurnPhase.QUESTION and int(charges[1]) > 0, "used": int(charges[1]) <= 0, "active_now": false},
-		{"slot": 2, "hotkey": "E", "id": "insight_hint", "name_key": "TOOL_V3_HINT_NAME", "desc_key": "TOOL_V3_HINT_DESC", "charges": int(charges[2]), "max_charges": GameTypes.TACTICAL_TOOL_MAX_CHARGES, "usable": _phase == TurnPhase.QUESTION and int(charges[2]) > 0, "can_use_now": _phase == TurnPhase.QUESTION and int(charges[2]) > 0, "used": int(charges[2]) <= 0, "active_now": false},
+		{"slot": 0, "hotkey": "Q", "id": "eliminate_two", "name_key": "TOOL_V3_ELIM_NAME", "desc_key": "TOOL_V3_ELIM_DESC", "charges": int(charges[0]), "max_charges": per_slot, "usable": _phase == TurnPhase.QUESTION and int(charges[0]) > 0, "can_use_now": _phase == TurnPhase.QUESTION and int(charges[0]) > 0, "used": int(charges[0]) <= 0, "active_now": false},
+		{"slot": 1, "hotkey": "W", "id": "extra_time", "name_key": "TOOL_V3_TIME_NAME", "desc_key": "TOOL_V3_TIME_DESC", "charges": int(charges[1]), "max_charges": per_slot, "usable": _phase == TurnPhase.QUESTION and int(charges[1]) > 0, "can_use_now": _phase == TurnPhase.QUESTION and int(charges[1]) > 0, "used": int(charges[1]) <= 0, "active_now": false},
+		{"slot": 2, "hotkey": "E", "id": "insight_hint", "name_key": "TOOL_V3_HINT_NAME", "desc_key": "TOOL_V3_HINT_DESC", "charges": int(charges[2]), "max_charges": per_slot, "usable": _phase == TurnPhase.QUESTION and int(charges[2]) > 0, "can_use_now": _phase == TurnPhase.QUESTION and int(charges[2]) > 0, "used": int(charges[2]) <= 0, "active_now": false},
 	]
 	return {
 		"seat_id": seat_id,
@@ -1058,6 +1158,8 @@ func use_tactical_tool(seat_id: String, slot_idx: int) -> Dictionary:
 	var team: int = get_seat_team(seat_id)
 	var q: Dictionary = _pending_duel.get("question", {})
 	var q_id: String = str(q.get("id", ""))
+	if slot_idx == 0 and str(q.get("type", "multiple_choice")) != "multiple_choice":
+		return {"ok": false, "error": "only_multiple_choice"}
 
 	charges[slot_idx] = int(charges[slot_idx]) - 1
 	_tactical_charges[seat_id] = charges
@@ -1066,11 +1168,11 @@ func use_tactical_tool(seat_id: String, slot_idx: int) -> Dictionary:
 		# Eliminate 2 wrong options on multiple choice
 		var elim: Array = question_bank.get_bishop_eliminated_indices(q_id)
 		_eliminated_indices_by_team[team] = elim
-		return {"ok": true, "effect": "eliminate_two", "eliminated_indices": elim}
+		return {"ok": true, "effect": "eliminate_two", "eliminated_indices": elim, "tools_state": get_piece_tactical_tools_state(seat_id)}
 	elif slot_idx == 1:
 		# +5 seconds to team's duel deadline
 		_team_deadlines[team] = float(_team_deadlines.get(team, 10.0)) + GameTypes.DUEL_TIME_TOOL_BONUS_SECONDS
-		return {"ok": true, "effect": "extra_time", "new_deadline": _team_deadlines[team]}
+		return {"ok": true, "effect": "extra_time", "new_deadline": _team_deadlines[team], "tools_state": get_piece_tactical_tools_state(seat_id)}
 	else:
 		# Hint / fact or first-letter clue
 		var fact: String = question_bank.get_question_fact(q_id, active_locale)
@@ -1078,7 +1180,25 @@ func use_tactical_tool(seat_id: String, slot_idx: int) -> Dictionary:
 			var cat_key: String = QuestionBank.get_category_localization_key(str(q.get("category", "")))
 			fact = "%s • S%d" % [TranslationServer.translate(cat_key), int(_pending_duel.get("tier", 1))]
 		_hint_text_by_team[team] = fact
-		return {"ok": true, "effect": "insight_hint", "hint_text": fact}
+		return {"ok": true, "effect": "insight_hint", "hint_text": fact, "tools_state": get_piece_tactical_tools_state(seat_id)}
+
+
+func _pick_team_best_submission(team: int) -> Dictionary:
+	var best: Dictionary = {}
+	for sid: String in get_team_seat_ids(team):
+		var sub: Dictionary = _submitted_answers.get(sid, {})
+		if sub.is_empty():
+			continue
+		if best.is_empty():
+			best = sub
+			continue
+		var cur_ok: bool = bool(sub.get("is_correct", false))
+		var best_ok: bool = bool(best.get("is_correct", false))
+		if cur_ok and not best_ok:
+			best = sub
+		elif cur_ok == best_ok and int(sub.get("response_time_ms", 999999)) < int(best.get("response_time_ms", 999999)):
+			best = sub
+	return best
 
 
 func _finish_match(w_team: int, reason: String) -> void:

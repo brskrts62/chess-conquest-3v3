@@ -100,7 +100,7 @@ func _test_main_menu_studio_layout() -> void:
 	await process_frame
 	await process_frame
 
-	_assert(menu.get_version_text() == "v3.0.1", "MainMenuView version label is v3.0.1")
+	_assert(menu.get_version_text() == "v3.0.2", "MainMenuView version label is v3.0.2")
 	_assert(menu.get_title_text() == "LoreConquest", "MainMenuView title is LoreConquest")
 
 	var backdrop := menu.get_backdrop_3d()

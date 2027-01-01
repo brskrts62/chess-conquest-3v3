@@ -63,11 +63,15 @@ static func sanitize_client_question_payload(payload: Dictionary) -> Dictionary:
 	for secret_key: String in [
 		"answer",
 		"answer_index",
+		"correct_index",
+		"correct_value",
 		"correct_answer",
 		"accepted_answers",
 		"tolerance",
 		"solution",
+		"solution_uci",
 		"best_move",
+		"fact",
 	]:
 		out.erase(secret_key)
 	return out
@@ -396,6 +400,14 @@ func request_draw_response(accept: bool) -> void:
 		_rpc_request_draw_response.rpc_id(1, sid, accept)
 
 
+func request_dismiss_resolution() -> void:
+	if _is_host_authoritative and _match_manager != null:
+		_match_manager.dismiss_resolution()
+		_broadcast_state_sync()
+	elif _can_send_rpc():
+		_rpc_request_dismiss_resolution.rpc_id(1)
+
+
 func request_resign() -> void:
 	var sid: String = _my_piece_id if not _my_piece_id.is_empty() else "alpha_0"
 	if _is_host_authoritative and _match_manager != null:
@@ -474,8 +486,22 @@ func _on_host_auction_resolved(result: Dictionary) -> void:
 func _on_host_duel_started(duel_state: Dictionary) -> void:
 	var safe_duel: Dictionary = duel_state.duplicate(true)
 	var raw_q: Dictionary = (safe_duel.get("question", {}) as Dictionary).duplicate(true)
-	safe_duel["question"] = sanitize_client_question_payload(raw_q)
-	_active_question = (safe_duel["question"] as Dictionary).duplicate(true)
+	var safe_q: Dictionary = sanitize_client_question_payload(raw_q)
+	var mv: Dictionary = safe_duel.get("move", {}) as Dictionary
+	var to_coord: Vector2i = mv.get("to", safe_duel.get("target_coord", Vector2i(-1, -1)))
+	safe_q["attacker_role"] = int(safe_duel.get("attacker_role", mv.get("role", GameTypes.PieceRole.PAWN)))
+	safe_q["attacker_team"] = int(safe_duel.get("attacker_team", GameTypes.Team.ALPHA))
+	safe_q["defender_team"] = int(safe_duel.get("defender_team", GameTypes.Team.BRAVO))
+	safe_q["captured_role"] = int(safe_duel.get("captured_role", GameTypes.PieceRole.PAWN))
+	safe_q["from_coord"] = mv.get("from", safe_duel.get("from_coord", Vector2i(-1, -1)))
+	safe_q["target_coord"] = to_coord
+	safe_q["target_square"] = GameTypes.coord_to_algebraic(to_coord)
+	safe_q["is_last_breath"] = bool(safe_duel.get("is_last_breath", false))
+	safe_q["tier"] = int(safe_duel.get("tier", 1))
+	safe_q["alpha_deadline"] = float(safe_duel.get("alpha_deadline", 10.0))
+	safe_q["bravo_deadline"] = float(safe_duel.get("bravo_deadline", 10.0))
+	safe_duel["question"] = safe_q
+	_active_question = safe_q.duplicate(true)
 	if _can_send_rpc():
 		_rpc_duel_started.rpc(safe_duel)
 	else:
@@ -640,6 +666,8 @@ func _rpc_auction_resolved(result: Dictionary) -> void:
 @rpc("authority", "call_local", "reliable")
 func _rpc_duel_started(duel_state: Dictionary) -> void:
 	_active_question = (duel_state.get("question", {}) as Dictionary).duplicate(true)
+	var my_dl: float = float(duel_state.get("alpha_deadline" if _my_team == GameTypes.Team.ALPHA else "bravo_deadline", 10.0))
+	_active_question["time_limit_sec"] = my_dl
 	question_received.emit(_active_question, bool(duel_state.get("is_last_breath", false)), false)
 
 
@@ -751,6 +779,14 @@ func _rpc_request_draw_response(seat_id: String, accept: bool) -> void:
 	if not _is_host_authoritative or _match_manager == null:
 		return
 	_match_manager.respond_draw(seat_id, accept)
+	_broadcast_state_sync()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_dismiss_resolution() -> void:
+	if not _is_host_authoritative or _match_manager == null:
+		return
+	_match_manager.dismiss_resolution()
 	_broadcast_state_sync()
 
 

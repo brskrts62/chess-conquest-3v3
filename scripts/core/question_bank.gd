@@ -658,6 +658,48 @@ func get_localized_question(question_id: String, locale: String = "") -> Diction
 	return payload
 
 
+static func format_answer_text(
+	raw_q: Dictionary,
+	loc_q: Dictionary,
+	answer: Variant,
+	no_answer_label: String = ""
+) -> String:
+	if answer == null:
+		return no_answer_label if not no_answer_label.is_empty() else TranslationServer.translate("REVEAL_NO_ANSWER")
+	var q_type: String = str(raw_q.get("type", loc_q.get("type", "")))
+	if q_type == "multiple_choice":
+		if typeof(answer) == TYPE_ARRAY:
+			var arr_parts: Array[String] = []
+			for item: Variant in (answer as Array):
+				var a_idx: int = int(item)
+				if a_idx >= 0 and a_idx < 4:
+					arr_parts.append("ABCD".substr(a_idx, 1))
+			return " / ".join(arr_parts) if not arr_parts.is_empty() else str(answer)
+		var idx: int = -1
+		if typeof(answer) == TYPE_INT or typeof(answer) == TYPE_FLOAT:
+			idx = int(answer)
+		elif str(answer).strip_edges().is_valid_int():
+			idx = str(answer).strip_edges().to_int()
+		var opts: Array = loc_q.get("options", [])
+		if idx >= 0 and idx < opts.size():
+			return "%s) %s" % ["ABCD".substr(idx, 1), str(opts[idx])]
+		if idx >= 0 and idx < 4:
+			return "ABCD".substr(idx, 1)
+		return str(answer)
+	if q_type == "numeric_estimation":
+		var unit_str: String = str(loc_q.get("unit", "")).strip_edges()
+		var num_val: float = float(answer)
+		var num_str: String = (
+			str(int(roundf(num_val)))
+			if is_equal_approx(num_val, roundf(num_val))
+			else str(snappedf(num_val, 0.01))
+		)
+		if num_str.ends_with(".0"):
+			num_str = num_str.left(num_str.length() - 2)
+		return ("%s %s" % [num_str, unit_str]).strip_edges()
+	return str(answer)
+
+
 func validate_answer(question_id: String, answer: Variant) -> Dictionary:
 	var q: Dictionary = get_question_raw(question_id)
 	if q.is_empty():

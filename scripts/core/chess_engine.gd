@@ -212,17 +212,17 @@ static func _get_pseudo_legal_moves_for_piece(board: BoardState, piece: BoardSta
 			var start_rank: int = 1 if piece.team == GameTypes.Team.ALPHA else 6
 			var promo_rank: int = 7 if piece.team == GameTypes.Team.ALPHA else 0
 
-			# Forward 1
+			# Forward 1: strictly empty target square ONLY (pawns can NEVER capture straight ahead)
 			var fwd1 := Vector2i(piece.coord.x, piece.coord.y + dir)
 			if GameTypes.is_valid_coord(fwd1) and board.get_piece_at(fwd1) == null:
 				moves.append(_make_move_dict(piece, fwd1, false, "", -1, false, Vector2i(-1, -1), false, "", "", Vector2i(-1, -1), Vector2i(-1, -1), fwd1.y == promo_rank))
-				# Forward 2 from starting rank
+				# Forward 2: strictly from starting rank AND BOTH fwd1 and fwd2 empty
 				if piece.coord.y == start_rank:
 					var fwd2 := Vector2i(piece.coord.x, piece.coord.y + dir * 2)
 					if GameTypes.is_valid_coord(fwd2) and board.get_piece_at(fwd2) == null:
-						moves.append(_make_move_dict(piece, fwd2))
+						moves.append(_make_move_dict(piece, fwd2, false))
 
-			# Diagonal captures & En Passant
+			# Diagonal captures & En Passant ONLY (never empty diagonal)
 			for dx: int in [-1, 1]:
 				var cap := Vector2i(piece.coord.x + dx, piece.coord.y + dir)
 				if not GameTypes.is_valid_coord(cap):
@@ -232,7 +232,7 @@ static func _get_pseudo_legal_moves_for_piece(board: BoardState, piece: BoardSta
 					if occ.role == GameTypes.PieceRole.KING:
 						continue
 					moves.append(_make_move_dict(piece, cap, true, occ.piece_id, occ.role, false, Vector2i(-1, -1), false, "", "", Vector2i(-1, -1), Vector2i(-1, -1), cap.y == promo_rank))
-				elif cap == board.en_passant_target and GameTypes.is_valid_coord(board.en_passant_target):
+				elif occ == null and cap == board.en_passant_target and GameTypes.is_valid_coord(board.en_passant_target):
 					var ep_pawn_coord := Vector2i(cap.x, piece.coord.y)
 					var ep_pawn: BoardState.PieceState = board.get_piece_at(ep_pawn_coord)
 					if ep_pawn != null and ep_pawn.alive and ep_pawn.team == enemy and ep_pawn.role == GameTypes.PieceRole.PAWN:
@@ -319,6 +319,123 @@ static func _append_castling_moves(board: BoardState, king: BoardState.PieceStat
 					out_moves.append(_make_move_dict(king, Vector2i(2, rank_y), false, "", -1, false, Vector2i(-1, -1), true, "O-O-O", rook_qs.piece_id, Vector2i(0, rank_y), Vector2i(3, rank_y)))
 
 
+static func is_move_strictly_legal(board: BoardState, move: Dictionary) -> bool:
+	if move.is_empty():
+		return false
+	var piece_id: String = str(move.get("piece_id", ""))
+	var piece: BoardState.PieceState = board.get_piece(piece_id)
+	if piece == null or not piece.alive:
+		return false
+	var from_coord: Vector2i = move.get("from", Vector2i(-1, -1))
+	var to_coord: Vector2i = move.get("to", Vector2i(-1, -1))
+	if not GameTypes.is_valid_coord(from_coord) or not GameTypes.is_valid_coord(to_coord):
+		return false
+	if piece.coord != from_coord or from_coord == to_coord:
+		return false
+
+	var dx: int = to_coord.x - from_coord.x
+	var dy: int = to_coord.y - from_coord.y
+	var enemy: int = GameTypes.get_enemy_team(piece.team)
+	var is_capture: bool = bool(move.get("is_capture", false))
+	var is_en_passant: bool = bool(move.get("is_en_passant", false))
+	var is_castling: bool = bool(move.get("is_castling", false))
+	var target_occ: BoardState.PieceState = board.get_piece_at(to_coord)
+
+	match piece.role:
+		GameTypes.PieceRole.PAWN:
+			var dir: int = GameTypes.get_forward_direction(piece.team)
+			var start_rank: int = 1 if piece.team == GameTypes.Team.ALPHA else 6
+			if dx == 0:
+				if is_capture or is_en_passant or target_occ != null:
+					return false
+				if dy == dir:
+					return true
+				if dy == dir * 2 and from_coord.y == start_rank:
+					var mid := Vector2i(from_coord.x, from_coord.y + dir)
+					return board.get_piece_at(mid) == null
+				return false
+			if absi(dx) == 1 and dy == dir:
+				if not is_capture:
+					return false
+				if is_en_passant:
+					if target_occ != null or to_coord != board.en_passant_target:
+						return false
+					var ep_pawn: BoardState.PieceState = board.get_piece_at(Vector2i(to_coord.x, from_coord.y))
+					return ep_pawn != null and ep_pawn.alive and ep_pawn.team == enemy and ep_pawn.role == GameTypes.PieceRole.PAWN
+				return target_occ != null and target_occ.alive and target_occ.team == enemy and target_occ.role != GameTypes.PieceRole.KING
+			return false
+
+		GameTypes.PieceRole.KNIGHT:
+			var adx: int = absi(dx)
+			var ady: int = absi(dy)
+			if not ((adx == 1 and ady == 2) or (adx == 2 and ady == 1)):
+				return false
+			if is_capture:
+				return target_occ != null and target_occ.alive and target_occ.team == enemy and target_occ.role != GameTypes.PieceRole.KING
+			return target_occ == null
+
+		GameTypes.PieceRole.BISHOP, GameTypes.PieceRole.ROOK, GameTypes.PieceRole.QUEEN:
+			var adx: int = absi(dx)
+			var ady: int = absi(dy)
+			var is_orth: bool = (dx == 0 or dy == 0)
+			var is_diag: bool = (adx == ady)
+			if piece.role == GameTypes.PieceRole.ROOK and not is_orth:
+				return false
+			if piece.role == GameTypes.PieceRole.BISHOP and not is_diag:
+				return false
+			if piece.role == GameTypes.PieceRole.QUEEN and not (is_orth or is_diag):
+				return false
+			var step_x: int = clampi(dx, -1, 1)
+			var step_y: int = clampi(dy, -1, 1)
+			var cur := Vector2i(from_coord.x + step_x, from_coord.y + step_y)
+			while cur != to_coord:
+				if board.get_piece_at(cur) != null:
+					return false
+				cur += Vector2i(step_x, step_y)
+			if is_capture:
+				return target_occ != null and target_occ.alive and target_occ.team == enemy and target_occ.role != GameTypes.PieceRole.KING
+			return target_occ == null
+
+		GameTypes.PieceRole.KING:
+			if is_castling:
+				if piece.has_moved or dy != 0 or absi(dx) != 2:
+					return false
+				if is_square_attacked(board, from_coord, enemy):
+					return false
+				var rank_y: int = 0 if piece.team == GameTypes.Team.ALPHA else 7
+				if from_coord != Vector2i(4, rank_y):
+					return false
+				if dx == 2:
+					var rk: BoardState.PieceState = board.get_piece_at(Vector2i(7, rank_y))
+					if rk == null or not rk.alive or rk.team != piece.team or rk.role != GameTypes.PieceRole.ROOK or rk.has_moved:
+						return false
+					if board.get_piece_at(Vector2i(5, rank_y)) != null or board.get_piece_at(Vector2i(6, rank_y)) != null:
+						return false
+					if is_square_attacked(board, Vector2i(5, rank_y), enemy) or is_square_attacked(board, Vector2i(6, rank_y), enemy):
+						return false
+					return true
+				elif dx == -2:
+					var rq: BoardState.PieceState = board.get_piece_at(Vector2i(0, rank_y))
+					if rq == null or not rq.alive or rq.team != piece.team or rq.role != GameTypes.PieceRole.ROOK or rq.has_moved:
+						return false
+					if board.get_piece_at(Vector2i(1, rank_y)) != null or board.get_piece_at(Vector2i(2, rank_y)) != null or board.get_piece_at(Vector2i(3, rank_y)) != null:
+						return false
+					if is_square_attacked(board, Vector2i(3, rank_y), enemy) or is_square_attacked(board, Vector2i(2, rank_y), enemy):
+						return false
+					return true
+				return false
+			if maxi(absi(dx), absi(dy)) != 1:
+				return false
+			if is_capture:
+				if target_occ == null or not target_occ.alive or target_occ.team != enemy or target_occ.role == GameTypes.PieceRole.KING:
+					return false
+			elif target_occ != null:
+				return false
+			return true
+
+	return false
+
+
 static func get_legal_moves_for_piece(board: BoardState, piece_id: String) -> Array[Dictionary]:
 	var piece: BoardState.PieceState = board.get_piece(piece_id)
 	if piece == null or not piece.alive:
@@ -326,11 +443,17 @@ static func get_legal_moves_for_piece(board: BoardState, piece_id: String) -> Ar
 	var pseudo: Array[Dictionary] = _get_pseudo_legal_moves_for_piece(board, piece)
 	var legal: Array[Dictionary] = []
 	for mv: Dictionary in pseudo:
+		if not is_move_strictly_legal(board, mv):
+			continue
 		var sim: BoardState = board.clone()
 		_apply_move_raw(sim, mv, GameTypes.PieceRole.QUEEN)
 		if not is_in_check(sim, piece.team):
 			legal.append(mv)
 	return legal
+
+
+static func get_legal_moves(board: BoardState, team: int) -> Array[Dictionary]:
+	return get_all_legal_moves(board, team)
 
 
 static func get_all_legal_moves(board: BoardState, team: int) -> Array[Dictionary]:
@@ -349,7 +472,7 @@ static func find_legal_move(board: BoardState, from_coord: Vector2i, to_coord: V
 	if piece == null or not piece.alive or piece.team != team:
 		return {}
 	for mv: Dictionary in get_legal_moves_for_piece(board, piece.piece_id):
-		if mv["to"] == to_coord:
+		if mv["to"] == to_coord and is_move_strictly_legal(board, mv):
 			return mv
 	return {}
 
@@ -365,6 +488,9 @@ static func _apply_move_raw(board: BoardState, move: Dictionary, promotion_role:
 	var is_en_passant: bool = bool(move.get("is_en_passant", false))
 	var is_castling: bool = bool(move.get("is_castling", false))
 	var is_promotion: bool = bool(move.get("is_promotion", false))
+
+	if not is_capture and board.get_piece_at(to_coord) != null:
+		return
 
 	if is_capture:
 		var cap_id: String = str(move.get("captured_piece_id", ""))
@@ -451,6 +577,7 @@ static func apply_move(board: BoardState, move: Dictionary, promotion_role: int 
 	# Halfmove & fullmove clocks
 	if was_pawn or is_capture:
 		board.halfmove_clock = 0
+		board.position_history.clear()
 	else:
 		board.halfmove_clock += 1
 
@@ -473,11 +600,12 @@ static func apply_move(board: BoardState, move: Dictionary, promotion_role: int 
 
 static func apply_parry(board: BoardState, move: Dictionary) -> Dictionary:
 	# Defender won/blocked the duel: target survives, attacker stays at origin,
-	# castling rights remain untouched, turn switches to the defending team!
+	# castling rights remain untouched, turn switches to the defending team.
+	# IMPORTANT (v3.0.2): Do NOT bump position_history or halfmove_clock on Parry so
+	# repeated duel blocks never trigger a false early threefold-repetition draw!
 	var attacker_team: int = int(move.get("team", board.side_to_move))
 	board.en_passant_target = Vector2i(-1, -1)
 	board.en_passant_pawn_id = ""
-	board.halfmove_clock += 1
 	if attacker_team == GameTypes.Team.BRAVO:
 		board.fullmove_number += 1
 	board.side_to_move = GameTypes.get_enemy_team(attacker_team)
@@ -485,11 +613,8 @@ static func apply_parry(board: BoardState, move: Dictionary) -> Dictionary:
 
 	var result: Dictionary = move.duplicate(true)
 	result["parried"] = true
-	result["notation"] = "%s (BLOK)" % format_move_notation(move)
+	result["notation"] = format_move_notation(move)
 	board.last_move = result
-
-	var key: String = compute_position_key(board)
-	board.position_history[key] = int(board.position_history.get(key, 0)) + 1
 	return result
 
 

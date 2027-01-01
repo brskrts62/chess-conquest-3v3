@@ -84,6 +84,7 @@ var _alpha_hp_diamonds: DiamondHpControl
 var _alpha_score_label: Label
 var _alpha_clock_label: Label
 var _alpha_captured_label: Label
+var _alpha_captured_tray: HBoxContainer
 var _bravo_hp_card: PanelContainer
 var _bravo_hp_label: Label
 var _bravo_hp_bar: ProgressBar
@@ -91,6 +92,8 @@ var _bravo_hp_diamonds: DiamondHpControl
 var _bravo_score_label: Label
 var _bravo_clock_label: Label
 var _bravo_captured_label: Label
+var _bravo_captured_tray: HBoxContainer
+var _chess_log_rows: Dictionary = {}
 var _offer_draw_button: Button
 var _draw_offer_bar: PanelContainer
 var _draw_offer_label: Label
@@ -400,11 +403,16 @@ func create_top_panel() -> PanelContainer:
 	alpha_box.add_child(_alpha_clock_label)
 
 	_alpha_captured_label = Label.new()
-	_alpha_captured_label.add_theme_font_size_override("font_size", 12)
+	_alpha_captured_label.add_theme_font_size_override("font_size", 11)
 	_alpha_captured_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
-	_alpha_captured_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_alpha_captured_label.text = ""
+	_alpha_captured_label.visible = false
 	alpha_box.add_child(_alpha_captured_label)
+
+	_alpha_captured_tray = HBoxContainer.new()
+	_alpha_captured_tray.add_theme_constant_override("separation", 3)
+	_alpha_captured_tray.custom_minimum_size = Vector2(0, 18)
+	alpha_box.add_child(_alpha_captured_tray)
 
 	_bravo_hp_card = PanelContainer.new()
 	_bravo_hp_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -449,11 +457,16 @@ func create_top_panel() -> PanelContainer:
 	bravo_box.add_child(_bravo_clock_label)
 
 	_bravo_captured_label = Label.new()
-	_bravo_captured_label.add_theme_font_size_override("font_size", 12)
+	_bravo_captured_label.add_theme_font_size_override("font_size", 11)
 	_bravo_captured_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
-	_bravo_captured_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bravo_captured_label.text = ""
+	_bravo_captured_label.visible = false
 	bravo_box.add_child(_bravo_captured_label)
+
+	_bravo_captured_tray = HBoxContainer.new()
+	_bravo_captured_tray.add_theme_constant_override("separation", 3)
+	_bravo_captured_tray.custom_minimum_size = Vector2(0, 18)
+	bravo_box.add_child(_bravo_captured_tray)
 
 	# Stage Actor / Captain + Quiet Corner Controls (Captain Transfer & Surrender)
 	_stage_info_section = VBoxContainer.new()
@@ -787,10 +800,11 @@ func update_tactical_tools(tools_state: Dictionary) -> void:
 		var sealed_tag: String = TranslationServer.translate("TACTICAL_SEALED")
 		if sealed_tag == "TACTICAL_SEALED":
 			sealed_tag = "Mühürlü"
-		if has_charges_field:
+		var max_slot_c: int = int(td.get("max_charges", GameTypes.TACTICAL_TOOL_CHARGES_PER_SLOT))
+		if has_charges_field and max_slot_c > 1:
 			btn.text = "%s\n[%s] · %d" % [t_name, hotkey, charges_val]
 		else:
-			btn.text = "%s\n[%s]" % [t_name, sealed_tag if is_used else hotkey]
+			btn.text = "%s\n%s" % [t_name, sealed_tag if is_used else ("[%s]" % hotkey)]
 		btn.tooltip_text = "%s [%s]\n%s" % [t_name, hotkey, t_desc]
 		btn.disabled = is_used or (not can_now and not is_active)
 		if is_active:
@@ -959,7 +973,10 @@ func set_layout_mode(is_landscape: bool) -> void:
 		# Single slim top row (44-48px): Turn | Phase + Timer + Bar | Utility Buttons
 		if _top_panel != null:
 			_top_panel.custom_minimum_size = Vector2(0, 46)
-			_top_panel.add_theme_stylebox_override("panel", UiStyle.make_docked_bar(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 16, 6))
+			var top_sb := UiStyle.make_docked_bar(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 18, 6)
+			top_sb.content_margin_left = 18
+			top_sb.content_margin_right = 14
+			_top_panel.add_theme_stylebox_override("panel", top_sb)
 		_reparent_node(_header_row, _top_landscape_row)
 		_reparent_node(_timer_row, _top_landscape_row)
 		_reparent_node(_timer_bar, _top_landscape_row)
@@ -968,9 +985,10 @@ func set_layout_mode(is_landscape: bool) -> void:
 			_header_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		if _turn_label != null:
 			_turn_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			_turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			_turn_label.clip_text = false
 			_turn_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-			_turn_label.add_theme_font_size_override("font_size", 14)
+			_turn_label.add_theme_font_size_override("font_size", 13)
 		if _timer_row != null:
 			_timer_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		if _phase_label != null:
@@ -980,9 +998,9 @@ func set_layout_mode(is_landscape: bool) -> void:
 			_phase_label.add_theme_font_size_override("font_size", 13)
 		if _timer_label != null:
 			_timer_label.clip_text = false
-			_timer_label.add_theme_font_size_override("font_size", 14)
+			_timer_label.add_theme_font_size_override("font_size", 13)
 		if _timer_bar != null:
-			_timer_bar.custom_minimum_size = Vector2(96, 6)
+			_timer_bar.custom_minimum_size = Vector2(68, 6)
 			_timer_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			_timer_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if _util_btn_row != null:
@@ -992,8 +1010,8 @@ func set_layout_mode(is_landscape: bool) -> void:
 			if ub != null:
 				ub.size_flags_horizontal = Control.SIZE_SHRINK_END
 				ub.clip_text = false
-				ub.custom_minimum_size = Vector2(34 if (ub == _mute_button or ub == _rules_button) else 0, 32)
-				ub.add_theme_font_size_override("font_size", 13)
+				ub.custom_minimum_size = Vector2(32 if (ub == _mute_button or ub == _rules_button) else 0, 30)
+				ub.add_theme_font_size_override("font_size", 12)
 
 		# Right command panel sections
 		_reparent_node(_hp_container, _side_hp_slot)
@@ -1717,6 +1735,7 @@ func _make_compact_banner(bg_col: Color, border_col: Color) -> PanelContainer:
 
 func reset_match_feed() -> void:
 	_match_feed_has_turns = false
+	_chess_log_rows.clear()
 	if _match_feed_list == null:
 		return
 	for child in _match_feed_list.get_children():
@@ -1728,6 +1747,82 @@ func reset_match_feed() -> void:
 	start_lbl.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
 	start_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_match_feed_list.add_child(start_lbl)
+
+
+func append_chess_move_log(
+	fullmove: int,
+	team: int,
+	notation: String,
+	is_capture: bool = false,
+	parried: bool = false
+) -> void:
+	if _match_feed_list == null or notation.strip_edges().is_empty():
+		return
+	if not _match_feed_has_turns:
+		_match_feed_has_turns = true
+		for child in _match_feed_list.get_children():
+			_match_feed_list.remove_child(child)
+			child.queue_free()
+
+	var mv_num: int = maxi(1, fullmove)
+	var row_panel: PanelContainer = _chess_log_rows.get(mv_num, null) as PanelContainer
+	if row_panel == null or not is_instance_valid(row_panel):
+		row_panel = PanelContainer.new()
+		row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var row_bg := Color(0.095, 0.088, 0.078, 0.42 if (mv_num % 2 == 1) else 0.18)
+		row_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(row_bg, Color(0, 0, 0, 0), 2, 0, 6, 3))
+		var hbox := HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 6)
+		row_panel.add_child(hbox)
+
+		var num_lbl := Label.new()
+		num_lbl.name = "MoveNum"
+		num_lbl.custom_minimum_size = Vector2(28, 0)
+		num_lbl.text = "%d." % mv_num
+		num_lbl.add_theme_font_size_override("font_size", 12)
+		num_lbl.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+		hbox.add_child(num_lbl)
+
+		var w_lbl := Label.new()
+		w_lbl.name = "WhiteMove"
+		w_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		w_lbl.text = ""
+		w_lbl.add_theme_font_size_override("font_size", 12)
+		w_lbl.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+		hbox.add_child(w_lbl)
+
+		var b_lbl := Label.new()
+		b_lbl.name = "BlackMove"
+		b_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b_lbl.text = ""
+		b_lbl.add_theme_font_size_override("font_size", 12)
+		b_lbl.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+		hbox.add_child(b_lbl)
+
+		_match_feed_list.add_child(row_panel)
+		_chess_log_rows[mv_num] = row_panel
+
+	var hbox_cur: HBoxContainer = row_panel.get_child(0) as HBoxContainer
+	var target_lbl: Label = hbox_cur.get_node("WhiteMove" if team == GameTypes.Team.ALPHA else "BlackMove") as Label
+	if target_lbl != null:
+		var clean_note: String = notation.strip_edges()
+		if parried:
+			target_lbl.text = "%s ×" % clean_note
+			target_lbl.add_theme_color_override("font_color", UiStyle.DANGER.lightened(0.25))
+		elif is_capture:
+			target_lbl.text = "%s ✓" % clean_note
+			target_lbl.add_theme_color_override("font_color", UiStyle.SUCCESS.lightened(0.22))
+		else:
+			target_lbl.text = clean_note
+			target_lbl.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+
+	while _match_feed_list.get_child_count() > 40:
+		var oldest: Node = _match_feed_list.get_child(0)
+		_match_feed_list.remove_child(oldest)
+		oldest.queue_free()
+
+	if _match_feed_scroll != null:
+		call_deferred("_scroll_feed_to_bottom")
 
 
 func append_match_feed_turn(turn_num: int, items: Array[Dictionary], extra_note: String = "") -> void:
@@ -2079,12 +2174,12 @@ func _refresh_localized_texts() -> void:
 
 	if _v3_mode:
 		var show_sub_timer: bool = _v3_phase in [1, 2, 4] # AUCTION, QUESTION, RESOLUTION
-		_phase_label.visible = show_sub_timer
-		_timer_label.visible = show_sub_timer
+		# v3.0.2: Keep _phase_label and _timer_label hidden in v3 mode so phase text is NEVER duplicated!
+		# _turn_label renders the single clean line: "Rapid (10+0) • Hamle 6 • Bilgi Düellosu • 10 sn"
+		_phase_label.visible = false
+		_timer_label.visible = false
 		_timer_bar.visible = show_sub_timer
 		if show_sub_timer:
-			_phase_label.text = _get_v3_phase_short(_v3_phase)
-			_timer_label.text = TranslationServer.translate("HUD_TIMER_SEC") % int(ceilf(_last_time_remaining))
 			_timer_bar.value = clampf((_last_time_remaining / _last_phase_duration) * 100.0, 0.0, 100.0)
 		_alpha_hp_label.text = TranslationServer.translate("HUD_WHITE_ALPHA")
 		_bravo_hp_label.text = TranslationServer.translate("HUD_BLACK_BRAVO")
@@ -2173,11 +2268,13 @@ func _get_v3_phase_short(phase: int) -> String:
 		1:
 			return TranslationServer.translate("PHASE_AUCTION")
 		2:
-			return TranslationServer.translate("DUEL_CAPTURE_TITLE")
+			var d_lbl: String = TranslationServer.translate("HUD_PHASE_DUEL_SHORT")
+			return d_lbl if d_lbl != "HUD_PHASE_DUEL_SHORT" else "Bilgi Düellosu"
 		3:
 			return TranslationServer.translate("PHASE_PROMOTION")
 		4:
-			return TranslationServer.translate("PHASE_RESOLUTION")
+			var r_lbl: String = TranslationServer.translate("HUD_PHASE_REVEAL_SHORT")
+			return r_lbl if r_lbl != "HUD_PHASE_REVEAL_SHORT" else TranslationServer.translate("PHASE_RESOLUTION")
 		5:
 			return TranslationServer.translate("PHASE_MATCH_OVER")
 	var t_key: String = "HUD_WHITE_TURN" if _v3_active_team == GameTypes.Team.ALPHA else "HUD_BLACK_TURN"
@@ -2191,7 +2288,11 @@ func _refresh_v3_topbar_texts() -> void:
 	var mv_fmt: String = TranslationServer.translate("HUD_MOVE_NUM_FMT")
 	var mv_str: String = (mv_fmt % maxi(1, _v3_fullmove)) if mv_fmt != "HUD_MOVE_NUM_FMT" else ("Hamle %d" % maxi(1, _v3_fullmove))
 	var ph_str: String = _get_v3_phase_short(_v3_phase)
-	_turn_label.text = "%s • %s • %s" % [tc_str, mv_str, ph_str]
+	if _v3_phase in [1, 2, 4]:
+		var timer_str: String = TranslationServer.translate("HUD_TIMER_SEC") % maxi(0, int(ceilf(_last_time_remaining)))
+		_turn_label.text = "%s • %s • %s • %s" % [tc_str, mv_str, ph_str, timer_str]
+	else:
+		_turn_label.text = "%s • %s • %s" % [tc_str, mv_str, ph_str]
 
 
 func update_v3_match_hud(
@@ -2253,9 +2354,11 @@ func update_grandmaster_clocks(
 		_bravo_score_label.text = "+%d" % maxi(0, -material_diff)
 
 	if _alpha_captured_label != null:
-		_alpha_captured_label.text = _format_captured_tray(captured_pieces.get(GameTypes.Team.ALPHA, []))
+		_alpha_captured_label.text = ""
 	if _bravo_captured_label != null:
-		_bravo_captured_label.text = _format_captured_tray(captured_pieces.get(GameTypes.Team.BRAVO, []))
+		_bravo_captured_label.text = ""
+	_populate_captured_tray(_alpha_captured_tray, captured_pieces.get(GameTypes.Team.ALPHA, []), GameTypes.Team.BRAVO)
+	_populate_captured_tray(_bravo_captured_tray, captured_pieces.get(GameTypes.Team.BRAVO, []), GameTypes.Team.ALPHA)
 
 	if _turn_banner_label != null:
 		if alpha_in_check or bravo_in_check:
@@ -2269,19 +2372,73 @@ func update_grandmaster_clocks(
 		_turn_banner_panel.visible = true
 
 
+func _populate_captured_tray(tray: HBoxContainer, arr: Variant, captured_team: int) -> void:
+	if tray == null:
+		return
+	for ch: Node in tray.get_children():
+		tray.remove_child(ch)
+		ch.queue_free()
+	if not (arr is Array) or (arr as Array).is_empty():
+		return
+	var counts: Dictionary = {}
+	for entry: Variant in (arr as Array):
+		var role: int = int((entry as Dictionary).get("role", GameTypes.PieceRole.PAWN)) if entry is Dictionary else int(entry)
+		counts[role] = int(counts.get(role, 0)) + 1
+	var tint: Color = Color("#F4EFE6") if captured_team == GameTypes.Team.ALPHA else Color("#C9756B")
+	var role_order: Array[int] = [
+		GameTypes.PieceRole.QUEEN,
+		GameTypes.PieceRole.ROOK,
+		GameTypes.PieceRole.BISHOP,
+		GameTypes.PieceRole.KNIGHT,
+		GameTypes.PieceRole.PAWN,
+	]
+	for role: int in role_order:
+		var cnt: int = int(counts.get(role, 0))
+		if cnt <= 0:
+			continue
+		var tex: Texture2D = UiStyle.get_piece_icon(role)
+		if tex == null:
+			continue
+		var item_box := HBoxContainer.new()
+		item_box.add_theme_constant_override("separation", 1)
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(16, 16)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture = tex
+		icon.modulate = tint
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		item_box.add_child(icon)
+		if cnt > 1:
+			var cnt_lbl := Label.new()
+			cnt_lbl.text = "×%d" % cnt
+			cnt_lbl.add_theme_font_size_override("font_size", 11)
+			cnt_lbl.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+			item_box.add_child(cnt_lbl)
+		tray.add_child(item_box)
+
+
+func get_captured_tray_icon_count(capturing_team: int) -> int:
+	var tray: HBoxContainer = _alpha_captured_tray if capturing_team == GameTypes.Team.ALPHA else _bravo_captured_tray
+	if tray == null:
+		return 0
+	var total: int = 0
+	for ch: Node in tray.get_children():
+		if ch is HBoxContainer:
+			for sub: Node in ch.get_children():
+				if sub is TextureRect:
+					total += 1
+	return total
+
+
 static func _format_captured_tray(arr: Variant) -> String:
 	if not (arr is Array) or (arr as Array).is_empty():
 		return ""
-	var glyphs: PackedStringArray = []
+	var codes: PackedStringArray = []
 	for entry: Variant in (arr as Array):
 		var role: int = int((entry as Dictionary).get("role", GameTypes.PieceRole.PAWN)) if entry is Dictionary else int(entry)
-		match role:
-			GameTypes.PieceRole.QUEEN: glyphs.append("♛")
-			GameTypes.PieceRole.ROOK: glyphs.append("♜")
-			GameTypes.PieceRole.BISHOP: glyphs.append("♝")
-			GameTypes.PieceRole.KNIGHT: glyphs.append("♞")
-			GameTypes.PieceRole.PAWN: glyphs.append("♟")
-	return "".join(glyphs)
+		codes.append(GameTypes.get_role_short_code(role))
+	return "".join(codes)
 
 
 func _apply_pass_button_visual_state(enabled: bool) -> void:

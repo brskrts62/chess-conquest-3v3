@@ -32,7 +32,7 @@ UI_BTN_SUBMIT,Gönder,Submit,Отправить
 UI_BTN_PLAY_AGAIN,Tekrar Oyna,Play Again,Играть снова
 UI_BTN_LANG,Dil: TR,Lang: EN,Язык: RU
 BOARD_SUPPLY_CUT,İkmal Kesik!,Supply Cut!,Снабжение прервано!
-BOARD_SELECT_TARGET,Yeşil karelerden hedef seçin,Select a green target tile,Выберите зелёную клетку
+BOARD_SELECT_TARGET,Hamle için taş seçin,Select a piece to move,Выберите фигуру для хода
 BOARD_MOVE_LOCKED,Hedef kilitlendi,Target locked,Цель выбрана
 BOARD_CASTLE_LOCKED,Rok hamlesi seçildi,Castling selected,Выбрана рокировка
 BOARD_PASS_LOCKED,Bu tur bekleme seçildi,Pass selected this turn,Выбран пропуск хода
@@ -519,7 +519,7 @@ AUCTION_REASON_LAST_BREATH,Son Nefes,Last Breath,Последний вздох
 DUEL_CAPTURE_TITLE,Taş Yeme Bilgi Düellosu,Capture Knowledge Duel,Дуэль за фигуру
 DUEL_LAST_BREATH_TITLE,SON NEFES!,LAST BREATH!,ПОСЛЕДНИЙ ВЗДОХ!
 DUEL_PARRY_BANG,BLOK!,PARRY!,БЛОК!
-TOOL_V3_ELIM_NAME,2 Şık Ele,Eliminate 2,Убрать 2 ответа
+TOOL_V3_ELIM_NAME,50:50 Ele,50:50 Split,50:50 Убрать
 TOOL_V3_ELIM_DESC,Düelloda 2 yanlış şıkkı eler.,Eliminates 2 wrong options in duel.,Убирает 2 неверных варианта в дуэли.
 TOOL_V3_TIME_NAME,+5 sn Süre,+5s Time,+5 с времени
 TOOL_V3_TIME_DESC,Takım düello süresine +5 sn ekler.,Adds +5s to team duel timer.,Добавляет +5 с к таймеру дуэли.
@@ -539,6 +539,27 @@ SETTING_QMIX_GK_DUEL,Genel Kültür Düellosu,General Knowledge Duel,Дуэль 
 DRAW_OFFER_RECEIVED_FMT,%s beraberlik teklif etti.,%s offered a draw.,%s предлагает ничью.
 DRAW_OFFER_SENT,Beraberlik teklifi gönderildi.,Draw offer sent.,Предложение ничьей отправлено.
 DRAW_OFFER_DECLINED,Rakip beraberlik teklifini reddetti.,Opponent declined the draw offer.,Соперник отклонил ничью.
-ERR_SERVER_VERSION_MISMATCH,Sunucu sürümü eski (v2) — v3.0.1 güncellemesi bekleniyor.,Remote server is on an older version — waiting for v3.0.1 update.,Сервер устарел — дождитесь обновления до v3.0.1.
+ERR_SERVER_VERSION_MISMATCH,Sunucu sürümü eski (v2) — v3.0.2 güncellemesi bekleniyor.,Remote server is on an older version — waiting for v3.0.2 update.,Сервер устарел — дождитесь обновления до v3.0.2.
 MATCH_OVER_DRAW_TITLE,MAÇ BERABERE BİTTİ!,MATCH ENDED IN A DRAW!,НИЧЬЯ!
 GAME_FINAL_SUMMARY_V3,Toplam %d hamlede tamamlandı,Completed in %d moves,Завершено за %d ход(ов)
+BOARD_PIECE_SELECTED_HINT,Yeşil: Sakin Hamle • Kırmızı: Bilgi Düellosu,Green: Quiet Move • Red: Knowledge Duel,Зелёный: тихий ход • Красный: дуэль знаний
+HUD_PHASE_DUEL_SHORT,Bilgi Düellosu,Knowledge Duel,Дуэль знаний
+HUD_PHASE_REVEAL_SHORT,Düello Sonucu,Duel Result,Итог дуэли
+HUD_TOAST_PARRY_FMT,BLOK! %s — Savunma taşı korudu,PARRY! %s — Defense held,БЛОК! %s — Защита устояла
+HUD_TOAST_CAPTURE_FMT,%s — Taş alındı!,%s — Piece captured!,%s — Фигура взята!
+DUEL_MODAL_TITLE,Taş Yeme Düellosu,Capture Duel,Дуэль за фигуру
+DUEL_TYPE_MC,Çoktan Seçmeli,Multiple Choice,Выбор ответа
+DUEL_TYPE_NUM,Sayısal Tahmin,Numeric Estimation,Числовая оценка
+DUEL_RESULT_CAPTURED,TAŞ YENDİ!,PIECE CAPTURED!,ФИГУРА ВЗЯТА!
+DUEL_RESULT_PARRIED,BLOKLANDI! (Parry),BLOCKED! (Parry),БЛОКИРОВАНО! (Блок)
+DUEL_MOD_SPEED_FMT,+Hız Kazananı: %s (%.1f sn),+Speed Winner: %s (%.1fs),+Быстрее: %s (%.1f с)
+DUEL_MOD_AUCTION_FMT,Açık Artırma Önceliği: %s (%d sn),Auction Priority: %s (%ds),Приоритет аукциона: %s (%d с)
+DUEL_MOD_BLUFF_FMT,+%d sn %s saatine aktarıldı,+%ds transferred to %s's clock,+%d с передано на часы %s
+UI_BTN_CONTINUE_SPACE,Devam Et [Space],Continue [Space],Продолжить [Space]
+REVIEW_MOVE_CAT_FMT,Hamle %d • %s,Move %d • %s,Ход %d • %s
+REVIEW_OPPONENT_ANSWER,Rakip: %s,Opponent: %s,Соперник: %s
+STAT_AVG_SPEED,Ort. Hız,Avg Speed,Ср. скорость
+TOOL_V3_TIME_APPLIED,+5 sn eklendi!,+5s added!,+5 с добавлено!
+QUIZ_AUCTION_TIME_WINNER,Açık Artırma: Beyaz %d sn vs Siyah %d sn • Öncelik: %s (+3 sn),Auction: White %ds vs Black %ds • Priority: %s (+3s),Аукцион: Белые %d с vs Чёрные %d с • Приоритет: %s (+3 с)
+TEAM_WHITE_SHORT,Beyaz,White,Белые
+TEAM_BLACK_SHORT,Siyah,Black,Чёрные

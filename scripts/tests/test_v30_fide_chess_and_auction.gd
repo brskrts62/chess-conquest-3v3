@@ -363,7 +363,7 @@ func _test_bot_ai_and_momentum_and_version_and_hud() -> void:
 
 	var menu := MainMenuView.new()
 	menu._ready()
-	_assert(menu.get_version_text() == "v3.0.1", "MainMenuView version is v3.0.1")
+	_assert(menu.get_version_text() == "v3.0.2", "MainMenuView version is v3.0.2")
 	menu.free()
 
 	var hud := HudPanel.new()

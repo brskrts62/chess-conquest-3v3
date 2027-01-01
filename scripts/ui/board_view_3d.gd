@@ -3,6 +3,7 @@ extends Control
 
 signal move_selected(piece_id: String, target_coord: Vector2i)
 signal chess_move_selected(from_coord: Vector2i, to_coord: Vector2i)
+signal piece_selection_changed(selected: bool)
 signal team_vote_selected(target_piece_id: String, target_coord: Vector2i)
 signal ally_piece_selected(piece_id: String)
 signal piece_clicked(piece_id: String)
@@ -981,12 +982,15 @@ func set_controlled_team(team: int) -> void:
 
 
 func clear_piece_selection() -> void:
+	var had_sel: bool = GameTypes.is_valid_coord(_selected_from_coord)
 	_selected_from_coord = Vector2i(-1, -1)
 	_capture_move_coords.clear()
 	if _selected_origin_marker != null and is_instance_valid(_selected_origin_marker):
 		_selected_origin_marker.queue_free()
 		_selected_origin_marker = null
 	clear_valid_moves()
+	if had_sel:
+		piece_selection_changed.emit(false)
 
 
 func select_piece_at(coord: Vector2i) -> bool:
@@ -1024,6 +1028,7 @@ func select_piece_at(coord: Vector2i) -> bool:
 		o_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_add_tile_border_frame(_selected_origin_marker, Vector3.ZERO, 0.44, 0.052, 0.018, o_mat)
 	set_valid_moves(coords)
+	piece_selection_changed.emit(true)
 	return true
 
 

@@ -38,7 +38,13 @@ func _ready() -> void:
 	_update_card_width()
 
 
-func open_panel(coord_str: String, remaining_clock_sec: float, already_submitted: bool = false, reason_key: String = "") -> void:
+func open_panel(
+	coord_str: String,
+	remaining_clock_sec: float,
+	already_submitted: bool = false,
+	reason_key: String = "",
+	clash_summary: String = ""
+) -> void:
 	_ensure_built()
 	_team_points = maxi(0, int(floor(maxf(0.0, remaining_clock_sec))))
 	_max_bid = GameTypes.get_max_auction_bid(remaining_clock_sec)
@@ -49,7 +55,8 @@ func open_panel(coord_str: String, remaining_clock_sec: float, already_submitted
 
 	_title_label.text = TranslationServer.translate("AUCTION_TIME_TITLE")
 	var reason_txt: String = TranslationServer.translate(reason_key) if not reason_key.is_empty() else coord_str
-	_subtitle_label.text = "%s • %s" % [coord_str, reason_txt]
+	var header_left: String = clash_summary.strip_edges() if not clash_summary.strip_edges().is_empty() else coord_str
+	_subtitle_label.text = "%s • %s" % [header_left, reason_txt]
 	_points_label.text = TranslationServer.translate("AUCTION_YOUR_CLOCK_FMT") % [GameTypes.format_clock_mmss(remaining_clock_sec), _max_bid]
 	_pass_button.text = TranslationServer.translate("AUCTION_BID_PASS_SEC")
 	_submit_button.text = TranslationServer.translate("AUCTION_BTN_SUBMIT")

@@ -509,7 +509,7 @@ func get_piece(piece_id: String) -> PieceState:
 
 func get_piece_at(coord: Vector2i) -> PieceState:
 	for piece: PieceState in _pieces.values():
-		if piece.coord == coord:
+		if piece != null and piece.alive and piece.coord == coord:
 			return piece
 	return null
 
@@ -795,7 +795,8 @@ func to_dict() -> Dictionary:
 
 	var pieces_data: Array[Dictionary] = []
 	for piece: PieceState in _pieces.values():
-		pieces_data.append(piece.to_dict())
+		if piece != null and piece.alive:
+			pieces_data.append(piece.to_dict())
 
 	var alpha_king: Vector2i = get_king_coord(GameTypes.Team.ALPHA)
 	var bravo_king: Vector2i = get_king_coord(GameTypes.Team.BRAVO)
@@ -947,6 +948,8 @@ func apply_dict(data: Dictionary) -> void:
 		piece.has_promoted = bool(p_dict.get("has_promoted", false))
 		piece.has_moved = bool(p_dict.get("has_moved", false))
 		piece.alive = bool(p_dict.get("alive", true))
+		if not piece.alive:
+			continue
 		piece.ability_cooldown = int(p_dict.get("ability_cooldown", 0))
 		piece.joker_cooldown = int(p_dict.get("joker_cooldown", 0))
 		piece.shield_pierce_active = bool(p_dict.get("shield_pierce_active", false))

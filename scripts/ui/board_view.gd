@@ -6,6 +6,7 @@ extends Control
 
 signal move_selected(piece_id: String, target_coord: Vector2i)
 signal chess_move_selected(from_coord: Vector2i, to_coord: Vector2i)
+signal piece_selection_changed(selected: bool)
 signal team_vote_selected(target_piece_id: String, target_coord: Vector2i)
 signal ally_piece_selected(piece_id: String)
 signal piece_clicked(piece_id: String)
@@ -399,9 +400,12 @@ func set_controlled_team(team: int) -> void:
 
 
 func clear_piece_selection() -> void:
+	var had_sel: bool = GameTypes.is_valid_coord(_selected_from_coord)
 	_selected_from_coord = Vector2i(-1, -1)
 	_capture_move_coords.clear()
 	clear_valid_moves()
+	if had_sel:
+		piece_selection_changed.emit(false)
 
 
 func select_piece_at(coord: Vector2i) -> bool:
@@ -425,6 +429,7 @@ func select_piece_at(coord: Vector2i) -> bool:
 		if bool(mv.get("is_capture", false)):
 			_capture_move_coords[tc] = true
 	set_valid_moves(coords)
+	piece_selection_changed.emit(true)
 	return true
 
 

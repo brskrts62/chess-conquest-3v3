@@ -158,7 +158,9 @@ func tick(delta: float, match_manager: MatchManager) -> void:
 				var team: int = match_manager.get_seat_team(seat_id)
 				var mv: Dictionary = choose_chess_move(match_manager.get_board(), team, bot_difficulty)
 				if not mv.is_empty():
-					match_manager.submit_chess_move(seat_id, mv["from"], mv["to"])
+					var verified: Dictionary = ChessEngine.find_legal_move(match_manager.get_board(), mv["from"], mv["to"], team)
+					if not verified.is_empty():
+						match_manager.submit_chess_move(seat_id, verified["from"], verified["to"])
 			"auction_bid":
 				var team: int = int(entry["team"])
 				var duel: Dictionary = match_manager.get_pending_duel()
@@ -181,7 +183,7 @@ func tick(delta: float, match_manager: MatchManager) -> void:
 
 
 func choose_chess_move(board: BoardState, team: int, difficulty: int = GameTypes.BotDifficulty.MEDIUM) -> Dictionary:
-	var moves: Array[Dictionary] = ChessEngine.get_all_legal_moves(board, team)
+	var moves: Array[Dictionary] = ChessEngine.get_legal_moves(board, team)
 	if moves.is_empty():
 		return {}
 
@@ -216,6 +218,8 @@ func choose_chess_move(board: BoardState, team: int, difficulty: int = GameTypes
 			var sim: BoardState = board.clone()
 			ChessEngine.apply_move(sim, mv, GameTypes.PieceRole.QUEEN)
 			var score: int = -_negamax(sim, 1, -beta, -alpha, -sign_mult)
+			if ChessEngine.is_threefold_repetition(sim) and score > -150:
+				score -= 400
 			score += _rng.randi_range(-8, 8)
 			if score > best_score:
 				best_score = score
@@ -236,6 +240,8 @@ func choose_chess_move(board: BoardState, team: int, difficulty: int = GameTypes
 					var cap_val: int = GameTypes.get_piece_centipawn_value(int(mv["captured_role"])) if bool(mv.get("is_capture", false)) else 0
 					if moved_val > cap_val:
 						score -= int((moved_val - cap_val) * 0.65)
+			if ChessEngine.is_threefold_repetition(sim) and score > -150:
+				score -= 400
 			score += _rng.randi_range(-noise, noise)
 			if score > best_score:
 				best_score = score
@@ -248,7 +254,7 @@ func _negamax(board: BoardState, depth: int, alpha: int, beta: int, sign_mult: i
 	var team: int = GameTypes.Team.ALPHA if sign_mult > 0 else GameTypes.Team.BRAVO
 	if depth <= 0:
 		return ChessEngine.evaluate_position_cp(board) * sign_mult
-	var moves: Array[Dictionary] = ChessEngine.get_all_legal_moves(board, team)
+	var moves: Array[Dictionary] = ChessEngine.get_legal_moves(board, team)
 	if moves.is_empty():
 		if ChessEngine.is_in_check(board, team):
 			return -100000
@@ -338,7 +344,7 @@ func generate_bot_answer(question: Dictionary, question_bank: QuestionBank) -> V
 	var should_succeed: bool = (_rng.randf() < bot_accuracy)
 
 	if q_type == "multiple_choice":
-		var correct_idx: int = int(raw_q.get("answer_index", 0))
+		var correct_idx: int = int(raw_q.get("correct_index", raw_q.get("answer_index", 0)))
 		if should_succeed:
 			return correct_idx
 		var wrong: Array[int] = []
@@ -348,7 +354,7 @@ func generate_bot_answer(question: Dictionary, question_bank: QuestionBank) -> V
 		return wrong[_rng.randi_range(0, wrong.size() - 1)]
 
 	if q_type == "numeric_estimation":
-		var correct_val: float = float(raw_q.get("answer", 0.0))
+		var correct_val: float = float(raw_q.get("correct_value", raw_q.get("answer", 0.0)))
 		if should_succeed:
 			return correct_val
 		var offset: float = maxf(5.0, absf(correct_val) * _rng.randf_range(0.25, 0.75))

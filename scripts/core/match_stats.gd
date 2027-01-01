@@ -49,6 +49,8 @@ func reset(board: BoardState = null, roster_seats: Dictionary = {}) -> void:
 			"defenses_won": 0,
 			"promotions_count": 0,
 			"auctions_won": 0,
+			"total_response_time_ms": 0,
+			"timed_answers_count": 0,
 			"mvp_score": 0,
 			"accuracy_pct": 0,
 			"answer_history": [],
@@ -136,21 +138,35 @@ func record_answer_entry(
 	is_correct: bool,
 	is_final: bool = false,
 	response_time_ms: int = 0,
-	event_note: String = ""
+	event_note: String = "",
+	extra: Dictionary = {}
 ) -> void:
 	if not _seats.has(piece_id):
 		return
 	var entry: Dictionary = _seats[piece_id]
+	var clamped_ms_entry: int = maxi(0, response_time_ms)
+	if clamped_ms_entry > 0 and player_answer != null:
+		entry["total_response_time_ms"] = int(entry.get("total_response_time_ms", 0)) + clamped_ms_entry
+		entry["timed_answers_count"] = int(entry.get("timed_answers_count", 0)) + 1
 	var history: Array = entry.get("answer_history", [])
 	history.append({
 		"turn": turn,
+		"move_number": int(extra.get("move_number", turn)),
+		"category": str(extra.get("category", "")),
 		"question_id": question_id,
 		"question_type": question_type,
+		"question_text": str(extra.get("question_text", "")),
 		"player_answer": player_answer,
+		"player_answer_text": str(extra.get("player_answer_text", "")),
+		"opponent_answer_text": str(extra.get("opponent_answer_text", "")),
 		"correct_answer": correct_answer,
+		"correct_answer_text": str(extra.get("correct_answer_text", "")),
 		"is_correct": is_correct,
 		"is_final": is_final,
+		"response_time": float(extra.get("response_time", float(clamped_ms_entry) / 1000.0)),
 		"response_time_ms": response_time_ms,
+		"capture_summary": str(extra.get("capture_summary", "")),
+		"fact": str(extra.get("fact", "")),
 		"event_note": event_note,
 	})
 	entry["answer_history"] = history
@@ -849,6 +865,9 @@ func from_dict(data: Dictionary) -> void:
 			"is_bot": bool(src.get("is_bot", true)),
 			"is_human": not bool(src.get("is_bot", true)),
 			"tiles_captured": int(src.get("tiles_captured", 0)),
+			"moves_played": int(src.get("moves_played", 0)),
+			"captures": int(src.get("captures", 0)),
+			"parries_won": int(src.get("parries_won", 0)),
 			"questions_answered": int(src.get("questions_answered", 0)),
 			"questions_correct": int(src.get("questions_correct", 0)),
 			"king_fort_damage": int(src.get("king_fort_damage", 0)),
@@ -857,6 +876,8 @@ func from_dict(data: Dictionary) -> void:
 			"defenses_won": int(src.get("defenses_won", 0)),
 			"promotions_count": int(src.get("promotions_count", 0)),
 			"auctions_won": int(src.get("auctions_won", 0)),
+			"total_response_time_ms": int(src.get("total_response_time_ms", 0)),
+			"timed_answers_count": int(src.get("timed_answers_count", 0)),
 			"mvp_score": 0,
 			"accuracy_pct": 0,
 			"answer_history": [],
@@ -878,13 +899,22 @@ func from_dict(data: Dictionary) -> void:
 				var h: Dictionary = h_var as Dictionary
 				hist_out.append({
 					"turn": int(h.get("turn", 1)),
+					"move_number": int(h.get("move_number", h.get("turn", 1))),
+					"category": str(h.get("category", "")),
 					"question_id": str(h.get("question_id", "")),
 					"question_type": str(h.get("question_type", "")),
+					"question_text": str(h.get("question_text", "")),
 					"player_answer": h.get("player_answer", null),
+					"player_answer_text": str(h.get("player_answer_text", "")),
+					"opponent_answer_text": str(h.get("opponent_answer_text", "")),
 					"correct_answer": h.get("correct_answer", null),
+					"correct_answer_text": str(h.get("correct_answer_text", "")),
 					"is_correct": bool(h.get("is_correct", false)),
 					"is_final": bool(h.get("is_final", false)),
+					"response_time": float(h.get("response_time", float(h.get("response_time_ms", 0)) / 1000.0)),
 					"response_time_ms": int(h.get("response_time_ms", 0)),
+					"capture_summary": str(h.get("capture_summary", "")),
+					"fact": str(h.get("fact", "")),
 					"event_note": str(h.get("event_note", "")),
 				})
 		entry["answer_history"] = hist_out

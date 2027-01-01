@@ -61,6 +61,11 @@ func open_reveal(
 	}
 
 	var active_bank: QuestionBank = _resolve_question_bank(question_bank)
+	var is_duel_reveal: bool = bool(reveal_data.get("is_duel_reveal", false)) or reveal_data.has("attacker_team")
+	if is_duel_reveal:
+		_open_duel_reveal(reveal_data, active_bank)
+		return
+
 	var turn_num: int = int(reveal_data.get("turn", 1))
 	var total_turns: int = int(reveal_data.get("total_turns", GameTypes.GOLDEN_FINAL_TURN))
 	var overtime_start: int = int(reveal_data.get("overtime_start_turn", total_turns + 1))
@@ -180,6 +185,19 @@ func open_reveal(
 		var est_h: float = 28.0 + float(maxi(1, max_rows)) * 31.0
 		_seats_scroll.custom_minimum_size = Vector2(0.0, minf(196.0, est_h))
 
+	if _scores_panel != null:
+		_scores_panel.visible = true
+	if _bravo_score_label != null:
+		_bravo_score_label.visible = true
+	if _alpha_score_label != null:
+		_alpha_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_alpha_score_label.add_theme_color_override("font_color", UiStyle.TEAM_ALPHA)
+	_outcome_label.add_theme_font_size_override("font_size", 12)
+	_outcome_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+	if _scores_panel != null and _scores_panel.get_child_count() > 0:
+		var s_hbox := _scores_panel.get_child(0)
+		if s_hbox != null and s_hbox.get_child_count() > 1:
+			s_hbox.get_child(1).visible = not (bool(_last_reveal_data.get("is_duel_reveal", false)) or _last_reveal_data.has("attacker_team"))
 	# Team scores summary.
 	var before_map: Dictionary = reveal_data.get("team_scores_before", {})
 	var after_map: Dictionary = reveal_data.get("team_scores_after", {})
@@ -202,6 +220,164 @@ func open_reveal(
 	visible = true
 	_update_card_width()
 	UiStyle.animate_modal_open(_card_panel, 0.18)
+
+
+func _open_duel_reveal(reveal_data: Dictionary, active_bank: QuestionBank) -> void:
+	var atk_team: int = int(reveal_data.get("attacker_team", GameTypes.Team.ALPHA))
+	var def_team: int = int(reveal_data.get("defender_team", GameTypes.get_enemy_team(atk_team)))
+	var atk_wins: bool = bool(reveal_data.get("attacker_wins", false))
+	var parried: bool = bool(reveal_data.get("parried", not atk_wins))
+	var capture_summary: String = str(reveal_data.get("capture_summary", "")).strip_edges()
+	if capture_summary.is_empty():
+		var atk_name: String = TranslationServer.translate("HUD_WHITE_ALPHA" if atk_team == GameTypes.Team.ALPHA else "HUD_BLACK_BRAVO")
+		var def_name: String = TranslationServer.translate("HUD_WHITE_ALPHA" if def_team == GameTypes.Team.ALPHA else "HUD_BLACK_BRAVO")
+		var sq: String = str(reveal_data.get("target_square", ""))
+		capture_summary = "%s × %s%s" % [atk_name, def_name, (" • %s" % sq) if not sq.is_empty() else ""]
+
+	_title_label.text = capture_summary
+	_title_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+
+	var verdict_key: String = "DUEL_RESULT_PARRIED" if parried else "DUEL_RESULT_CAPTURED"
+	var verdict_txt: String = TranslationServer.translate(verdict_key)
+	_outcome_label.text = verdict_txt
+	_outcome_label.add_theme_color_override("font_color", UiStyle.DANGER.lightened(0.25) if parried else UiStyle.SUCCESS.lightened(0.22))
+	_outcome_label.add_theme_font_size_override("font_size", 15)
+	_outcome_label.visible = true
+
+	_risk_banner.visible = false
+
+	# Correct answer box + optional 1-line fact
+	var q_id: String = str(reveal_data.get("question_id", ""))
+	var q_type_hint: String = str(reveal_data.get("question_type", ""))
+	var correct_text: String = str(reveal_data.get("correct_answer_text", "")).strip_edges()
+	if correct_text.is_empty():
+		correct_text = _format_answer_text(active_bank, q_id, reveal_data.get("correct_answer", null), true, q_type_hint)
+	_correct_answer_label.text = TranslationServer.translate("REVEAL_CORRECT_ANSWER") % correct_text
+	if _fact_label != null:
+		var fact_str: String = str(reveal_data.get("fact", "")).strip_edges()
+		if fact_str.is_empty() and active_bank != null and not q_id.is_empty():
+			fact_str = active_bank.get_question_fact(q_id)
+		if fact_str.is_empty():
+			_fact_label.visible = false
+		else:
+			_fact_label.text = TranslationServer.translate("REVEAL_FACT_PREFIX") % fact_str
+			_fact_label.visible = true
+
+	# Side-by-side comparison: Alpha (left) vs Bravo (right)
+	_clear_container(_alpha_col)
+	_clear_container(_bravo_col)
+	_add_column_header(_alpha_col, TranslationServer.translate("HUD_WHITE_ALPHA"), UiStyle.TEAM_ALPHA)
+	_add_column_header(_bravo_col, TranslationServer.translate("HUD_BLACK_BRAVO"), UiStyle.TEAM_BRAVO)
+
+	var a_sum: Dictionary = reveal_data.get("alpha_summary", {}) as Dictionary
+	var b_sum: Dictionary = reveal_data.get("bravo_summary", {}) as Dictionary
+	_add_duel_side_card(_alpha_col, a_sum, GameTypes.Team.ALPHA)
+	_add_duel_side_card(_bravo_col, b_sum, GameTypes.Team.BRAVO)
+
+	if _seats_scroll != null:
+		_seats_scroll.custom_minimum_size = Vector2(0.0, 108.0)
+
+	# Single-line modifier strip: tiebreak / auction / bluff clock transfer
+	var mod_parts: Array[String] = []
+	var tiebreak_reason: String = str(reveal_data.get("tiebreak_reason", ""))
+	var auc: Dictionary = reveal_data.get("auction_result", {}) as Dictionary
+	var auc_winner: int = int(auc.get("winner_team", GameTypes.Team.NONE))
+	var auc_bid: int = int(auc.get("winning_bid", 0))
+	if tiebreak_reason == "auction" and auc_winner != GameTypes.Team.NONE and auc_bid > 0:
+		var aw_lbl: String = TranslationServer.translate("TEAM_ALPHA" if auc_winner == GameTypes.Team.ALPHA else "TEAM_BRAVO")
+		mod_parts.append(TranslationServer.translate("DUEL_MOD_AUCTION_FMT") % [aw_lbl, auc_bid])
+	elif tiebreak_reason == "speed":
+		var win_team_s: int = atk_team if atk_wins else def_team
+		var win_lbl_s: String = TranslationServer.translate("TEAM_ALPHA" if win_team_s == GameTypes.Team.ALPHA else "TEAM_BRAVO")
+		var win_ms: int = int(reveal_data.get("attacker_best_ms" if atk_wins else "defender_best_ms", 0))
+		mod_parts.append(TranslationServer.translate("DUEL_MOD_SPEED_FMT") % [win_lbl_s, maxf(0.0, float(win_ms) / 1000.0)])
+	var bluff_sec: int = int(reveal_data.get("bluff_penalty_transferred", 0))
+	var bluff_rec: int = int(reveal_data.get("bluff_recipient", GameTypes.Team.NONE))
+	if bluff_sec > 0 and bluff_rec != GameTypes.Team.NONE:
+		var rec_lbl: String = TranslationServer.translate("TEAM_ALPHA" if bluff_rec == GameTypes.Team.ALPHA else "TEAM_BRAVO")
+		mod_parts.append(TranslationServer.translate("DUEL_MOD_BLUFF_FMT") % [bluff_sec, rec_lbl])
+
+	var mod_line: String = "  •  ".join(mod_parts)
+	if _scores_panel != null:
+		_scores_panel.visible = not mod_line.is_empty()
+	if _alpha_score_label != null:
+		_alpha_score_label.text = mod_line
+		_alpha_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_alpha_score_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
+	if _bravo_score_label != null:
+		_bravo_score_label.text = ""
+		_bravo_score_label.visible = false
+	if _scores_label != null:
+		_scores_label.text = mod_line
+
+	var cont_txt: String = TranslationServer.translate("UI_BTN_CONTINUE_SPACE")
+	_continue_button.text = cont_txt if cont_txt != "UI_BTN_CONTINUE_SPACE" else TranslationServer.translate("UI_BTN_CONTINUE")
+	_progress_bar.value = 100.0
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = true
+	_update_card_width()
+	UiStyle.animate_modal_open(_card_panel, 0.18)
+
+
+func _add_duel_side_card(col: VBoxContainer, summary: Dictionary, team: int) -> void:
+	var answered: bool = bool(summary.get("answered", false))
+	var is_ok: bool = bool(summary.get("is_correct", false))
+	var ans_text: String = str(summary.get("answer_text", "")).strip_edges()
+	if ans_text.is_empty():
+		ans_text = TranslationServer.translate("REVEAL_NO_ANSWER")
+	var time_sec: float = float(summary.get("response_time", float(summary.get("response_time_ms", 0)) / 1000.0))
+	var accent: Color = UiStyle.SUCCESS if is_ok else (UiStyle.DANGER if answered else UiStyle.TEXT_MUTED)
+	var border_col: Color = Color(accent.r, accent.g, accent.b, 0.62) if (is_ok or answered) else UiStyle.BORDER_SUBTLE
+
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, border_col, UiStyle.RADIUS_SM, 1, 10, 8)
+	)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 5)
+	panel.add_child(vbox)
+
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(top_row)
+
+	var time_lbl := Label.new()
+	time_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	time_lbl.text = ("%.1f sn" % time_sec) if (answered and time_sec > 0.0) else "—"
+	time_lbl.add_theme_font_size_override("font_size", 11)
+	time_lbl.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	top_row.add_child(time_lbl)
+
+	var badge_panel := PanelContainer.new()
+	badge_panel.add_theme_stylebox_override(
+		"panel",
+		UiStyle.make_panel(UiStyle.BG_ELEVATED.lerp(accent, 0.22), Color(accent.r, accent.g, accent.b, 0.78), UiStyle.RADIUS_SM, 1, 7, 2)
+	)
+	top_row.add_child(badge_panel)
+
+	var badge_lbl := Label.new()
+	var badge_key: String = "REVEAL_BADGE_CORRECT" if is_ok else ("REVEAL_BADGE_WRONG" if answered else "REVEAL_BADGE_NONE")
+	badge_lbl.text = TranslationServer.translate(badge_key)
+	badge_lbl.add_theme_font_size_override("font_size", 11)
+	badge_lbl.add_theme_color_override("font_color", accent.lightened(0.28) if (is_ok or answered) else UiStyle.TEXT_SECONDARY)
+	badge_panel.add_child(badge_lbl)
+
+	var ans_lbl := Label.new()
+	ans_lbl.text = ans_text
+	ans_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ans_lbl.add_theme_font_size_override("font_size", 13)
+	ans_lbl.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY if answered else UiStyle.TEXT_MUTED)
+	vbox.add_child(ans_lbl)
+
+	(_displayed_rows[team] as Array).append({
+		"team": team,
+		"answer_text": ans_text,
+		"is_correct": is_ok,
+		"answered": answered,
+		"response_time": time_sec,
+	})
+	col.add_child(panel)
 
 
 func update_progress(time_remaining: float, total_duration: float) -> void:
@@ -533,7 +709,9 @@ func _apply_full_rect(ctrl: Control) -> void:
 func _update_card_width() -> void:
 	if _card_panel == null:
 		return
-	var target_w: float = minf(440.0, floorf(size.x * 0.86)) if size.x > 0.0 else 440.0
+	var is_duel: bool = bool(_last_reveal_data.get("is_duel_reveal", false)) or _last_reveal_data.has("attacker_team")
+	var base_w: float = 520.0 if is_duel else 440.0
+	var target_w: float = minf(base_w, floorf(size.x * 0.88)) if size.x > 0.0 else base_w
 	_card_panel.custom_minimum_size = Vector2(maxf(300.0, target_w), 0.0)
 
 
