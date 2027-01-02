@@ -28,6 +28,7 @@ signal settings_requested
 signal tactical_tool_requested(slot_idx: int)
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
+const DoctrineManager = preload("res://scripts/core/doctrine_manager.gd")
 const TurnResolver = preload("res://scripts/core/turn_resolver.gd")
 const MatchStats = preload("res://scripts/core/match_stats.gd")
 const ChessPieceIcons = preload("res://scripts/ui/chess_piece_icons.gd")
@@ -129,6 +130,34 @@ var _signal_toast_panel: PanelContainer
 var _signal_toast_label: Label
 var _signal_toast_base_style: StyleBoxFlat
 var _signal_toast_flash_remaining: float = 0.0
+var _signal_toast_accent: Color = UiStyle.ACCENT_GOLD
+var _embedded_portal: bool = false
+
+
+func set_embedded_portal(enabled: bool) -> void:
+	_embedded_portal = enabled
+	_apply_top_panel_style(true)
+
+
+func get_top_left_safe_margin() -> int:
+	return 124 if _embedded_portal else 18
+
+
+func _apply_top_panel_style(use_landscape: bool) -> void:
+	if _top_panel == null:
+		return
+	var left_pad: int = get_top_left_safe_margin()
+	if use_landscape:
+		_top_panel.custom_minimum_size = Vector2(0, 46)
+		var top_sb := UiStyle.make_docked_bar(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 18, 6)
+		top_sb.content_margin_left = left_pad
+		top_sb.content_margin_right = 14
+		_top_panel.add_theme_stylebox_override("panel", top_sb)
+	else:
+		_top_panel.custom_minimum_size = Vector2(0, 0)
+		var p_sb := UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 12, 8)
+		p_sb.content_margin_left = left_pad
+		_top_panel.add_theme_stylebox_override("panel", p_sb)
 const SIGNAL_TOAST_FLASH_DURATION: float = 0.65
 var _surrender_vote_bar: PanelContainer
 var _surrender_vote_label: Label
@@ -352,7 +381,9 @@ func create_top_panel() -> PanelContainer:
 
 	_alpha_hp_card = PanelContainer.new()
 	_alpha_hp_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_alpha_hp_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 8, 5))
+	var alpha_card_sb := UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 12, 6)
+	alpha_card_sb.content_margin_right = 14
+	_alpha_hp_card.add_theme_stylebox_override("panel", alpha_card_sb)
 	_hp_container.add_child(_alpha_hp_card)
 
 	var alpha_box := VBoxContainer.new()
@@ -375,6 +406,8 @@ func create_top_panel() -> PanelContainer:
 	_alpha_score_label.add_theme_font_size_override("font_size", 14)
 	_alpha_score_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_alpha_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_alpha_score_label.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_alpha_score_label.custom_minimum_size = Vector2(28, 0)
 	alpha_hdr.add_child(_alpha_score_label)
 
 	_alpha_hp_bar = _make_progress_bar(6, float(GameTypes.KING_INITIAL_HP), UiStyle.TEAM_ALPHA)
@@ -406,7 +439,9 @@ func create_top_panel() -> PanelContainer:
 
 	_bravo_hp_card = PanelContainer.new()
 	_bravo_hp_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bravo_hp_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 8, 5))
+	var bravo_card_sb := UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 12, 6)
+	bravo_card_sb.content_margin_right = 14
+	_bravo_hp_card.add_theme_stylebox_override("panel", bravo_card_sb)
 	_hp_container.add_child(_bravo_hp_card)
 
 	var bravo_box := VBoxContainer.new()
@@ -429,6 +464,8 @@ func create_top_panel() -> PanelContainer:
 	_bravo_score_label.add_theme_font_size_override("font_size", 14)
 	_bravo_score_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_bravo_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_bravo_score_label.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_bravo_score_label.custom_minimum_size = Vector2(28, 0)
 	bravo_hdr.add_child(_bravo_score_label)
 
 	_bravo_hp_bar = _make_progress_bar(6, float(GameTypes.KING_INITIAL_HP), UiStyle.TEAM_BRAVO)
@@ -499,11 +536,12 @@ func create_top_panel() -> PanelContainer:
 	_toast_slot.add_theme_constant_override("separation", 4)
 	_top_portrait_vbox.add_child(_toast_slot)
 
-	_signal_toast_panel = _make_compact_banner(Color(0.14, 0.22, 0.34, 0.96), Color(0.45, 0.78, 1.0, 0.90))
-	_signal_toast_base_style = (_signal_toast_panel.get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat
+	_signal_toast_panel = _make_compact_banner(UiStyle.BG_ELEVATED, UiStyle.ACCENT_GOLD)
+	_signal_toast_base_style = UiStyle.make_team_accent_panel(UiStyle.ACCENT_GOLD, UiStyle.BG_ELEVATED, UiStyle.RADIUS_SM, 12, 7)
+	_signal_toast_panel.add_theme_stylebox_override("panel", _signal_toast_base_style.duplicate())
 	_signal_toast_label = Label.new()
-	_signal_toast_label.add_theme_font_size_override("font_size", 16)
-	_signal_toast_label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0, 1.0))
+	_signal_toast_label.add_theme_font_size_override("font_size", 13)
+	_signal_toast_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_signal_toast_label.clip_text = true
 	_signal_toast_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_signal_toast_panel.add_child(_signal_toast_label)
@@ -740,24 +778,18 @@ func _build_tactical_tools_bar() -> void:
 
 
 func update_tactical_tools(tools_state: Dictionary) -> void:
-	_last_tactical_state = tools_state.duplicate(true)
+	var norm_state: Dictionary = DoctrineManager.normalize_tactical_tools_state(tools_state, _last_human_role)
+	_last_tactical_state = norm_state.duplicate(true)
 	if _tactical_bar_panel == null or _tactical_tool_buttons.size() < 3:
 		return
-	var tools: Array = tools_state.get("slots", tools_state.get("tools", []))
-	var role_id: int = int(tools_state.get("role", _last_human_role))
-	var rem: int = int(tools_state.get("remaining_charges", -1))
-	var max_c: int = int(tools_state.get("max_charges", GameTypes.TACTICAL_TOOL_MAX_CHARGES))
-	if rem < 0:
-		rem = 0
-		max_c = 0
-		for td_c: Variant in tools:
-			if td_c is Dictionary:
-				rem += int((td_c as Dictionary).get("charges", 0))
-				max_c += int((td_c as Dictionary).get("max_charges", GameTypes.TACTICAL_TOOL_MAX_CHARGES))
+	var tools: Array = norm_state.get("slots", norm_state.get("tools", []))
+	var role_id: int = int(norm_state.get("role", _last_human_role))
+	var rem: int = int(norm_state.get("remaining_charges", GameTypes.TACTICAL_TOOL_MAX_CHARGES))
+	var max_c: int = int(norm_state.get("max_charges", GameTypes.TACTICAL_TOOL_MAX_CHARGES))
 	if _tactical_header_icon != null:
 		_tactical_header_icon.texture = UiStyle.get_piece_icon(role_id)
 	if _tactical_header_label != null:
-		var doc_name_key: String = str(tools_state.get("doctrine_name_key", ""))
+		var doc_name_key: String = str(norm_state.get("doctrine_name_key", ""))
 		if not doc_name_key.is_empty():
 			var d_title: String = TranslationServer.translate(doc_name_key)
 			_tactical_header_label.text = d_title if d_title != doc_name_key else _get_piece_name(role_id)
@@ -965,12 +997,7 @@ func set_layout_mode(is_landscape: bool) -> void:
 
 	if use_landscape:
 		# Single slim top row (44-48px): Turn | Phase + Timer + Bar | Utility Buttons
-		if _top_panel != null:
-			_top_panel.custom_minimum_size = Vector2(0, 46)
-			var top_sb := UiStyle.make_docked_bar(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, 18, 6)
-			top_sb.content_margin_left = 18
-			top_sb.content_margin_right = 14
-			_top_panel.add_theme_stylebox_override("panel", top_sb)
+		_apply_top_panel_style(true)
 		_reparent_node(_header_row, _top_landscape_row)
 		_reparent_node(_timer_row, _top_landscape_row)
 		_reparent_node(_timer_bar, _top_landscape_row)
@@ -1042,9 +1069,7 @@ func set_layout_mode(is_landscape: bool) -> void:
 			_resolution_summary_label.add_theme_font_size_override("font_size", 13)
 	else:
 		# Portrait layout
-		if _top_panel != null:
-			_top_panel.custom_minimum_size = Vector2(0, 0)
-			_top_panel.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_MD, 1, 12, 8))
+		_apply_top_panel_style(false)
 		_reparent_node(_header_row, _top_portrait_vbox)
 		_reparent_node(_util_btn_row, _top_portrait_vbox)
 		_reparent_node(_timer_row, _top_portrait_vbox)
@@ -1325,6 +1350,10 @@ func show_info_toast(message: String) -> void:
 	if _signal_toast_panel == null or _signal_toast_label == null or message.strip_edges().is_empty():
 		return
 	hide_onboarding_tip()
+	var upper_msg: String = message.to_upper()
+	var is_block: bool = upper_msg.contains("BLOK") or upper_msg.contains("BLOCK") or upper_msg.contains("PARRY") or upper_msg.contains("БЛОК")
+	_signal_toast_accent = UiStyle.DANGER if is_block else UiStyle.ACCENT_GOLD
+	_apply_signal_toast_flash_visual()
 	_signal_toast_label.text = message
 	_signal_toast_panel.visible = true
 
@@ -1341,11 +1370,13 @@ func _apply_signal_toast_flash_visual() -> void:
 	if _signal_toast_panel == null:
 		return
 	var ratio: float = clampf(_signal_toast_flash_remaining / SIGNAL_TOAST_FLASH_DURATION, 0.0, 1.0)
-	var style: StyleBoxFlat = _signal_toast_base_style.duplicate() as StyleBoxFlat if _signal_toast_base_style != null else StyleBoxFlat.new()
-	style.set_corner_radius_all(10)
-	style.bg_color = Color(0.14, 0.22, 0.34, 0.96).lerp(Color(0.20, 0.36, 0.50, 0.98), ratio)
-	style.border_color = Color(0.45, 0.78, 1.0, 0.90).lerp(Color(1.0, 0.88, 0.38, 1.0), ratio)
-	style.set_border_width_all(3 if ratio > 0.0 else 2)
+	var bg_col: Color = Color(0.075, 0.086, 0.114, 0.96).lerp(Color(0.115, 0.105, 0.095, 0.98), ratio)
+	var strip_col: Color = _signal_toast_accent.lerp(UiStyle.ACCENT_GOLD_BRIGHT, ratio * 0.45)
+	var style: StyleBoxFlat = UiStyle.make_team_accent_panel(strip_col, bg_col, UiStyle.RADIUS_SM, 12, 7)
+	style.border_width_left = 3
+	style.border_width_top = 0
+	style.border_width_right = 0
+	style.border_width_bottom = 0
 	_signal_toast_panel.add_theme_stylebox_override("panel", style)
 
 
@@ -2328,13 +2359,19 @@ func update_grandmaster_clocks(
 	if _alpha_hp_card != null:
 		var a_active: bool = (active_team == GameTypes.Team.ALPHA)
 		var a_low: bool = alpha_sec < GameTypes.CLOCK_LOW_TIME_THRESHOLD_SECONDS
-		var a_border: Color = UiStyle.DANGER if a_low else (UiStyle.BORDER_GOLD if a_active else UiStyle.BORDER_SUBTLE)
-		_alpha_hp_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, a_border, UiStyle.RADIUS_SM, 2 if a_active else 1, 8, 5))
+		var a_border: Color = UiStyle.DANGER if a_low else (UiStyle.ACCENT_GOLD if a_active else UiStyle.BORDER_SUBTLE)
+		var a_sb := UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, a_border, UiStyle.RADIUS_SM, 1, 12, 6)
+		a_sb.content_margin_right = 14
+		a_sb.border_width_left = 2 if a_active else 1
+		_alpha_hp_card.add_theme_stylebox_override("panel", a_sb)
 	if _bravo_hp_card != null:
 		var b_active: bool = (active_team == GameTypes.Team.BRAVO)
 		var b_low: bool = bravo_sec < GameTypes.CLOCK_LOW_TIME_THRESHOLD_SECONDS
-		var b_border: Color = UiStyle.DANGER if b_low else (UiStyle.BORDER_GOLD if b_active else UiStyle.BORDER_SUBTLE)
-		_bravo_hp_card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, b_border, UiStyle.RADIUS_SM, 2 if b_active else 1, 8, 5))
+		var b_border: Color = UiStyle.DANGER if b_low else (UiStyle.ACCENT_GOLD if b_active else UiStyle.BORDER_SUBTLE)
+		var b_sb := UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, b_border, UiStyle.RADIUS_SM, 1, 12, 6)
+		b_sb.content_margin_right = 14
+		b_sb.border_width_left = 2 if b_active else 1
+		_bravo_hp_card.add_theme_stylebox_override("panel", b_sb)
 
 	if _alpha_hp_label != null:
 		_alpha_hp_label.text = TranslationServer.translate("HUD_WHITE_ALPHA")

@@ -10,6 +10,7 @@ signal tactical_tool_requested(slot_idx: int)
 signal tactical_tool_with_param_requested(slot_idx: int, extra_param: String)
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
+const DoctrineManager = preload("res://scripts/core/doctrine_manager.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
 const MiniChessBoard = preload("res://scripts/ui/mini_chess_board.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
@@ -436,7 +437,7 @@ func _build_ui() -> void:
 	_card_panel = PanelContainer.new()
 	_card_panel.custom_minimum_size = Vector2(470, 0)
 	_card_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	UiStyle.apply_crafted_panel(_card_panel, UiStyle.BORDER_GOLD, 8, 14, 12, true)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_museum_modal_panel(18, 14, UiStyle.ACCENT_GOLD))
 	center.add_child(_card_panel)
 
 	_body_split = BoxContainer.new()
@@ -1058,14 +1059,15 @@ func _render_tactical_tools_row() -> void:
 	_tactical_tools_row.visible = show_tools
 	if not show_tools:
 		return
-	var tools: Array = _tactical_tools_state.get("slots", _tactical_tools_state.get("tools", []))
-	var rem: int = int(_tactical_tools_state.get("remaining_charges", 0))
-	var max_c: int = int(_tactical_tools_state.get("max_charges", GameTypes.TACTICAL_TOOL_MAX_CHARGES))
+	var norm_state: Dictionary = DoctrineManager.normalize_tactical_tools_state(_tactical_tools_state)
+	var tools: Array = norm_state.get("slots", norm_state.get("tools", []))
+	var rem: int = int(norm_state.get("remaining_charges", GameTypes.TACTICAL_TOOL_MAX_CHARGES))
+	var max_c: int = int(norm_state.get("max_charges", GameTypes.TACTICAL_TOOL_MAX_CHARGES))
 	if _tactical_tools_count_lbl != null:
 		_tactical_tools_count_lbl.text = "%d/%d" % [rem, max_c]
 		_tactical_tools_count_lbl.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD if rem > 0 else UiStyle.TEXT_MUTED)
 	var is_locked: bool = _answered or _time_expired
-	var is_silenced: bool = bool(_tactical_tools_state.get("silenced", false))
+	var is_silenced: bool = bool(norm_state.get("silenced", false))
 	if _category_picker_row != null and (is_locked or is_silenced):
 		_category_picker_row.visible = false
 	for i: int in range(mini(3, _tactical_tool_buttons.size())):
@@ -1083,7 +1085,7 @@ func _render_tactical_tools_row() -> void:
 			t_name = hotkey
 		var t_desc: String = TranslationServer.translate(desc_key)
 		btn.tooltip_text = t_desc if t_desc != desc_key else t_name
-		var charges_val: int = int(td.get("charges", 0))
+		var charges_val: int = int(td.get("charges", GameTypes.TACTICAL_TOOL_CHARGES_PER_SLOT))
 		var is_used: bool = charges_val <= 0
 		var server_can_use: bool = bool(td.get("can_use_now", td.get("usable", true)))
 		var sealed_tag: String = TranslationServer.translate("TACTICAL_SEALED")

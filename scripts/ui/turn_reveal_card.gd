@@ -458,7 +458,7 @@ func _build_ui() -> void:
 	_card_panel = PanelContainer.new()
 	_card_panel.custom_minimum_size = Vector2(440, 0)
 	_card_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	UiStyle.apply_crafted_panel(_card_panel, UiStyle.BORDER_GOLD, 8, 12, 10, true)
+	_card_panel.add_theme_stylebox_override("panel", UiStyle.make_museum_modal_panel(16, 12, UiStyle.ACCENT_GOLD))
 	center.add_child(_card_panel)
 
 	var vbox := VBoxContainer.new()

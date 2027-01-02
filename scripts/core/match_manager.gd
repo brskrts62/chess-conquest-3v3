@@ -1249,7 +1249,11 @@ func get_all_tactical_tools_state() -> Dictionary:
 
 func get_piece_tactical_tools_state(seat_id: String) -> Dictionary:
 	var per_slot: int = GameTypes.TACTICAL_TOOL_CHARGES_PER_SLOT
-	var charges: Array = _tactical_charges.get(seat_id, [per_slot, per_slot, per_slot])
+	var charges: Array = _tactical_charges.get(seat_id, [])
+	if charges.size() < 3:
+		charges = [per_slot, per_slot, per_slot]
+		if seats.has(seat_id):
+			_tactical_charges[seat_id] = charges
 	var total_rem: int = int(charges[0]) + int(charges[1]) + int(charges[2])
 	var total_max: int = GameTypes.TACTICAL_TOOL_MAX_CHARGES
 	var role: int = int((seats.get(seat_id, {}) as Dictionary).get("role", GameTypes.PieceRole.KNIGHT))
@@ -1316,7 +1320,12 @@ func use_tactical_tool(seat_id: String, slot_idx: int, extra_param: String = "")
 		return {"ok": false, "error": "only_during_duel"}
 	if slot_idx < 0 or slot_idx > 2:
 		return {"ok": false, "error": "invalid_slot"}
-	var charges: Array = _tactical_charges.get(seat_id, [0, 0, 0])
+	var per_slot: int = GameTypes.TACTICAL_TOOL_CHARGES_PER_SLOT
+	var charges: Array = _tactical_charges.get(seat_id, [])
+	if charges.size() < 3:
+		charges = [per_slot, per_slot, per_slot] if seats.has(seat_id) else [0, 0, 0]
+		if seats.has(seat_id):
+			_tactical_charges[seat_id] = charges
 	if int(charges[slot_idx]) <= 0:
 		return {"ok": false, "error": "no_charges"}
 	var team: int = get_seat_team(seat_id)

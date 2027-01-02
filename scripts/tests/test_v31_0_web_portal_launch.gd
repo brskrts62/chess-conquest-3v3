@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless verification for LoreConquest v3.1.2 Grand Archive & Strategy Museum Web Portal:
+## Headless verification for LoreConquest v3.1.3 Grand Archive & Strategy Museum Web Portal:
 ##   1) MainScene.parse_web_launch_query parses mode, tc, doctrine, lang, theme/salon, and nick cleanly
 ##   2) MainScene.apply_web_launch_query routes local -> IN_MATCH, public -> PUBLIC lobby, private -> PRIVATE lobby
 ##   3) build/web/index.html (Museum Portal) and build/web/game.html (Godot WebGL) + assets exist and are non-empty
@@ -28,7 +28,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	print("=== LoreConquest v3.1.2 Museum Web Portal & Launch Tests ===")
+	print("=== LoreConquest v3.1.3 Museum Web Portal & Launch Tests ===")
 	_test_parse_web_launch_query()
 	await _test_apply_web_launch_routing()
 	_test_built_web_portal_and_godot_bundle()
@@ -72,6 +72,14 @@ func _test_parse_web_launch_query() -> void:
 
 	var p_compat: Dictionary = MainScene.parse_web_launch_query("?launch=1&mode=local&salon=emerald")
 	_assert(str(p_compat.get("salon", "")) == "emerald", "backward-compat salon=emerald still parsed")
+
+	var p_verd: Dictionary = MainScene.parse_web_launch_query("?launch=1&mode=local&theme=verdigris&embedded=1")
+	_assert(str(p_verd.get("salon", "")) == "verdigris", "parse theme=verdigris -> verdigris")
+	_assert(bool(p_verd.get("embedded", false)), "parse embedded=1 -> true")
+
+	var p_porph: Dictionary = MainScene.parse_web_launch_query("?launch=1&mode=public&salon=porphyry&embedded=1")
+	_assert(str(p_porph.get("salon", "")) == "porphyry", "parse salon=porphyry -> porphyry")
+	_assert(bool(p_porph.get("embedded", false)), "parse embedded=1 on public mode -> true")
 
 	var empty_p: Dictionary = MainScene.parse_web_launch_query("")
 	_assert(not bool(empty_p.get("has_launch", false)), "empty query sets has_launch=false")
@@ -159,14 +167,16 @@ func _test_built_web_portal_and_godot_bundle() -> void:
 	var js: String = FileAccess.get_file_as_string("res://build/web/portal.js")
 
 	for token: String in [
-		"v3.1.2",
-		"portal.css?v=3.1.2",
-		"portal.js?v=3.1.2",
+		"v3.1.3",
+		"portal.css?v=3.1.3",
+		"portal.js?v=3.1.3",
 		"<canvas id=\"museum-canvas\"",
 		"loreconquest_emblem.svg",
 		"data-theme-btn=\"obsidian\"",
 		"data-theme-btn=\"alexandria\"",
 		"data-theme-btn=\"alabaster\"",
+		"data-theme-btn=\"verdigris\"",
+		"data-theme-btn=\"porphyry\"",
 		"data-lang=\"tr\"",
 		"data-lang=\"en\"",
 		"data-lang=\"ru\"",
@@ -188,7 +198,7 @@ func _test_built_web_portal_and_godot_bundle() -> void:
 	]:
 		_assert(html.contains(token), "build/web/index.html contains '%s'" % token)
 
-	for theme_id: String in ["obsidian", "alexandria", "alabaster"]:
+	for theme_id: String in ["obsidian", "alexandria", "alabaster", "verdigris", "porphyry"]:
 		_assert(css.contains("[data-theme=\"%s\"]" % theme_id), "portal.css defines Museum atmosphere '%s'" % theme_id)
 
 	for token: String in [

@@ -1,44 +1,49 @@
 class_name UiStyle
 extends RefCounted
-## Centralized Obsidyen, Kırık Fildişi & Eskitilmiş Pirinç design system for LoreConquest v3.0.4.
+## Centralized Obsidyen & Kırık Fildişi Museum design system for LoreConquest v3.1.3.
 ## Provides SIL OFL 1.1 typography (STIX Two Text serif + Inter sans), tabular numerals,
 ## original SVG icon registry, borderless frosted obsidian panels, matte aged brass accents,
 ## procedural cinematic grain/vignette overlay, and smooth modal open animations.
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 
-const BG_CANVAS := Color("#0B0D11")
-const BG_SURFACE := Color(0.067, 0.082, 0.114, 0.88) # Frosted Obsidian #11151D
-const BG_SURFACE_DEEP := Color("#0B0D11")
-const BG_SURFACE_INSET := Color(0.055, 0.067, 0.094, 0.90)
-const BG_ELEVATED := Color(0.106, 0.129, 0.176, 0.92)
-const BG_ELEVATED_HOVER := Color(0.145, 0.176, 0.239, 0.95)
-const BG_ELEVATED_PRESSED := Color(0.082, 0.102, 0.141, 0.96)
-const BG_DISABLED := Color(0.067, 0.078, 0.102, 0.70)
+const BG_CANVAS := Color("#08090C")
+const BG_DEEP := Color("#08090C")
+const BG_SURFACE := Color(0.067, 0.075, 0.098, 0.90) # Obsidian #111319
+const BG_SURFACE_DEEP := Color("#08090C")
+const BG_SURFACE_INSET := Color("#0D0F14")
+const BG_CARD := Color(0.067, 0.075, 0.098, 0.90)
+const BG_ELEVATED := Color("#161922")
+const BG_ELEVATED_HOVER := Color("#1E222E")
+const BG_ELEVATED_PRESSED := Color("#101219")
+const BG_DISABLED := Color(0.055, 0.063, 0.082, 0.72)
 
-const BORDER_SUBTLE := Color(0.929, 0.910, 0.863, 0.08)
-const BORDER_HOVER := Color(0.929, 0.910, 0.863, 0.16)
-const BORDER_GOLD := Color(0.773, 0.643, 0.404, 0.42)
-const CHAMPAGNE_HIGHLIGHT := Color(0.929, 0.910, 0.863, 0.08)
+const BORDER_SUBTLE := Color(0.937, 0.918, 0.878, 0.08)
+const BORDER_STRONG := Color(0.937, 0.918, 0.878, 0.16)
+const BORDER_HOVER := Color(0.937, 0.918, 0.878, 0.18)
+const BORDER_GOLD := Color(0.776, 0.631, 0.357, 0.44)
+const CHAMPAGNE_HIGHLIGHT := Color(0.937, 0.918, 0.878, 0.08)
 
-const ACCENT_GOLD := Color("#C5A467")
-const ACCENT_GOLD_TOP := Color("#C5A467")
-const ACCENT_GOLD_BOTTOM := Color("#C5A467")
-const ACCENT_GOLD_HOVER := Color("#D4B77E")
-const ACCENT_GOLD_PRESSED := Color("#A8894E")
-const TEXT_ON_GOLD := Color("#0B0D11")
+const ACCENT_GOLD := Color("#C6A15B")
+const ACCENT_GOLD_BRIGHT := Color("#D8B878")
+const ACCENT_GOLD_TOP := Color("#C6A15B")
+const ACCENT_GOLD_BOTTOM := Color("#C6A15B")
+const ACCENT_GOLD_HOVER := Color("#D8B878")
+const ACCENT_GOLD_PRESSED := Color("#A88648")
+const TEXT_ON_GOLD := Color("#08090C")
 
-const TEXT_PRIMARY := Color("#EDE8DC")
-const TEXT_SECONDARY := Color("#96A0B0")
-const TEXT_MUTED := Color("#6A7485")
+const TEXT_PRIMARY := Color("#EFEAE0")
+const TEXT_SECONDARY := Color("#A8A295")
+const TEXT_MUTED := Color("#746F65")
 
-const TEAM_ALPHA := Color("#E6DFCE") # Ivory
-const TEAM_BRAVO := Color("#94303E") # Deep Burgundy
+const TEAM_ALPHA := Color("#E8E1D4") # Warm Ivory
+const TEAM_BRAVO := Color("#A63A46") # Deep Museum Ruby
 const DANGER := Color("#A63A46")
 const SUCCESS := Color("#4B946B")
 
-const RADIUS_SM: int = 5
-const RADIUS_MD: int = 8
+const RADIUS_SM: int = 2
+const RADIUS_MD: int = 3
+const RADIUS_LG: int = 3
 
 const CINEMATIC_OVERLAY_SHADER: Shader = preload("res://assets/shaders/cinematic_overlay.gdshader")
 
@@ -273,6 +278,29 @@ static func make_panel(
 	return sb
 
 
+static func make_museum_modal_panel(
+	pad_h: int = 20,
+	pad_v: int = 16,
+	top_accent: Color = ACCENT_GOLD
+) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.055, 0.063, 0.086, 0.96) # Deep Obsidian #0E1016
+	sb.border_color = top_accent
+	sb.border_width_top = 2
+	sb.border_width_left = 0
+	sb.border_width_right = 0
+	sb.border_width_bottom = 0
+	sb.set_corner_radius_all(2)
+	sb.content_margin_left = pad_h
+	sb.content_margin_right = pad_h
+	sb.content_margin_top = pad_v
+	sb.content_margin_bottom = pad_v
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.62)
+	sb.shadow_size = 24
+	sb.shadow_offset = Vector2(0, 10)
+	return sb
+
+
 static func apply_crafted_panel(
 	panel: PanelContainer,
 	border: Color = BORDER_GOLD,
@@ -461,10 +489,10 @@ static func style_primary_button(
 ) -> void:
 	if btn == null:
 		return
-	var normal := _make_btn_box(ACCENT_GOLD, Color(0, 0, 0, 0), radius, 0, pad_h, pad_v)
-	var hover := _make_btn_box(ACCENT_GOLD_HOVER, Color(0, 0, 0, 0), radius, 0, pad_h, pad_v)
-	var pressed := _make_btn_box(ACCENT_GOLD_PRESSED, Color(0, 0, 0, 0), radius, 0, pad_h, pad_v)
-	var disabled := _make_btn_box(Color("#2B2620"), BORDER_SUBTLE, radius, 1, pad_h, pad_v)
+	var normal := _make_btn_box(ACCENT_GOLD, Color(0.847, 0.722, 0.471, 0.35), radius, 1, pad_h, pad_v)
+	var hover := _make_btn_box(ACCENT_GOLD_HOVER, ACCENT_GOLD_BRIGHT, radius, 1, pad_h, pad_v)
+	var pressed := _make_btn_box(ACCENT_GOLD_PRESSED, ACCENT_GOLD, radius, 1, pad_h, pad_v)
+	var disabled := _make_btn_box(Color("#1F1C18"), BORDER_SUBTLE, radius, 1, pad_h, pad_v)
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", pressed)
@@ -486,7 +514,7 @@ static func style_secondary_button(
 ) -> void:
 	if btn == null:
 		return
-	var normal := _make_btn_box(BG_ELEVATED, Color(0.82, 0.67, 0.35, 0.16), radius, 1, pad_h, pad_v)
+	var normal := _make_btn_box(Color("#13161E"), Color(0.937, 0.918, 0.878, 0.12), radius, 1, pad_h, pad_v)
 	var hover := _make_btn_box(BG_ELEVATED_HOVER, BORDER_GOLD, radius, 1, pad_h, pad_v)
 	var pressed := _make_btn_box(BG_ELEVATED_PRESSED, ACCENT_GOLD, radius, 1, pad_h, pad_v)
 	var disabled := _make_btn_box(BG_DISABLED, Color(1.0, 1.0, 1.0, 0.04), radius, 1, pad_h, pad_v)

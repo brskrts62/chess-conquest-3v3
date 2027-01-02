@@ -499,18 +499,19 @@ func get_arena_metrics() -> Dictionary:
 
 
 func get_arena_mesh_count() -> int:
-	if _arena_scene_node == null:
-		return 0
 	var count: int = 0
-	var stack: Array[Node] = [_arena_scene_node]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		if n is MeshInstance3D:
-			var mi := n as MeshInstance3D
-			if mi.visible and mi.mesh != null and mi.mesh.get_surface_count() > 0:
-				count += 1
-		for c: Node in n.get_children():
-			stack.append(c)
+	for root_cand: Node in [_arena_scene_node, _tournament_table_node]:
+		if root_cand == null:
+			continue
+		var stack: Array[Node] = [root_cand]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			if n is MeshInstance3D:
+				var mi := n as MeshInstance3D
+				if mi.visible and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+					count += 1
+			for c: Node in n.get_children():
+				stack.append(c)
 	return count
 
 
@@ -626,8 +627,9 @@ func _sanitize_arena_materials(root_node: Node3D, theme_id: String = ThemeManage
 		var n: Node = stack.pop_back()
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
-			# v3.0.1: Hide legacy 3-star yellow inlays on d4 and e5; center 4 squares use antique gold corner ticks.
-			mi.visible = not mi.name.contains("3Star")
+			# v3.1.3: Hide all 64-square L-corner inlays, legacy 3-star inlays, and king square inlays.
+			var n_str: String = String(mi.name)
+			mi.visible = not (n_str.contains("3Star") or n_str.contains("2Star") or n_str.contains("Inlay_King"))
 			mi.layers = 1
 			if mi.mesh != null:
 				var surface_count: int = mi.mesh.get_surface_count()
@@ -703,42 +705,15 @@ func _build_hover_marker() -> void:
 
 	_hover_frame_mat = StandardMaterial3D.new()
 	_hover_frame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_hover_frame_mat.albedo_color = Color(0.96, 0.88, 0.62, 0.84)
+	_hover_frame_mat.albedo_color = Color(0.78, 0.63, 0.36, 0.42)
 	_hover_frame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_hover_frame_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_add_tile_border_frame(_hover_marker, Vector3.ZERO, 0.44, 0.042, 0.012, _hover_frame_mat)
+	_add_tile_border_frame(_hover_marker, Vector3.ZERO, 0.46, 0.022, 0.004, _hover_frame_mat)
 
 
-func _add_piece_contact_shadow(parent: Node3D, base_radius: float) -> void:
-	var shadow_y: float = (_board_top_y + CONTACT_SHADOW_Y) - _piece_base_y
-
-	var outer_mesh := CylinderMesh.new()
-	outer_mesh.top_radius = base_radius * 1.22
-	outer_mesh.bottom_radius = base_radius * 1.22
-	outer_mesh.height = 0.004
-	var outer_mat := StandardMaterial3D.new()
-	outer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	outer_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.20)
-	outer_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var outer_inst := MeshInstance3D.new()
-	outer_inst.mesh = outer_mesh
-	outer_inst.material_override = outer_mat
-	outer_inst.position = Vector3(0.0, shadow_y - 0.001, 0.0)
-	parent.add_child(outer_inst)
-
-	var inner_mesh := CylinderMesh.new()
-	inner_mesh.top_radius = base_radius * 0.92
-	inner_mesh.bottom_radius = base_radius * 0.92
-	inner_mesh.height = 0.005
-	var inner_mat := StandardMaterial3D.new()
-	inner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	inner_mat.albedo_color = Color(0.02, 0.02, 0.03, 0.48)
-	inner_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var inner_inst := MeshInstance3D.new()
-	inner_inst.mesh = inner_mesh
-	inner_inst.material_override = inner_mat
-	inner_inst.position = Vector3(0.0, shadow_y, 0.0)
-	parent.add_child(inner_inst)
+func _add_piece_contact_shadow(_parent: Node3D, _base_radius: float) -> void:
+	# v3.1.3: Removed thick black plastic disc bases so pieces rest directly on the board surface.
+	return
 
 
 func _spawn_king_node(king_key: String, coord: Vector2i, team: int) -> void:
@@ -757,12 +732,6 @@ func _spawn_king_node(king_key: String, coord: Vector2i, team: int) -> void:
 	main_inst.mesh = ChessMeshFactory.get_piece_mesh(ChessMeshFactory.PieceKind.KING, _current_theme_id)
 	main_inst.material_override = ChessMeshFactory.create_team_material(team, true, _current_theme_id)
 	king_root.add_child(main_inst)
-
-	var accent_inst := MeshInstance3D.new()
-	accent_inst.name = "AccentMesh"
-	accent_inst.mesh = ChessMeshFactory.get_piece_accent_mesh(ChessMeshFactory.PieceKind.KING)
-	accent_inst.material_override = ChessMeshFactory.create_accent_material(team, _current_theme_id)
-	king_root.add_child(accent_inst)
 
 	var crown_inst := MeshInstance3D.new()
 	crown_inst.name = "CrownRingMesh"
@@ -1127,14 +1096,25 @@ func select_piece_at(coord: Vector2i) -> bool:
 	if _markers_root != null:
 		_selected_origin_marker = Node3D.new()
 		_selected_origin_marker.name = "SelectedOriginMarker"
-		_selected_origin_marker.position = grid_to_world(coord, 0.024)
+		_selected_origin_marker.position = grid_to_world(coord, 0.008)
 		_markers_root.add_child(_selected_origin_marker)
-		var o_mat := StandardMaterial3D.new()
-		o_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		o_mat.albedo_color = Color(0.96, 0.80, 0.30, 0.96)
-		o_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		o_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_add_tile_border_frame(_selected_origin_marker, Vector3.ZERO, 0.44, 0.052, 0.018, o_mat)
+		var sheen_mat := StandardMaterial3D.new()
+		sheen_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sheen_mat.albedo_color = Color(0.78, 0.63, 0.36, 0.24)
+		sheen_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sheen_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var sheen_mesh := BoxMesh.new()
+		sheen_mesh.size = Vector3(0.92, 0.004, 0.92)
+		var sheen_inst := MeshInstance3D.new()
+		sheen_inst.mesh = sheen_mesh
+		sheen_inst.material_override = sheen_mat
+		_selected_origin_marker.add_child(sheen_inst)
+		var edge_mat := StandardMaterial3D.new()
+		edge_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		edge_mat.albedo_color = Color(0.78, 0.63, 0.36, 0.44)
+		edge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		edge_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_add_tile_border_frame(_selected_origin_marker, Vector3.ZERO, 0.46, 0.016, 0.004, edge_mat)
 	set_valid_moves(coords)
 	piece_selection_changed.emit(true)
 	return true
@@ -1154,32 +1134,81 @@ func _rebuild_valid_move_markers() -> void:
 			continue
 		var marker_root := Node3D.new()
 		marker_root.name = "ValidMove_%d_%d" % [coord.x, coord.y]
-		marker_root.position = grid_to_world(coord, 0.022)
+		marker_root.position = grid_to_world(coord, 0.010)
 		marker_root.visible = true
 		_markers_root.add_child(marker_root)
 
 		var is_capture: bool = bool(_capture_move_coords.get(coord, false)) or (_board != null and _board.get_piece_at(coord) != null)
-		var frame_mat := StandardMaterial3D.new()
-		frame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		frame_mat.albedo_color = Color(0.96, 0.32, 0.30, 0.96) if is_capture else Color(0.14, 1.0, 0.56, 0.96)
-		frame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		frame_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_add_tile_border_frame(marker_root, Vector3.ZERO, 0.42, 0.065 if is_capture else 0.055, 0.018, frame_mat)
-
-		var center_mat := StandardMaterial3D.new()
-		center_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		center_mat.albedo_color = Color(0.92, 0.24, 0.24, 0.36) if is_capture else Color(0.12, 0.96, 0.52, 0.30)
-		center_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		center_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var center_mesh := BoxMesh.new()
-		center_mesh.size = Vector3(0.74, 0.008, 0.74)
-		var center_inst := MeshInstance3D.new()
-		center_inst.name = "Fill"
-		center_inst.mesh = center_mesh
-		center_inst.material_override = center_mat
-		marker_root.add_child(center_inst)
+		if is_capture:
+			# Calm deep ruby-brass slender perimeter frame for capture targets
+			var cap_mat := StandardMaterial3D.new()
+			cap_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			cap_mat.albedo_color = Color(0.68, 0.26, 0.28, 0.78)
+			cap_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			cap_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_add_tile_border_frame(marker_root, Vector3.ZERO, 0.44, 0.036, 0.006, cap_mat)
+			var wash_mat := StandardMaterial3D.new()
+			wash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			wash_mat.albedo_color = Color(0.68, 0.24, 0.26, 0.14)
+			wash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			wash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			var wash_mesh := BoxMesh.new()
+			wash_mesh.size = Vector3(0.84, 0.003, 0.84)
+			var wash_inst := MeshInstance3D.new()
+			wash_inst.name = "Fill"
+			wash_inst.mesh = wash_mesh
+			wash_inst.material_override = wash_mat
+			marker_root.add_child(wash_inst)
+		else:
+			# Subtle centered matte-ivory/sage dot for quiet legal moves
+			var dot_mat := StandardMaterial3D.new()
+			dot_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			dot_mat.albedo_color = Color(0.84, 0.85, 0.78, 0.56)
+			dot_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			var dot_mesh := CylinderMesh.new()
+			dot_mesh.top_radius = 0.13
+			dot_mesh.bottom_radius = 0.13
+			dot_mesh.height = 0.005
+			var dot_inst := MeshInstance3D.new()
+			dot_inst.name = "MoveDot"
+			dot_inst.mesh = dot_mesh
+			dot_inst.material_override = dot_mat
+			marker_root.add_child(dot_inst)
 
 		_valid_move_nodes[coord] = marker_root
+
+
+func set_last_move_coords(from_coord: Vector2i, to_coord: Vector2i) -> void:
+	clear_last_move_coords()
+	if _markers_root == null:
+		return
+	var lm_root := Node3D.new()
+	lm_root.name = "LastMoveMarkers"
+	_markers_root.add_child(lm_root)
+	var lm_mat := StandardMaterial3D.new()
+	lm_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lm_mat.albedo_color = Color(0.78, 0.63, 0.36, 0.18)
+	lm_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lm_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for c: Vector2i in [from_coord, to_coord]:
+		if not GameTypes.is_valid_coord(c):
+			continue
+		var plane := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.92, 0.003, 0.92)
+		plane.mesh = bm
+		plane.material_override = lm_mat
+		plane.position = grid_to_world(c, 0.006)
+		lm_root.add_child(plane)
+
+
+func clear_last_move_coords() -> void:
+	if _markers_root == null:
+		return
+	var old: Node = _markers_root.get_node_or_null("LastMoveMarkers")
+	if old != null:
+		_markers_root.remove_child(old)
+		old.queue_free()
 
 
 func clear_valid_moves() -> void:
@@ -1704,12 +1733,6 @@ func _spawn_guard_pawn_node(coord: Vector2i, team: int) -> void:
 	main_inst.material_override = ChessMeshFactory.create_team_material(team, false, _current_theme_id)
 	body.add_child(main_inst)
 
-	var accent_inst := MeshInstance3D.new()
-	accent_inst.name = "AccentMesh"
-	accent_inst.mesh = ChessMeshFactory.get_piece_accent_mesh(ChessMeshFactory.PieceKind.PAWN)
-	accent_inst.material_override = ChessMeshFactory.create_accent_material(team, _current_theme_id)
-	body.add_child(accent_inst)
-
 	# Compact front buckler shield plate distinguishing Guard Pawns from player Pawns.
 	var shield_plate := MeshInstance3D.new()
 	shield_plate.name = "GuardShieldPlate"
@@ -1723,20 +1746,6 @@ func _spawn_guard_pawn_node(coord: Vector2i, team: int) -> void:
 	shield_plate.material_override = sp_mat
 	shield_plate.position = Vector3(0.0, 0.28, -0.22)
 	body.add_child(shield_plate)
-
-	var guard_ring := MeshInstance3D.new()
-	guard_ring.name = "GuardRing"
-	var gr_mesh := TorusMesh.new()
-	gr_mesh.inner_radius = 0.25
-	gr_mesh.outer_radius = 0.30
-	guard_ring.mesh = gr_mesh
-	var gr_mat := StandardMaterial3D.new()
-	gr_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gr_mat.albedo_color = Color(0.55, 0.78, 1.0, 0.58) if team == GameTypes.Team.ALPHA else Color(1.0, 0.52, 0.48, 0.58)
-	gr_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	guard_ring.material_override = gr_mat
-	guard_ring.position = Vector3(0.0, 0.012, 0.0)
-	gp_root.add_child(guard_ring)
 
 	_guard_pawn_nodes[coord] = gp_root
 
@@ -1803,32 +1812,12 @@ func _spawn_piece_node(piece: BoardState.PieceState) -> void:
 	main_inst.material_override = ChessMeshFactory.create_team_material(piece.team, is_king_piece, _current_theme_id)
 	body_pivot.add_child(main_inst)
 
-	var accent_inst := MeshInstance3D.new()
-	accent_inst.name = "AccentMesh"
-	accent_inst.mesh = ChessMeshFactory.get_piece_accent_mesh(kind)
-	accent_inst.material_override = ChessMeshFactory.create_accent_material(piece.team, _current_theme_id)
-	body_pivot.add_child(accent_inst)
-
 	var crown_inst := MeshInstance3D.new()
 	crown_inst.name = "CrownRingMesh"
 	crown_inst.mesh = ChessMeshFactory.get_piece_crown_ring_mesh(kind)
 	crown_inst.material_override = ChessMeshFactory.create_crown_ring_material(piece.team, _current_theme_id)
 	crown_inst.visible = (_current_theme_id == ThemeManagerScript.THEME_ROYAL_GOLD or _current_theme_id == ThemeManagerScript.THEME_SCULPTED_BAROQUE)
 	body_pivot.add_child(crown_inst)
-
-	if piece.piece_id == _human_piece_id and not _human_piece_id.is_empty():
-		var ring_mesh := TorusMesh.new()
-		ring_mesh.inner_radius = 0.35
-		ring_mesh.outer_radius = 0.42
-		var ring_mat := StandardMaterial3D.new()
-		ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		ring_mat.albedo_color = Color(0.32, 0.94, 0.98, 1.0)
-		var ring_inst := MeshInstance3D.new()
-		ring_inst.name = "SelectionRing"
-		ring_inst.mesh = ring_mesh
-		ring_inst.material_override = ring_mat
-		ring_inst.position = Vector3(0.0, 0.015, 0.0)
-		piece_root.add_child(ring_inst)
 
 	_piece_nodes[piece.piece_id] = piece_root
 	_piece_coords[piece.piece_id] = piece.coord
@@ -1967,31 +1956,14 @@ func ensure_center_gold_ticks() -> void:
 	var root := Node3D.new()
 	root.name = "CenterGoldTicks"
 	_markers_root.add_child(root)
+	# v3.1.3: Ultra-refined thin matte brass perimeter frame around d4/e4/d5/e5 auction zone.
 	var gold_mat := StandardMaterial3D.new()
 	gold_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gold_mat.albedo_color = Color(0.84, 0.68, 0.34, 0.72)
+	gold_mat.albedo_color = Color(0.776, 0.631, 0.357, 0.34)
 	gold_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	gold_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for c: Vector2i in GameTypes.CENTER_CONTROL_COORDS:
-		var tick_root := Node3D.new()
-		tick_root.position = grid_to_world(c, 0.015)
-		root.add_child(tick_root)
-		for sx: float in [-1.0, 1.0]:
-			for sz: float in [-1.0, 1.0]:
-				var seg_a := MeshInstance3D.new()
-				var ba := BoxMesh.new()
-				ba.size = Vector3(0.14, 0.004, 0.018)
-				seg_a.mesh = ba
-				seg_a.material_override = gold_mat
-				seg_a.position = Vector3(sx * 0.37, 0.0, sz * 0.43)
-				tick_root.add_child(seg_a)
-				var seg_b := MeshInstance3D.new()
-				var bb := BoxMesh.new()
-				bb.size = Vector3(0.018, 0.004, 0.14)
-				seg_b.mesh = bb
-				seg_b.material_override = gold_mat
-				seg_b.position = Vector3(sx * 0.43, 0.0, sz * 0.37)
-				tick_root.add_child(seg_b)
+	var center_pos: Vector3 = (grid_to_world(Vector2i(3, 3), 0.008) + grid_to_world(Vector2i(4, 4), 0.008)) * 0.5
+	_add_tile_border_frame(root, center_pos, 0.98, 0.022, 0.003, gold_mat)
 
 
 func set_checked_king_coord(coord: Vector2i) -> void:
@@ -2732,8 +2704,8 @@ func _on_overlay_draw() -> void:
 			var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_pt))
 			_draw_badge(_overlay_2d, font, screen_pt + Vector2(14.0, -14.0), "+%d" % cnt, 12, Color(0.20, 1.0, 0.62, 1.0), Color(0.05, 0.20, 0.12, 0.90))
 
-	# Obsidian-Gold Hover Tile Card
-	if GameTypes.is_valid_coord(_hovered_coord) and _hover_card_alpha > 0.02:
+	# Obsidian-Gold Hover Tile Card (hidden in FIDE mode so no floating 'g4' box appears beneath turn banner)
+	if not _board.is_fide_mode() and GameTypes.is_valid_coord(_hovered_coord) and _hover_card_alpha > 0.02:
 		var h_tile: BoardTile = _board.get_tile(_hovered_coord)
 		if h_tile != null:
 			var info_text: String = _build_hover_card_text(_hovered_coord)

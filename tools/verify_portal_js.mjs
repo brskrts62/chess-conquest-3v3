@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Zero-dependency Node ESM verifier for LoreConquest v3.1.2 Web Portal.
+ * Zero-dependency Node ESM verifier for LoreConquest v3.1.3 Web Portal.
  * 1) Syntax-checks web_portal/portal.js via vm.Script
  * 2) Runs portal.js inside a lightweight DOM/Event/localStorage mock built from web_portal/index.html
  * 3) Asserts zero runtime exceptions and verifies:
@@ -250,12 +250,26 @@ function assertPortalBehavior(env) {
   assert.equal(cardMatches.length, 5, "Doctrines gallery renders 5 cards");
   assert.equal(gallery.querySelectorAll("[data-launch-doctrine]").length, 5, "5 doctrine launch buttons rendered");
 
-  // Theme switching: obsidian -> alabaster -> alexandria
+  // Theme switching: obsidian -> alabaster -> alexandria -> verdigris -> porphyry
   const alabasterBtn = allElements.find((e) => e.getAttribute("data-theme-btn") === "alabaster");
   alabasterBtn.dispatch("click");
   assert.equal(doc.documentElement.dataset.theme, "alabaster", "Theme switches to alabaster");
   assert.ok(doc.body.classList.contains("theme-alabaster"), "Body class updated to theme-alabaster");
   assert.equal(storage.get("lc_museum_theme"), "alabaster", "Theme saved to localStorage");
+
+  const verdigrisBtn = allElements.find((e) => e.getAttribute("data-theme-btn") === "verdigris");
+  assert.ok(verdigrisBtn, "Verdigris theme swatch exists");
+  verdigrisBtn.dispatch("click");
+  assert.equal(doc.documentElement.dataset.theme, "verdigris", "Theme switches to verdigris");
+  assert.ok(doc.body.classList.contains("theme-verdigris"), "Body class updated to theme-verdigris");
+  assert.equal(storage.get("lc_museum_theme"), "verdigris", "Verdigris saved to localStorage");
+
+  const porphyryBtn = allElements.find((e) => e.getAttribute("data-theme-btn") === "porphyry");
+  assert.ok(porphyryBtn, "Porphyry theme swatch exists");
+  porphyryBtn.dispatch("click");
+  assert.equal(doc.documentElement.dataset.theme, "porphyry", "Theme switches to porphyry");
+  assert.ok(doc.body.classList.contains("theme-porphyry"), "Body class updated to theme-porphyry");
+  assert.equal(storage.get("lc_museum_theme"), "porphyry", "Porphyry saved to localStorage");
 
   const alexandriaBtn = allElements.find((e) => e.getAttribute("data-theme-btn") === "alexandria");
   alexandriaBtn.dispatch("click");
@@ -268,7 +282,7 @@ function assertPortalBehavior(env) {
   assert.equal(doc.documentElement.getAttribute("lang"), "en", "Language switches to en");
   assert.match(duelHost.innerHTML, /Alexandria/, "Duel question translates to English");
   assert.match(gallery.innerHTML, /Tactician/, "Doctrine cards translate to English");
-  assert.equal(byId.get("btn-exit-arena").textContent, "← Back to Portal", "Exit button translates to English");
+  assert.equal(byId.get("btn-exit-arena").textContent, "← Portal", "Exit button translates to English");
 
   // Mode, time control, doctrine selection and arena launch URL
   allElements.find((e) => e.getAttribute("data-mode") === "public").dispatch("click");
@@ -287,6 +301,8 @@ function assertPortalBehavior(env) {
   assert.match(frame.src, /doctrine=queen/, "Iframe URL contains doctrine=queen");
   assert.match(frame.src, /lang=en/, "Iframe URL contains lang=en");
   assert.match(frame.src, /theme=alexandria/, "Iframe URL contains theme=alexandria");
+  assert.match(frame.src, /salon=alexandria/, "Iframe URL contains salon=alexandria");
+  assert.match(frame.src, /embedded=1/, "Iframe URL contains embedded=1");
 
   // Close arena
   byId.get("btn-exit-arena").dispatch("click");

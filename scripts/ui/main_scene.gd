@@ -9,6 +9,7 @@ const BoardState = preload("res://scripts/core/board_state.gd")
 const ChessEngine = preload("res://scripts/core/chess_engine.gd")
 const QuestionBank = preload("res://scripts/core/question_bank.gd")
 const MatchManager = preload("res://scripts/core/match_manager.gd")
+const DoctrineManager = preload("res://scripts/core/doctrine_manager.gd")
 const MatchStats = preload("res://scripts/core/match_stats.gd")
 const LocalBotAI = preload("res://scripts/core/local_bot_ai.gd")
 const BoardView = preload("res://scripts/ui/board_view.gd")
@@ -128,6 +129,7 @@ var _cinematic_overlay: ColorRect
 var _user_prefs: Dictionary = {}
 var _auto_queen_enabled: bool = false
 var _active_salon_theme: String = "obsidian"
+var _is_embedded_portal: bool = false
 var _web_player_nick: String = ""
 
 var _human_acted_this_phase: bool = false
@@ -198,6 +200,7 @@ static func parse_web_launch_query(query_string: String) -> Dictionary:
 		"lang": "",
 		"salon": "",
 		"nick": "",
+		"embedded": false,
 	}
 	var cleaned: String = query_string.strip_edges()
 	var hash_idx: int = cleaned.find("#")
@@ -247,8 +250,11 @@ static func parse_web_launch_query(query_string: String) -> Dictionary:
 				if low_val in ["tr", "en", "ru"]:
 					result["lang"] = low_val
 			"salon", "theme", "atmosphere":
-				if low_val in ["obsidian", "alexandria", "alabaster", "navy", "emerald", "burgundy", "walnut"]:
+				if low_val in ["obsidian", "alexandria", "alabaster", "verdigris", "porphyry", "navy", "emerald", "burgundy", "walnut"]:
 					result["salon"] = low_val
+			"embedded":
+				if low_val in ["1", "true", "yes"]:
+					result["embedded"] = true
 			"nick", "name":
 				var safe_nick: String = raw_val.replace("<", "").replace(">", "").strip_edges().substr(0, 24)
 				if not safe_nick.is_empty():
@@ -281,6 +287,9 @@ func apply_web_launch_query(query_string: String, page_protocol: String = "") ->
 		if _online_lobby_view != null:
 			_online_lobby_view.set_player_name(nick_str)
 
+	_is_embedded_portal = bool(parsed.get("embedded", false))
+	_apply_embedded_portal_margins()
+
 	var tc_val: int = int(parsed.get("tc", -1))
 	if tc_val != -1:
 		_selected_match_settings["time_control"] = tc_val
@@ -295,6 +304,7 @@ func apply_web_launch_query(query_string: String, page_protocol: String = "") ->
 
 	var mode_str: String = str(parsed.get("mode", ""))
 	if mode_str == "local":
+		_selected_match_settings["team_size"] = 1
 		_start_new_match(_selected_human_role)
 		if _board_view_3d != null:
 			_board_view_3d.transition_to_match_camera()
@@ -317,6 +327,21 @@ func apply_web_launch_query(query_string: String, page_protocol: String = "") ->
 
 func get_active_salon_theme() -> String:
 	return _active_salon_theme
+
+
+func is_embedded_portal() -> bool:
+	return _is_embedded_portal
+
+
+func _apply_embedded_portal_margins() -> void:
+	if _hud != null and _hud.has_method("set_embedded_portal"):
+		_hud.set_embedded_portal(_is_embedded_portal)
+	if _online_lobby_view != null and _online_lobby_view.has_method("set_embedded_portal"):
+		_online_lobby_view.set_embedded_portal(_is_embedded_portal)
+	if _main_menu_view != null and _main_menu_view.has_method("set_embedded_portal"):
+		_main_menu_view.set_embedded_portal(_is_embedded_portal)
+	if _role_select_view != null and _role_select_view.has_method("set_embedded_portal"):
+		_role_select_view.set_embedded_portal(_is_embedded_portal)
 
 
 func get_web_player_nick() -> String:
@@ -488,6 +513,7 @@ func _build_scene_tree() -> void:
 	_momentum_bar.offset_top = 44.0
 	_momentum_bar.offset_bottom = -10.0
 	_momentum_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_momentum_bar.visible = false
 	_board_stage.add_child(_momentum_bar)
 
 	set_board_3d_mode(_is_3d_board_mode)
@@ -637,7 +663,7 @@ func _build_match_over_overlay() -> void:
 
 	_match_over_card = PanelContainer.new()
 	_match_over_card.custom_minimum_size = Vector2(540, 380)
-	UiStyle.apply_crafted_panel(_match_over_card, UiStyle.BORDER_GOLD, 8, 12, 10, true)
+	_match_over_card.add_theme_stylebox_override("panel", UiStyle.make_museum_modal_panel(16, 14, UiStyle.ACCENT_GOLD))
 	center.add_child(_match_over_card)
 
 	var vbox := VBoxContainer.new()
@@ -988,6 +1014,8 @@ func _connect_signals() -> void:
 	_online_lobby_view.back_requested.connect(_on_online_lobby_back)
 	_online_lobby_view.start_online_match_requested.connect(_on_online_start_requested)
 	_online_lobby_view.rules_requested.connect(_open_rules_modal)
+	if _online_lobby_view.has_signal("settings_requested"):
+		_online_lobby_view.settings_requested.connect(_on_menu_settings_requested)
 
 	_online_bridge.online_match_started.connect(_on_online_match_started)
 	_online_bridge.state_synced.connect(_on_online_state_synced)
@@ -1206,7 +1234,13 @@ func _start_new_match(human_role: int = _selected_human_role) -> void:
 
 	_show_screen(ScreenState.IN_MATCH)
 	_question_modal.set_question_bank(_match_manager.get_question_bank())
+	var fresh_ts: Dictionary = _match_manager.get_piece_tactical_tools_state(HUMAN_PIECE_ID)
+	_question_modal.set_tactical_tools_state(fresh_ts)
+	if _hud != null:
+		_hud.update_tactical_tools(fresh_ts)
 	_sync_boards_with_state(_match_manager.get_board(), HUMAN_PIECE_ID, _local_team)
+	if _board_view_3d != null:
+		_board_view_3d.clear_last_move_coords()
 	_enter_visual_phase(MatchManager.TurnPhase.SELECTION)
 
 
@@ -1339,6 +1373,8 @@ func _open_duel_reveal_card(summary: Dictionary) -> void:
 func _on_local_quiet_move_executed(move_info: Dictionary) -> void:
 	_play_sfx("play_piece_place")
 	_sync_boards_with_state(_match_manager.get_board(), HUMAN_PIECE_ID, _local_team)
+	if _board_view_3d != null and move_info.has("from") and move_info.has("to"):
+		_board_view_3d.set_last_move_coords(move_info["from"] as Vector2i, move_info["to"] as Vector2i)
 	var note: String = str(move_info.get("notation", ""))
 	if _hud != null and not note.is_empty():
 		var mv_team: int = int(move_info.get("team", GameTypes.Team.ALPHA))
@@ -1481,6 +1517,8 @@ func _on_turn_resolved(summary: Dictionary) -> void:
 
 	var parried: bool = bool(summary.get("parried", false))
 	var mv: Dictionary = summary.get("move", {})
+	if _board_view_3d != null and not parried and mv.has("from") and mv.has("to"):
+		_board_view_3d.set_last_move_coords(mv["from"] as Vector2i, mv["to"] as Vector2i)
 	var note: String = str(mv.get("notation", "")).replace(" (BLOK)", "").strip_edges()
 	var mv_team: int = int(summary.get("attacker_team", mv.get("team", GameTypes.Team.ALPHA)))
 	var mv_num: int = int(summary.get("move_number", _match_manager.get_board().fullmove_number))
@@ -1857,7 +1895,9 @@ func _on_online_question_received(payload: Dictionary, is_final: bool, can_bisho
 	var snap: Dictionary = _online_bridge.get_stage_snapshot()
 	var tt_all: Dictionary = snap.get("tactical_tools", {}) as Dictionary
 	if tt_all.has(_local_piece_id):
-		_question_modal.set_tactical_tools_state(tt_all[_local_piece_id] as Dictionary)
+		_question_modal.set_tactical_tools_state(DoctrineManager.normalize_tactical_tools_state(tt_all[_local_piece_id] as Dictionary, _selected_human_role))
+	else:
+		_question_modal.set_tactical_tools_state(DoctrineManager.build_default_tactical_tools_state(_selected_human_role, _local_piece_id))
 	_question_modal.open_question(payload, is_final, can_bishop_support, _online_bridge.get_last_auction_summary())
 	_play_sfx("play_question_open")
 
@@ -1886,6 +1926,8 @@ func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
 	_sync_boards_with_state(board, _local_piece_id, _local_team)
 	var parried: bool = bool(summary.get("parried", false))
 	var mv: Dictionary = summary.get("move", {})
+	if _board_view_3d != null and not parried and mv.has("from") and mv.has("to"):
+		_board_view_3d.set_last_move_coords(mv["from"] as Vector2i, mv["to"] as Vector2i)
 	var note: String = str(mv.get("notation", "")).replace(" (BLOK)", "").strip_edges()
 	var mv_team: int = int(summary.get("attacker_team", mv.get("team", GameTypes.Team.ALPHA)))
 	var mv_num: int = int(summary.get("move_number", board.fullmove_number if board != null else 1))
@@ -1950,11 +1992,14 @@ func _refresh_online_hud(time_remaining: float, phase_duration: float) -> void:
 		int(mats.get("diff", 0))
 	)
 	var tt_all: Dictionary = snap.get("tactical_tools", {}) as Dictionary
-	if tt_all.has(_local_piece_id):
-		var ts_local: Dictionary = tt_all[_local_piece_id] as Dictionary
-		_hud.update_tactical_tools(ts_local)
-		if _question_modal != null and _question_modal.visible:
-			_question_modal.set_tactical_tools_state(ts_local)
+	var ts_local: Dictionary = (
+		DoctrineManager.normalize_tactical_tools_state(tt_all[_local_piece_id] as Dictionary, _selected_human_role)
+		if tt_all.has(_local_piece_id)
+		else DoctrineManager.build_default_tactical_tools_state(_selected_human_role, _local_piece_id)
+	)
+	_hud.update_tactical_tools(ts_local)
+	if _question_modal != null and _question_modal.visible:
+		_question_modal.set_tactical_tools_state(ts_local)
 	if _momentum_bar != null:
 		_momentum_bar.update_from_chess_eval(int(snap.get("eval_cp", 0)))
 
@@ -2068,56 +2113,110 @@ func _render_match_over_stats(stats_dict: Dictionary) -> void:
 	if _stats_container == null or _stats_panel == null:
 		return
 	for child: Node in _stats_container.get_children():
+		_stats_container.remove_child(child)
 		child.queue_free()
 	var seats: Dictionary = stats_dict.get("seats", {})
 	if seats.is_empty():
 		_stats_panel.visible = false
 		return
+
+	var team_totals: Dictionary = {
+		GameTypes.Team.ALPHA: {"moves": 0, "ok": 0, "all": 0, "parries": 0, "auctions": 0, "ms": 0, "timed": 0, "name": ""},
+		GameTypes.Team.BRAVO: {"moves": 0, "ok": 0, "all": 0, "parries": 0, "auctions": 0, "ms": 0, "timed": 0, "name": ""},
+	}
 	for seat_id: String in seats.keys():
 		var entry: Dictionary = seats[seat_id] as Dictionary
-		var team_id: int = int(entry.get("team", GameTypes.Team.ALPHA))
-		var t_color: Color = UiStyle.TEAM_ALPHA if team_id == GameTypes.Team.ALPHA else UiStyle.TEAM_BRAVO
+		var team_id: int = int(entry.get("team", GameTypes.Team.BRAVO if seat_id.begins_with("bravo") else GameTypes.Team.ALPHA))
+		if not team_totals.has(team_id):
+			team_id = GameTypes.Team.ALPHA
+		var agg: Dictionary = team_totals[team_id]
+		agg["moves"] = int(agg["moves"]) + int(entry.get("moves_played", 0))
+		agg["ok"] = int(agg["ok"]) + int(entry.get("questions_correct", 0))
+		agg["all"] = int(agg["all"]) + int(entry.get("questions_answered", 0))
+		agg["parries"] = int(agg["parries"]) + int(entry.get("parries_won", 0))
+		agg["auctions"] = int(agg["auctions"]) + int(entry.get("auctions_won", 0))
+		agg["ms"] = int(agg["ms"]) + int(entry.get("total_response_time_ms", 0))
+		agg["timed"] = int(agg["timed"]) + int(entry.get("timed_answers_count", 0))
+		if str(agg["name"]).is_empty():
+			var d_name: String = str(entry.get("display_name", "")).strip_edges()
+			if not d_name.is_empty():
+				agg["name"] = d_name
+		team_totals[team_id] = agg
+
+	var cards_row := HBoxContainer.new()
+	cards_row.name = "TeamStatsSideBySide"
+	cards_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards_row.add_theme_constant_override("separation", 10)
+	_stats_container.add_child(cards_row)
+
+	var speed_lbl: String = TranslationServer.translate("STAT_AVG_SPEED")
+	if speed_lbl == "STAT_AVG_SPEED":
+		speed_lbl = "Ort. Hız"
+
+	for team_id: int in [GameTypes.Team.ALPHA, GameTypes.Team.BRAVO]:
+		var agg: Dictionary = team_totals[team_id]
+		var is_alpha: bool = (team_id == GameTypes.Team.ALPHA)
+		var accent_col: Color = UiStyle.ACCENT_GOLD if is_alpha else UiStyle.TEAM_BRAVO
+		var hdr_col: Color = UiStyle.TEAM_ALPHA if is_alpha else Color("#D8828B")
 		var card := PanelContainer.new()
+		card.name = "StatsCard_Alpha" if is_alpha else "StatsCard_Bravo"
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", UiStyle.make_panel(UiStyle.BG_ELEVATED, Color(t_color.r, t_color.g, t_color.b, 0.45), UiStyle.RADIUS_SM, 1, 10, 6))
+		var card_sb := UiStyle.make_museum_modal_panel(12, 10, accent_col)
+		card_sb.bg_color = UiStyle.BG_ELEVATED
+		card_sb.shadow_size = 0
+		card.add_theme_stylebox_override("panel", card_sb)
+
 		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 3)
+		cv.add_theme_constant_override("separation", 4)
 		card.add_child(cv)
 
-		var disp_name: String = str(entry.get("display_name", "")).strip_edges()
-		var t_lbl: String = TranslationServer.translate("HUD_WHITE_ALPHA" if team_id == GameTypes.Team.ALPHA else "HUD_BLACK_BRAVO")
+		var t_lbl: String = TranslationServer.translate("HUD_WHITE_ALPHA" if is_alpha else "HUD_BLACK_BRAVO")
+		var disp_name: String = str(agg["name"]).strip_edges()
 		var hdr := Label.new()
-		hdr.text = ("%s — %s" % [t_lbl, disp_name]) if not disp_name.is_empty() else t_lbl
+		hdr.text = ("%s" % t_lbl) if disp_name.is_empty() else ("%s — %s" % [t_lbl, disp_name])
 		hdr.add_theme_font_size_override("font_size", 12)
-		hdr.add_theme_color_override("font_color", t_color.lightened(0.2))
+		hdr.add_theme_color_override("font_color", hdr_col)
+		hdr.clip_text = true
+		hdr.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UiStyle.apply_display_font(hdr, true)
 		cv.add_child(hdr)
 
-		var q_ok: int = int(entry.get("questions_correct", 0))
-		var q_all: int = int(entry.get("questions_answered", 0))
-		var acc_pct: int = int(entry.get("accuracy_pct", MatchStats.compute_accuracy_percent(q_ok, q_all)))
-		var moves_n: int = int(entry.get("moves_played", 0))
-		var parries_n: int = int(entry.get("parries_won", 0))
-		var auc_n: int = int(entry.get("auctions_won", 0))
-		var total_ms: int = int(entry.get("total_response_time_ms", 0))
-		var timed_cnt: int = int(entry.get("timed_answers_count", 0))
-		var avg_str: String = ("%.1f sn" % (float(total_ms) / float(timed_cnt) / 1000.0)) if timed_cnt > 0 else "—"
-		var speed_lbl: String = TranslationServer.translate("STAT_AVG_SPEED")
-		if speed_lbl == "STAT_AVG_SPEED":
-			speed_lbl = "Ort. Hız"
+		var div := ColorRect.new()
+		div.custom_minimum_size = Vector2(0, 1)
+		div.color = UiStyle.BORDER_SUBTLE
+		cv.add_child(div)
 
-		var metrics := Label.new()
-		metrics.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		metrics.text = "%s: %d  •  %s: %d%% (%d/%d)  •  %s: %d  •  %s: %d  •  %s: %s" % [
-			TranslationServer.translate("STAT_MOVES"), moves_n,
-			TranslationServer.translate("STAT_ACCURACY"), acc_pct, q_ok, q_all,
-			TranslationServer.translate("STAT_PARRIES"), parries_n,
-			TranslationServer.translate("STAT_AUCTIONS"), auc_n,
-			speed_lbl, avg_str,
+		var q_ok: int = int(agg["ok"])
+		var q_all: int = int(agg["all"])
+		var acc_pct: int = MatchStats.compute_accuracy_percent(q_ok, q_all)
+		var timed_cnt: int = int(agg["timed"])
+		var avg_str: String = ("%.1f sn" % (float(agg["ms"]) / float(timed_cnt) / 1000.0)) if timed_cnt > 0 else "—"
+
+		var rows_data: Array[Array] = [
+			[TranslationServer.translate("STAT_MOVES"), str(int(agg["moves"]))],
+			[TranslationServer.translate("STAT_ACCURACY"), "%d%% (%d/%d)" % [acc_pct, q_ok, q_all]],
+			[TranslationServer.translate("STAT_PARRIES"), str(int(agg["parries"]))],
+			[TranslationServer.translate("STAT_AUCTIONS"), str(int(agg["auctions"]))],
+			[speed_lbl, avg_str],
 		]
-		metrics.add_theme_font_size_override("font_size", 11)
-		metrics.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
-		cv.add_child(metrics)
-		_stats_container.add_child(card)
+		for row_pair: Array in rows_data:
+			var r_hbox := HBoxContainer.new()
+			var k_lbl := Label.new()
+			k_lbl.text = str(row_pair[0])
+			k_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			k_lbl.add_theme_font_size_override("font_size", 11)
+			k_lbl.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+			r_hbox.add_child(k_lbl)
+			var v_lbl := Label.new()
+			v_lbl.text = str(row_pair[1])
+			v_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			v_lbl.add_theme_font_size_override("font_size", 11)
+			v_lbl.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
+			UiStyle.apply_tabular_nums(v_lbl)
+			r_hbox.add_child(v_lbl)
+			cv.add_child(r_hbox)
+
+		cards_row.add_child(card)
 	_stats_panel.visible = true
 
 
@@ -2576,6 +2675,7 @@ func _sync_settings_drawer_state() -> void:
 func _on_quick_play_requested(time_control_preset: int) -> void:
 	var st: Dictionary = GameTypes.get_default_match_settings()
 	st["time_control"] = time_control_preset
+	st["team_size"] = 1
 	_role_select_view.set_selected_match_settings(st)
 	_on_role_confirmed(_role_select_view.get_selected_role())
 	if _board_view_3d != null:

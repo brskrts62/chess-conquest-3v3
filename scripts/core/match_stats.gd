@@ -27,7 +27,19 @@ func reset(board: BoardState = null, roster_seats: Dictionary = {}) -> void:
 	_turning_point_events.clear()
 	_turning_point.clear()
 	_player_titles.clear()
-	var active_ids: Array[String] = board.get_all_piece_ids() if board != null else SEAT_IDS
+	var active_ids: Array[String] = []
+	if board != null:
+		active_ids = board.get_all_piece_ids()
+	elif not roster_seats.is_empty():
+		for sid: String in SEAT_IDS:
+			if roster_seats.has(sid):
+				active_ids.append(sid)
+		for raw_sid: Variant in roster_seats.keys():
+			var s_str: String = str(raw_sid)
+			if not (s_str in active_ids):
+				active_ids.append(s_str)
+	else:
+		active_ids = SEAT_IDS
 	for seat_id: String in active_ids:
 		var team: int = GameTypes.Team.BRAVO if seat_id.begins_with("bravo") else GameTypes.Team.ALPHA
 		_seats[seat_id] = {

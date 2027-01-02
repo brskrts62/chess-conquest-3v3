@@ -1,6 +1,6 @@
 class_name MainMenuView
 extends Control
-## Magazine-cover Lichess-speed Main Menu for LoreConquest v3.1.2.
+## Magazine-cover Lichess-speed Main Menu for LoreConquest v3.1.3.
 ## Features a living orbiting 3D tournament table backdrop, frosted obsidian top bar
 ## with original SVG emblem, 3 one-click time control cards (5+0 / 10+0 / 15+10),
 ## 2 balanced secondary action cards, and compact 5-theme switcher.
@@ -43,6 +43,17 @@ var _howto_button: Button
 var _theme_buttons: Dictionary = {}
 var _footer_label: Label
 var _rules_modal: RulesModal
+var _embedded_portal: bool = false
+
+
+func set_embedded_portal(enabled: bool) -> void:
+	_embedded_portal = enabled
+	if _top_bar != null:
+		var left_pad: int = 124 if _embedded_portal else 24
+		_top_bar.add_theme_stylebox_override("panel", UiStyle.make_docked_bar(Color(0.031, 0.035, 0.047, 0.78), UiStyle.BORDER_SUBTLE, 24, 10))
+		var sb := _top_bar.get_theme_stylebox("panel") as StyleBoxFlat
+		if sb != null:
+			sb.content_margin_left = left_pad
 
 
 func _ready() -> void:
@@ -192,7 +203,7 @@ func _build_ui() -> void:
 	brand_col.add_child(_title_label)
 
 	_version_label = Label.new()
-	_version_label.text = "v3.1.2"
+	_version_label.text = "v3.1.3"
 	_version_label.add_theme_font_size_override("font_size", 11)
 	_version_label.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
 	brand_col.add_child(_version_label)

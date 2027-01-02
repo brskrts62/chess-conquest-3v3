@@ -302,3 +302,88 @@ static func can_use_seal(seal: Dictionary, context: Dictionary) -> Dictionary:
 	if bool(seal.get("requires_tier_below_3", false)) and int(context.get("tier", 1)) >= 3:
 		return {"ok": false, "reason": "already_tier_3"}
 	return {"ok": true, "reason": ""}
+
+
+static func build_default_tactical_tools_state(role_id: int, seat_id: String = "alpha_0") -> Dictionary:
+	var doc: Dictionary = get_doctrine(role_id)
+	var raw_seals: Array = doc.get("seals", [])
+	var per_slot: int = GameTypes.TACTICAL_TOOL_CHARGES_PER_SLOT
+	var slots: Array[Dictionary] = []
+	for i: int in range(mini(raw_seals.size(), 3)):
+		var s: Dictionary = raw_seals[i] as Dictionary
+		slots.append({
+			"slot": i,
+			"hotkey": str(s.get("hotkey", ["Q", "W", "E"][i])),
+			"id": str(s.get("id", "")),
+			"name_key": str(s.get("name_key", "")),
+			"desc_key": str(s.get("desc_key", "")),
+			"icon": str(s.get("icon", "tool_strike")),
+			"defense_only": bool(s.get("defense_only", false)),
+			"mc_only": bool(s.get("mc_only", false)),
+			"requires_tier_below_3": bool(s.get("requires_tier_below_3", false)),
+			"needs_category_choice": bool(s.get("needs_category_choice", false)),
+			"charges": per_slot,
+			"max_charges": per_slot,
+			"usable": false,
+			"can_use_now": false,
+			"used": false,
+			"active_now": false,
+		})
+	return {
+		"seat_id": seat_id,
+		"role": role_id,
+		"doctrine_id": str(doc.get("id", "tactician")),
+		"doctrine_name_key": str(doc.get("name_key", "DOCTRINE_TACTICIAN_NAME")),
+		"doctrine_crest_key": str(doc.get("crest_key", "DOCTRINE_TACTICIAN_CREST")),
+		"silenced": false,
+		"slots": slots,
+		"tools": slots,
+		"charges": [per_slot, per_slot, per_slot],
+		"remaining_charges": per_slot * 3,
+		"max_charges": GameTypes.TACTICAL_TOOL_MAX_CHARGES,
+	}
+
+
+static func normalize_tactical_tools_state(tools_state: Dictionary, fallback_role: int = GameTypes.PieceRole.KNIGHT) -> Dictionary:
+	if tools_state.is_empty():
+		return build_default_tactical_tools_state(fallback_role)
+	var out: Dictionary = tools_state.duplicate(true)
+	var role_id: int = int(out.get("role", fallback_role))
+	var doc: Dictionary = get_doctrine(role_id)
+	var doc_seals: Array = doc.get("seals", [])
+	var raw_tools: Variant = out.get("slots", out.get("tools", []))
+	var tools_arr: Array = raw_tools as Array if (raw_tools is Array and not (raw_tools as Array).is_empty()) else doc_seals
+	var per_slot_default: int = GameTypes.TACTICAL_TOOL_CHARGES_PER_SLOT
+	var norm_slots: Array[Dictionary] = []
+	var sum_rem: int = 0
+	var sum_max: int = 0
+	for i: int in range(mini(tools_arr.size(), 3)):
+		var td: Dictionary = (tools_arr[i] as Dictionary).duplicate(true) if tools_arr[i] is Dictionary else {}
+		var fallback_seal: Dictionary = (doc_seals[i] as Dictionary) if i < doc_seals.size() else {}
+		if not td.has("hotkey"):
+			td["hotkey"] = str(fallback_seal.get("hotkey", ["Q", "W", "E"][i]))
+		if not td.has("name_key"):
+			td["name_key"] = str(fallback_seal.get("name_key", ""))
+		if not td.has("desc_key"):
+			td["desc_key"] = str(fallback_seal.get("desc_key", ""))
+		var max_slot_c: int = maxi(1, int(td.get("max_charges", per_slot_default)))
+		var is_used_flag: bool = bool(td.get("used", false))
+		var rem_slot_c: int = 0
+		if td.has("charges"):
+			rem_slot_c = maxi(0, int(td.get("charges", per_slot_default)))
+		else:
+			rem_slot_c = 0 if is_used_flag else max_slot_c
+		td["max_charges"] = max_slot_c
+		td["charges"] = rem_slot_c
+		td["used"] = rem_slot_c <= 0
+		sum_rem += rem_slot_c
+		sum_max += max_slot_c
+		norm_slots.append(td)
+	out["role"] = role_id
+	out["slots"] = norm_slots
+	out["tools"] = norm_slots
+	out["max_charges"] = sum_max if sum_max > 0 else GameTypes.TACTICAL_TOOL_MAX_CHARGES
+	out["remaining_charges"] = sum_rem if not out.has("remaining_charges") else clampi(int(out.get("remaining_charges", sum_rem)), 0, int(out["max_charges"]))
+	if int(out["remaining_charges"]) == 0 and sum_rem > 0:
+		out["remaining_charges"] = sum_rem
+	return out

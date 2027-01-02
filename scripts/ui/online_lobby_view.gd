@@ -7,6 +7,7 @@ extends Control
 signal back_requested
 signal start_online_match_requested
 signal rules_requested
+signal settings_requested
 
 enum LobbyEntryMode {
 	PUBLIC = 0,
@@ -55,6 +56,10 @@ var _theme_button: Button
 var _lang_button: Button
 var _howto_button: Button
 var _server_settings_button: Button
+var _settings_drawer_button: Button
+var _conn_dot: ColorRect
+var _conn_short_label: Label
+var _embedded_portal: bool = false
 var _status_label: Label
 var _open_private_room_button: Button
 
@@ -277,6 +282,14 @@ func show_connected_room() -> void:
 	refresh_texts()
 
 
+func set_embedded_portal(enabled: bool) -> void:
+	_embedded_portal = enabled
+	if _top_bar != null:
+		var sb := _top_bar.get_theme_stylebox("panel") as StyleBoxFlat
+		if sb != null:
+			sb.content_margin_left = 124 if _embedded_portal else 20
+
+
 func get_room_entry_mode() -> int:
 	return _room_entry_mode
 
@@ -496,6 +509,14 @@ func refresh_texts() -> void:
 		_lang_button.text = tr("UI_BTN_LANG")
 	if _howto_button != null:
 		_howto_button.text = tr("MENU_BTN_HOW_TO_PLAY")
+	if _settings_drawer_button != null:
+		var set_txt: String = tr("SETTINGS_TITLE")
+		_settings_drawer_button.text = set_txt if set_txt != "SETTINGS_TITLE" else "Ayarlar"
+	if _conn_dot != null:
+		_conn_dot.color = UiStyle.SUCCESS if _is_connected_view else (UiStyle.ACCENT_GOLD if _is_connecting else UiStyle.TEXT_MUTED)
+	if _conn_short_label != null:
+		var ck: String = "LOBBY_CONN_CONNECTED" if _is_connected_view else ("LOBBY_CONN_CONNECTING" if _is_connecting else "LOBBY_CONN_READY")
+		_conn_short_label.text = tr(ck)
 	if _server_settings_button != null:
 		_server_settings_button.text = tr("LOBBY_BTN_SERVER_SETTINGS")
 	if _server_settings_title_label != null:
@@ -656,35 +677,52 @@ func _build_ui() -> void:
 	right_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(right_spacer)
 
+	var conn_chip := HBoxContainer.new()
+	conn_chip.add_theme_constant_override("separation", 6)
+	conn_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header_row.add_child(conn_chip)
+
+	_conn_dot = ColorRect.new()
+	_conn_dot.custom_minimum_size = Vector2(8, 8)
+	_conn_dot.color = UiStyle.ACCENT_GOLD
+	_conn_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	conn_chip.add_child(_conn_dot)
+
+	_conn_short_label = Label.new()
+	_conn_short_label.text = "Online"
+	_conn_short_label.add_theme_font_size_override("font_size", 11)
+	_conn_short_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
+	conn_chip.add_child(_conn_short_label)
+
+	_settings_drawer_button = Button.new()
+	_settings_drawer_button.name = "LobbySettingsButton"
+	_settings_drawer_button.custom_minimum_size = Vector2(0, 32)
+	_settings_drawer_button.clip_text = false
+	_settings_drawer_button.icon = UiStyle.get_icon("settings")
+	_settings_drawer_button.expand_icon = true
+	_settings_drawer_button.add_theme_font_size_override("font_size", 13)
+	UiStyle.style_secondary_button(_settings_drawer_button, UiStyle.RADIUS_SM, 10, 4)
+	_settings_drawer_button.pressed.connect(func() -> void: settings_requested.emit())
+	header_row.add_child(_settings_drawer_button)
+
+	# Legacy scattered buttons kept hidden (unified into SettingsDrawer)
 	_theme_button = Button.new()
-	_theme_button.custom_minimum_size = Vector2(0, 32)
-	_theme_button.clip_text = false
-	_theme_button.add_theme_font_size_override("font_size", 13)
-	UiStyle.style_secondary_button(_theme_button, UiStyle.RADIUS_SM, 10, 4)
+	_theme_button.visible = false
 	_theme_button.pressed.connect(_on_theme_cycle_pressed)
 	header_row.add_child(_theme_button)
 
 	_lang_button = Button.new()
-	_lang_button.custom_minimum_size = Vector2(0, 32)
-	_lang_button.clip_text = false
-	_lang_button.add_theme_font_size_override("font_size", 13)
-	UiStyle.style_secondary_button(_lang_button, UiStyle.RADIUS_SM, 10, 4)
+	_lang_button.visible = false
 	_lang_button.pressed.connect(_on_lang_cycle_pressed)
 	header_row.add_child(_lang_button)
 
 	_howto_button = Button.new()
-	_howto_button.custom_minimum_size = Vector2(0, 32)
-	_howto_button.clip_text = false
-	_howto_button.add_theme_font_size_override("font_size", 13)
-	UiStyle.style_secondary_button(_howto_button, UiStyle.RADIUS_SM, 10, 4)
+	_howto_button.visible = false
 	_howto_button.pressed.connect(func() -> void: rules_requested.emit())
 	header_row.add_child(_howto_button)
 
 	_server_settings_button = Button.new()
-	_server_settings_button.custom_minimum_size = Vector2(0, 32)
-	_server_settings_button.clip_text = false
-	_server_settings_button.add_theme_font_size_override("font_size", 13)
-	UiStyle.style_secondary_button(_server_settings_button, UiStyle.RADIUS_SM, 10, 4)
+	_server_settings_button.visible = false
 	_server_settings_button.pressed.connect(open_server_settings)
 	header_row.add_child(_server_settings_button)
 
@@ -1149,18 +1187,21 @@ func _build_team_card(parent: Control, team: int, accent: Color) -> Label:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var sb := UiStyle.make_team_accent_panel(accent, UiStyle.BG_SURFACE_INSET, UiStyle.RADIUS_SM, 12, 10)
+	var sb := UiStyle.make_museum_modal_panel(12, 10, accent)
+	sb.bg_color = UiStyle.BG_SURFACE_INSET
+	sb.shadow_size = 0
 	card.add_theme_stylebox_override("panel", sb)
 	parent.add_child(card)
 	_team_cards.append(card)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 4)
+	vbox.add_theme_constant_override("separation", 5)
 	card.add_child(vbox)
 
 	var header := Label.new()
 	header.add_theme_font_size_override("font_size", 14)
-	header.add_theme_color_override("font_color", accent)
+	header.add_theme_color_override("font_color", accent if team == GameTypes.Team.ALPHA else Color("#D8828B"))
+	UiStyle.apply_display_font(header, true)
 	vbox.add_child(header)
 
 	var prefix: String = "alpha_" if team == GameTypes.Team.ALPHA else "bravo_"

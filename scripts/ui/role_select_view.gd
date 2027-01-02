@@ -70,6 +70,7 @@ var _title_label: Label
 var _subtitle_label: Label
 var _start_button: Button
 var _role_cards: Array[Dictionary] = []
+var _embedded_portal: bool = false
 var _settings_title_label: Label
 var _bot_diff_label: Label
 var _match_len_label: Label
@@ -125,12 +126,25 @@ func select_role(role_id: int) -> void:
 		_select_role(role_id)
 
 
+func set_embedded_portal(enabled: bool) -> void:
+	_embedded_portal = enabled
+	if _top_bar != null:
+		var sb := _top_bar.get_theme_stylebox("panel") as StyleBoxFlat
+		if sb != null:
+			sb.content_margin_left = 124 if _embedded_portal else 20
+
+
 func get_selected_match_settings() -> Dictionary:
-	return _selected_match_settings.duplicate(true)
+	var out: Dictionary = _selected_match_settings.duplicate(true)
+	out["team_size"] = 1
+	out["question_mix"] = GameTypes.QuestionMixProfile.BALANCED
+	return out
 
 
 func set_selected_match_settings(settings: Dictionary) -> void:
 	_selected_match_settings = GameTypes.sanitize_match_settings(settings)
+	_selected_match_settings["team_size"] = 1
+	_selected_match_settings["question_mix"] = GameTypes.QuestionMixProfile.BALANCED
 	_refresh_settings_visuals()
 
 
@@ -526,41 +540,12 @@ func _build_local_settings_card(parent: VBoxContainer) -> void:
 		timer_row.add_child(b)
 		_timer_preset_buttons[t_id] = b
 
-	_team_size_label = Label.new()
-	_team_size_label.add_theme_font_size_override("font_size", 13)
-	_team_size_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
-	parent.add_child(_team_size_label)
-	var size_row := HBoxContainer.new()
-	size_row.add_theme_constant_override("separation", 6)
-	parent.add_child(size_row)
-	for sz: int in [1, 2, 3, 5]:
-		var b := Button.new()
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 36)
-		b.clip_text = false
-		b.add_theme_font_size_override("font_size", 13)
-		var captured_sz: int = sz
-		b.pressed.connect(func() -> void: _on_local_setting_changed("team_size", captured_sz))
-		size_row.add_child(b)
-		_team_size_buttons[sz] = b
-
-	_q_mix_label = Label.new()
-	_q_mix_label.add_theme_font_size_override("font_size", 13)
-	_q_mix_label.add_theme_color_override("font_color", UiStyle.TEXT_SECONDARY)
-	parent.add_child(_q_mix_label)
-	var mix_row := HBoxContainer.new()
-	mix_row.add_theme_constant_override("separation", 6)
-	parent.add_child(mix_row)
-	for mix_id: int in [GameTypes.QuestionMixProfile.BALANCED, GameTypes.QuestionMixProfile.PURE_TRIVIA, GameTypes.QuestionMixProfile.CHESS_PRO]:
-		var b := Button.new()
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 36)
-		b.clip_text = false
-		b.add_theme_font_size_override("font_size", 12)
-		var captured_mix: int = mix_id
-		b.pressed.connect(func() -> void: _on_local_setting_changed("question_mix", captured_mix))
-		mix_row.add_child(b)
-		_q_mix_buttons[mix_id] = b
+	_team_size_label = null
+	_q_mix_label = null
+	_team_size_buttons.clear()
+	_q_mix_buttons.clear()
+	_selected_match_settings["team_size"] = 1
+	_selected_match_settings["question_mix"] = GameTypes.QuestionMixProfile.BALANCED
 
 
 func _on_local_setting_changed(key: String, val: int) -> void:

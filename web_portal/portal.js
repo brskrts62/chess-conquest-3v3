@@ -1,4 +1,4 @@
-/* LoreConquest v3.1.2 — Grand Archive & Strategy Museum Portal Logic */
+/* LoreConquest v3.1.3 — Grand Archive & Strategy Museum Portal Logic */
 (function () {
   "use strict";
 
@@ -33,17 +33,35 @@
       spotRgb: "140, 106, 48",
       alphaBoost: 1.15,
     },
+    verdigris: {
+      metaBg: "#091210",
+      lineRgb: "194, 162, 104",
+      secondaryRgb: "143, 163, 156",
+      moteRgb: "194, 162, 104",
+      spotRgb: "102, 148, 134",
+      alphaBoost: 1.06,
+    },
+    porphyry: {
+      metaBg: "#130B0E",
+      lineRgb: "207, 169, 104",
+      secondaryRgb: "166, 146, 152",
+      moteRgb: "226, 191, 132",
+      spotRgb: "152, 76, 98",
+      alphaBoost: 1.08,
+    },
   };
 
   const I18N = {
     tr: {
-      page_title: "LoreConquest v3.1.2 — Büyük Arşiv & Strateji Müzesi",
+      page_title: "LoreConquest v3.1.3 — Büyük Arşiv & Strateji Müzesi",
       nav_arena: "Arena",
       nav_exhibit: "Canlı Önizleme",
       nav_doctrines: "Doktrinler",
       theme_obsidian: "Obsidyen Müze",
       theme_alexandria: "İskenderiye Arşivi",
       theme_alabaster: "Alabaster Mermer",
+      theme_verdigris: "Patina Bronz",
+      theme_porphyry: "İmparatorluk Porfiri",
       nick_default: "Oyuncu",
       nick_label: "Takma Ad",
       nick_placeholder: "Oyuncu",
@@ -85,7 +103,7 @@
       doc_launch: "Bu Doktrinle Oyna",
       footer_mid: "1.330+ Özgün Soru · FIDE 32 · 3D WebGL",
       footer_right: "Özgün Varlıklar & SIL OFL Fontlar",
-      arena_exit: "← Portala Dön",
+      arena_exit: "← Portal",
       arena_loading: "3D WebGL arenası hazırlanıyor...",
       doc_knight_name: "Taktikçi",
       doc_knight_piece: "At",
@@ -99,13 +117,15 @@
       doc_pawn_piece: "Piyon",
     },
     en: {
-      page_title: "LoreConquest v3.1.2 — Grand Archive & Strategy Museum",
+      page_title: "LoreConquest v3.1.3 — Grand Archive & Strategy Museum",
       nav_arena: "Arena",
       nav_exhibit: "Live Exhibit",
       nav_doctrines: "Doctrines",
       theme_obsidian: "Obsidian Museum",
       theme_alexandria: "Alexandria Archive",
       theme_alabaster: "Alabaster Marble",
+      theme_verdigris: "Verdigris Bronze",
+      theme_porphyry: "Imperial Porphyry",
       nick_default: "Player",
       nick_label: "Nickname",
       nick_placeholder: "Player",
@@ -147,7 +167,7 @@
       doc_launch: "Play This Doctrine",
       footer_mid: "1,330+ Original Questions · FIDE 32 · 3D WebGL",
       footer_right: "Original Assets & SIL OFL Fonts",
-      arena_exit: "← Back to Portal",
+      arena_exit: "← Portal",
       arena_loading: "Preparing 3D WebGL arena...",
       doc_knight_name: "Tactician",
       doc_knight_piece: "Knight",
@@ -161,13 +181,15 @@
       doc_pawn_piece: "Pawn",
     },
     ru: {
-      page_title: "LoreConquest v3.1.2 — Великий Архив и Музей Стратегии",
+      page_title: "LoreConquest v3.1.3 — Великий Архив и Музей Стратегии",
       nav_arena: "Арена",
       nav_exhibit: "Экспонат",
       nav_doctrines: "Доктрины",
       theme_obsidian: "Обсидиановый музей",
       theme_alexandria: "Архив Александрии",
       theme_alabaster: "Алебастровый мрамор",
+      theme_verdigris: "Патинированная бронза",
+      theme_porphyry: "Императорский порфир",
       nick_default: "Игрок",
       nick_label: "Никнейм",
       nick_placeholder: "Игрок",
@@ -209,7 +231,7 @@
       doc_launch: "Играть этой доктриной",
       footer_mid: "1 330+ вопросов · ФИДЕ 32 · 3D WebGL",
       footer_right: "Оригинальные ассеты и шрифты SIL OFL",
-      arena_exit: "← Назад на портал",
+      arena_exit: "← Портал",
       arena_loading: "Подготовка 3D WebGL арены...",
       doc_knight_name: "Тактик",
       doc_knight_piece: "Конь",
@@ -665,6 +687,7 @@
     params.set("lang", state.lang);
     params.set("theme", state.theme);
     params.set("salon", state.theme);
+    params.set("embedded", "1");
     if (state.nick) params.set("nick", state.nick);
     if (opts.room) params.set("room", opts.room);
     if (opts.tab) params.set("tab", opts.tab);

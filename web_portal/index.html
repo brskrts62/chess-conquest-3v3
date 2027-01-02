@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LoreConquest v3.1.2 — Büyük Arşiv &amp; Strateji Müzesi</title>
+  <title>LoreConquest v3.1.3 — Büyük Arşiv &amp; Strateji Müzesi</title>
   <meta name="description" content="32 taşlı saf FIDE satrançta her taş yeme hamlesi bir genel kültür düellosudur — 1.330+ özgün soru, zaman açık artırması ve 5 Komutan Doktrini. Kurulumsuz.">
   <meta name="theme-color" content="#08090C" id="meta-theme-color">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -18,8 +18,8 @@
   <meta name="twitter:title" content="LoreConquest — Büyük Arşiv &amp; Strateji Müzesi">
   <meta name="twitter:description" content="Hamlelerinle kuşat, bilginle fethet — ücretsiz ve kurulumsuz.">
   <meta name="twitter:image" content="https://loreconquest.com/og-card.png">
-  <link rel="stylesheet" href="portal.css?v=3.1.2">
-  <script src="portal.js?v=3.1.2" defer></script>
+  <link rel="stylesheet" href="portal.css?v=3.1.3">
+  <script src="portal.js?v=3.1.3" defer></script>
 </head>
 <body>
   <!-- Living Museum Backdrop: Astrolabe & Strategy Map Canvas + Chiaroscuro + Subtle Grain -->
@@ -42,7 +42,7 @@
       </nav>
 
       <div class="header-controls">
-        <!-- 3 Minimal Atmosphere Swatch Buttons (No Dropdown) -->
+        <!-- 5 Minimal Atmosphere Swatch Buttons (No Dropdown) -->
         <div class="atmosphere-picker" role="group" aria-label="Müze atmosferi">
           <button
             type="button"
@@ -67,6 +67,22 @@
             aria-pressed="false"
             data-i18n-title="theme_alabaster"
             title="Alabaster Mermer"
+          ></button>
+          <button
+            type="button"
+            class="atmo-dot"
+            data-theme-btn="verdigris"
+            aria-pressed="false"
+            data-i18n-title="theme_verdigris"
+            title="Patina Bronz"
+          ></button>
+          <button
+            type="button"
+            class="atmo-dot"
+            data-theme-btn="porphyry"
+            aria-pressed="false"
+            data-i18n-title="theme_porphyry"
+            title="İmparatorluk Porfiri"
           ></button>
         </div>
 
@@ -352,7 +368,7 @@
     <div class="container colophon-inner">
       <div class="colophon-brand">
         <img src="assets/icons/loreconquest_emblem.svg" alt="" width="20" height="20" class="colophon-emblem">
-        <span>LoreConquest v3.1.2</span>
+        <span>LoreConquest v3.1.3</span>
       </div>
       <div class="colophon-mid" data-i18n="footer_mid">1.330+ Özgün Soru · FIDE 32 · 3D WebGL</div>
       <div class="colophon-right" data-i18n="footer_right">Özgün Varlıklar &amp; SIL OFL Fontlar</div>
@@ -362,7 +378,7 @@
   <!-- Full-Screen 3D Godot Arena Overlay -->
   <div class="arena-overlay" id="arena-overlay" hidden aria-modal="true" role="dialog" aria-label="LoreConquest 3D Arena">
     <button type="button" class="arena-exit-btn" id="btn-exit-arena" data-i18n="arena_exit">
-      ← Portala Dön
+      ← Portal
     </button>
 
     <div class="arena-loader" id="arena-loader">

@@ -192,9 +192,15 @@ func _test_main_menu_and_lobby_hit_test_audit() -> void:
 	await process_frame
 	_assert(lobby._status_key == "LOBBY_STATUS_INVITE_COPIED", "Lobby 'Davet Linki' button copies invite via mouse click")
 
-	_click_control_via_input(lobby._server_settings_button)
+	_click_control_via_input(lobby._settings_drawer_button)
 	await process_frame
-	_assert(lobby.is_server_settings_open(), "Lobby 'Sunucu' button opens server settings modal via mouse click")
+	_assert(scene._settings_drawer != null and scene._settings_drawer.is_open(), "Lobby 'Ayarlar' button opens shared SettingsDrawer via mouse click")
+	if scene._settings_drawer != null:
+		scene._settings_drawer.close_drawer()
+
+	lobby.open_server_settings()
+	await process_frame
+	_assert(lobby.is_server_settings_open(), "Lobby open_server_settings() opens server settings modal")
 	_click_control_via_input(lobby._server_settings_close_button)
 	await process_frame
 	_assert(not lobby.is_server_settings_open(), "Server settings 'Kapat' button closes modal via mouse click")

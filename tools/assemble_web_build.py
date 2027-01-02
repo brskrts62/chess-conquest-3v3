@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble LoreConquest v3.1.2 Web distribution in build/web/.
+"""Assemble LoreConquest v3.1.3 Web distribution in build/web/.
 
 Expects Godot WebGL export to already be generated at build/web/game.html
 (with game.js, game.wasm, game.pck), then copies the editorial Web Portal

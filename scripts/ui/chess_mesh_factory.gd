@@ -326,33 +326,39 @@ static func create_team_material(team: int, is_king: bool = false, theme_id: Str
 			mat.rim = 0.88
 			mat.rim_tint = 0.75
 		"sculpted_baroque":
-			# Warm porcelain ivory (Alpha) & deep obsidian (Bravo) with refined clearcoat & rim
+			# Warm matte ivory (Alpha) & satin ebony (Bravo) with crisp rim silhouette
 			if is_alpha:
-				mat.albedo_color = Color("#F2EADF") if is_king else Color("#ECE3D3")
+				mat.albedo_color = Color("#EFE6D4") if is_king else Color("#EAE2D2")
+				mat.metallic = 0.02
+				mat.roughness = 0.52
+				mat.metallic_specular = 0.26
+				mat.clearcoat_enabled = false
 			else:
-				mat.albedo_color = Color("#242832") if is_king else Color("#1C1F27")
-			mat.metallic = 0.06
-			mat.roughness = 0.26
-			mat.clearcoat_enabled = true
-			mat.clearcoat = 0.45
-			mat.clearcoat_roughness = 0.18
-			mat.rim_enabled = true
-			mat.rim = 0.48
-			mat.rim_tint = 0.42
+				mat.albedo_color = Color("#252831") if is_king else Color("#1F2229")
+				mat.metallic = 0.08
+				mat.roughness = 0.42
+				mat.metallic_specular = 0.38
+				mat.clearcoat_enabled = false
+				mat.rim_enabled = true
+				mat.rim = 0.58
+				mat.rim_tint = 0.36
 		_:
-			# royal_gold (default): Lustrous Porcelain Ivory (Alpha) & Deep Obsidian (Bravo)
+			# royal_gold (default): Museum Matte Ivory (Alpha) & Satin Ebony (Bravo)
 			if is_alpha:
-				mat.albedo_color = Color("#EFE6D5") if is_king else Color("#E8DEC9")
+				mat.albedo_color = Color("#EFE6D4") if is_king else Color("#EAE2D2")
+				mat.metallic = 0.02
+				mat.roughness = 0.52
+				mat.metallic_specular = 0.26
+				mat.clearcoat_enabled = false
 			else:
-				mat.albedo_color = Color("#262A34") if is_king else Color("#1E2128")
-			mat.metallic = 0.05
-			mat.roughness = 0.28
-			mat.clearcoat_enabled = true
-			mat.clearcoat = 0.40
-			mat.clearcoat_roughness = 0.20
-			mat.rim_enabled = true
-			mat.rim = 0.42
-			mat.rim_tint = 0.38
+				mat.albedo_color = Color("#252831") if is_king else Color("#1F2229")
+				mat.metallic = 0.08
+				mat.roughness = 0.42
+				mat.metallic_specular = 0.38
+				mat.clearcoat_enabled = false
+				mat.rim_enabled = true
+				mat.rim = 0.58
+				mat.rim_tint = 0.36
 	return mat
 
 
@@ -377,9 +383,9 @@ static func create_accent_material(team: int, theme_id: String = "royal_gold") -
 
 static func create_crown_ring_material(_team: int, _theme_id: String = "royal_gold") -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("#E5C166")
-	mat.metallic = 0.90
-	mat.roughness = 0.22
+	mat.albedo_color = Color("#C6A15B")
+	mat.metallic = 0.78
+	mat.roughness = 0.36
 	return mat
 
 
