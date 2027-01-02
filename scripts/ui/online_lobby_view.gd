@@ -281,6 +281,21 @@ func get_room_entry_mode() -> int:
 	return _room_entry_mode
 
 
+func get_player_name() -> String:
+	return _name_input.text.strip_edges() if _name_input != null else ""
+
+
+func set_player_name(raw_name: String) -> void:
+	var clean: String = raw_name.strip_edges().substr(0, 24)
+	if clean.is_empty():
+		return
+	if _name_input != null:
+		_name_input.text = clean
+	var ws_val: String = _ws_url_input.text.strip_edges() if _ws_url_input != null else NetworkManager.DEFAULT_PRODUCTION_WSS_URL
+	var room_val: String = _room_code_input.text.strip_edges() if _room_code_input != null else NetworkManager.DEFAULT_PRODUCTION_ROOM_CODE
+	_save_lobby_inputs(clean, ws_val, room_val)
+
+
 func is_server_settings_open() -> bool:
 	return _server_settings_overlay != null and _server_settings_overlay.visible
 

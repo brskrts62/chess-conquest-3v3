@@ -127,6 +127,8 @@ var _settings_drawer: SettingsDrawer
 var _cinematic_overlay: ColorRect
 var _user_prefs: Dictionary = {}
 var _auto_queen_enabled: bool = false
+var _active_salon_theme: String = "navy"
+var _web_player_nick: String = ""
 
 var _human_acted_this_phase: bool = false
 var _status_key: String = "BOARD_SELECT_TARGET"
@@ -177,13 +179,158 @@ func _run_deferred_startup() -> void:
 		var search_str: String = "" if raw_search == null or str(raw_search) == "null" else str(raw_search)
 		var raw_proto: Variant = JavaScriptBridge.eval("try{return String(window.location.protocol||'');}catch(e){return '';}", true)
 		var proto_str: String = "" if raw_proto == null or str(raw_proto) == "null" else str(raw_proto)
-		apply_startup_invite_query(search_str, proto_str)
+		if not apply_web_launch_query(search_str, proto_str):
+			apply_startup_invite_query(search_str, proto_str)
 		var parsed_startup: Dictionary = NetworkManager.parse_invite_query(search_str, proto_str)
 		var startup_ws: String = str(parsed_startup.get("ws_url", ""))
 		if not startup_ws.is_empty():
 			prewarm_ws_url = startup_ws
 	if _network_manager != null:
 		_network_manager.prewarm_server(prewarm_ws_url)
+
+
+static func parse_web_launch_query(query_string: String) -> Dictionary:
+	var result: Dictionary = {
+		"has_launch": false,
+		"mode": "",
+		"tc": -1,
+		"doctrine": -1,
+		"lang": "",
+		"salon": "",
+		"nick": "",
+	}
+	var cleaned: String = query_string.strip_edges()
+	var hash_idx: int = cleaned.find("#")
+	if hash_idx != -1:
+		cleaned = cleaned.substr(0, hash_idx)
+	if cleaned.begins_with("?"):
+		cleaned = cleaned.substr(1)
+	if cleaned.is_empty():
+		return result
+
+	var launch_flag: bool = false
+	for pair: String in cleaned.split("&", false):
+		var eq_idx: int = pair.find("=")
+		if eq_idx == -1:
+			continue
+		var raw_key: String = pair.substr(0, eq_idx).replace("+", " ").uri_decode().strip_edges().to_lower()
+		var raw_val: String = pair.substr(eq_idx + 1).replace("+", " ").uri_decode().strip_edges()
+		var low_val: String = raw_val.to_lower()
+		match raw_key:
+			"launch":
+				if low_val in ["1", "true", "yes"]:
+					launch_flag = true
+			"mode":
+				if low_val in ["local", "public", "private"]:
+					result["mode"] = low_val
+			"tc":
+				match low_val:
+					"blitz", "5+0":
+						result["tc"] = GameTypes.TimeControlPreset.BLITZ_5_0
+					"rapid", "10+0":
+						result["tc"] = GameTypes.TimeControlPreset.RAPID_10_0
+					"classic", "15+10":
+						result["tc"] = GameTypes.TimeControlPreset.CLASSIC_15_10
+			"doctrine", "role":
+				match low_val:
+					"knight", "tactician":
+						result["doctrine"] = GameTypes.PieceRole.KNIGHT
+					"bishop", "analyst":
+						result["doctrine"] = GameTypes.PieceRole.BISHOP
+					"rook", "strategist":
+						result["doctrine"] = GameTypes.PieceRole.ROOK
+					"queen", "champion":
+						result["doctrine"] = GameTypes.PieceRole.QUEEN
+					"pawn", "opportunist":
+						result["doctrine"] = GameTypes.PieceRole.PAWN
+			"lang":
+				if low_val in ["tr", "en", "ru"]:
+					result["lang"] = low_val
+			"salon":
+				if low_val in ["navy", "emerald", "burgundy", "walnut"]:
+					result["salon"] = low_val
+			"nick", "name":
+				var safe_nick: String = raw_val.replace("<", "").replace(">", "").strip_edges().substr(0, 24)
+				if not safe_nick.is_empty():
+					result["nick"] = safe_nick
+
+	result["has_launch"] = launch_flag or not str(result["mode"]).is_empty()
+	return result
+
+
+func apply_web_launch_query(query_string: String, page_protocol: String = "") -> bool:
+	var parsed: Dictionary = parse_web_launch_query(query_string)
+	if not bool(parsed.get("has_launch", false)):
+		return false
+
+	var lang_code: String = str(parsed.get("lang", ""))
+	if not lang_code.is_empty():
+		var locale_mgr: Node = get_node_or_null("/root/LocaleManager")
+		if locale_mgr != null and locale_mgr.has_method("set_locale"):
+			locale_mgr.call("set_locale", lang_code, true)
+		else:
+			TranslationServer.set_locale(lang_code)
+
+	var salon_id: String = str(parsed.get("salon", ""))
+	if not salon_id.is_empty():
+		_active_salon_theme = salon_id
+
+	var nick_str: String = str(parsed.get("nick", ""))
+	if not nick_str.is_empty():
+		_web_player_nick = nick_str
+		if _online_lobby_view != null:
+			_online_lobby_view.set_player_name(nick_str)
+
+	var tc_val: int = int(parsed.get("tc", -1))
+	if tc_val != -1:
+		_selected_match_settings["time_control"] = tc_val
+		if _role_select_view != null:
+			_role_select_view.set_selected_match_settings(_selected_match_settings)
+
+	var doc_val: int = int(parsed.get("doctrine", -1))
+	if doc_val != -1:
+		_selected_human_role = doc_val
+		if _role_select_view != null:
+			_role_select_view.select_role(doc_val)
+
+	var mode_str: String = str(parsed.get("mode", ""))
+	if mode_str == "local":
+		_start_new_match(_selected_human_role)
+		if _board_view_3d != null:
+			_board_view_3d.transition_to_match_camera()
+		return true
+
+	if mode_str == "public" or mode_str == "private":
+		if _online_lobby_view != null:
+			var entry_mode: int = OnlineLobbyView.LobbyEntryMode.PRIVATE if mode_str == "private" else OnlineLobbyView.LobbyEntryMode.PUBLIC
+			_online_lobby_view.reset_to_idle(entry_mode)
+			if not nick_str.is_empty():
+				_online_lobby_view.set_player_name(nick_str)
+			var invite_parsed: Dictionary = NetworkManager.parse_invite_query(query_string, page_protocol)
+			if bool(invite_parsed.get("has_invite", false)):
+				_online_lobby_view.apply_invite_query(query_string, page_protocol)
+		_show_screen(ScreenState.ONLINE_LOBBY)
+		return true
+
+	return true
+
+
+func get_active_salon_theme() -> String:
+	return _active_salon_theme
+
+
+func get_web_player_nick() -> String:
+	return _web_player_nick
+
+
+func _notify_portal_exit() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	var sent: Variant = JavaScriptBridge.eval(
+		"(function(){try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'LC_EXIT_TO_PORTAL'},'*');return true;}}catch(e){}return false;})()",
+		true
+	)
+	return bool(sent)
 
 
 func apply_startup_invite_query(query_string: String, page_protocol: String = "") -> bool:
@@ -940,6 +1087,7 @@ func _on_main_menu_private_room() -> void:
 func _on_online_lobby_back() -> void:
 	_main_menu_view.refresh_texts()
 	_show_screen(ScreenState.MAIN_MENU)
+	_notify_portal_exit()
 
 
 func _on_online_start_requested() -> void:
@@ -957,6 +1105,7 @@ func _on_online_start_requested() -> void:
 func _on_role_select_back() -> void:
 	_main_menu_view.refresh_texts()
 	_show_screen(ScreenState.MAIN_MENU)
+	_notify_portal_exit()
 
 
 func _on_role_confirmed(selected_role: int) -> void:
@@ -980,6 +1129,7 @@ func _on_menu_requested() -> void:
 	_force_close_all_match_popups()
 	_main_menu_view.refresh_texts()
 	_show_screen(ScreenState.MAIN_MENU)
+	_notify_portal_exit()
 
 
 func _on_restart_requested() -> void:

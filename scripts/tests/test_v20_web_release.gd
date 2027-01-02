@@ -145,7 +145,7 @@ func _test_version_and_localization() -> void:
 	var menu := MainMenuView.new()
 	root.add_child(menu)
 	await process_frame
-	_assert(menu.get_version_text() == "v3.0.4", "MainMenuView version label is v3.0.4 (got '%s')" % menu.get_version_text())
+	_assert(menu.get_version_text() == "v3.1.0", "MainMenuView version label is v3.1.0 (got '%s')" % menu.get_version_text())
 	root.remove_child(menu)
 	menu.free()
 

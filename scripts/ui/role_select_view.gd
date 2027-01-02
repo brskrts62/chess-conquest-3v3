@@ -114,6 +114,17 @@ func get_selected_role() -> int:
 	return _selected_role
 
 
+func select_role(role_id: int) -> void:
+	if role_id in [
+		GameTypes.PieceRole.KNIGHT,
+		GameTypes.PieceRole.BISHOP,
+		GameTypes.PieceRole.ROOK,
+		GameTypes.PieceRole.QUEEN,
+		GameTypes.PieceRole.PAWN,
+	]:
+		_select_role(role_id)
+
+
 func get_selected_match_settings() -> Dictionary:
 	return _selected_match_settings.duplicate(true)
 

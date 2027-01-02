@@ -83,10 +83,11 @@ func _test_github_pages_workflow() -> void:
 		"deploy-web.yml targets Godot 4.7.2-stable, main branch, and workflow_dispatch"
 	)
 	_assert_true(
-		wf_text.find("--export-release \"Web\" build/web/index.html") != -1
+		wf_text.find("--export-release \"Web\" build/web/game.html") != -1
+		and wf_text.find("assemble_web_build.py") != -1
 		and wf_text.find("upload-pages-artifact") != -1
 		and wf_text.find("deploy-pages") != -1,
-		"deploy-web.yml exports Web preset and deploys via official GitHub Pages actions"
+		"deploy-web.yml exports Web preset to game.html, runs assemble_web_build.py, and deploys via official GitHub Pages actions"
 	)
 
 

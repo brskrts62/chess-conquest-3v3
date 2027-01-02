@@ -1,4 +1,4 @@
-# LoreConquest — Asset & Third-Party Licenses (`v3.0.4`)
+# LoreConquest — Asset & Third-Party Licenses (`v3.1.0`)
 
 All assets bundled in LoreConquest are 100% royalty-free and safe for commercial & open distribution: either **SIL Open Font License 1.1**, **CC0 1.0 Universal (Public Domain)**, or **original project-authored code/vectors/procedural audio**. No paid, NC (Non-Commercial), or SA (Share-Alike) third-party assets are included.
 
@@ -29,6 +29,7 @@ All 14 minimalist monochrome antique-gold vector icons (`24×24 viewBox`) were a
 - **Knowledge Category Emblems (6):** `cat_history.svg`, `cat_geography.svg`, `cat_science.svg`, `cat_culture.svg`, `cat_sports.svg`, `cat_chess.svg`
 - **Tactical Tool Slot Symbols (3):** `tool_strike.svg`, `tool_shield.svg`, `tool_insight.svg`
 - **Brand Emblem & Minimal UI Controls (10, `v3.0.4`):** `loreconquest_emblem.svg`, `settings.svg`, `flip_board.svg`, `volume_on.svg`, `volume_off.svg`, `fullscreen.svg`, `close.svg`, `bot.svg`, `globe.svg`, `key.svg`
+- **Editorial HTML/CSS/JS Web Portal (`web_portal/`, `v3.1.0`):** `index.html`, `portal.css`, `portal.js` — 100% original project-authored markup, styles, scripts, and geometric SVG chess pieces. Reuses local SIL OFL 1.1 fonts (`assets/fonts/`) and original SVG crests (`assets/icons/`).
 - **Procedural Atmospheric Shader (`assets/shaders/`):** `cinematic_overlay.gdshader` (WebGL-safe subtle grain & radial vignette)
 
 **License:** Original Project Assets (All Rights Reserved / Internal).

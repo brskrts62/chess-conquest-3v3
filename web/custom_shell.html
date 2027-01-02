@@ -208,6 +208,38 @@ const engine = new Engine(GODOT_CONFIG);
 	const progressPercent = document.getElementById('status-percent');
 	const statusNotice = document.getElementById('status-notice');
 
+	const SALON_THEMES = {
+		navy: { bg: '#0B1324', accent: '#F59E0B' },
+		emerald: { bg: '#081C18', accent: '#D4AF37' },
+		burgundy: { bg: '#1D0D14', accent: '#DFA449' },
+		walnut: { bg: '#17110D', accent: '#D6A24C' },
+	};
+	try {
+		const sp = new URLSearchParams(window.location.search || '');
+		const salonId = (sp.get('salon') || '').toLowerCase();
+		const salon = SALON_THEMES[salonId];
+		if (salon) {
+			document.body.style.backgroundColor = salon.bg;
+			if (statusOverlay) {
+				statusOverlay.style.background = 'radial-gradient(circle at 50% 42%, rgba(245, 158, 11, 0.14) 0%, ' + salon.bg + ' 62%)';
+			}
+			if (progressFill) {
+				progressFill.style.background = salon.accent;
+			}
+			if (progressPercent) {
+				progressPercent.style.color = salon.accent;
+			}
+		}
+	} catch (_e) {}
+
+	function postToPortal(payload) {
+		try {
+			if (window.parent && window.parent !== window) {
+				window.parent.postMessage(payload, '*');
+			}
+		} catch (_e) {}
+	}
+
 	let initializing = true;
 	let statusMode = '';
 
@@ -231,6 +263,7 @@ const engine = new Engine(GODOT_CONFIG);
 				canvasEl.style.pointerEvents = 'auto';
 				canvasEl.focus();
 			}
+			postToPortal({ type: 'LC_ARENA_READY' });
 			return;
 		}
 		statusOverlay.style.visibility = 'visible';
@@ -329,6 +362,7 @@ const engine = new Engine(GODOT_CONFIG);
 					progressFill.classList.remove('indeterminate');
 					progressFill.style.width = pct + '%';
 					progressPercent.textContent = pct + '%';
+					postToPortal({ type: 'LC_ARENA_PROGRESS', pct: pct });
 				} else {
 					progressFill.classList.add('indeterminate');
 					progressPercent.textContent = 'Loading...';
