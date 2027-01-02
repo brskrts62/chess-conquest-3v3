@@ -72,7 +72,7 @@ func _test_main_menu_quick_play() -> void:
 	root.add_child(menu)
 	menu.size = Vector2(1280, 720)
 	await process_frame
-	_assert(menu.get_version_text() == "v3.1.1", "MainMenuView version must be v3.1.1 (got '%s')" % menu.get_version_text())
+	_assert(menu.get_version_text() == "v3.1.2", "MainMenuView version must be v3.1.2 (got '%s')" % menu.get_version_text())
 	var qp_btns: Array[Button] = menu.get_quick_play_buttons()
 	_assert(qp_btns.size() == 3, "MainMenuView must expose 3 quick-play time control cards")
 	if qp_btns.size() == 3:

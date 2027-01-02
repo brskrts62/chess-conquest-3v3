@@ -1,4 +1,4 @@
-/* LoreConquest v3.1.1 — Grand Archive & Strategy Museum Portal Stylesheet */
+/* LoreConquest v3.1.2 — Grand Archive & Strategy Museum Portal Stylesheet */
 
 @font-face {
   font-family: "STIX Two Text";
@@ -58,7 +58,7 @@
   --spot-1: rgba(198, 161, 91, 0.12);
   --spot-2: rgba(140, 146, 168, 0.06);
   --shadow-elev: 0 28px 70px rgba(0, 0, 0, 0.56);
-  --header-blur-bg: rgba(8, 9, 12, 0.74);
+  --header-blur-bg: rgba(8, 9, 12, 0.92);
   --correct-bg: rgba(94, 158, 118, 0.18);
   --correct-border: rgba(116, 186, 142, 0.62);
   --correct-text: #B9E2C7;
@@ -86,7 +86,7 @@
   --spot-1: rgba(216, 181, 116, 0.14);
   --spot-2: rgba(162, 102, 58, 0.08);
   --shadow-elev: 0 28px 70px rgba(0, 0, 0, 0.62);
-  --header-blur-bg: rgba(17, 13, 10, 0.78);
+  --header-blur-bg: rgba(17, 13, 10, 0.92);
   --correct-bg: rgba(102, 162, 112, 0.2);
   --correct-border: rgba(132, 192, 140, 0.64);
   --correct-text: #CBE8CE;
@@ -114,7 +114,7 @@
   --spot-1: rgba(140, 106, 48, 0.09);
   --spot-2: rgba(255, 255, 255, 0.45);
   --shadow-elev: 0 22px 52px rgba(34, 27, 18, 0.10);
-  --header-blur-bg: rgba(243, 238, 228, 0.82);
+  --header-blur-bg: rgba(243, 238, 228, 0.92);
   --correct-bg: rgba(46, 122, 74, 0.12);
   --correct-border: rgba(46, 122, 74, 0.56);
   --correct-text: #1F5C36;
@@ -225,18 +225,24 @@ input:focus-visible,
 .gallery-header {
   position: sticky;
   top: 0;
-  z-index: 40;
-  height: 76px;
-  background: transparent;
-  transition: background-color 0.3s ease, backdrop-filter 0.3s ease, border-color 0.3s ease;
-  border-bottom: 1px solid transparent;
+  z-index: 50;
+  height: 68px;
+  background: var(--header-blur-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: background-color 0.3s ease, backdrop-filter 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  border-bottom: 1px solid var(--border-hair);
 }
 
 .gallery-header.is-scrolled {
-  background: var(--header-blur-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom-color: var(--border-hair);
+  border-bottom-color: var(--border-brass);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.24);
+}
+
+#arena,
+#exhibit,
+#doctrines {
+  scroll-margin-top: 88px;
 }
 
 .header-inner {
@@ -491,7 +497,7 @@ input:focus-visible,
 
 /* --- Section 1: Monumental Centered Hero --- */
 .hero-monument {
-  padding: 64px 0 92px;
+  padding: 28px 0 48px;
 }
 
 .hero-center {
@@ -505,7 +511,7 @@ input:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 16px;
-  margin-bottom: 26px;
+  margin-bottom: 14px;
   max-width: 100%;
 }
 
@@ -526,10 +532,10 @@ input:focus-visible,
 }
 
 .monument-title {
-  margin: 0 0 22px;
+  margin: 0 0 12px;
   max-width: 920px;
   font-family: "STIX Two Text", Georgia, "Times New Roman", serif;
-  font-size: clamp(2.6rem, 5.2vw, 4.4rem);
+  font-size: clamp(2.25rem, 4.2vw, 3.6rem);
   font-weight: 700;
   line-height: 1.07;
   letter-spacing: -0.015em;
@@ -537,10 +543,10 @@ input:focus-visible,
 }
 
 .monument-subtitle {
-  margin: 0 0 54px;
+  margin: 0 0 30px;
   max-width: 680px;
-  font-size: 16.5px;
-  line-height: 1.65;
+  font-size: 15.5px;
+  line-height: 1.55;
   color: var(--text-muted);
   font-weight: 400;
 }
@@ -553,7 +559,7 @@ input:focus-visible,
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
   align-items: stretch;
-  margin-bottom: 48px;
+  margin-bottom: 26px;
 }
 
 .monolith {
@@ -562,7 +568,7 @@ input:focus-visible,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 36px 22px 26px;
+  padding: 24px 20px 18px;
   background: var(--surface);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -603,12 +609,12 @@ input:focus-visible,
 }
 
 .monolith.is-featured {
-  transform: translateY(-10px);
+  transform: translateY(-6px);
   box-shadow: var(--shadow-elev);
 }
 
 .monolith.is-featured:hover {
-  transform: translateY(-14px);
+  transform: translateY(-10px);
 }
 
 .monolith.is-featured .monolith-crown {
@@ -637,7 +643,7 @@ input:focus-visible,
   letter-spacing: 0.04em;
   line-height: 1.05;
   color: var(--text);
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 
 .monolith-tier {
@@ -646,12 +652,12 @@ input:focus-visible,
   font-weight: 700;
   letter-spacing: 0.24em;
   color: var(--accent);
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 
 .monolith-note {
   position: relative;
-  margin: 0 0 22px;
+  margin: 0 0 14px;
   font-size: 12.5px;
   color: var(--text-muted);
 }
@@ -689,7 +695,7 @@ input:focus-visible,
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 28px;
+  gap: 18px;
 }
 
 .mode-strip {
@@ -742,7 +748,7 @@ input:focus-visible,
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
   width: 100%;
 }
 
@@ -761,7 +767,7 @@ input:focus-visible,
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   cursor: pointer;
   min-width: 78px;
   transition: transform 0.22s ease;
@@ -772,8 +778,8 @@ input:focus-visible,
 }
 
 .medallion-hex {
-  width: 58px;
-  height: 62px;
+  width: 52px;
+  height: 56px;
   display: grid;
   place-items: center;
   background: var(--surface);
@@ -859,7 +865,7 @@ input:focus-visible,
 
 /* Sculptural Primary Button */
 .console-cta-row {
-  padding-top: 6px;
+  padding-top: 2px;
 }
 
 .btn-sculptural {
@@ -868,7 +874,7 @@ input:focus-visible,
   justify-content: center;
   gap: 14px;
   min-width: 268px;
-  height: 58px;
+  height: 52px;
   padding: 0 38px;
   border: 1px solid var(--accent);
   background: var(--accent);

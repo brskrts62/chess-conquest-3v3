@@ -185,7 +185,7 @@ func _test_bot_only_returns_strictly_legal_moves() -> void:
 func _test_version_is_v30_2() -> void:
 	var menu := MainMenuView.new()
 	menu._ready()
-	_assert(menu.get_version_text() == "v3.1.1", "MainMenuView version must be v3.1.1 (got '%s')" % menu.get_version_text())
+	_assert(menu.get_version_text() == "v3.1.2", "MainMenuView version must be v3.1.2 (got '%s')" % menu.get_version_text())
 	menu.free()
 
 

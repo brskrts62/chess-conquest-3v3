@@ -1,4 +1,4 @@
-/* LoreConquest v3.1.1 — Grand Archive & Strategy Museum Portal Logic */
+/* LoreConquest v3.1.2 — Grand Archive & Strategy Museum Portal Logic */
 (function () {
   "use strict";
 
@@ -37,7 +37,7 @@
 
   const I18N = {
     tr: {
-      page_title: "LoreConquest v3.1.1 — Büyük Arşiv & Strateji Müzesi",
+      page_title: "LoreConquest v3.1.2 — Büyük Arşiv & Strateji Müzesi",
       nav_arena: "Arena",
       nav_exhibit: "Canlı Önizleme",
       nav_doctrines: "Doktrinler",
@@ -82,10 +82,10 @@
       doctrines_kicker: "5 × 3 MÜHÜR KOLEKSİYONU",
       doctrines_title: "Komutan Doktrinleri",
       doctrines_lead: "Her doktrin FIDE kurallarını bozmadan yalnızca Bilgi Düellosu temposunu ve stratejik riskini şekillendirir.",
-      doc_launch: "Arenaya Gir",
+      doc_launch: "Bu Doktrinle Oyna",
       footer_mid: "1.330+ Özgün Soru · FIDE 32 · 3D WebGL",
       footer_right: "Özgün Varlıklar & SIL OFL Fontlar",
-      arena_exit: "← Müzeye Dön",
+      arena_exit: "← Portala Dön",
       arena_loading: "3D WebGL arenası hazırlanıyor...",
       doc_knight_name: "Taktikçi",
       doc_knight_piece: "At",
@@ -99,7 +99,7 @@
       doc_pawn_piece: "Piyon",
     },
     en: {
-      page_title: "LoreConquest v3.1.1 — Grand Archive & Strategy Museum",
+      page_title: "LoreConquest v3.1.2 — Grand Archive & Strategy Museum",
       nav_arena: "Arena",
       nav_exhibit: "Live Exhibit",
       nav_doctrines: "Doctrines",
@@ -144,10 +144,10 @@
       doctrines_kicker: "5 × 3 SEAL COLLECTION",
       doctrines_title: "Commander Doctrines",
       doctrines_lead: "Each doctrine shapes duel tempo and strategic risk without ever bending FIDE chess rules.",
-      doc_launch: "Enter Arena",
+      doc_launch: "Play This Doctrine",
       footer_mid: "1,330+ Original Questions · FIDE 32 · 3D WebGL",
       footer_right: "Original Assets & SIL OFL Fonts",
-      arena_exit: "← Back to Museum",
+      arena_exit: "← Back to Portal",
       arena_loading: "Preparing 3D WebGL arena...",
       doc_knight_name: "Tactician",
       doc_knight_piece: "Knight",
@@ -161,7 +161,7 @@
       doc_pawn_piece: "Pawn",
     },
     ru: {
-      page_title: "LoreConquest v3.1.1 — Великий Архив и Музей Стратегии",
+      page_title: "LoreConquest v3.1.2 — Великий Архив и Музей Стратегии",
       nav_arena: "Арена",
       nav_exhibit: "Экспонат",
       nav_doctrines: "Доктрины",
@@ -206,10 +206,10 @@
       doctrines_kicker: "КОЛЛЕКЦИЯ ПЕЧАТЕЙ 5 × 3",
       doctrines_title: "Доктрины командира",
       doctrines_lead: "Каждая доктрина задаёт темп дуэлей и уровень риска без нарушения правил ФИДЕ.",
-      doc_launch: "В арену",
+      doc_launch: "Играть этой доктриной",
       footer_mid: "1 330+ вопросов · ФИДЕ 32 · 3D WebGL",
       footer_right: "Оригинальные ассеты и шрифты SIL OFL",
-      arena_exit: "← В музей",
+      arena_exit: "← Назад на портал",
       arena_loading: "Подготовка 3D WebGL арены...",
       doc_knight_name: "Тактик",
       doc_knight_piece: "Конь",
@@ -431,7 +431,16 @@
     const id = THEMES[themeId] ? themeId : "obsidian";
     state.theme = id;
     safeSet(STORAGE_KEYS.theme, id);
-    document.documentElement.setAttribute("data-theme", id);
+    if (document.documentElement) {
+      document.documentElement.setAttribute("data-theme", id);
+      if (document.documentElement.dataset) {
+        document.documentElement.dataset.theme = id;
+      }
+    }
+    if (document.body && document.body.classList) {
+      document.body.classList.remove("theme-obsidian", "theme-alexandria", "theme-alabaster");
+      document.body.classList.add(`theme-${id}`);
+    }
 
     const metaTheme = document.getElementById("meta-theme-color");
     if (metaTheme) metaTheme.setAttribute("content", THEMES[id].metaBg);
@@ -443,7 +452,15 @@
     });
 
     if (museumCanvasController) {
-      museumCanvasController.redrawIfStatic();
+      try {
+        if (typeof museumCanvasController.redrawNow === "function") {
+          museumCanvasController.redrawNow();
+        } else if (typeof museumCanvasController.redrawIfStatic === "function") {
+          museumCanvasController.redrawIfStatic();
+        }
+      } catch (_e) {
+        // ignore canvas redraw errors
+      }
     }
   }
 
@@ -597,7 +614,7 @@
   }
 
   function selectDoctrine(docId) {
-    if (!DOCTINES.some((d) => d.id === docId)) return;
+    if (!DOCTRINES.some((d) => d.id === docId)) return;
     state.doctrine = docId;
     document.querySelectorAll("[data-doctrine-select]").forEach((btn) => {
       const active = btn.getAttribute("data-doctrine-select") === docId;
@@ -696,18 +713,32 @@
 
   /* --- Living Astrolabe & Strategy Map Canvas --- */
   let museumCanvasController = null;
+  let eventsBound = false;
+  let initialized = false;
 
   function initMuseumCanvas() {
     const canvas = document.getElementById("museum-canvas");
-    if (!canvas || !canvas.getContext) return null;
+    if (!canvas || typeof canvas.getContext !== "function") return null;
     const ctx = canvas.getContext("2d");
-    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!ctx) return null;
+    const reduceMotion = Boolean(
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+    const nowFn = () => (typeof performance !== "undefined" && typeof performance.now === "function"
+      ? performance.now()
+      : Date.now());
+    const raf = typeof window.requestAnimationFrame === "function"
+      ? window.requestAnimationFrame.bind(window)
+      : null;
+    const caf = typeof window.cancelAnimationFrame === "function"
+      ? window.cancelAnimationFrame.bind(window)
+      : null;
 
     let width = 0;
     let height = 0;
     let dpr = 1;
     let rafId = null;
-    let startTime = performance.now();
+    let startTime = nowFn();
     let pointerX = 0;
     let pointerY = 0;
     let smoothX = 0;
@@ -733,218 +764,250 @@
     const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
     const ranks = ["1", "2", "3", "4", "5", "6", "7", "8"];
 
+    function setDash(pattern) {
+      if (typeof ctx.setLineDash === "function") ctx.setLineDash(pattern);
+    }
+
     function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (reduceMotion) draw(0);
+      try {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth || 1280;
+        height = window.innerHeight || 720;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        if (canvas.style) {
+          canvas.style.width = `${width}px`;
+          canvas.style.height = `${height}px`;
+        }
+        if (typeof ctx.setTransform === "function") {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        draw(reduceMotion ? 0 : (nowFn() - startTime) * 0.001);
+      } catch (_e) {
+        // ignore canvas resize errors
+      }
     }
 
     function draw(elapsedSec) {
-      const palette = THEMES[state.theme] || THEMES.obsidian;
-      const ab = palette.alphaBoost;
-      ctx.clearRect(0, 0, width, height);
+      try {
+        const palette = THEMES[state.theme] || THEMES.obsidian;
+        const ab = palette.alphaBoost;
+        ctx.clearRect(0, 0, width, height);
 
-      // Gentle mouse parallax (disabled on reduced motion)
-      if (!reduceMotion) {
-        smoothX += (pointerX - smoothX) * 0.04;
-        smoothY += (pointerY - smoothY) * 0.04;
-      }
-
-      const cx = width * 0.5 + smoothX * 12;
-      const cy = height * 0.36 + smoothY * 10;
-      const minDim = Math.min(width, height);
-      const outerR = Math.max(minDim * 0.52, 340);
-      const midR = outerR * 0.72;
-      const innerR = outerR * 0.46;
-      const coreR = outerR * 0.24;
-
-      // Subtle diagonal chiaroscuro beam
-      const beam = ctx.createLinearGradient(0, 0, width * 0.85, height * 0.9);
-      beam.addColorStop(0, `rgba(${palette.spotRgb}, ${(0.045 * ab).toFixed(3)})`);
-      beam.addColorStop(0.5, "rgba(0,0,0,0)");
-      beam.addColorStop(1, `rgba(${palette.spotRgb}, ${(0.025 * ab).toFixed(3)})`);
-      ctx.fillStyle = beam;
-      ctx.fillRect(0, 0, width, height);
-
-      // Golden-ratio cross axes
-      ctx.save();
-      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.075 * ab).toFixed(3)})`;
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(cx - outerR * 1.4, cy);
-      ctx.lineTo(cx + outerR * 1.4, cy);
-      ctx.moveTo(cx, cy - outerR * 1.15);
-      ctx.lineTo(cx, cy + outerR * 1.5);
-      ctx.stroke();
-
-      // Golden-ratio diagonal meridians
-      const diagA = outerR * 1.18;
-      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.055 * ab).toFixed(3)})`;
-      ctx.setLineDash([4, 10]);
-      ctx.beginPath();
-      ctx.moveTo(cx - diagA, cy - diagA * 0.618);
-      ctx.lineTo(cx + diagA, cy + diagA * 0.618);
-      ctx.moveTo(cx + diagA, cy - diagA * 0.618);
-      ctx.lineTo(cx - diagA, cy + diagA * 0.618);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
-
-      // Outer Astrolabe Ring (ultra-slow clockwise)
-      const aOuter = reduceMotion ? 0 : elapsedSec * 0.012;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(aOuter);
-
-      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.11 * ab).toFixed(3)})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(0, 0, outerR, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.065 * ab).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(0, 0, outerR - 14, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // 64 degree ticks + a-h / 1-8 coordinates
-      ctx.font = '600 9px "Inter", sans-serif';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      for (let i = 0; i < 64; i++) {
-        const ang = (i / 64) * Math.PI * 2;
-        const major = i % 8 === 0;
-        const mid = i % 4 === 0;
-        const r0 = outerR - (major ? 14 : (mid ? 9 : 5));
-        const r1 = outerR;
-        ctx.strokeStyle = `rgba(${palette.lineRgb}, ${((major ? 0.14 : 0.07) * ab).toFixed(3)})`;
-        ctx.lineWidth = major ? 1.1 : 0.7;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
-        ctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
-        ctx.stroke();
-
-        if (major) {
-          const idx = Math.floor(i / 8);
-          const lx = Math.cos(ang) * (outerR + 14);
-          const ly = Math.sin(ang) * (outerR + 14);
-          ctx.fillStyle = `rgba(${palette.lineRgb}, ${(0.13 * ab).toFixed(3)})`;
-          ctx.fillText(files[idx], lx, ly);
+        // Gentle mouse parallax (disabled on reduced motion)
+        if (!reduceMotion) {
+          smoothX += (pointerX - smoothX) * 0.04;
+          smoothY += (pointerY - smoothY) * 0.04;
         }
-      }
-      ctx.restore();
 
-      // Middle Compass Ring (ultra-slow counter-clockwise)
-      const aMid = reduceMotion ? 0 : -elapsedSec * 0.018;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(aMid);
+        const cx = width * 0.5 + smoothX * 12;
+        const cy = height * 0.36 + smoothY * 10;
+        const minDim = Math.min(width, height);
+        const outerR = Math.max(minDim * 0.52, 340);
+        const midR = outerR * 0.72;
+        const innerR = outerR * 0.46;
+        const coreR = outerR * 0.24;
 
-      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.095 * ab).toFixed(3)})`;
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.arc(0, 0, midR, 0, Math.PI * 2);
-      ctx.stroke();
+        // Subtle diagonal chiaroscuro beam
+        const beam = ctx.createLinearGradient(0, 0, width * 0.85, height * 0.9);
+        beam.addColorStop(0, `rgba(${palette.spotRgb}, ${(0.045 * ab).toFixed(3)})`);
+        beam.addColorStop(0.5, "rgba(0,0,0,0)");
+        beam.addColorStop(1, `rgba(${palette.spotRgb}, ${(0.025 * ab).toFixed(3)})`);
+        ctx.fillStyle = beam;
+        ctx.fillRect(0, 0, width, height);
 
-      // Compass arcs
-      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.13 * ab).toFixed(3)})`;
-      ctx.lineWidth = 1.2;
-      for (let k = 0; k < 4; k++) {
-        const start = k * (Math.PI / 2) + 0.18;
+        // Golden-ratio cross axes
+        ctx.save();
+        ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.075 * ab).toFixed(3)})`;
+        ctx.lineWidth = 0.8;
         ctx.beginPath();
-        ctx.arc(0, 0, midR + 7, start, start + 0.56);
+        ctx.moveTo(cx - outerR * 1.4, cy);
+        ctx.lineTo(cx + outerR * 1.4, cy);
+        ctx.moveTo(cx, cy - outerR * 1.15);
+        ctx.lineTo(cx, cy + outerR * 1.5);
         ctx.stroke();
-      }
 
-      // Rank coordinates 1-8 on middle ring
-      ctx.font = '500 8.5px "Inter", sans-serif';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = `rgba(${palette.secondaryRgb}, ${(0.09 * ab).toFixed(3)})`;
-      for (let i = 0; i < 8; i++) {
-        const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
-        ctx.fillText(ranks[i], Math.cos(ang) * (midR - 14), Math.sin(ang) * (midR - 14));
-      }
-      ctx.restore();
-
-      // Inner Eccentric Astrolabe Rete (gentle drift)
-      const aInner = reduceMotion ? 0 : elapsedSec * 0.025;
-      ctx.save();
-      ctx.translate(cx + Math.cos(aInner * 0.7) * 8, cy + Math.sin(aInner * 0.7) * 6);
-      ctx.rotate(aInner);
-      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.09 * ab).toFixed(3)})`;
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.arc(0, 0, innerR, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.07 * ab).toFixed(3)})`;
-      ctx.setLineDash([2, 6]);
-      ctx.beginPath();
-      ctx.arc(0, 0, coreR, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Subtle diamond reticle inside core
-      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.12 * ab).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.moveTo(0, -coreR * 0.55);
-      ctx.lineTo(coreR * 0.55, 0);
-      ctx.lineTo(0, coreR * 0.55);
-      ctx.lineTo(-coreR * 0.55, 0);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.restore();
-
-      // 40 softly floating warm light / dust motes
-      for (let i = 0; i < motes.length; i++) {
-        const m = motes[i];
-        let mx = (m.x + elapsedSec * m.speedX) % 1;
-        let my = (m.y + elapsedSec * m.speedY) % 1;
-        if (mx < 0) mx += 1;
-        if (my < 0) my += 1;
-        const px = mx * width + smoothX * 14 * m.depth;
-        const py = my * height + smoothY * 14 * m.depth;
-        const twinkle = 0.55 + 0.45 * Math.sin(elapsedSec * 0.9 + m.phase);
-        const alpha = (0.08 + 0.14 * twinkle) * ab;
-        ctx.fillStyle = `rgba(${palette.moteRgb}, ${Math.min(0.28, alpha).toFixed(3)})`;
+        // Golden-ratio diagonal meridians
+        const diagA = outerR * 1.18;
+        ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.055 * ab).toFixed(3)})`;
+        setDash([4, 10]);
         ctx.beginPath();
-        ctx.arc(px, py, m.radius, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(cx - diagA, cy - diagA * 0.618);
+        ctx.lineTo(cx + diagA, cy + diagA * 0.618);
+        ctx.moveTo(cx + diagA, cy - diagA * 0.618);
+        ctx.lineTo(cx - diagA, cy + diagA * 0.618);
+        ctx.stroke();
+        setDash([]);
+        ctx.restore();
+
+        // Outer Astrolabe Ring (ultra-slow clockwise)
+        const aOuter = reduceMotion ? 0 : elapsedSec * 0.012;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(aOuter);
+
+        ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.11 * ab).toFixed(3)})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.065 * ab).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR - 14, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 64 degree ticks + a-h / 1-8 coordinates
+        ctx.font = '600 9px "Inter", sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i < 64; i++) {
+          const ang = (i / 64) * Math.PI * 2;
+          const major = i % 8 === 0;
+          const mid = i % 4 === 0;
+          const r0 = outerR - (major ? 14 : (mid ? 9 : 5));
+          const r1 = outerR;
+          ctx.strokeStyle = `rgba(${palette.lineRgb}, ${((major ? 0.14 : 0.07) * ab).toFixed(3)})`;
+          ctx.lineWidth = major ? 1.1 : 0.7;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+          ctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+          ctx.stroke();
+
+          if (major) {
+            const idx = Math.floor(i / 8);
+            const lx = Math.cos(ang) * (outerR + 14);
+            const ly = Math.sin(ang) * (outerR + 14);
+            ctx.fillStyle = `rgba(${palette.lineRgb}, ${(0.13 * ab).toFixed(3)})`;
+            ctx.fillText(files[idx], lx, ly);
+          }
+        }
+        ctx.restore();
+
+        // Middle Compass Ring (ultra-slow counter-clockwise)
+        const aMid = reduceMotion ? 0 : -elapsedSec * 0.018;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(aMid);
+
+        ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.095 * ab).toFixed(3)})`;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.arc(0, 0, midR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Compass arcs
+        ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.13 * ab).toFixed(3)})`;
+        ctx.lineWidth = 1.2;
+        for (let k = 0; k < 4; k++) {
+          const start = k * (Math.PI / 2) + 0.18;
+          ctx.beginPath();
+          ctx.arc(0, 0, midR + 7, start, start + 0.56);
+          ctx.stroke();
+        }
+
+        // Rank coordinates 1-8 on middle ring
+        ctx.font = '500 8.5px "Inter", sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = `rgba(${palette.secondaryRgb}, ${(0.09 * ab).toFixed(3)})`;
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
+          ctx.fillText(ranks[i], Math.cos(ang) * (midR - 14), Math.sin(ang) * (midR - 14));
+        }
+        ctx.restore();
+
+        // Inner Eccentric Astrolabe Rete (gentle drift)
+        const aInner = reduceMotion ? 0 : elapsedSec * 0.025;
+        ctx.save();
+        ctx.translate(cx + Math.cos(aInner * 0.7) * 8, cy + Math.sin(aInner * 0.7) * 6);
+        ctx.rotate(aInner);
+        ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.09 * ab).toFixed(3)})`;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.07 * ab).toFixed(3)})`;
+        setDash([2, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+        ctx.stroke();
+        setDash([]);
+
+        // Subtle diamond reticle inside core
+        ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.12 * ab).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -coreR * 0.55);
+        ctx.lineTo(coreR * 0.55, 0);
+        ctx.lineTo(0, coreR * 0.55);
+        ctx.lineTo(-coreR * 0.55, 0);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+
+        // 40 softly floating warm light / dust motes
+        for (let i = 0; i < motes.length; i++) {
+          const m = motes[i];
+          let mx = (m.x + elapsedSec * m.speedX) % 1;
+          let my = (m.y + elapsedSec * m.speedY) % 1;
+          if (mx < 0) mx += 1;
+          if (my < 0) my += 1;
+          const px = mx * width + smoothX * 14 * m.depth;
+          const py = my * height + smoothY * 14 * m.depth;
+          const twinkle = 0.55 + 0.45 * Math.sin(elapsedSec * 0.9 + m.phase);
+          const alpha = (0.08 + 0.14 * twinkle) * ab;
+          ctx.fillStyle = `rgba(${palette.moteRgb}, ${Math.min(0.28, alpha).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, m.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } catch (_e) {
+        // ignore canvas draw errors
       }
     }
 
     function tick(now) {
       rafId = null;
-      if (document.hidden || state.arenaOpen || reduceMotion) return;
-      draw((now - startTime) * 0.001);
-      rafId = window.requestAnimationFrame(tick);
+      try {
+        if (document.hidden || state.arenaOpen || reduceMotion) return;
+        draw((now - startTime) * 0.001);
+        if (raf) rafId = raf(tick);
+      } catch (_e) {
+        rafId = null;
+      }
     }
 
     function syncRunning() {
-      if (reduceMotion) {
-        draw(0);
-        return;
-      }
-      if (!document.hidden && !state.arenaOpen) {
-        if (rafId === null) {
-          rafId = window.requestAnimationFrame(tick);
+      try {
+        if (reduceMotion || !raf) {
+          draw(0);
+          return;
         }
-      } else if (rafId !== null) {
-        window.cancelAnimationFrame(rafId);
+        if (!document.hidden && !state.arenaOpen) {
+          if (rafId === null) {
+            rafId = raf(tick);
+          }
+        } else if (rafId !== null && caf) {
+          caf(rafId);
+          rafId = null;
+        }
+      } catch (_e) {
         rafId = null;
+      }
+    }
+
+    function redrawNow() {
+      try {
+        draw(reduceMotion ? 0 : (nowFn() - startTime) * 0.001);
+      } catch (_e) {
+        // ignore canvas redraw errors
       }
     }
 
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", (e) => {
-      if (reduceMotion) return;
+      if (reduceMotion || !e) return;
       pointerX = (e.clientX / Math.max(1, width)) - 0.5;
       pointerY = (e.clientY / Math.max(1, height)) - 0.5;
     }, { passive: true });
@@ -955,14 +1018,17 @@
 
     return {
       syncRunning,
+      redrawNow,
       redrawIfStatic() {
-        if (reduceMotion) draw(0);
+        if (reduceMotion) redrawNow();
       },
     };
   }
 
   /* --- Events --- */
   function bindEvents() {
+    if (eventsBound) return;
+    eventsBound = true;
     // Scroll blur for frameless header
     const header = document.getElementById("gallery-header");
     const syncScroll = () => {
@@ -1026,7 +1092,7 @@
     }
 
     document.addEventListener("click", (e) => {
-      if (!e.target.closest(".nick-editor-wrap")) {
+      if (e && e.target && typeof e.target.closest === "function" && !e.target.closest(".nick-editor-wrap")) {
         closeNickPopover();
       }
     });
@@ -1035,7 +1101,7 @@
     document.querySelectorAll(".monolith").forEach((card) => {
       const tcId = card.getAttribute("data-tc") || "rapid";
       card.addEventListener("click", (e) => {
-        if (e.target.closest("[data-monolith-launch]")) return;
+        if (e && e.target && typeof e.target.closest === "function" && e.target.closest("[data-monolith-launch]")) return;
         selectTc(tcId);
       });
       card.addEventListener("dblclick", () => {
@@ -1140,18 +1206,34 @@
   }
 
   function init() {
+    if (initialized) return;
+    initialized = true;
+
     state.theme = safeGet(STORAGE_KEYS.theme, "obsidian");
     state.lang = safeGet(STORAGE_KEYS.lang, "tr");
     state.nick = sanitizeNick(safeGet(STORAGE_KEYS.nick, ""));
 
-    museumCanvasController = initMuseumCanvas();
     applyTheme(state.theme);
     selectTc(state.tc);
     selectMode(state.mode);
     selectDoctrine(state.doctrine);
     applyLanguage(state.lang);
     bindEvents();
-    handleIncomingInvite();
+
+    try {
+      museumCanvasController = initMuseumCanvas();
+      if (museumCanvasController && typeof museumCanvasController.redrawNow === "function") {
+        museumCanvasController.redrawNow();
+      }
+    } catch (_e) {
+      museumCanvasController = null;
+    }
+
+    try {
+      handleIncomingInvite();
+    } catch (_e) {
+      // ignore invalid query params
+    }
   }
 
   window.LoreConquestPortal = {
@@ -1160,6 +1242,7 @@
     applyTheme,
     applyLanguage,
     buildArenaUrl,
+    getState: () => ({ ...state }),
   };
 
   if (document.readyState === "loading") {

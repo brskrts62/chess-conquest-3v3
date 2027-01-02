@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless verification for LoreConquest v3.1.1 Grand Archive & Strategy Museum Web Portal:
+## Headless verification for LoreConquest v3.1.2 Grand Archive & Strategy Museum Web Portal:
 ##   1) MainScene.parse_web_launch_query parses mode, tc, doctrine, lang, theme/salon, and nick cleanly
 ##   2) MainScene.apply_web_launch_query routes local -> IN_MATCH, public -> PUBLIC lobby, private -> PRIVATE lobby
 ##   3) build/web/index.html (Museum Portal) and build/web/game.html (Godot WebGL) + assets exist and are non-empty
@@ -28,7 +28,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	print("=== LoreConquest v3.1.1 Museum Web Portal & Launch Tests ===")
+	print("=== LoreConquest v3.1.2 Museum Web Portal & Launch Tests ===")
 	_test_parse_web_launch_query()
 	await _test_apply_web_launch_routing()
 	_test_built_web_portal_and_godot_bundle()
@@ -36,7 +36,7 @@ func _run() -> void:
 		printerr("FAILED_TESTS=%d" % _failed)
 		quit(1)
 	else:
-		print("ALL_V31_1_TESTS_PASSED")
+		print("ALL_V31_2_TESTS_PASSED")
 		quit(0)
 
 
@@ -159,7 +159,9 @@ func _test_built_web_portal_and_godot_bundle() -> void:
 	var js: String = FileAccess.get_file_as_string("res://build/web/portal.js")
 
 	for token: String in [
-		"v3.1.1",
+		"v3.1.2",
+		"portal.css?v=3.1.2",
+		"portal.js?v=3.1.2",
 		"<canvas id=\"museum-canvas\"",
 		"loreconquest_emblem.svg",
 		"data-theme-btn=\"obsidian\"",
@@ -196,8 +198,12 @@ func _test_built_web_portal_and_godot_bundle() -> void:
 		"LC_ARENA_PROGRESS",
 		"museum-canvas",
 		"EXHIBIT_QUESTIONS",
+		"DOCTRINES",
 	]:
 		_assert(js.contains(token), "portal.js contains '%s'" % token)
+
+	_assert(css.contains("scroll-margin-top"), "portal.css defines scroll-margin-top for sticky header")
+	_assert(not js.contains("DOCT" + "INES"), "portal.js MUST NOT contain undefined DOCT" + "INES typo")
 
 	# Forbidden legacy clone artifacts must NEVER appear in built portal HTML/CSS/JS
 	var combined: String = html + "\n" + css + "\n" + js

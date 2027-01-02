@@ -1,6 +1,6 @@
 class_name MainMenuView
 extends Control
-## Magazine-cover Lichess-speed Main Menu for LoreConquest v3.1.1.
+## Magazine-cover Lichess-speed Main Menu for LoreConquest v3.1.2.
 ## Features a living orbiting 3D tournament table backdrop, frosted obsidian top bar
 ## with original SVG emblem, 3 one-click time control cards (5+0 / 10+0 / 15+10),
 ## 2 balanced secondary action cards, and compact 5-theme switcher.
@@ -192,7 +192,7 @@ func _build_ui() -> void:
 	brand_col.add_child(_title_label)
 
 	_version_label = Label.new()
-	_version_label.text = "v3.1.1"
+	_version_label.text = "v3.1.2"
 	_version_label.add_theme_font_size_override("font_size", 11)
 	_version_label.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
 	brand_col.add_child(_version_label)
