@@ -162,7 +162,7 @@ func _build_ui() -> void:
 	_backdrop_3d.set_menu_backdrop_mode(true)
 
 	var scrim := ColorRect.new()
-	scrim.color = Color(0.067, 0.063, 0.059, 0.84)
+	scrim.color = Color(0.043, 0.051, 0.067, 0.72)
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(scrim)
 	_apply_full_rect(scrim)

@@ -539,7 +539,7 @@ SETTING_QMIX_GK_DUEL,Genel Kültür Düellosu,General Knowledge Duel,Дуэль 
 DRAW_OFFER_RECEIVED_FMT,%s beraberlik teklif etti.,%s offered a draw.,%s предлагает ничью.
 DRAW_OFFER_SENT,Beraberlik teklifi gönderildi.,Draw offer sent.,Предложение ничьей отправлено.
 DRAW_OFFER_DECLINED,Rakip beraberlik teklifini reddetti.,Opponent declined the draw offer.,Соперник отклонил ничью.
-ERR_SERVER_VERSION_MISMATCH,Sunucu sürümü eski (v2) — v3.0.3 güncellemesi bekleniyor.,Remote server is on an older version — waiting for v3.0.3 update.,Сервер устарел — дождитесь обновления до v3.0.3.
+ERR_SERVER_VERSION_MISMATCH,Sunucu sürümü eski (v2) — v3.0.4 güncellemesi bekleniyor.,Remote server is on an older version — waiting for v3.0.4 update.,Сервер устарел — дождитесь обновления до v3.0.4.
 MATCH_OVER_DRAW_TITLE,MAÇ BERABERE BİTTİ!,MATCH ENDED IN A DRAW!,НИЧЬЯ!
 GAME_FINAL_SUMMARY_V3,Toplam %d hamlede tamamlandı,Completed in %d moves,Завершено за %d ход(ов)
 BOARD_PIECE_SELECTED_HINT,Yeşil: Sakin Hamle • Kırmızı: Bilgi Düellosu,Green: Quiet Move • Red: Knowledge Duel,Зелёный: тихий ход • Красный: дуэль знаний
@@ -619,3 +619,23 @@ SEAL_OPP_W_NAME,Karşı Darbe,Counter-Strike,Контрудар
 SEAL_OPP_W_DESC,"Savunmadayken rakip yanlış, sen doğru bilirsen saldıran taşı siler (Şah hariç).","Defense only: if attacker misses and you answer right, removes attacker (except King).","Только в защите: при ошибке атакующего снимает его фигуру (кроме Короля)."
 SEAL_OPP_E_NAME,Susturma,Silence,Молчание
 SEAL_OPP_E_DESC,"Rakibin bu düelloda doktrin mührü kullanmasını engeller.","Prevents the opponent from activating any doctrine seal this duel.","Запрещает сопернику применять печати доктрины в этой дуэли."
+MENU_QP_BLITZ_SUB,Hızlı Satranç & Keskin Düello,Fast Chess & Sharp Duel,Быстрые шахматы и острая дуэль
+MENU_QP_RAPID_SUB,"Önerilen • Dengeli Arena","Recommended • Balanced Arena","Рекомендуется • Баланс"
+MENU_QP_CLASSIC_SUB,Derin Strateji & Zaman Artırması,Deep Strategy & Increment,Глубокая стратегия и добавление
+MENU_BTN_PRACTICE_BOT,Botla Pratik,Practice vs Bot,Практика с ботом
+MENU_BTN_PRIVATE_INVITE,Özel Oda / Davet Et,Private Room / Invite,Приватная комната
+MENU_FOOTER_SUMMARY,Saf FIDE Satranç  •  Taş Yeme = Bilgi Düellosu  •  Saat Açık Artırması,Pure FIDE Chess  •  Capture = Trivia Duel  •  Time Auction,Чистые шахматы ФИДЕ  •  Взятие = Дуэль  •  Аукцион времени
+SETTINGS_TITLE,Ayarlar,Settings,Настройки
+SETTINGS_FLIP_BOARD,Tahtayı Çevir,Flip Board,Перевернуть доску
+SETTINGS_AUTO_QUEEN,Otomatik Vezir Terfisi,Auto-Queen Promotion,Авто-превращение в Ферзя
+SETTINGS_COORDINATES,Kare Koordinatları,Coordinates,Координаты клеток
+SETTINGS_VIEW_3D,3D Masa,3D Table,3D Стол
+SETTINGS_VIEW_2D,2D Klasik,2D Classic,2D Классика
+SETTINGS_THEME,Tahta Teması,Board Theme,Тема доски
+SETTINGS_VOLUME,Ses Seviyesi,Volume,Громкость
+SETTINGS_LANGUAGE,Dil,Language,Язык
+SETTINGS_FULLSCREEN,Tam Ekran,Fullscreen,Полный экран
+SETTINGS_HOW_TO_PLAY,Nasıl Oynanır,How to Play,Как играть
+SETTINGS_RETURN_MENU,Ana Menüye Dön,Return to Menu,В главное меню
+SETTINGS_ON,Açık,On,Вкл
+SETTINGS_OFF,Kapalı,Off,Выкл

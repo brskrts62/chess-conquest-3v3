@@ -9,9 +9,11 @@ const SAMPLE_RATE: int = 22050
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SETTINGS_SECTION: String = "audio"
 const SETTINGS_KEY_MUTED: String = "muted"
+const SETTINGS_KEY_VOLUME: String = "volume"
 const PLAYER_POOL_SIZE: int = 6
 
 var _muted: bool = false
+var _volume_linear: float = 0.85
 var _streams: Dictionary = {}
 var _material_profile: String = "obsidian"
 var _players: Array[AudioStreamPlayer] = []
@@ -85,6 +87,23 @@ func set_muted(muted: bool, save_preference: bool = true) -> void:
 		_save_mute_preference(muted)
 	if changed:
 		mute_changed.emit(_muted)
+
+
+func get_volume_linear() -> float:
+	return _volume_linear
+
+
+func set_volume_linear(vol: float, save_preference: bool = true) -> void:
+	_volume_linear = clampf(vol, 0.0, 1.0)
+	var db_val: float = linear_to_db(maxf(_volume_linear, 0.0001)) - 3.0
+	for p: AudioStreamPlayer in _players:
+		if p != null:
+			p.volume_db = db_val
+	if save_preference:
+		var config := ConfigFile.new()
+		config.load(SETTINGS_PATH)
+		config.set_value(SETTINGS_SECTION, SETTINGS_KEY_VOLUME, _volume_linear)
+		config.save(SETTINGS_PATH)
 
 
 func toggle_mute() -> bool:

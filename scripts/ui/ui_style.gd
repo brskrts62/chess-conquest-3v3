@@ -1,44 +1,46 @@
 class_name UiStyle
 extends RefCounted
-## Centralized Obsidyen & Antik Altın luxury UI system for LoreConquest v2.3.1.
-## Provides SIL OFL 1.1 typography (STIX Two Text serif + Inter sans), original SVG icon registry,
-## hand-crafted obsidian gradient surfaces with antique brass corner filigree, diamond dividers,
-## antique gold gradient primary buttons, and smooth modal open animations.
+## Centralized Obsidyen, Kırık Fildişi & Eskitilmiş Pirinç design system for LoreConquest v3.0.4.
+## Provides SIL OFL 1.1 typography (STIX Two Text serif + Inter sans), tabular numerals,
+## original SVG icon registry, borderless frosted obsidian panels, matte aged brass accents,
+## procedural cinematic grain/vignette overlay, and smooth modal open animations.
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
 
-const BG_CANVAS := Color("#0E0C0A")
-const BG_SURFACE := Color("#181511")
-const BG_SURFACE_DEEP := Color("#0D0C0A")
-const BG_SURFACE_INSET := Color("#13110E")
-const BG_ELEVATED := Color("#221E19")
-const BG_ELEVATED_HOVER := Color("#2C2720")
-const BG_ELEVATED_PRESSED := Color("#1A1714")
-const BG_DISABLED := Color("#161412")
+const BG_CANVAS := Color("#0B0D11")
+const BG_SURFACE := Color(0.067, 0.082, 0.114, 0.88) # Frosted Obsidian #11151D
+const BG_SURFACE_DEEP := Color("#0B0D11")
+const BG_SURFACE_INSET := Color(0.055, 0.067, 0.094, 0.90)
+const BG_ELEVATED := Color(0.106, 0.129, 0.176, 0.92)
+const BG_ELEVATED_HOVER := Color(0.145, 0.176, 0.239, 0.95)
+const BG_ELEVATED_PRESSED := Color(0.082, 0.102, 0.141, 0.96)
+const BG_DISABLED := Color(0.067, 0.078, 0.102, 0.70)
 
-const BORDER_SUBTLE := Color(1.0, 1.0, 1.0, 0.09)
-const BORDER_HOVER := Color(1.0, 1.0, 1.0, 0.18)
-const BORDER_GOLD := Color(0.820, 0.667, 0.353, 0.66)
-const CHAMPAGNE_HIGHLIGHT := Color(0.953, 0.875, 0.690, 0.28)
+const BORDER_SUBTLE := Color(0.929, 0.910, 0.863, 0.08)
+const BORDER_HOVER := Color(0.929, 0.910, 0.863, 0.16)
+const BORDER_GOLD := Color(0.773, 0.643, 0.404, 0.42)
+const CHAMPAGNE_HIGHLIGHT := Color(0.929, 0.910, 0.863, 0.08)
 
-const ACCENT_GOLD := Color("#D1AE5E")
-const ACCENT_GOLD_TOP := Color("#D9B668")
-const ACCENT_GOLD_BOTTOM := Color("#A67F31")
-const ACCENT_GOLD_HOVER := Color("#E4C578")
-const ACCENT_GOLD_PRESSED := Color("#9A742B")
-const TEXT_ON_GOLD := Color("#141210")
+const ACCENT_GOLD := Color("#C5A467")
+const ACCENT_GOLD_TOP := Color("#C5A467")
+const ACCENT_GOLD_BOTTOM := Color("#C5A467")
+const ACCENT_GOLD_HOVER := Color("#D4B77E")
+const ACCENT_GOLD_PRESSED := Color("#A8894E")
+const TEXT_ON_GOLD := Color("#0B0D11")
 
-const TEXT_PRIMARY := Color("#F4EFE6")
-const TEXT_SECONDARY := Color("#B0A79A")
-const TEXT_MUTED := Color("#7D756A")
+const TEXT_PRIMARY := Color("#EDE8DC")
+const TEXT_SECONDARY := Color("#96A0B0")
+const TEXT_MUTED := Color("#6A7485")
 
-const TEAM_ALPHA := Color("#4E96E0")
-const TEAM_BRAVO := Color("#CF4E54")
-const DANGER := Color("#B84242")
-const SUCCESS := Color("#4FA371")
+const TEAM_ALPHA := Color("#E6DFCE") # Ivory
+const TEAM_BRAVO := Color("#94303E") # Deep Burgundy
+const DANGER := Color("#A63A46")
+const SUCCESS := Color("#4B946B")
 
-const RADIUS_SM: int = 4
-const RADIUS_MD: int = 6
+const RADIUS_SM: int = 5
+const RADIUS_MD: int = 8
+
+const CINEMATIC_OVERLAY_SHADER: Shader = preload("res://assets/shaders/cinematic_overlay.gdshader")
 
 # SIL OFL 1.1 fonts (preloaded so WebGL .pck always bundles them)
 const FONT_DISPLAY_BOLD: FontFile = preload("res://assets/fonts/STIXTwoText-Bold.otf")
@@ -63,10 +65,21 @@ const ICONS: Dictionary = {
 	"tool_strike": preload("res://assets/icons/tool_strike.svg"),
 	"tool_shield": preload("res://assets/icons/tool_shield.svg"),
 	"tool_insight": preload("res://assets/icons/tool_insight.svg"),
+	"emblem": preload("res://assets/icons/loreconquest_emblem.svg"),
+	"settings": preload("res://assets/icons/settings.svg"),
+	"flip_board": preload("res://assets/icons/flip_board.svg"),
+	"volume_on": preload("res://assets/icons/volume_on.svg"),
+	"volume_off": preload("res://assets/icons/volume_off.svg"),
+	"fullscreen": preload("res://assets/icons/fullscreen.svg"),
+	"close": preload("res://assets/icons/close.svg"),
+	"bot": preload("res://assets/icons/bot.svg"),
+	"globe": preload("res://assets/icons/globe.svg"),
+	"key": preload("res://assets/icons/key.svg"),
 }
 
 static var _cached_display_bold: FontVariation = null
 static var _cached_display_semibold: FontVariation = null
+static var _cached_tabular_nums: FontVariation = null
 static var _cached_app_theme: Theme = null
 static var _cached_gold_tex_normal: GradientTexture2D = null
 static var _cached_gold_tex_hover: GradientTexture2D = null
@@ -108,6 +121,54 @@ static func apply_display_font(ctrl: Control, semibold: bool = false) -> void:
 	if ctrl == null:
 		return
 	ctrl.add_theme_font_override("font", get_display_semibold_font() if semibold else get_display_font())
+
+
+static func get_tabular_num_font() -> Font:
+	if _cached_tabular_nums == null:
+		_cached_tabular_nums = FontVariation.new()
+		_cached_tabular_nums.base_font = FONT_BODY_BOLD
+		_cached_tabular_nums.opentype_features = {"tnum": 1}
+	return _cached_tabular_nums
+
+
+static func apply_tabular_nums(ctrl: Control) -> void:
+	if ctrl == null:
+		return
+	ctrl.add_theme_font_override("font", get_tabular_num_font())
+
+
+static func create_cinematic_overlay() -> ColorRect:
+	var overlay := ColorRect.new()
+	overlay.name = "CinematicOverlay"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.color = Color.WHITE
+	var mat := ShaderMaterial.new()
+	mat.shader = CINEMATIC_OVERLAY_SHADER
+	overlay.material = mat
+	return overlay
+
+
+static func make_team_accent_panel(
+	team_color: Color,
+	bg: Color = BG_SURFACE,
+	radius: int = RADIUS_MD,
+	pad_h: int = 14,
+	pad_v: int = 10
+) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = team_color
+	sb.border_width_left = 3
+	sb.border_width_top = 0
+	sb.border_width_right = 0
+	sb.border_width_bottom = 0
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = pad_h
+	sb.content_margin_right = pad_h
+	sb.content_margin_top = pad_v
+	sb.content_margin_bottom = pad_v
+	return sb
 
 
 static func create_app_theme() -> Theme:
@@ -216,65 +277,45 @@ static func apply_crafted_panel(
 	panel: PanelContainer,
 	border: Color = BORDER_GOLD,
 	radius: int = RADIUS_MD,
-	pad_h: int = 16,
-	pad_v: int = 14,
-	show_corners: bool = true
+	pad_h: int = 18,
+	pad_v: int = 16,
+	show_top_accent: bool = true
 ) -> void:
 	if panel == null:
 		return
-	var sb := make_panel(Color(0.086, 0.078, 0.067, 0.96), border, radius, 1, pad_h, pad_v, true)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = BG_SURFACE
+	sb.border_color = border if show_top_accent else BORDER_SUBTLE
+	sb.border_width_left = 0
+	sb.border_width_right = 0
+	sb.border_width_bottom = 0
+	sb.border_width_top = 1
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = pad_h
+	sb.content_margin_right = pad_h
+	sb.content_margin_top = pad_v
+	sb.content_margin_bottom = pad_v
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.48)
+	sb.shadow_size = 20
+	sb.shadow_offset = Vector2(0, 8)
 	panel.add_theme_stylebox_override("panel", sb)
 	if not panel.has_meta("crafted_decorated"):
 		panel.set_meta("crafted_decorated", true)
 		panel.draw.connect(func() -> void:
-			draw_crafted_ornaments(panel, border, show_corners)
+			draw_crafted_ornaments(panel, border, show_top_accent)
 		)
 	panel.queue_redraw()
 
 
-static func draw_crafted_ornaments(canvas: CanvasItem, accent: Color = BORDER_GOLD, show_corners: bool = true) -> void:
+static func draw_crafted_ornaments(canvas: CanvasItem, accent: Color = BORDER_GOLD, show_top_accent: bool = true) -> void:
 	if canvas == null or not (canvas is Control):
 		return
 	var sz: Vector2 = (canvas as Control).size
 	if sz.x < 16.0 or sz.y < 16.0:
 		return
-	# Subtle vertical obsidian sheen inside the frame
-	canvas.draw_texture_rect(_get_obsidian_grad_tex(), Rect2(Vector2(1, 1), Vector2(sz.x - 2.0, sz.y - 2.0)), false, Color(1.0, 1.0, 1.0, 0.92))
-	# 1px top champagne specular highlight
-	canvas.draw_line(Vector2(6.0, 1.5), Vector2(sz.x - 6.0, 1.5), CHAMPAGNE_HIGHLIGHT, 1.0, false)
-	# Subtle inner recessed hairline
-	canvas.draw_rect(Rect2(Vector2(3.0, 3.0), sz - Vector2(6.0, 6.0)), Color(accent.r, accent.g, accent.b, 0.14), false, 1.0)
-	if not show_corners:
-		return
-	var arm: float = minf(11.0, minf(sz.x, sz.y) * 0.18)
-	var off: float = 4.0
-	var brass := Color(accent.r, accent.g, accent.b, 0.72)
-	# Top-left
-	canvas.draw_line(Vector2(off, off), Vector2(off + arm, off), brass, 1.3, false)
-	canvas.draw_line(Vector2(off, off), Vector2(off, off + arm), brass, 1.3, false)
-	# Top-right
-	canvas.draw_line(Vector2(sz.x - off, off), Vector2(sz.x - off - arm, off), brass, 1.3, false)
-	canvas.draw_line(Vector2(sz.x - off, off), Vector2(sz.x - off, off + arm), brass, 1.3, false)
-	# Bottom-left
-	canvas.draw_line(Vector2(off, sz.y - off), Vector2(off + arm, sz.y - off), brass, 1.3, false)
-	canvas.draw_line(Vector2(off, sz.y - off), Vector2(off, sz.y - off - arm), brass, 1.3, false)
-	# Bottom-right
-	canvas.draw_line(Vector2(sz.x - off, sz.y - off), Vector2(sz.x - off - arm, sz.y - off), brass, 1.3, false)
-	canvas.draw_line(Vector2(sz.x - off, sz.y - off), Vector2(sz.x - off, sz.y - off - arm), brass, 1.3, false)
-	# Tiny corner diamond accents
-	for c_pt: Vector2 in [
-		Vector2(off, off),
-		Vector2(sz.x - off, off),
-		Vector2(off, sz.y - off),
-		Vector2(sz.x - off, sz.y - off),
-	]:
-		var d: float = 2.0
-		canvas.draw_colored_polygon(PackedVector2Array([
-			c_pt + Vector2(0, -d),
-			c_pt + Vector2(d, 0),
-			c_pt + Vector2(0, d),
-			c_pt + Vector2(-d, 0),
-		]), Color("#E8C97E"))
+	# Single ultra-clean faint ivory top specular highlight (no L-corners, no wireframe boxes)
+	var line_col := Color(accent.r, accent.g, accent.b, 0.28) if show_top_accent else CHAMPAGNE_HIGHLIGHT
+	canvas.draw_line(Vector2(10.0, 1.0), Vector2(sz.x - 10.0, 1.0), line_col, 1.0, false)
 
 
 class DiamondDivider extends Control:
@@ -414,21 +455,16 @@ static func _make_gold_btn_box(
 
 static func style_primary_button(
 	btn: Button,
-	radius: int = 5,
-	pad_h: int = 14,
-	pad_v: int = 8
+	radius: int = RADIUS_SM,
+	pad_h: int = 16,
+	pad_v: int = 10
 ) -> void:
 	if btn == null:
 		return
-	if _cached_gold_tex_normal == null:
-		_cached_gold_tex_normal = _make_gold_grad_tex(ACCENT_GOLD_TOP, ACCENT_GOLD_BOTTOM)
-		_cached_gold_tex_hover = _make_gold_grad_tex(Color("#E6C87D"), Color("#BA913D"))
-		_cached_gold_tex_pressed = _make_gold_grad_tex(Color("#A88233"), Color("#876522"))
-
-	var normal := _make_gold_btn_box(_cached_gold_tex_normal, ACCENT_GOLD_HOVER, pad_h, pad_v, pad_v)
-	var hover := _make_gold_btn_box(_cached_gold_tex_hover, ACCENT_GOLD_HOVER, pad_h, pad_v, pad_v)
-	var pressed := _make_gold_btn_box(_cached_gold_tex_pressed, ACCENT_GOLD, pad_h, pad_v + 1, maxi(1, pad_v - 1))
-	var disabled := _make_btn_box(Color("#3A3222"), BORDER_SUBTLE, radius, 1, pad_h, pad_v)
+	var normal := _make_btn_box(ACCENT_GOLD, Color(0, 0, 0, 0), radius, 0, pad_h, pad_v)
+	var hover := _make_btn_box(ACCENT_GOLD_HOVER, Color(0, 0, 0, 0), radius, 0, pad_h, pad_v)
+	var pressed := _make_btn_box(ACCENT_GOLD_PRESSED, Color(0, 0, 0, 0), radius, 0, pad_h, pad_v)
+	var disabled := _make_btn_box(Color("#2B2620"), BORDER_SUBTLE, radius, 1, pad_h, pad_v)
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", pressed)

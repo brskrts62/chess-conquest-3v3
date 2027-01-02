@@ -136,11 +136,11 @@ func _test_main_menu_and_lobby_hit_test_audit() -> void:
 	var menu_btn_count: int = _assert_no_overlay_blocks_buttons(scene, menu, "MainMenu")
 	_assert(menu_btn_count >= 13, "Audited all >= 13 visible MainMenu buttons (count=%d)" % menu_btn_count)
 
-	# Programmatic + synthetic input verification on Main Menu
-	_click_control_via_input(menu._howto_button)
+	# Programmatic + synthetic input verification on Main Menu (v3.0.4 layout)
+	_click_control_via_input(menu._settings_button)
 	await process_frame
-	_assert(menu.is_howto_open(), "MainMenu 'Nasıl Oynanır?' button responds to mouse click")
-	menu._rules_modal.close_modal()
+	_assert(scene._settings_drawer != null and scene._settings_drawer.is_open(), "MainMenu Settings button opens SettingsDrawer via mouse click")
+	scene._settings_drawer.close_drawer()
 	await process_frame
 
 	_click_control_via_input(menu._lang_buttons["en"])
@@ -156,13 +156,13 @@ func _test_main_menu_and_lobby_hit_test_audit() -> void:
 
 	scene._show_screen(MainScene.ScreenState.MAIN_MENU)
 	await process_frame
-	_click_control_via_input(menu._online_button)
+	_click_control_via_input(menu._private_room_button)
 	await process_frame
 	await process_frame
 
 	# 3. Online Lobby hit-test audit at 1280x720
 	var lobby: OnlineLobbyView = scene._online_lobby_view
-	_assert(scene._screen_state == MainScene.ScreenState.ONLINE_LOBBY and lobby.visible, "MainMenu 'Genel Lobi' transitions to ONLINE_LOBBY via mouse click")
+	_assert(scene._screen_state == MainScene.ScreenState.ONLINE_LOBBY and lobby.visible, "MainMenu 'Özel Oda' transitions to ONLINE_LOBBY via mouse click")
 	var lobby_btn_count: int = _assert_no_overlay_blocks_buttons(scene, lobby, "OnlineLobby")
 	_assert(lobby_btn_count >= 20, "Audited all >= 20 visible OnlineLobby buttons (count=%d)" % lobby_btn_count)
 

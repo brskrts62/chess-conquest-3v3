@@ -28,6 +28,8 @@ const NetworkManager = preload("res://scripts/network/network_manager.gd")
 const OnlineMatchBridge = preload("res://scripts/network/online_match_bridge.gd")
 const DedicatedServer = preload("res://scripts/network/dedicated_server.gd")
 const RulesModal = preload("res://scripts/ui/rules_modal.gd")
+const SettingsDrawer = preload("res://scripts/ui/settings_drawer.gd")
+const UserPrefs = preload("res://scripts/core/user_prefs.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 const HUMAN_PIECE_ID: String = "alpha_0"
@@ -121,6 +123,10 @@ var _local_series_wins: Dictionary = {
 	GameTypes.Team.BRAVO: 0,
 }
 var _share_copied_feedback_remaining: float = 0.0
+var _settings_drawer: SettingsDrawer
+var _cinematic_overlay: ColorRect
+var _user_prefs: Dictionary = {}
+var _auto_queen_enabled: bool = false
 
 var _human_acted_this_phase: bool = false
 var _status_key: String = "BOARD_SELECT_TARGET"
@@ -816,6 +822,7 @@ func _connect_signals() -> void:
 	_hud.rules_requested.connect(_open_rules_modal)
 	_hud.view_mode_toggle_requested.connect(_on_view_mode_toggle_requested)
 	_hud.theme_cycle_requested.connect(_on_theme_cycle_requested)
+	_hud.settings_requested.connect(_on_hud_settings_requested)
 	_hud.tactical_tool_requested.connect(_on_tactical_tool_requested)
 	_hud.team_signal_requested.connect(_on_team_signal_requested)
 
@@ -826,6 +833,9 @@ func _connect_signals() -> void:
 	_main_menu_view.local_match_requested.connect(_on_main_menu_local_match)
 	_main_menu_view.online_match_requested.connect(_on_main_menu_online_match)
 	_main_menu_view.private_room_requested.connect(_on_main_menu_private_room)
+	_main_menu_view.quick_play_requested.connect(_on_quick_play_requested)
+	_main_menu_view.settings_requested.connect(_on_menu_settings_requested)
+	_mount_v304_overlays()
 	_role_select_view.back_requested.connect(_on_role_select_back)
 	_role_select_view.role_confirmed.connect(_on_role_confirmed)
 	_online_lobby_view.back_requested.connect(_on_online_lobby_back)
@@ -1265,6 +1275,9 @@ func _on_local_promotion_requested(_piece_id: String, team: int) -> void:
 		_auction_panel.close_panel()
 	_set_boards_interactive(false)
 	var is_mine: bool = (team == _local_team)
+	if is_mine and _auto_queen_enabled:
+		_match_manager.submit_promotion_choice(HUMAN_PIECE_ID, GameTypes.PieceRole.QUEEN)
+		return
 	if _promotion_panel != null:
 		_promotion_panel.open_panel(is_mine)
 
@@ -1703,8 +1716,12 @@ func _on_online_promotion_requested(_piece_id: String, team: int) -> void:
 	if not _is_online_match:
 		return
 	_set_boards_interactive(false)
+	var is_mine: bool = (team == _local_team)
+	if is_mine and _auto_queen_enabled:
+		_online_bridge.request_promotion_choice(GameTypes.PieceRole.QUEEN)
+		return
 	if _promotion_panel != null:
-		_promotion_panel.open_panel(team == _local_team)
+		_promotion_panel.open_panel(is_mine)
 
 
 func _on_online_turn_resolution(summary: Dictionary, next_phase: int) -> void:
@@ -2276,6 +2293,12 @@ func _is_text_input_focused() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var esc_ev := event as InputEventKey
+		if esc_ev.pressed and not esc_ev.echo and esc_ev.keycode == KEY_ESCAPE and _settings_drawer != null and _settings_drawer.is_open():
+			_settings_drawer.close_drawer()
+			get_viewport().set_input_as_handled()
+			return
 	if _screen_state != ScreenState.IN_MATCH:
 		return
 	if not (event is InputEventKey):
@@ -2315,3 +2338,138 @@ func _input(event: InputEvent) -> void:
 			KEY_E:
 				_on_tactical_tool_requested(2)
 				get_viewport().set_input_as_handled()
+		return
+
+	if key_ev.keycode == KEY_ESCAPE and _settings_drawer != null:
+		if _settings_drawer.is_open():
+			_settings_drawer.close_drawer()
+		elif _screen_state == ScreenState.IN_MATCH:
+			_sync_settings_drawer_state()
+			_settings_drawer.open_drawer(true)
+		get_viewport().set_input_as_handled()
+
+
+func _mount_v304_overlays() -> void:
+	if _settings_drawer != null:
+		return
+	_user_prefs = UserPrefs.load_prefs()
+	_auto_queen_enabled = bool(_user_prefs.get("auto_queen", false))
+	var show_c: bool = bool(_user_prefs.get("show_coordinates", true))
+	var flipped: bool = bool(_user_prefs.get("board_flipped", false))
+	if _board_view != null:
+		_board_view.set_show_coordinates(show_c)
+		_board_view.set_manual_flip(flipped)
+	if _board_view_3d != null:
+		_board_view_3d.set_show_coordinates(show_c)
+		_board_view_3d.set_manual_flip(flipped)
+	var sfx_mgr: Node = get_node_or_null("/root/SfxManager")
+	if sfx_mgr != null and sfx_mgr.has_method("set_volume_linear"):
+		sfx_mgr.call("set_volume_linear", float(_user_prefs.get("master_volume", 0.85)), false)
+
+	_settings_drawer = SettingsDrawer.new()
+	_settings_drawer.name = "SettingsDrawer"
+	_settings_drawer.flip_board_toggled.connect(_on_setting_flip_board)
+	_settings_drawer.auto_queen_toggled.connect(_on_setting_auto_queen)
+	_settings_drawer.coordinates_toggled.connect(_on_setting_coordinates)
+	_settings_drawer.view_mode_selected.connect(func(is_3d: bool) -> void:
+		set_board_3d_mode(is_3d)
+		_user_prefs["view_mode_3d"] = is_3d
+		UserPrefs.save_prefs(_user_prefs)
+	)
+	_settings_drawer.theme_selected.connect(func(theme_id: String) -> void:
+		var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+		if theme_mgr != null and theme_mgr.has_method("set_theme"):
+			theme_mgr.call("set_theme", theme_id)
+		if _board_view_3d != null:
+			_board_view_3d.set_board_theme(theme_id)
+	)
+	_settings_drawer.volume_changed.connect(func(vol: float) -> void:
+		_user_prefs["master_volume"] = vol
+		UserPrefs.save_prefs(_user_prefs)
+		var sm: Node = get_node_or_null("/root/SfxManager")
+		if sm != null and sm.has_method("set_volume_linear"):
+			sm.call("set_volume_linear", vol, true)
+	)
+	_settings_drawer.locale_selected.connect(func(code: String) -> void:
+		var lm: Node = get_node_or_null("/root/LocaleManager")
+		if lm != null and lm.has_method("set_locale"):
+			lm.call("set_locale", code)
+		else:
+			TranslationServer.set_locale(code)
+	)
+	_settings_drawer.fullscreen_toggled.connect(_on_setting_fullscreen)
+	_settings_drawer.rules_requested.connect(_open_rules_modal)
+	_settings_drawer.return_to_menu_requested.connect(_on_menu_requested)
+	add_child(_settings_drawer)
+
+	_cinematic_overlay = UiStyle.create_cinematic_overlay()
+	add_child(_cinematic_overlay)
+	_sync_settings_drawer_state()
+
+
+func _sync_settings_drawer_state() -> void:
+	if _settings_drawer == null:
+		return
+	var theme_mgr: Node = get_node_or_null("/root/ThemeManager")
+	var t_id: String = str(theme_mgr.call("get_theme")) if (theme_mgr != null and theme_mgr.has_method("get_theme")) else "royal_gold"
+	_settings_drawer.sync_state({
+		"board_flipped": _board_view_3d.is_manual_flip() if _board_view_3d != null else bool(_user_prefs.get("board_flipped", false)),
+		"auto_queen": _auto_queen_enabled,
+		"show_coordinates": _board_view_3d.are_coordinates_visible() if _board_view_3d != null else bool(_user_prefs.get("show_coordinates", true)),
+		"view_mode_3d": _is_3d_board_mode,
+		"master_volume": float(_user_prefs.get("master_volume", 0.85)),
+		"theme_id": t_id,
+		"locale": _get_active_locale().substr(0, 2).to_lower(),
+	})
+
+
+func _on_quick_play_requested(time_control_preset: int) -> void:
+	var st: Dictionary = GameTypes.get_default_match_settings()
+	st["time_control"] = time_control_preset
+	_role_select_view.set_selected_match_settings(st)
+	_on_role_confirmed(_role_select_view.get_selected_role())
+	if _board_view_3d != null:
+		_board_view_3d.transition_to_match_camera()
+
+
+func _on_menu_settings_requested() -> void:
+	if _settings_drawer != null:
+		_sync_settings_drawer_state()
+		_settings_drawer.open_drawer(false)
+
+
+func _on_hud_settings_requested() -> void:
+	if _settings_drawer != null:
+		_sync_settings_drawer_state()
+		_settings_drawer.open_drawer(true)
+
+
+func _on_setting_flip_board(flipped: bool) -> void:
+	_user_prefs["board_flipped"] = flipped
+	UserPrefs.save_prefs(_user_prefs)
+	if _board_view != null:
+		_board_view.set_manual_flip(flipped)
+	if _board_view_3d != null:
+		_board_view_3d.set_manual_flip(flipped)
+
+
+func _on_setting_auto_queen(enabled: bool) -> void:
+	_auto_queen_enabled = enabled
+	_user_prefs["auto_queen"] = enabled
+	UserPrefs.save_prefs(_user_prefs)
+
+
+func _on_setting_coordinates(enabled: bool) -> void:
+	_user_prefs["show_coordinates"] = enabled
+	UserPrefs.save_prefs(_user_prefs)
+	if _board_view != null:
+		_board_view.set_show_coordinates(enabled)
+	if _board_view_3d != null:
+		_board_view_3d.set_show_coordinates(enabled)
+
+
+func _on_setting_fullscreen() -> void:
+	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)

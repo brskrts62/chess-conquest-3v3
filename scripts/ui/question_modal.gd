@@ -490,6 +490,7 @@ func _build_ui() -> void:
 	_timer_label.add_theme_font_size_override("font_size", 16)
 	_timer_label.add_theme_color_override("font_color", UiStyle.ACCENT_GOLD)
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UiStyle.apply_tabular_nums(_timer_label)
 	top_row.add_child(_timer_label)
 
 	_info_col.add_child(UiStyle.make_diamond_divider(UiStyle.ACCENT_GOLD, 6.0))

@@ -579,7 +579,7 @@ func _build_ui() -> void:
 	_backdrop_3d.set_menu_backdrop_mode(true)
 
 	var scrim := ColorRect.new()
-	scrim.color = Color(0.067, 0.063, 0.059, 0.84)
+	scrim.color = Color(0.043, 0.051, 0.067, 0.72)
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(scrim)
 	_apply_full_rect(scrim)
@@ -1134,9 +1134,7 @@ func _build_team_card(parent: Control, team: int, accent: Color) -> Label:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var sb := UiStyle.make_panel(UiStyle.BG_SURFACE_INSET, UiStyle.BORDER_SUBTLE, UiStyle.RADIUS_SM, 1, 10, 8)
-	sb.border_width_top = 2
-	sb.border_color = Color(accent.r, accent.g, accent.b, 0.72)
+	var sb := UiStyle.make_team_accent_panel(accent, UiStyle.BG_SURFACE_INSET, UiStyle.RADIUS_SM, 12, 10)
 	card.add_theme_stylebox_override("panel", sb)
 	parent.add_child(card)
 	_team_cards.append(card)

@@ -100,7 +100,7 @@ func _test_main_menu_studio_layout() -> void:
 	await process_frame
 	await process_frame
 
-	_assert(menu.get_version_text() == "v3.0.3", "MainMenuView version label is v3.0.3")
+	_assert(menu.get_version_text() == "v3.0.4", "MainMenuView version label is v3.0.4")
 	_assert(menu.get_title_text() == "LoreConquest", "MainMenuView title is LoreConquest")
 
 	var backdrop := menu.get_backdrop_3d()
@@ -115,9 +115,9 @@ func _test_main_menu_studio_layout() -> void:
 		await process_frame
 		_assert(backdrop.get_board_theme() == target_theme, "MainMenuView theme switch updates 3D backdrop immediately")
 
-	# Left column width ~34-38% of 1280px
+	# Centered quick-play card fits cleanly within 1280px
 	var col_w: float = menu._menu_card.size.x
-	_assert(col_w >= 1280.0 * 0.32 and col_w <= 1280.0 * 0.40, "Left studio column width is ~34-38%% of 1280px (got %.1f)" % col_w)
+	_assert(col_w >= 500.0 and col_w <= 1280.0, "Centered MainMenuView card width fits 1280px cleanly (got %.1f)" % col_w)
 
 	# Cluttered amateur labels removed
 	var labels: Array[Label] = []

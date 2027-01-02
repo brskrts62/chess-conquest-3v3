@@ -55,6 +55,8 @@ var _team_vote_pins: Array[Dictionary] = []
 var _player_streaks: Dictionary = {}
 var _hovered_coord: Vector2i = Vector2i(-1, -1)
 var _flipped_perspective: bool = false
+var _manual_flip_override: bool = false
+var _show_coordinates: bool = true
 
 var _board_origin: Vector2 = Vector2.ZERO
 var _tile_size: float = 96.0
@@ -105,7 +107,7 @@ func _process(delta: float) -> void:
 func set_board_state(board: BoardState, human_piece_id: String = "alpha_0") -> void:
 	_board = board
 	_human_piece_id = human_piece_id
-	_flipped_perspective = human_piece_id.begins_with("bravo")
+	_flipped_perspective = (human_piece_id.begins_with("bravo")) != _manual_flip_override
 	if _selected_piece_id.is_empty():
 		_selected_piece_id = human_piece_id
 	queue_redraw()
@@ -123,7 +125,27 @@ func is_perspective_flipped() -> bool:
 
 
 func set_perspective_for_team(team: int) -> void:
-	set_perspective_flipped(team == GameTypes.Team.BRAVO)
+	set_perspective_flipped((team == GameTypes.Team.BRAVO) != _manual_flip_override)
+
+
+func set_manual_flip(flipped: bool) -> void:
+	_manual_flip_override = flipped
+	set_perspective_flipped((_human_piece_id.begins_with("bravo")) != _manual_flip_override)
+
+
+func is_manual_flip() -> bool:
+	return _manual_flip_override
+
+
+func set_show_coordinates(enabled: bool) -> void:
+	if _show_coordinates == enabled:
+		return
+	_show_coordinates = enabled
+	queue_redraw()
+
+
+func are_coordinates_visible() -> bool:
+	return _show_coordinates
 
 
 static func map_grid_to_display(coord: Vector2i, flipped: bool) -> Vector2i:

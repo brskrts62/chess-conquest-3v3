@@ -52,6 +52,10 @@ var _selected_from_coord: Vector2i = Vector2i(-1, -1)
 var _capture_move_coords: Dictionary = {}
 var _selected_origin_marker: Node3D = null
 var _flipped_perspective: bool = false
+var _manual_flip_override: bool = false
+var _show_coordinates: bool = true
+var _camera_transition_tween: Tween = null
+var _tournament_table_node: Node3D = null
 var _active_stage_piece_id: String = ""
 var _selectable_team: int = GameTypes.Team.NONE
 var _selected_piece_id: String = ""
@@ -199,10 +203,10 @@ func set_menu_backdrop_mode(enabled: bool) -> void:
 	if enabled:
 		if _board == null:
 			var default_board := BoardState.new()
-			default_board.setup_default_board()
+			default_board.setup_standard_fide_board()
 			set_board_state(default_board, "alpha_0")
-		_orbit_yaw_deg = 17.5
-		_orbit_pitch_deg = 35.0
+		_orbit_yaw_deg = 22.0
+		_orbit_pitch_deg = 32.0
 		_update_camera_transform()
 	else:
 		_orbit_yaw_deg = 0.0
@@ -210,12 +214,44 @@ func set_menu_backdrop_mode(enabled: bool) -> void:
 		_update_camera_transform()
 
 
+func transition_to_match_camera(duration: float = 0.65) -> void:
+	if _camera_transition_tween != null and _camera_transition_tween.is_valid():
+		_camera_transition_tween.kill()
+	_menu_backdrop_mode = false
+	_interactive = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	if _overlay_2d != null:
+		_overlay_2d.visible = true
+	if not is_inside_tree() or duration <= 0.0:
+		_orbit_yaw_deg = 0.0
+		_orbit_pitch_deg = DEFAULT_CAMERA_PITCH_DEG
+		_menu_breath_zoom = 0.0
+		_update_camera_transform()
+		return
+	_camera_transition_tween = create_tween()
+	_camera_transition_tween.set_parallel(true)
+	_camera_transition_tween.set_trans(Tween.TRANS_CUBIC)
+	_camera_transition_tween.set_ease(Tween.EASE_OUT)
+	_camera_transition_tween.tween_method(func(v: float) -> void:
+		_orbit_yaw_deg = v
+		_update_camera_transform()
+	, _orbit_yaw_deg, 0.0, duration)
+	_camera_transition_tween.tween_method(func(v: float) -> void:
+		_orbit_pitch_deg = v
+		_update_camera_transform()
+	, _orbit_pitch_deg, DEFAULT_CAMERA_PITCH_DEG, duration)
+	_camera_transition_tween.tween_method(func(v: float) -> void:
+		_menu_breath_zoom = v
+		_update_camera_transform()
+	, _menu_breath_zoom, 0.0, duration)
+
+
 func _process(delta: float) -> void:
 	_pulse_time += delta
 	if _menu_backdrop_mode:
-		_orbit_yaw_deg = 17.5 + 3.2 * sin(_pulse_time * 0.22)
-		_orbit_pitch_deg = 35.0 + 1.4 * sin(_pulse_time * 0.16)
-		_menu_breath_zoom = 0.25 * sin(_pulse_time * 0.19)
+		_orbit_yaw_deg = 22.0 + 14.0 * sin(_pulse_time * 0.14)
+		_orbit_pitch_deg = 32.0 + 2.5 * sin(_pulse_time * 0.11)
+		_menu_breath_zoom = 0.30 * sin(_pulse_time * 0.16)
 		_update_camera_transform()
 		return
 	var target_hover_alpha: float = 1.0 if (GameTypes.is_valid_coord(_hovered_coord) and _interactive) else 0.0
@@ -323,21 +359,21 @@ func _build_3d_scene() -> void:
 	_world_root.add_child(_env_node)
 
 	_key_light = DirectionalLight3D.new()
-	_key_light.light_color = Color("#FFF2DF")
+	_key_light.light_color = Color("#FFF0D6")
 	_key_light.light_energy = KEY_LIGHT_ENERGY
 	_key_light.light_cull_mask = 0xFFFFF
 	_key_light.shadow_enabled = true
-	_key_light.shadow_blur = 2.8
+	_key_light.shadow_blur = 3.2
 	_key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_key_light.rotation_degrees = Vector3(-48.0, 34.0, 0.0)
+	_key_light.rotation_degrees = Vector3(-52.0, 38.0, 0.0)
 	_world_root.add_child(_key_light)
 
 	_rim_light = DirectionalLight3D.new()
-	_rim_light.light_color = Color("#BFD8FF")
-	_rim_light.light_energy = RIM_LIGHT_ENERGY
+	_rim_light.light_color = Color("#B8D0F0")
+	_rim_light.light_energy = RIM_LIGHT_ENERGY * 1.12
 	_rim_light.light_cull_mask = 0xFFFFF
 	_rim_light.shadow_enabled = false
-	_rim_light.rotation_degrees = Vector3(-24.0, -142.0, 0.0)
+	_rim_light.rotation_degrees = Vector3(-22.0, -148.0, 0.0)
 	_world_root.add_child(_rim_light)
 
 	_fill_light = DirectionalLight3D.new()
@@ -526,9 +562,60 @@ func _load_arena_theme_scene(theme_id: String) -> void:
 
 func _build_board_geometry() -> void:
 	_load_arena_theme_scene(_current_theme_id)
+	_build_tournament_table()
 	_spawn_king_node("king_alpha", GameTypes.ALPHA_KING_START, GameTypes.Team.ALPHA)
 	_spawn_king_node("king_bravo", GameTypes.BRAVO_KING_START, GameTypes.Team.BRAVO)
 	ensure_center_gold_ticks()
+
+
+func _build_tournament_table() -> void:
+	if _tournament_table_node != null and is_instance_valid(_tournament_table_node):
+		return
+	_tournament_table_node = Node3D.new()
+	_tournament_table_node.name = "TournamentTable"
+	_board_root.add_child(_tournament_table_node)
+
+	# Wide dark matte slate/walnut tabletop slab so the board rests with physical weight
+	var slab := MeshInstance3D.new()
+	slab.name = "TableSlateSlab"
+	var slab_mesh := BoxMesh.new()
+	slab_mesh.size = Vector3(44.0, 0.45, 44.0)
+	slab.mesh = slab_mesh
+	var slab_mat := StandardMaterial3D.new()
+	slab_mat.albedo_color = Color("#12151B")
+	slab_mat.roughness = 0.88
+	slab_mat.metallic = 0.04
+	slab_mat.metallic_specular = 0.20
+	slab.material_override = slab_mat
+	slab.position = Vector3(0.0, _board_top_y - 0.56, 0.0)
+	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_tournament_table_node.add_child(slab)
+
+	# Slender matte aged-brass perimeter bezel framing the chessboard
+	var brass_mat := StandardMaterial3D.new()
+	brass_mat.albedo_color = Color("#C5A467")
+	brass_mat.metallic = 0.62
+	brass_mat.roughness = 0.40
+	var hw: float = maxf(_frame_outer_half_x, 4.62) + 0.08
+	var hz: float = maxf(_frame_outer_half_z, 4.62) + 0.08
+	var trim_t: float = 0.07
+	var trim_h: float = 0.08
+	var trim_y: float = _board_top_y - 0.31
+	var bars: Array[Dictionary] = [
+		{"size": Vector3(hw * 2.0 + trim_t, trim_h, trim_t), "pos": Vector3(0.0, trim_y, -hz)},
+		{"size": Vector3(hw * 2.0 + trim_t, trim_h, trim_t), "pos": Vector3(0.0, trim_y, hz)},
+		{"size": Vector3(trim_t, trim_h, hz * 2.0), "pos": Vector3(-hw, trim_y, 0.0)},
+		{"size": Vector3(trim_t, trim_h, hz * 2.0), "pos": Vector3(hw, trim_y, 0.0)},
+	]
+	for b_info: Dictionary in bars:
+		var bar := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = b_info["size"]
+		bar.mesh = bm
+		bar.material_override = brass_mat
+		bar.position = b_info["pos"]
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_tournament_table_node.add_child(bar)
 
 
 func _sanitize_arena_materials(root_node: Node3D, theme_id: String = ThemeManagerScript.DEFAULT_THEME) -> void:
@@ -826,7 +913,7 @@ func set_board_state(board: BoardState, human_piece_id: String = "alpha_0") -> v
 		_king_visual_coords.clear()
 	_board = board
 	_human_piece_id = human_piece_id
-	_flipped_perspective = human_piece_id.begins_with("bravo")
+	_flipped_perspective = (human_piece_id.begins_with("bravo")) != _manual_flip_override
 	_selected_piece_id = human_piece_id
 	_update_camera_transform()
 	_sync_pieces_animated()
@@ -851,7 +938,28 @@ func is_perspective_flipped() -> bool:
 
 
 func set_perspective_for_team(team: int) -> void:
-	set_perspective_flipped(team == GameTypes.Team.BRAVO)
+	set_perspective_flipped((team == GameTypes.Team.BRAVO) != _manual_flip_override)
+
+
+func set_manual_flip(flipped: bool) -> void:
+	_manual_flip_override = flipped
+	set_perspective_flipped((_human_piece_id.begins_with("bravo")) != _manual_flip_override)
+
+
+func is_manual_flip() -> bool:
+	return _manual_flip_override
+
+
+func set_show_coordinates(enabled: bool) -> void:
+	if _show_coordinates == enabled:
+		return
+	_show_coordinates = enabled
+	if _overlay_2d != null:
+		_overlay_2d.queue_redraw()
+
+
+func are_coordinates_visible() -> bool:
+	return _show_coordinates
 
 
 func grid_to_display(coord: Vector2i) -> Vector2i:
@@ -2550,25 +2658,26 @@ func _on_overlay_draw() -> void:
 			var screen_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(world_pt))
 			_draw_engraved_category_mark(_overlay_2d, screen_pt, tile.category)
 
-	# 8x8 Coordinate Labels (a-h files, 1-8 ranks) along the walnut frame rim
-	var label_col := Color(0.88, 0.78, 0.56, 0.76)
-	var coord_font: Font = UiStyle.get_body_semibold_font() if UiStyle.get_body_semibold_font() != null else font
-	var rank_z_edge: float = (_board_min_z - 0.34) if _flipped_perspective else (_board_max_z + 0.34)
-	var file_x_edge: float = (_board_max_x + 0.34) if _flipped_perspective else (_board_min_x - 0.34)
-	for x in range(GameTypes.BOARD_WIDTH):
-		var fc := Vector2i(x, (GameTypes.BOARD_HEIGHT - 1) if _flipped_perspective else 0)
-		var f_world: Vector3 = grid_to_world(fc, 0.025)
-		f_world.z = rank_z_edge
-		if not _camera.is_position_behind(f_world):
-			var f_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(f_world))
-			_overlay_2d.draw_string(coord_font, f_pt + Vector2(-4.0, 4.0), char(97 + x), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, label_col)
-	for y in range(GameTypes.BOARD_HEIGHT):
-		var rc := Vector2i((GameTypes.BOARD_WIDTH - 1) if _flipped_perspective else 0, y)
-		var r_world: Vector3 = grid_to_world(rc, 0.025)
-		r_world.x = file_x_edge
-		if not _camera.is_position_behind(r_world):
-			var r_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(r_world))
-			_overlay_2d.draw_string(coord_font, r_pt + Vector2(-4.0, 4.0), str(y + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, label_col)
+	# 8x8 Coordinate Labels (a-h files, 1-8 ranks) along the matte brass rim
+	if _show_coordinates:
+		var label_col := Color(0.88, 0.78, 0.56, 0.76)
+		var coord_font: Font = UiStyle.get_body_semibold_font() if UiStyle.get_body_semibold_font() != null else font
+		var rank_z_edge: float = (_board_min_z - 0.34) if _flipped_perspective else (_board_max_z + 0.34)
+		var file_x_edge: float = (_board_max_x + 0.34) if _flipped_perspective else (_board_min_x - 0.34)
+		for x in range(GameTypes.BOARD_WIDTH):
+			var fc := Vector2i(x, (GameTypes.BOARD_HEIGHT - 1) if _flipped_perspective else 0)
+			var f_world: Vector3 = grid_to_world(fc, 0.025)
+			f_world.z = rank_z_edge
+			if not _camera.is_position_behind(f_world):
+				var f_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(f_world))
+				_overlay_2d.draw_string(coord_font, f_pt + Vector2(-4.0, 4.0), char(97 + x), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, label_col)
+		for y in range(GameTypes.BOARD_HEIGHT):
+			var rc := Vector2i((GameTypes.BOARD_WIDTH - 1) if _flipped_perspective else 0, y)
+			var r_world: Vector3 = grid_to_world(rc, 0.025)
+			r_world.x = file_x_edge
+			if not _camera.is_position_behind(r_world):
+				var r_pt: Vector2 = _viewport_to_control_pos(_camera.unproject_position(r_world))
+				_overlay_2d.draw_string(coord_font, r_pt + Vector2(-4.0, 4.0), str(y + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, label_col)
 
 	# King HP badges (4/4) + Recovery Shield badge (legacy non-FIDE mode only)
 	if not _board.is_fide_mode():

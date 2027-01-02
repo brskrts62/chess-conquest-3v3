@@ -24,6 +24,7 @@ signal lock_move_requested
 signal rules_requested
 signal view_mode_toggle_requested
 signal theme_cycle_requested
+signal settings_requested
 signal tactical_tool_requested(slot_idx: int)
 
 const GameTypes = preload("res://scripts/core/game_types.gd")
@@ -74,6 +75,7 @@ var _view_mode_button: Button
 var _theme_button: Button
 var _is_3d_view: bool = false
 var _menu_button: Button
+var _settings_button: Button
 var _phase_label: Label
 var _timer_label: Label
 var _timer_bar: ProgressBar
@@ -267,8 +269,8 @@ func create_top_panel() -> PanelContainer:
 
 	_mute_button = Button.new()
 	_mute_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_mute_button.custom_minimum_size = Vector2(34, 32)
-	UiStyle.style_secondary_button(_mute_button, UiStyle.RADIUS_SM, 6, 4)
+	_mute_button.custom_minimum_size = Vector2(36, 32)
+	UiStyle.style_ghost_button(_mute_button, UiStyle.RADIUS_SM, 6, 4)
 	_mute_button.pressed.connect(func() -> void: mute_toggle_requested.emit())
 	_util_btn_row.add_child(_mute_button)
 
@@ -278,57 +280,45 @@ func create_top_panel() -> PanelContainer:
 	_mute_icon.set_muted(_is_muted)
 	_mute_button.add_child(_mute_icon)
 
+	_settings_button = Button.new()
+	_settings_button.name = "SettingsButton"
+	_settings_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_settings_button.custom_minimum_size = Vector2(36, 32)
+	_settings_button.clip_text = false
+	_settings_button.icon = UiStyle.get_icon("settings")
+	_settings_button.expand_icon = true
+	UiStyle.style_ghost_button(_settings_button, UiStyle.RADIUS_SM, 6, 4)
+	_settings_button.pressed.connect(func() -> void: settings_requested.emit())
+	_util_btn_row.add_child(_settings_button)
+
+	# Legacy utility controls kept hidden (accessible via SettingsDrawer)
 	_lang_button = Button.new()
-	_lang_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_lang_button.custom_minimum_size = Vector2(0, 32)
-	_lang_button.clip_text = false
-	_lang_button.add_theme_font_size_override("font_size", 13)
-	UiStyle.style_secondary_button(_lang_button, UiStyle.RADIUS_SM, 10, 4)
+	_lang_button.visible = false
 	_lang_button.pressed.connect(func() -> void: language_cycle_requested.emit())
 	_util_btn_row.add_child(_lang_button)
 
 	_theme_button = Button.new()
-	_theme_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_theme_button.custom_minimum_size = Vector2(0, 32)
-	_theme_button.clip_text = false
-	_theme_button.add_theme_font_size_override("font_size", 13)
-	UiStyle.style_secondary_button(_theme_button, UiStyle.RADIUS_SM, 10, 4)
+	_theme_button.visible = false
 	_theme_button.pressed.connect(func() -> void: theme_cycle_requested.emit())
 	_util_btn_row.add_child(_theme_button)
 
 	_view_mode_button = Button.new()
-	_view_mode_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_view_mode_button.custom_minimum_size = Vector2(36, 32)
-	_view_mode_button.clip_text = false
-	_view_mode_button.add_theme_font_size_override("font_size", 13)
-	UiStyle.style_secondary_button(_view_mode_button, UiStyle.RADIUS_SM, 10, 4)
+	_view_mode_button.visible = false
 	_view_mode_button.pressed.connect(func() -> void: view_mode_toggle_requested.emit())
 	_util_btn_row.add_child(_view_mode_button)
 
 	_rules_button = Button.new()
-	_rules_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_rules_button.custom_minimum_size = Vector2(34, 32)
-	_rules_button.clip_text = false
-	_rules_button.add_theme_font_size_override("font_size", 14)
-	UiStyle.style_secondary_button(_rules_button, UiStyle.RADIUS_SM, 8, 4)
+	_rules_button.visible = false
 	_rules_button.pressed.connect(func() -> void: rules_requested.emit())
 	_util_btn_row.add_child(_rules_button)
 
 	_restart_button = Button.new()
-	_restart_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_restart_button.custom_minimum_size = Vector2(0, 32)
-	_restart_button.clip_text = false
-	_restart_button.add_theme_font_size_override("font_size", 13)
-	UiStyle.style_secondary_button(_restart_button, UiStyle.RADIUS_SM, 10, 4)
+	_restart_button.visible = false
 	_restart_button.pressed.connect(func() -> void: restart_requested.emit())
 	_util_btn_row.add_child(_restart_button)
 
 	_menu_button = Button.new()
-	_menu_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_menu_button.custom_minimum_size = Vector2(0, 32)
-	_menu_button.clip_text = false
-	_menu_button.add_theme_font_size_override("font_size", 13)
-	UiStyle.style_secondary_button(_menu_button, UiStyle.RADIUS_SM, 10, 4)
+	_menu_button.visible = false
 	_menu_button.pressed.connect(func() -> void: menu_requested.emit())
 	_util_btn_row.add_child(_menu_button)
 
@@ -399,7 +389,7 @@ func create_top_panel() -> PanelContainer:
 	_alpha_clock_label.add_theme_font_size_override("font_size", 22)
 	_alpha_clock_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_alpha_clock_label.text = "10:00"
-	UiStyle.apply_display_font(_alpha_clock_label, true)
+	UiStyle.apply_tabular_nums(_alpha_clock_label)
 	alpha_box.add_child(_alpha_clock_label)
 
 	_alpha_captured_label = Label.new()
@@ -453,7 +443,7 @@ func create_top_panel() -> PanelContainer:
 	_bravo_clock_label.add_theme_font_size_override("font_size", 22)
 	_bravo_clock_label.add_theme_color_override("font_color", UiStyle.TEXT_PRIMARY)
 	_bravo_clock_label.text = "10:00"
-	UiStyle.apply_display_font(_bravo_clock_label, true)
+	UiStyle.apply_tabular_nums(_bravo_clock_label)
 	bravo_box.add_child(_bravo_clock_label)
 
 	_bravo_captured_label = Label.new()
@@ -1157,7 +1147,7 @@ func hide_resolution_summary() -> void:
 func set_online_mode(is_online: bool) -> void:
 	_is_online_mode = is_online
 	if _restart_button != null:
-		_restart_button.visible = not is_online
+		_restart_button.visible = false
 
 
 func set_status_key(status_key: String) -> void:
@@ -1237,28 +1227,26 @@ func set_active_turn_banner(
 			var b_active: bool = (active_team == GameTypes.Team.BRAVO)
 			_alpha_hp_card.modulate = Color(1.0, 1.0, 1.0, 1.0) if (a_active or active_team == GameTypes.Team.NONE) else Color(1.0, 1.0, 1.0, 0.60)
 			_bravo_hp_card.modulate = Color(1.0, 1.0, 1.0, 1.0) if (b_active or active_team == GameTypes.Team.NONE) else Color(1.0, 1.0, 1.0, 0.60)
-			_alpha_hp_card.add_theme_stylebox_override(
-				"panel",
-				UiStyle.make_panel(
-					UiStyle.BG_SURFACE_INSET.lerp(UiStyle.TEAM_ALPHA, 0.14 if a_active else 0.0),
-					UiStyle.TEAM_ALPHA if a_active else UiStyle.BORDER_SUBTLE,
-					UiStyle.RADIUS_SM,
-					2 if a_active else 1,
-					8,
-					5
-				)
+			var a_sb := UiStyle.make_team_accent_panel(
+				UiStyle.TEAM_ALPHA,
+				UiStyle.BG_SURFACE_INSET.lerp(UiStyle.TEAM_ALPHA, 0.10 if a_active else 0.0),
+				UiStyle.RADIUS_SM,
+				10,
+				6
 			)
-			_bravo_hp_card.add_theme_stylebox_override(
-				"panel",
-				UiStyle.make_panel(
-					UiStyle.BG_SURFACE_INSET.lerp(UiStyle.TEAM_BRAVO, 0.14 if b_active else 0.0),
-					UiStyle.TEAM_BRAVO if b_active else UiStyle.BORDER_SUBTLE,
-					UiStyle.RADIUS_SM,
-					2 if b_active else 1,
-					8,
-					5
-				)
+			if a_active:
+				a_sb.border_width_top = 2
+			_alpha_hp_card.add_theme_stylebox_override("panel", a_sb)
+			var b_sb := UiStyle.make_team_accent_panel(
+				UiStyle.TEAM_BRAVO,
+				UiStyle.BG_SURFACE_INSET.lerp(UiStyle.TEAM_BRAVO, 0.10 if b_active else 0.0),
+				UiStyle.RADIUS_SM,
+				10,
+				6
 			)
+			if b_active:
+				b_sb.border_width_top = 2
+			_bravo_hp_card.add_theme_stylebox_override("panel", b_sb)
 
 	if _turn_banner_panel == null or _turn_banner_label == null:
 		return
