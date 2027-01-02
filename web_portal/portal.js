@@ -1,275 +1,255 @@
-/* LoreConquest v3.1.0 — Original Editorial Web Portal Logic & Godot 3D Arena Bridge */
+/* LoreConquest v3.1.1 — Grand Archive & Strategy Museum Portal Logic */
 (function () {
   "use strict";
 
   const STORAGE_KEYS = {
+    theme: "lc_museum_theme",
     lang: "lc_portal_lang",
-    salon: "lc_portal_salon",
     nick: "lc_portal_nick",
   };
 
-  const SALONS = {
-    navy: { bg: "#0B1324", accent: "#F59E0B" },
-    emerald: { bg: "#081C18", accent: "#D4AF37" },
-    burgundy: { bg: "#1D0D14", accent: "#DFA449" },
-    walnut: { bg: "#17110D", accent: "#D6A24C" },
+  const THEMES = {
+    obsidian: {
+      metaBg: "#08090C",
+      lineRgb: "198, 161, 91",
+      secondaryRgb: "239, 234, 224",
+      moteRgb: "223, 192, 128",
+      spotRgb: "198, 161, 91",
+      alphaBoost: 1.0,
+    },
+    alexandria: {
+      metaBg: "#110D0A",
+      lineRgb: "216, 181, 116",
+      secondaryRgb: "242, 232, 213",
+      moteRgb: "234, 201, 142",
+      spotRgb: "216, 181, 116",
+      alphaBoost: 1.08,
+    },
+    alabaster: {
+      metaBg: "#F3EEE4",
+      lineRgb: "140, 106, 48",
+      secondaryRgb: "24, 23, 20",
+      moteRgb: "140, 106, 48",
+      spotRgb: "140, 106, 48",
+      alphaBoost: 1.15,
+    },
   };
 
   const I18N = {
     tr: {
-      page_title: "LoreConquest v3.1.0 — Satranç & Bilgi Arenası",
-      nav_home: "Ana Sayfa",
-      nav_play: "Oyna",
+      page_title: "LoreConquest v3.1.1 — Büyük Arşiv & Strateji Müzesi",
+      nav_arena: "Arena",
+      nav_exhibit: "Canlı Önizleme",
       nav_doctrines: "Doktrinler",
-      nav_howto: "Nasıl Oynanır",
-      guest_badge: "Misafir • Ücretsiz",
-      nick_label: "Oyuncu Takma Adı",
-      nick_placeholder: "Misafir",
+      theme_obsidian: "Obsidyen Müze",
+      theme_alexandria: "İskenderiye Arşivi",
+      theme_alabaster: "Alabaster Mermer",
+      nick_default: "Oyuncu",
+      nick_label: "Takma Ad",
+      nick_placeholder: "Oyuncu",
       nick_save: "Kaydet",
       nick_hint: "Lobi ve 3D arena eşleşmelerinde görünür.",
-      salon_tooltip: "Salon Teması",
-      salon_menu_title: "Salon Teması",
-      salon_navy: "Kraliyet Laciverti",
-      salon_emerald: "Zümrüt Salon",
-      salon_burgundy: "Bordo Salon",
-      salon_walnut: "Sıcak Ceviz",
-      hero_eyebrow: "LORECONQUEST • STRATEJİ & BİLGİ ARENASI",
-      hero_title: "Satranç oyna, bilginle fethet — ücretsiz",
-      hero_subtitle: "Tarayıcıda çalışan 32 taşlı FIDE satranç, 1.330+ soruluk bilgi düelloları ve zaman açık artırması.",
-      hero_cta_play: "Hemen Oyna",
-      hero_cta_bot: "Botla Pratik",
-      hero_cta_private: "Özel Oda",
-      qm_header: "HIZLI MAÇ — KAYIT GEREKMEZ",
+      hero_eyebrow: "FIDE SATRANÇ  ·  BİLGİ DÜELLOSU  ·  ZAMAN AÇIK ARTIRMASI",
+      hero_title: "Hamlelerinle Kuşat. Bilginle Fethet.",
+      hero_subtitle: "32 taşlı saf FIDE satrançta her taş yeme hamlesi bir genel kültür düellosudur — 1.330+ özgün soru, kurulumsuz.",
+      tc_blitz_tier: "BLITZ",
+      tc_blitz_note: "Keskin tempo · 12 sn düello",
+      tc_rapid_tier: "RAPID",
+      tc_rapid_note: "Önerilen · 15 sn düello",
+      tc_classic_tier: "KLASİK",
+      tc_classic_note: "Derin strateji · 20 sn düello",
+      monolith_start: "Başlat",
+      mode_local: "Botla Oyna",
       mode_public: "Genel Lobi",
-      mode_local: "Botla Pratik",
       mode_private: "Özel Oda",
-      qm_tc_label: "Süre",
-      qm_doctrine_label: "Doktrin",
-      tc_blitz: "Blitz 5+0",
-      tc_rapid: "Rapid 10+0",
-      tc_classic: "Klasik 15+10",
-      qm_start: "Başlat",
-      hero_trust: "Saf FIDE satranç, 1.330+ özgün soru ve 5 Komutan Doktrini — kurulum ve kayıt gerekmez.",
-      card_live_badge: "CANLI ARENA PORTALI",
-      tab_opening: "Açılış Düellosu",
-      tab_auction: "Merkez Açık Artırması",
-      tab_doctrine: "Komutan Doktrini",
-      board_click_hint: "Vurgulu kareye tıkla",
-      card_enter_cta: "Bu Modla 3D Arenaya Gir",
-      doctrines_eyebrow: "5×3 STRATEJİK MÜHÜR",
+      cta_enter_arena: "3D Arenaya Gir",
+      exhibit_kicker: "BÜYÜK ARŞİV SERGİSİ",
+      exhibit_title: "Oyun Nasıl İşler?",
+      exhibit_lead: "Üç özgün mekaniği arenaya girmeden hemen burada deneyimle.",
+      exhibit_1_label: "I · SAF FIDE SATRANÇ",
+      exhibit_1_text: "Taş hareketleri %100 klasik FIDE kurallarıdır; sakin hamleler kesintisiz akar, taktik hata bedel öder.",
+      exhibit_1_tags: "32 Taş · Rok · En Passant · Terfi",
+      exhibit_2_label: "II · CANLI BİLGİ DÜELLOSU",
+      exhibit_2_rule: "Saldıran bilirse taşı kesin yutar; savunan rakibi şaşırtırsa +5 sn kazanır.",
+      exhibit_3_label: "III · ZAMAN AÇIK ARTIRMASI",
+      exhibit_3_text: "Kritik karelerde saatinden gizli saniye teklifi ver; risk ve zaman yönetimi satrancın ayrılmaz parçasıdır.",
+      auction_target_label: "Kale · Vezir · Merkez 4 Kare",
+      auction_slider_label: "Teklif süresi",
+      auction_stakes: "{bid} sn teklif: Savunma Önceliği satın al — yanlış bilirsen teklif rakibin saatine akar.",
+      auction_stakes_zero: "0 sn teklif: Saatinden risk almazsın; eşit teklifte öncelik sırası korunur.",
+      duel_verdict_correct: "Doğru — Saldıran taşı kesin yutar.",
+      duel_verdict_wrong: "Yanlış — Savunan direndi ve +5 sn kazandı.",
+      doctrines_kicker: "5 × 3 MÜHÜR KOLEKSİYONU",
       doctrines_title: "Komutan Doktrinleri",
-      doctrines_desc: "%100 FIDE uyumlu Bilgi Düellosu taktikleri. Her maçta seçtiğin doktrinin [Q], [W] ve [E] mühürleriyle tempoyu yönet.",
-      doc_play_btn: "Bu Doktrinle Oyna",
-      howto_eyebrow: "3 ADIMDA ARENA",
-      howto_title: "Nasıl Oynanır?",
-      howto_desc: "Klasik satranç derinliği, saniyelik bilgi düelloları ve riskli zaman yönetimi tek tahtada buluşuyor.",
-      howto_1_title: "Saf FIDE Satranç",
-      howto_1_text: "32 taş, rok, geçerken alma (en passant), terfi, şah ve mat kurallarıyla eksiksiz FIDE motoru. Sakin hamleler anında işlenir.",
-      howto_2_title: "Taş Yeme = Bilgi Düellosu",
-      howto_2_text: "Saldırı hamlesi anında 1.330+ soruluk bankadan canlı düello açar. Saldıran doğru bilirse taşı kesin yutar; kaçırırsa savunma şansı doğar.",
-      howto_3_title: "Zaman Açık Artırması & +5 sn Ödül",
-      howto_3_text: "Merkez ve yüksek değerli çatışmalarda saatinden gizli teklif verip ek süre avantajı kap. Başarılı savunmada +5 sn saat ödülü kazan.",
-      footer_meta: "1.330+ Soru • 3 Dil • 3D WebGL",
-      footer_license: "Lisanslar: SIL OFL 1.1 / CC0 / Özgün Varlıklar",
-      arena_back_portal: "<- Portala Dön",
-      arena_loading: "3D WebGL motoru hazırlanıyor...",
+      doctrines_lead: "Her doktrin FIDE kurallarını bozmadan yalnızca Bilgi Düellosu temposunu ve stratejik riskini şekillendirir.",
+      doc_launch: "Arenaya Gir",
+      footer_mid: "1.330+ Özgün Soru · FIDE 32 · 3D WebGL",
+      footer_right: "Özgün Varlıklar & SIL OFL Fontlar",
+      arena_exit: "← Müzeye Dön",
+      arena_loading: "3D WebGL arenası hazırlanıyor...",
       doc_knight_name: "Taktikçi",
+      doc_knight_piece: "At",
       doc_bishop_name: "Analist",
+      doc_bishop_piece: "Fil",
       doc_rook_name: "Stratejist",
+      doc_rook_piece: "Kale",
       doc_queen_name: "Şampiyon",
+      doc_queen_piece: "Vezir",
       doc_pawn_name: "Fırsatçı",
-      preview_opening_notation: "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 • Beyaz oynar",
-      preview_auction_notation: "1. d4 d5 2. c4 e6 3. Nc3 • Merkez karesi e4",
-      preview_doctrine_notation: "3/3 Mühür • At Mührü aktif (Q/W/E)",
-      preview_duel_tag: "Örnek Bilgi Düellosu",
-      preview_duel_q: "Dünyanın en derin okyanus çukuru hangisidir?",
-      preview_duel_opts: ["Tonga Çukuru", "Mariana Çukuru", "Java Çukuru", "Porto Riko Çukuru"],
-      preview_duel_correct: "Saldıran bildi — taş kesin yutuldu!",
-      preview_duel_wrong: "Savunma direndi — +5 sn savunma ödülü!",
-      preview_auction_tag: "Merkez Açık Artırması",
-      preview_auction_q: "Düello süresine +3 sn avantaj için saatinden gizli teklif ver:",
-      preview_auction_result: "Teklifin: -{bid} sn • Kazanan avantajı: +3 sn düello süresi!",
-      preview_doctrine_tag: "Komutan Doktrini [Q/W/E]",
-      preview_doctrine_q: "Bir mühür seç ve etkisini gör:",
+      doc_pawn_piece: "Piyon",
     },
     en: {
-      page_title: "LoreConquest v3.1.0 — Chess & Knowledge Arena",
-      nav_home: "Home",
-      nav_play: "Play",
+      page_title: "LoreConquest v3.1.1 — Grand Archive & Strategy Museum",
+      nav_arena: "Arena",
+      nav_exhibit: "Live Exhibit",
       nav_doctrines: "Doctrines",
-      nav_howto: "How to Play",
-      guest_badge: "Guest • Free",
-      nick_label: "Player Nickname",
-      nick_placeholder: "Guest",
+      theme_obsidian: "Obsidian Museum",
+      theme_alexandria: "Alexandria Archive",
+      theme_alabaster: "Alabaster Marble",
+      nick_default: "Player",
+      nick_label: "Nickname",
+      nick_placeholder: "Player",
       nick_save: "Save",
       nick_hint: "Shown in lobbies and 3D arena matches.",
-      salon_tooltip: "Salon Theme",
-      salon_menu_title: "Salon Theme",
-      salon_navy: "Royal Navy",
-      salon_emerald: "Emerald Salon",
-      salon_burgundy: "Burgundy Salon",
-      salon_walnut: "Warm Walnut",
-      hero_eyebrow: "LORECONQUEST • STRATEGY & KNOWLEDGE ARENA",
-      hero_title: "Play chess, conquer with knowledge — free",
-      hero_subtitle: "Browser-native 32-piece FIDE chess, 1,330+ trivia duel questions, and secret time auctions.",
-      hero_cta_play: "Play Now",
-      hero_cta_bot: "Practice vs Bot",
-      hero_cta_private: "Private Room",
-      qm_header: "QUICK MATCH — NO SIGNUP REQUIRED",
+      hero_eyebrow: "FIDE CHESS  ·  KNOWLEDGE DUEL  ·  TIME AUCTION",
+      hero_title: "Command the Board. Conquer with Knowledge.",
+      hero_subtitle: "In pure 32-piece FIDE chess, every capture launches a live trivia duel — 1,330+ original questions, no install.",
+      tc_blitz_tier: "BLITZ",
+      tc_blitz_note: "Sharp tempo · 12s duel",
+      tc_rapid_tier: "RAPID",
+      tc_rapid_note: "Recommended · 15s duel",
+      tc_classic_tier: "CLASSIC",
+      tc_classic_note: "Deep strategy · 20s duel",
+      monolith_start: "Launch",
+      mode_local: "Play vs Bot",
       mode_public: "Public Lobby",
-      mode_local: "Practice vs Bot",
       mode_private: "Private Room",
-      qm_tc_label: "Time",
-      qm_doctrine_label: "Doctrine",
-      tc_blitz: "Blitz 5+0",
-      tc_rapid: "Rapid 10+0",
-      tc_classic: "Classic 15+10",
-      qm_start: "Start",
-      hero_trust: "Pure FIDE chess, 1,330+ original questions, and 5 Commander Doctrines — no install or signup.",
-      card_live_badge: "LIVE ARENA PORTAL",
-      tab_opening: "Opening Duel",
-      tab_auction: "Center Auction",
-      tab_doctrine: "Commander Doctrine",
-      board_click_hint: "Click highlighted square",
-      card_enter_cta: "Enter 3D Arena with This Mode",
-      doctrines_eyebrow: "5×3 STRATEGIC SEALS",
+      cta_enter_arena: "Enter 3D Arena",
+      exhibit_kicker: "GRAND ARCHIVE EXHIBIT",
+      exhibit_title: "How It Plays",
+      exhibit_lead: "Experience three signature mechanics right here before stepping into the arena.",
+      exhibit_1_label: "I · PURE FIDE CHESS",
+      exhibit_1_text: "Piece movement is 100% classic FIDE; quiet moves flow uninterrupted, and tactical blunders cost dearly.",
+      exhibit_1_tags: "32 Pieces · Castling · En Passant · Promotion",
+      exhibit_2_label: "II · LIVE KNOWLEDGE DUEL",
+      exhibit_2_rule: "If the attacker answers right, the capture is guaranteed; a successful defense awards +5s.",
+      exhibit_3_label: "III · TIME AUCTION",
+      exhibit_3_text: "Bid secret seconds from your clock on critical squares; risk and time management live at the core.",
+      auction_target_label: "Rook · Queen · Center 4 Squares",
+      auction_slider_label: "Bid duration",
+      auction_stakes: "{bid}s bid: Buy Defense Priority — miss the question and your bid flows to your opponent's clock.",
+      auction_stakes_zero: "0s bid: Zero clock risk; tied bids preserve default priority.",
+      duel_verdict_correct: "Correct — Attacker captures the piece.",
+      duel_verdict_wrong: "Incorrect — Defense held and earned +5s.",
+      doctrines_kicker: "5 × 3 SEAL COLLECTION",
       doctrines_title: "Commander Doctrines",
-      doctrines_desc: "100% FIDE-safe trivia duel tactics. Shape the tempo with your chosen doctrine's [Q], [W], and [E] seals.",
-      doc_play_btn: "Play with This Doctrine",
-      howto_eyebrow: "ARENA IN 3 STEPS",
-      howto_title: "How to Play",
-      howto_desc: "Classical chess depth, split-second knowledge duels, and high-stakes time bidding on one board.",
-      howto_1_title: "Pure FIDE Chess",
-      howto_1_text: "Complete 32-piece engine with castling, en passant, promotion, check, and checkmate. Quiet moves execute instantly.",
-      howto_2_title: "Capture = Trivia Duel",
-      howto_2_text: "Attacking moves launch a live duel from 1,330+ questions. If the attacker answers right, the capture is guaranteed.",
-      howto_3_title: "Time Auction & +5s Reward",
-      howto_3_text: "Place secret clock bids on center and high-value clashes for duel time advantage. Successful defense awards +5s.",
-      footer_meta: "1,330+ Questions • 3 Languages • 3D WebGL",
-      footer_license: "Licenses: SIL OFL 1.1 / CC0 / Original Assets",
-      arena_back_portal: "<- Back to Portal",
-      arena_loading: "Preparing 3D WebGL engine...",
+      doctrines_lead: "Each doctrine shapes duel tempo and strategic risk without ever bending FIDE chess rules.",
+      doc_launch: "Enter Arena",
+      footer_mid: "1,330+ Original Questions · FIDE 32 · 3D WebGL",
+      footer_right: "Original Assets & SIL OFL Fonts",
+      arena_exit: "← Back to Museum",
+      arena_loading: "Preparing 3D WebGL arena...",
       doc_knight_name: "Tactician",
+      doc_knight_piece: "Knight",
       doc_bishop_name: "Analyst",
+      doc_bishop_piece: "Bishop",
       doc_rook_name: "Strategist",
+      doc_rook_piece: "Rook",
       doc_queen_name: "Champion",
+      doc_queen_piece: "Queen",
       doc_pawn_name: "Opportunist",
-      preview_opening_notation: "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 • White to move",
-      preview_auction_notation: "1. d4 d5 2. c4 e6 3. Nc3 • Center square e4",
-      preview_doctrine_notation: "3/3 Seals • Knight Crest ready (Q/W/E)",
-      preview_duel_tag: "Sample Trivia Duel",
-      preview_duel_q: "Which is the deepest oceanic trench on Earth?",
-      preview_duel_opts: ["Tonga Trench", "Mariana Trench", "Java Trench", "Puerto Rico Trench"],
-      preview_duel_correct: "Attacker answered right — piece captured!",
-      preview_duel_wrong: "Defense held — +5s defense bonus!",
-      preview_auction_tag: "Center Time Auction",
-      preview_auction_q: "Bid secret clock time for a +3s duel advantage:",
-      preview_auction_result: "Your bid: -{bid}s • Winner gain: +3s duel time!",
-      preview_doctrine_tag: "Commander Doctrine [Q/W/E]",
-      preview_doctrine_q: "Pick a seal to preview its effect:",
+      doc_pawn_piece: "Pawn",
     },
     ru: {
-      page_title: "LoreConquest v3.1.0 — Шахматы и Арена Знаний",
-      nav_home: "Главная",
-      nav_play: "Играть",
+      page_title: "LoreConquest v3.1.1 — Великий Архив и Музей Стратегии",
+      nav_arena: "Арена",
+      nav_exhibit: "Экспонат",
       nav_doctrines: "Доктрины",
-      nav_howto: "Как играть",
-      guest_badge: "Гость • Бесплатно",
-      nick_label: "Имя игрока",
-      nick_placeholder: "Гость",
+      theme_obsidian: "Обсидиановый музей",
+      theme_alexandria: "Архив Александрии",
+      theme_alabaster: "Алебастровый мрамор",
+      nick_default: "Игрок",
+      nick_label: "Никнейм",
+      nick_placeholder: "Игрок",
       nick_save: "Сохранить",
       nick_hint: "Отображается в лобби и 3D арене.",
-      salon_tooltip: "Тема салона",
-      salon_menu_title: "Тема салона",
-      salon_navy: "Королевский синий",
-      salon_emerald: "Изумрудный салон",
-      salon_burgundy: "Бордовый салон",
-      salon_walnut: "Тёплый орех",
-      hero_eyebrow: "LORECONQUEST • СТРАТЕГИЯ И АРЕНА ЗНАНИЙ",
-      hero_title: "Играй в шахматы, побеждай знаниями — бесплатно",
-      hero_subtitle: "Браузерные шахматы ФИДЕ (32 фигуры), 1 330+ вопросов дуэлей и аукцион времени.",
-      hero_cta_play: "Играть сейчас",
-      hero_cta_bot: "Практика с ботом",
-      hero_cta_private: "Приватная комната",
-      qm_header: "БЫСТРЫЙ МАТЧ — БЕЗ РЕГИСТРАЦИИ",
+      hero_eyebrow: "ШАХМАТЫ ФИДЕ  ·  ДУЭЛЬ ЗНАНИЙ  ·  АУКЦИОН ВРЕМЕНИ",
+      hero_title: "Владей доской. Побеждай знанием.",
+      hero_subtitle: "В чистых шахматах ФИДЕ (32 фигуры) каждое взятие запускает дуэль эрудиции — 1 330+ вопросов, без установки.",
+      tc_blitz_tier: "БЛИЦ",
+      tc_blitz_note: "Острый темп · 12 с дуэль",
+      tc_rapid_tier: "РАПИД",
+      tc_rapid_note: "Рекомендуем · 15 с дуэль",
+      tc_classic_tier: "КЛАССИКА",
+      tc_classic_note: "Глубокая игра · 20 с дуэль",
+      monolith_start: "Начать",
+      mode_local: "Игра с ботом",
       mode_public: "Общее лобби",
-      mode_local: "Практика с ботом",
-      mode_private: "Приватная комната",
-      qm_tc_label: "Время",
-      qm_doctrine_label: "Доктрина",
-      tc_blitz: "Блиц 5+0",
-      tc_rapid: "Рапид 10+0",
-      tc_classic: "Классика 15+10",
-      qm_start: "Начать",
-      hero_trust: "Чистые шахматы ФИДЕ, 1 330+ вопросов и 5 доктрин командира — без установки.",
-      card_live_badge: "ЖИВОЙ ПОРТАЛ АРЕНЫ",
-      tab_opening: "Дебютная дуэль",
-      tab_auction: "Аукцион центра",
-      tab_doctrine: "Доктрина командира",
-      board_click_hint: "Нажмите на клетку",
-      card_enter_cta: "Войти в 3D арену с этим режимом",
-      doctrines_eyebrow: "5×3 СТРАТЕГИЧЕСКИЕ ПЕЧАТИ",
+      mode_private: "Своя комната",
+      cta_enter_arena: "Войти в 3D Арену",
+      exhibit_kicker: "ЭКСПОЗИЦИЯ ВЕЛИКОГО АРХИВА",
+      exhibit_title: "Как устроена игра?",
+      exhibit_lead: "Испытайте три ключевые механики прямо здесь перед входом на арену.",
+      exhibit_1_label: "I · ЧИСТЫЕ ШАХМАТЫ ФИДЕ",
+      exhibit_1_text: "Движение фигур на 100% соответствует правилам ФИДЕ; тихие ходы идут мгновенно, ошибки стоят дорого.",
+      exhibit_1_tags: "32 фигуры · Рокировка · На проходе · Превращение",
+      exhibit_2_label: "II · ЖИВАЯ ДУЭЛЬ ЗНАНИЙ",
+      exhibit_2_rule: "Если атакующий отвечает верно — взятие неизбежно; защита приносит +5 с.",
+      exhibit_3_label: "III · АУКЦИОН ВРЕМЕНИ",
+      exhibit_3_text: "На ключевых клетках делайте скрытую ставку секундами с часов — риск и темп решают исход.",
+      auction_target_label: "Ладья · Ферзь · Центр (4 клетки)",
+      auction_slider_label: "Ставка времени",
+      auction_stakes: "Ставка {bid} с: приоритет защиты — при ошибке секунды уйдут на часы соперника.",
+      auction_stakes_zero: "Ставка 0 с: без риска для часов; при равенстве приоритет сохраняется.",
+      duel_verdict_correct: "Верно — атакующий забирает фигуру.",
+      duel_verdict_wrong: "Неверно — защита устояла (+5 с).",
+      doctrines_kicker: "КОЛЛЕКЦИЯ ПЕЧАТЕЙ 5 × 3",
       doctrines_title: "Доктрины командира",
-      doctrines_desc: "Тактика дуэлей без нарушения правил ФИДЕ. Управляйте темпом печатями [Q], [W] и [E].",
-      doc_play_btn: "Играть с этой доктриной",
-      howto_eyebrow: "АРЕНА ЗА 3 ШАГА",
-      howto_title: "Как играть?",
-      howto_desc: "Глубина классических шахмат, быстрые дуэли знаний и аукцион времени на одной доске.",
-      howto_1_title: "Чистые шахматы ФИДЕ",
-      howto_1_text: "Полный движок на 32 фигуры: рокировка, взятие на проходе, превращение, шах и мат.",
-      howto_2_title: "Взятие = Дуэль знаний",
-      howto_2_text: "Атакующий ход запускает дуэль из 1 330+ вопросов. Верный ответ атакующего гарантирует взятие.",
-      howto_3_title: "Аукцион времени и +5 сек",
-      howto_3_text: "Скрытые ставки временем за центр дают преимущество +3 с в дуэли. Защита приносит +5 с.",
-      footer_meta: "1 330+ вопросов • 3 языка • 3D WebGL",
-      footer_license: "Лицензии: SIL OFL 1.1 / CC0 / Оригинальные ресурсы",
-      arena_back_portal: "<- Назад на портал",
-      arena_loading: "Подготовка 3D WebGL движка...",
+      doctrines_lead: "Каждая доктрина задаёт темп дуэлей и уровень риска без нарушения правил ФИДЕ.",
+      doc_launch: "В арену",
+      footer_mid: "1 330+ вопросов · ФИДЕ 32 · 3D WebGL",
+      footer_right: "Оригинальные ассеты и шрифты SIL OFL",
+      arena_exit: "← В музей",
+      arena_loading: "Подготовка 3D WebGL арены...",
       doc_knight_name: "Тактик",
+      doc_knight_piece: "Конь",
       doc_bishop_name: "Аналитик",
+      doc_bishop_piece: "Слон",
       doc_rook_name: "Стратег",
+      doc_rook_piece: "Ладья",
       doc_queen_name: "Чемпион",
+      doc_queen_piece: "Ферзь",
       doc_pawn_name: "Оппортунист",
-      preview_opening_notation: "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 • Ход белых",
-      preview_auction_notation: "1. d4 d5 2. c4 e6 3. Nc3 • Центр e4",
-      preview_doctrine_notation: "3/3 Печати • Печать Коня (Q/W/E)",
-      preview_duel_tag: "Пример дуэли знаний",
-      preview_duel_q: "Какой самый глубокий океанический жёлоб на Земле?",
-      preview_duel_opts: ["Жёлоб Тонга", "Марианский жёлоб", "Яванский жёлоб", "Пуэрто-Рико"],
-      preview_duel_correct: "Атакующий ответил верно — фигура взята!",
-      preview_duel_wrong: "Защита устояла — +5 с бонус!",
-      preview_auction_tag: "Аукцион времени",
-      preview_auction_q: "Сделайте ставку временем за +3 с преимущества:",
-      preview_auction_result: "Ставка: -{bid} с • Бонус победителя: +3 с!",
-      preview_doctrine_tag: "Доктрина командира [Q/W/E]",
-      preview_doctrine_q: "Выберите печать для предпросмотра:",
+      doc_pawn_piece: "Пешка",
     },
   };
 
-  const DOCTRINES_DATA = [
+  const DOCTRINES = [
     {
       id: "knight",
       icon: "assets/icons/piece_knight.svg",
-      name: { tr: "Taktikçi", en: "Tactician", ru: "Тактик" },
-      crest: {
-        tr: "At Mührü • Tempo & Baskı",
-        en: "Knight Crest • Tempo & Pressure",
-        ru: "Печать Коня • Темп и давление",
+      nameKey: "doc_knight_name",
+      pieceKey: "doc_knight_piece",
+      philosophy: {
+        tr: "Hızlı saldırı ve rakip saatine sürekli baskı kurma sanatı.",
+        en: "The art of swift strikes and relentless pressure on the opponent's clock.",
+        ru: "Искусство быстрых атак и постоянного давления на часы соперника.",
       },
       seals: {
         tr: ["Soru Değiş", "Tempo Baskı (-4s)", "Saat Yağması (+12s)"],
         en: ["Swap Question", "Tempo Cut (-4s)", "Clock Plunder (12s)"],
-        ru: ["Смена вопроса", "Прессинг темпа (-4с)", "Кража времени (12с)"],
+        ru: ["Смена вопроса", "Прессинг (-4с)", "Кража времени (12с)"],
       },
     },
     {
       id: "bishop",
       icon: "assets/icons/piece_bishop.svg",
-      name: { tr: "Analist", en: "Analyst", ru: "Аналитик" },
-      crest: {
-        tr: "Fil Mührü • Bilgi & İçgörü",
-        en: "Bishop Crest • Insight & Precision",
-        ru: "Печать Слона • Анализ и точность",
+      nameKey: "doc_bishop_name",
+      pieceKey: "doc_bishop_piece",
+      philosophy: {
+        tr: "Bilgi alanını okuyup belirsizliği hassas ipuçlarıyla kesme.",
+        en: "Reading the domain and slicing uncertainty with surgical insight.",
+        ru: "Точный расчёт и отсечение лишнего через контекст и подсказки.",
       },
       seals: {
         tr: ["50:50 Ele", "Bağlam İpucu", "Alan Değiş"],
@@ -280,11 +260,12 @@
     {
       id: "rook",
       icon: "assets/icons/piece_rook.svg",
-      name: { tr: "Stratejist", en: "Strategist", ru: "Стратег" },
-      crest: {
-        tr: "Kale Mührü • Savunma & Kalkan",
-        en: "Rook Crest • Defense & Shield",
-        ru: "Печать Ладьи • Защита и щит",
+      nameKey: "doc_rook_name",
+      pieceKey: "doc_rook_piece",
+      philosophy: {
+        tr: "Sabırlı zaman kalkanı ve kritik karelerde sarsılmaz savunma.",
+        en: "Patient clock fortification and unbreakable defense on key squares.",
+        ru: "Терпеливая защита и надёжный щит времени на ключевых полях.",
       },
       seals: {
         tr: ["Ek Süre (+6s)", "Demir Savunma", "Kalkan Mührü"],
@@ -295,11 +276,12 @@
     {
       id: "queen",
       icon: "assets/icons/piece_queen.svg",
-      name: { tr: "Şampiyon", en: "Champion", ru: "Чемпион" },
-      crest: {
-        tr: "Vezir Mührü • Risk & Hakimiyet",
-        en: "Queen Crest • Risk & Mastery",
-        ru: "Печать Ферзя • Риск и власть",
+      nameKey: "doc_queen_name",
+      pieceKey: "doc_queen_piece",
+      philosophy: {
+        tr: "Yüksek risk, yüksek zorluk ve tahtanın tamamında inisiyatif.",
+        en: "High risk, escalated difficulty, and initiative across the board.",
+        ru: "Высокий риск, усиление сложности и инициатива по всей доске.",
       },
       seals: {
         tr: ["Vezir Gambiti", "Zorluk Artır (T3)", "Alan İradesi"],
@@ -310,11 +292,12 @@
     {
       id: "pawn",
       icon: "assets/icons/piece_pawn.svg",
-      name: { tr: "Fırsatçı", en: "Opportunist", ru: "Оппортунист" },
-      crest: {
-        tr: "Piyon Mührü • Karşı Hamle",
-        en: "Pawn Crest • Counterplay",
-        ru: "Печать Пешки • Контригра",
+      nameKey: "doc_pawn_name",
+      pieceKey: "doc_pawn_piece",
+      philosophy: {
+        tr: "Beklenmedik anlarda karşı darbe ve rakibin mührünü susturma.",
+        en: "Timed counter-strikes and silencing the opponent's active crest.",
+        ru: "Точечные контрудары и подавление активных печатей соперника.",
       },
       seals: {
         tr: ["Çift Tercih", "Karşı Darbe", "Susturma"],
@@ -324,73 +307,100 @@
     },
   ];
 
-  // 100% Original Geometric SVG Chess Piece Paths (54x54 local square space)
-  const PIECE_SHAPES = {
-    K: '<path d="M27 7v7M23.5 10.5h7M19 20c0-3.5 3.5-5.5 8-5.5s8 2 8 5.5l-2.5 14h-11L19 20zM16.5 34.5h21v4h-21zM14 39.5h26v4H14z"/>',
-    Q: '<circle cx="13" cy="17" r="2.2"/><circle cx="20" cy="12" r="2.2"/><circle cx="27" cy="10" r="2.2"/><circle cx="34" cy="12" r="2.2"/><circle cx="41" cy="17" r="2.2"/><path d="M13 19.5l5 14h18l5-14-7 6-4-11.5-3 10.5-3-10.5-4 11.5-7-6zM15 35.5h24v3.5H15zM13.5 40h27v3.5h-27z"/>',
-    R: '<path d="M15 11h5v5h4.5v-5h5v5H34v-5h5v8l-3 3v13l3 3H15l3-3V22l-3-3v-8zM13 39h28v4.5H13z"/>',
-    B: '<circle cx="27" cy="10" r="2.5"/><path d="M27 13c5.5 3 8.5 8.2 7.2 14.5-.8 3.6-2.2 6-3.2 7.5H23c-1-1.5-2.4-3.9-3.2-7.5C18.5 21.2 21.5 16 27 13zM23 22l8 4M17 36h20v3.2H17zM14.5 40h25v3.5h-25z"/>',
-    N: '<path d="M17.5 38.5l2.5-10.5-5-3.5 2.5-7 7.5-7.5 2 3c4.8.4 9.5 3.6 10.5 10.5.8 5.2-1 11.2-3 15H17.5zM23.5 18.5h2M14 39.5h26v4H14z"/>',
-    P: '<circle cx="27" cy="16.5" r="5.5"/><path d="M21.5 24h11l1.8 11.5H19.7L21.5 24zM15.5 37h23v3.5h-23zM14 40.5h26v3H14z"/>',
-  };
-
-  // Interactive Tactical Positions for the 3 Preview Tabs
-  const PREVIEW_BOARDS = {
-    opening: {
-      notationKey: "preview_opening_notation",
-      from: [6, 4], // b5 -> f1 (actually White Bb5 capturing c6)
-      to: [2, 2],   // c6
-      pieces: {
-        a8: "bR", d8: "bQ", e8: "bK", f8: "bB", g8: "bN", h8: "bR",
-        b7: "bP", c7: "bP", d7: "bP", f7: "bP", g7: "bP", h7: "bP",
-        a6: "bP", c6: "bN", e5: "bP",
-        b5: "wB", e4: "wP", f3: "wN",
-        a2: "wP", b2: "wP", c2: "wP", d2: "wP", f2: "wP", g2: "wP", h2: "wP",
-        a1: "wR", b1: "wN", c1: "wB", d1: "wQ", e1: "wK", h1: "wR",
+  // 4 Curated Original Trivia Questions for Museum Exhibit II
+  const EXHIBIT_QUESTIONS = [
+    {
+      category: { tr: "ASTRONOMİ & BİLİM", en: "ASTRONOMY & SCIENCE", ru: "АСТРОНОМИЯ И НАУКА" },
+      question: {
+        tr: "Antik Yunan'da gök cisimlerinin konumunu hesaplamak için kullanılan pirinç çarklı aygıt hangisidir?",
+        en: "Which brass-wheeled ancient Greek instrument was used to calculate celestial positions?",
+        ru: "Какой древнегреческий латунный прибор служил для расчёта положения небесных тел?",
       },
-      highlightSquares: ["b5", "c6"],
-      targetSquare: "c6",
-    },
-    auction: {
-      notationKey: "preview_auction_notation",
-      pieces: {
-        a8: "bR", c8: "bB", d8: "bQ", e8: "bK", f8: "bB", g8: "bN", h8: "bR",
-        a7: "bP", b7: "bP", c7: "bP", f7: "bP", g7: "bP", h7: "bP",
-        e6: "bP", d5: "bP",
-        c4: "wP", d4: "wP", c3: "wN",
-        a2: "wP", b2: "wP", e2: "wP", f2: "wP", g2: "wP", h2: "wP",
-        a1: "wR", c1: "wB", d1: "wQ", e1: "wK", f1: "wB", g1: "wN", h1: "wR",
+      options: {
+        tr: ["Usturlap (Astrolab)", "Barometre", "Sismograf", "Higrometre"],
+        en: ["Astrolabe", "Barometer", "Seismograph", "Hygrometer"],
+        ru: ["Астролябия", "Барометр", "Сейсмограф", "Гигрометр"],
       },
-      highlightSquares: ["d4", "d5", "e4", "e5"],
-      targetSquare: "e4",
-    },
-    doctrine: {
-      notationKey: "preview_doctrine_notation",
-      pieces: {
-        a8: "bR", d8: "bQ", f8: "bR", g8: "bK",
-        a7: "bP", b7: "bP", c7: "bP", f7: "bP", g7: "bP", h7: "bP",
-        c6: "bN", d6: "bP", e5: "bP",
-        f5: "wN", c4: "wB", e4: "wP", d3: "wP",
-        a2: "wP", b2: "wP", c2: "wP", f2: "wP", g2: "wP", h2: "wP",
-        a1: "wR", d1: "wQ", f1: "wR", g1: "wK",
+      correct: 0,
+      fact: {
+        tr: "Usturlap, yüzyıllar boyunca astronomların enlem, saat ve yıldız yüksekliği ölçmesinde başucu aracı oldu.",
+        en: "For centuries, the astrolabe guided astronomers in measuring latitude, time, and star altitude.",
+        ru: "Веками астролябия помогала астрономам определять широту, время и высоту светил.",
       },
-      highlightSquares: ["f5", "d6", "e7"],
-      targetSquare: "d6",
     },
-  };
+    {
+      category: { tr: "TARİH & ARŞİV", en: "HISTORY & ARCHIVE", ru: "ИСТОРИЯ И АРХИВ" },
+      question: {
+        tr: "Antik dünyanın en ünlü kütüphanesi hangi liman kentinde kurulmuştur?",
+        en: "In which ancient port city was the most famous library of antiquity founded?",
+        ru: "В каком портовом городе античности была основана знаменитая библиотека?",
+      },
+      options: {
+        tr: ["Kartaca", "İskenderiye", "Babil", "Efes"],
+        en: ["Carthage", "Alexandria", "Babylon", "Ephesus"],
+        ru: ["Карфаген", "Александрия", "Вавилон", "Эфес"],
+      },
+      correct: 1,
+      fact: {
+        tr: "MÖ 3. yüzyılda kurulan İskenderiye Kütüphanesi yüz binlerce papirüs tomarını tek çatı altında toplamayı hedefledi.",
+        en: "Founded in the 3rd century BCE, the Library of Alexandria aimed to gather hundreds of thousands of scrolls.",
+        ru: "Основанная в III веке до н. э., Александрийская библиотека стремилась собрать сотни тысяч свитков.",
+      },
+    },
+    {
+      category: { tr: "COĞRAFYA", en: "GEOGRAPHY", ru: "ГЕОГРАФИЯ" },
+      question: {
+        tr: "Hem Asya hem de Avrupa kıtalarında toprağı bulunan ve iki boğazı birleştiren deniz hangisidir?",
+        en: "Which inland sea separates two straits while bridging the Asian and European shores?",
+        ru: "Какое внутреннее море связывает два пролива между Азией и Европой?",
+      },
+      options: {
+        tr: ["Kızıldeniz", "Marmara Denizi", "Baltık Denizi", "Adriyatik Denizi"],
+        en: ["Red Sea", "Sea of Marmara", "Baltic Sea", "Adriatic Sea"],
+        ru: ["Красное море", "Мраморное море", "Балтийское море", "Адриатическое море"],
+      },
+      correct: 1,
+      fact: {
+        tr: "Marmara Denizi, İstanbul ve Çanakkale boğazları üzerinden Karadeniz ile Ege'yi birbirine bağlar.",
+        en: "The Sea of Marmara links the Black Sea and the Aegean through the Bosphorus and Dardanelles.",
+        ru: "Мраморное море соединяет Чёрное и Эгейское моря через Босфор и Дарданеллы.",
+      },
+    },
+    {
+      category: { tr: "SANAT & MİMARİ", en: "ART & ARCHITECTURE", ru: "ИСКУССТВО И АРХИТЕКТУРА" },
+      question: {
+        tr: "Rönesans resminde derinlik ve drama yaratmak için güçlü ışık-gölge karşıtlığına ne ad verilir?",
+        en: "What Italian term describes dramatic light-and-shadow contrast used to sculpt depth in Renaissance art?",
+        ru: "Какой термин обозначает резкий контраст света и тени для объёма в живописи Возрождения?",
+      },
+      options: {
+        tr: ["Fresk", "Chiaroscuro", "Mozaik", "Gravür"],
+        en: ["Fresco", "Chiaroscuro", "Mosaic", "Engraving"],
+        ru: ["Фреска", "Кьяроскуро", "Мозаика", "Гравюра"],
+      },
+      correct: 1,
+      fact: {
+        tr: "İtalyanca 'açık-koyu' anlamına gelen chiaroscuro, Caravaggio ve Rembrandt gibi ustaların imzasıdır.",
+        en: "Meaning 'light-dark' in Italian, chiaroscuro became the signature of masters like Caravaggio and Rembrandt.",
+        ru: "Буквально означая «светотень», кьяроскуро стало визитной карточкой Караваджо и Рембрандта.",
+      },
+    },
+  ];
 
   const state = {
+    theme: "obsidian",
     lang: "tr",
-    salon: "navy",
     nick: "",
-    qmMode: "public",
-    qmTc: "rapid",
-    qmDoctrine: "knight",
-    previewTab: "opening",
+    tc: "rapid",
+    mode: "local",
+    doctrine: "knight",
+    duelIdx: 0,
+    duelPicked: null,
+    auctionBid: 10,
     arenaOpen: false,
   };
 
-  function safeGetStorage(key, fallback) {
+  function safeGet(key, fallback) {
     try {
       const val = window.localStorage.getItem(key);
       return val !== null && val !== "" ? val : fallback;
@@ -399,9 +409,9 @@
     }
   }
 
-  function safeSetStorage(key, value) {
+  function safeSet(key, val) {
     try {
-      window.localStorage.setItem(key, value);
+      window.localStorage.setItem(key, val);
     } catch (_e) {
       // ignore storage errors
     }
@@ -416,36 +426,191 @@
     return dict[key] !== undefined ? dict[key] : (I18N.tr[key] || key);
   }
 
-  function applySalon(salonId) {
-    const id = SALONS[salonId] ? salonId : "navy";
-    state.salon = id;
-    safeSetStorage(STORAGE_KEYS.salon, id);
-    document.documentElement.setAttribute("data-salon", id);
+  /* --- Theme / Museum Atmosphere --- */
+  function applyTheme(themeId) {
+    const id = THEMES[themeId] ? themeId : "obsidian";
+    state.theme = id;
+    safeSet(STORAGE_KEYS.theme, id);
+    document.documentElement.setAttribute("data-theme", id);
+
     const metaTheme = document.getElementById("meta-theme-color");
-    if (metaTheme) metaTheme.setAttribute("content", SALONS[id].bg);
+    if (metaTheme) metaTheme.setAttribute("content", THEMES[id].metaBg);
 
-    const mini = document.getElementById("salon-active-mini");
-    if (mini) {
-      mini.innerHTML = `<i style="background:${SALONS[id].bg}"></i><i style="background:${SALONS[id].accent}"></i>`;
-    }
-
-    document.querySelectorAll("[data-salon-option]").forEach((btn) => {
-      const active = btn.getAttribute("data-salon-option") === id;
+    document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
+      const active = btn.getAttribute("data-theme-btn") === id;
       btn.classList.toggle("is-active", active);
-      btn.setAttribute("aria-checked", active ? "true" : "false");
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
     });
+
+    if (museumCanvasController) {
+      museumCanvasController.redrawIfStatic();
+    }
   }
 
   function updateNickDisplay() {
     const el = document.getElementById("nick-display");
     if (!el) return;
-    el.textContent = state.nick ? state.nick : t("guest_badge");
+    el.textContent = state.nick ? state.nick : t("nick_default");
+  }
+
+  function updateDoctrineWhisper() {
+    const el = document.getElementById("selected-doctrine-whisper");
+    if (!el) return;
+    const doc = DOCTRINES.find((d) => d.id === state.doctrine) || DOCTRINES[0];
+    const seals = doc.seals[state.lang] || doc.seals.tr;
+    el.textContent = `[Q] ${seals[0]} · [W] ${seals[1]} · [E] ${seals[2]}`;
+  }
+
+  function formatClock(totalSeconds) {
+    const sec = Math.max(0, totalSeconds);
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function updateAuctionPreview() {
+    const bid = Math.max(0, Math.min(25, Number(state.auctionBid) || 0));
+    const bidValEl = document.getElementById("auction-bid-value");
+    const clockSimEl = document.getElementById("auction-clock-sim");
+    const stakesEl = document.getElementById("auction-stakes-text");
+    const unit = state.lang === "tr" ? "sn" : (state.lang === "ru" ? "с" : "s");
+
+    if (bidValEl) bidValEl.textContent = `${bid} ${unit}`;
+    if (clockSimEl) clockSimEl.textContent = `10:00 → ${formatClock(600 - bid)}`;
+    if (stakesEl) {
+      stakesEl.textContent = bid === 0
+        ? t("auction_stakes_zero")
+        : t("auction_stakes").replace("{bid}", String(bid));
+    }
+  }
+
+  /* --- Exhibit II: Interactive Live Knowledge Duel --- */
+  function renderDuelDemo() {
+    const host = document.getElementById("duel-demo-widget");
+    if (!host) return;
+    const q = EXHIBIT_QUESTIONS[state.duelIdx] || EXHIBIT_QUESTIONS[0];
+    const lang = state.lang;
+    const cat = q.category[lang] || q.category.tr;
+    const qText = q.question[lang] || q.question.tr;
+    const opts = q.options[lang] || q.options.tr;
+    const fact = q.fact[lang] || q.fact.tr;
+    const letters = ["A", "B", "C", "D"];
+
+    document.querySelectorAll("[data-duel-idx]").forEach((btn) => {
+      btn.classList.toggle("is-active", Number(btn.getAttribute("data-duel-idx")) === state.duelIdx);
+    });
+
+    const picked = state.duelPicked;
+    const isAnswered = picked !== null;
+    const isCorrect = isAnswered && picked === q.correct;
+
+    host.innerHTML = `
+      <div class="duel-category">${cat}</div>
+      <p class="duel-question">${qText}</p>
+      <div class="duel-options">
+        ${opts.map((opt, idx) => {
+          let cls = "duel-opt-btn";
+          if (isAnswered) {
+            if (idx === q.correct) cls += " is-correct";
+            else if (idx === picked) cls += " is-wrong";
+          }
+          return `<button type="button" class="${cls}" data-duel-opt="${idx}"><span class="duel-opt-key">${letters[idx]}</span><span>${opt}</span></button>`;
+        }).join("")}
+      </div>
+      <div class="duel-feedback">
+        ${isAnswered
+          ? `<div class="duel-verdict ${isCorrect ? "is-correct" : "is-wrong"}">${t(isCorrect ? "duel_verdict_correct" : "duel_verdict_wrong")}</div><p class="duel-fact">${fact}</p>`
+          : `<p class="duel-fact">${state.lang === "tr" ? "Bir şıkkı seçerek canlı düello sonucunu gör." : (state.lang === "ru" ? "Выберите ответ, чтобы увидеть исход дуэли." : "Select an option to test the live duel outcome.")}</p>`}
+      </div>
+    `;
+
+    host.querySelectorAll("[data-duel-opt]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.duelPicked = Number(btn.getAttribute("data-duel-opt"));
+        renderDuelDemo();
+      });
+    });
+  }
+
+  /* --- Section 3: 5 Commander Doctrines Gallery --- */
+  function renderDoctrinesGallery() {
+    const gallery = document.getElementById("doctrines-gallery");
+    if (!gallery) return;
+    const lang = state.lang;
+    const keys = ["Q", "W", "E"];
+
+    gallery.innerHTML = DOCTRINES.map((doc) => {
+      const name = t(doc.nameKey);
+      const piece = t(doc.pieceKey);
+      const philo = doc.philosophy[lang] || doc.philosophy.tr;
+      const seals = doc.seals[lang] || doc.seals.tr;
+      return `
+        <article class="doctrine-exhibit-card" data-doctrine-card="${doc.id}">
+          <div class="doc-gallery-top">
+            <div class="doc-gallery-icon-ring">
+              <img src="${doc.icon}" alt="" width="20" height="20" class="doc-gallery-icon">
+            </div>
+            <div>
+              <h3 class="doc-gallery-title">${name}</h3>
+              <div class="doc-gallery-piece">${piece}</div>
+            </div>
+          </div>
+          <p class="doc-gallery-philo">${philo}</p>
+          <ul class="doc-gallery-seals">
+            ${seals.map((label, idx) => `<li><span class="doc-seal-key">[${keys[idx]}]</span><span>${label}</span></li>`).join("")}
+          </ul>
+          <button type="button" class="doc-gallery-launch" data-launch-doctrine="${doc.id}">
+            <span>${t("doc_launch")}</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </article>
+      `;
+    }).join("");
+
+    gallery.querySelectorAll("[data-launch-doctrine]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const docId = btn.getAttribute("data-launch-doctrine") || "knight";
+        selectDoctrine(docId);
+        launchArena({ mode: state.mode, tc: state.tc, doctrine: docId });
+      });
+    });
+  }
+
+  function selectTc(tcId) {
+    if (!["blitz", "rapid", "classic"].includes(tcId)) return;
+    state.tc = tcId;
+    document.querySelectorAll(".monolith").forEach((card) => {
+      const active = card.getAttribute("data-tc") === tcId;
+      card.classList.toggle("is-selected", active);
+      card.setAttribute("aria-checked", active ? "true" : "false");
+    });
+  }
+
+  function selectMode(modeId) {
+    if (!["local", "public", "private"].includes(modeId)) return;
+    state.mode = modeId;
+    document.querySelectorAll(".mode-tab").forEach((tab) => {
+      const active = tab.getAttribute("data-mode") === modeId;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+    });
+  }
+
+  function selectDoctrine(docId) {
+    if (!DOCTINES.some((d) => d.id === docId)) return;
+    state.doctrine = docId;
+    document.querySelectorAll("[data-doctrine-select]").forEach((btn) => {
+      const active = btn.getAttribute("data-doctrine-select") === docId;
+      btn.classList.toggle("is-selected", active);
+      btn.setAttribute("aria-checked", active ? "true" : "false");
+    });
+    updateDoctrineWhisper();
   }
 
   function applyLanguage(langCode) {
     const code = I18N[langCode] ? langCode : "tr";
     state.lang = code;
-    safeSetStorage(STORAGE_KEYS.lang, code);
+    safeSet(STORAGE_KEYS.lang, code);
     document.documentElement.setAttribute("lang", code);
     document.title = t("page_title");
 
@@ -462,209 +627,27 @@
       if (key) el.setAttribute("title", t(key));
     });
 
-    document.querySelectorAll(".lang-btn").forEach((btn) => {
+    document.querySelectorAll(".lang-link").forEach((btn) => {
       btn.classList.toggle("is-active", btn.getAttribute("data-lang") === code);
     });
 
     updateNickDisplay();
-    renderDoctrinesGrid();
-    renderPreviewBoard();
+    updateDoctrineWhisper();
+    renderDuelDemo();
+    updateAuctionPreview();
+    renderDoctrinesGallery();
   }
 
-  function renderDoctrinesGrid() {
-    const grid = document.getElementById("doctrines-grid");
-    if (!grid) return;
-    const lang = state.lang;
-    grid.innerHTML = DOCTRINES_DATA.map((doc) => {
-      const seals = doc.seals[lang] || doc.seals.tr;
-      const keys = ["Q", "W", "E"];
-      return `
-        <article class="doctrine-card" data-doctrine-card="${doc.id}">
-          <div class="doc-card-head">
-            <div class="doc-icon-wrap">
-              <img src="${doc.icon}" alt="" width="24" height="24">
-            </div>
-            <h3 class="doc-name">${doc.name[lang] || doc.name.tr}</h3>
-          </div>
-          <p class="doc-crest">${doc.crest[lang] || doc.crest.tr}</p>
-          <ul class="doc-seals">
-            ${seals.map((label, i) => `<li><span class="seal-key">[${keys[i]}]</span><span>${label}</span></li>`).join("")}
-          </ul>
-          <button type="button" class="btn-doc-play" data-launch-doctrine="${doc.id}">${t("doc_play_btn")}</button>
-        </article>
-      `;
-    }).join("");
-
-    grid.querySelectorAll("[data-launch-doctrine]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const docId = btn.getAttribute("data-launch-doctrine") || "knight";
-        state.qmDoctrine = docId;
-        const sel = document.getElementById("qm-doctrine");
-        if (sel) sel.value = docId;
-        launchArena({ mode: state.qmMode, tc: state.qmTc, doctrine: docId });
-      });
-    });
-  }
-
-  function renderPreviewBoard() {
-    const svg = document.getElementById("arena-board-svg");
-    const notationEl = document.getElementById("arena-notation-text");
-    const drawer = document.getElementById("mini-preview-drawer");
-    if (!svg) return;
-
-    const spec = PREVIEW_BOARDS[state.previewTab] || PREVIEW_BOARDS.opening;
-    if (notationEl) notationEl.textContent = t(spec.notationKey);
-    if (drawer) drawer.hidden = true;
-
-    const sqSize = 54;
-    const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
-    const parts = [];
-
-    for (let rank = 8; rank >= 1; rank--) {
-      for (let fIdx = 0; fIdx < 8; fIdx++) {
-        const file = files[fIdx];
-        const sq = `${file}${rank}`;
-        const x = fIdx * sqSize;
-        const y = (8 - rank) * sqSize;
-        const isLight = (fIdx + rank) % 2 === 1;
-        const fill = isLight ? "var(--board-light)" : "var(--board-dark)";
-        const isHighlight = spec.highlightSquares.includes(sq);
-        const isTarget = sq === spec.targetSquare;
-
-        parts.push(`<rect x="${x}" y="${y}" width="${sqSize}" height="${sqSize}" fill="${fill}"/>`);
-
-        if (isHighlight) {
-          parts.push(`<rect x="${x}" y="${y}" width="${sqSize}" height="${sqSize}" fill="rgba(245, 158, 11, ${isTarget ? 0.42 : 0.24})"/>`);
-        }
-
-        if (fIdx === 0) {
-          const cf = isLight ? "var(--board-coord-light)" : "var(--board-coord-dark)";
-          parts.push(`<text x="${x + 4}" y="${y + 13}" font-size="10" font-weight="700" fill="${cf}" opacity="0.88">${rank}</text>`);
-        }
-        if (rank === 1) {
-          const cf = isLight ? "var(--board-coord-light)" : "var(--board-coord-dark)";
-          parts.push(`<text x="${x + sqSize - 10}" y="${y + sqSize - 4}" font-size="10" font-weight="700" fill="${cf}" opacity="0.88">${file}</text>`);
-        }
-
-        const pCode = spec.pieces[sq];
-        if (pCode) {
-          const isWhite = pCode[0] === "w";
-          const shape = PIECE_SHAPES[pCode[1]] || "";
-          const pFill = isWhite ? "#FBF6EC" : "#1E222B";
-          const pStroke = isWhite ? "#241E18" : "#D4C6A8";
-          parts.push(
-            `<g transform="translate(${x}, ${y})" fill="${pFill}" stroke="${pStroke}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${shape}</g>`
-          );
-        }
-
-        if (isTarget) {
-          parts.push(
-            `<g class="board-target-sq" data-target-sq="${sq}" role="button" tabindex="0" aria-label="${t("board_click_hint")} ${sq}">` +
-              `<rect class="target-ring" x="${x + 2}" y="${y + 2}" width="${sqSize - 4}" height="${sqSize - 4}" rx="4" fill="transparent" stroke="#F59E0B" stroke-width="2.5"/>` +
-              `</g>`
-          );
-        }
-      }
-    }
-
-    svg.innerHTML = parts.join("");
-
-    const targetEl = svg.querySelector(".board-target-sq");
-    if (targetEl) {
-      targetEl.addEventListener("click", openMiniPreview);
-      targetEl.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openMiniPreview();
-        }
-      });
-    }
-  }
-
-  function openMiniPreview() {
-    const drawer = document.getElementById("mini-preview-drawer");
-    const tagEl = document.getElementById("mini-preview-tag");
-    const bodyEl = document.getElementById("mini-preview-body");
-    if (!drawer || !tagEl || !bodyEl) return;
-
-    drawer.hidden = false;
-    if (state.previewTab === "opening") {
-      tagEl.textContent = t("preview_duel_tag");
-      const opts = t("preview_duel_opts");
-      const correctIdx = 1;
-      bodyEl.innerHTML = `
-        <p class="mini-q-text">${t("preview_duel_q")}</p>
-        <div class="mini-options">
-          ${opts.map((opt, idx) => `<button type="button" class="mini-opt-btn" data-opt-idx="${idx}">${opt}</button>`).join("")}
-        </div>
-        <p class="mini-result" id="mini-result-text"></p>
-      `;
-      bodyEl.querySelectorAll(".mini-opt-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const idx = Number(btn.getAttribute("data-opt-idx"));
-          bodyEl.querySelectorAll(".mini-opt-btn").forEach((b) => {
-            b.classList.remove("is-correct", "is-wrong");
-          });
-          const resEl = document.getElementById("mini-result-text");
-          if (idx === correctIdx) {
-            btn.classList.add("is-correct");
-            if (resEl) resEl.textContent = t("preview_duel_correct");
-          } else {
-            btn.classList.add("is-wrong");
-            if (resEl) resEl.textContent = t("preview_duel_wrong");
-          }
-        });
-      });
-    } else if (state.previewTab === "auction") {
-      tagEl.textContent = t("preview_auction_tag");
-      bodyEl.innerHTML = `
-        <p class="mini-q-text">${t("preview_auction_q")}</p>
-        <div class="mini-bid-row">
-          ${[0, 5, 10, 15].map((bid) => `<button type="button" class="mini-chip-btn" data-bid="${bid}">${bid}s</button>`).join("")}
-        </div>
-        <p class="mini-result" id="mini-result-text"></p>
-      `;
-      bodyEl.querySelectorAll(".mini-chip-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          bodyEl.querySelectorAll(".mini-chip-btn").forEach((b) => b.classList.remove("is-selected"));
-          btn.classList.add("is-selected");
-          const bid = btn.getAttribute("data-bid") || "0";
-          const resEl = document.getElementById("mini-result-text");
-          if (resEl) resEl.textContent = t("preview_auction_result").replace("{bid}", bid);
-        });
-      });
-    } else {
-      tagEl.textContent = t("preview_doctrine_tag");
-      const doc = DOCTRINES_DATA[0];
-      const seals = doc.seals[state.lang] || doc.seals.tr;
-      const keys = ["Q", "W", "E"];
-      bodyEl.innerHTML = `
-        <p class="mini-q-text">${t("preview_doctrine_q")}</p>
-        <div class="mini-seal-row">
-          ${seals.map((s, idx) => `<button type="button" class="mini-chip-btn" data-seal="${idx}">[${keys[idx]}] ${s}</button>`).join("")}
-        </div>
-        <p class="mini-result" id="mini-result-text"></p>
-      `;
-      bodyEl.querySelectorAll(".mini-chip-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          bodyEl.querySelectorAll(".mini-chip-btn").forEach((b) => b.classList.remove("is-selected"));
-          btn.classList.add("is-selected");
-          const idx = Number(btn.getAttribute("data-seal"));
-          const resEl = document.getElementById("mini-result-text");
-          if (resEl) resEl.textContent = `[${keys[idx]}] ${seals[idx]} — OK`;
-        });
-      });
-    }
-  }
-
-  function buildArenaUrl(opts) {
+  /* --- Godot 3D Arena Bridge --- */
+  function buildArenaUrl(opts = {}) {
     const params = new URLSearchParams();
     params.set("launch", "1");
-    params.set("mode", opts.mode || state.qmMode || "public");
-    params.set("tc", opts.tc || state.qmTc || "rapid");
-    params.set("doctrine", opts.doctrine || state.qmDoctrine || "knight");
+    params.set("mode", opts.mode || state.mode || "local");
+    params.set("tc", opts.tc || state.tc || "rapid");
+    params.set("doctrine", opts.doctrine || state.doctrine || "knight");
     params.set("lang", state.lang);
-    params.set("salon", state.salon);
+    params.set("theme", state.theme);
+    params.set("salon", state.theme);
     if (state.nick) params.set("nick", state.nick);
     if (opts.room) params.set("room", opts.room);
     if (opts.tab) params.set("tab", opts.tab);
@@ -683,13 +666,13 @@
     state.arenaOpen = true;
     document.body.classList.add("arena-open");
     overlay.hidden = false;
+    if (museumCanvasController) museumCanvasController.syncRunning();
 
     if (loader) loader.classList.remove("is-hidden");
     if (fill) fill.style.width = "8%";
     if (pct) pct.textContent = "8%";
 
-    const targetUrl = buildArenaUrl(opts);
-    frame.src = targetUrl;
+    frame.src = buildArenaUrl(opts);
   }
 
   function closeArena() {
@@ -701,53 +684,315 @@
     document.body.classList.remove("arena-open");
     overlay.hidden = true;
     frame.src = "about:blank";
+    if (museumCanvasController) museumCanvasController.syncRunning();
   }
 
-  function closeAllPopovers() {
-    const nickPop = document.getElementById("nick-popover");
-    const nickBtn = document.getElementById("nick-trigger");
-    const salonMenu = document.getElementById("salon-menu");
-    const salonBtn = document.getElementById("salon-trigger");
-    if (nickPop) nickPop.hidden = true;
-    if (nickBtn) nickBtn.setAttribute("aria-expanded", "false");
-    if (salonMenu) salonMenu.hidden = true;
-    if (salonBtn) salonBtn.setAttribute("aria-expanded", "false");
+  function closeNickPopover() {
+    const pop = document.getElementById("nick-popover");
+    const trigger = document.getElementById("nick-trigger");
+    if (pop) pop.hidden = true;
+    if (trigger) trigger.setAttribute("aria-expanded", "false");
   }
 
+  /* --- Living Astrolabe & Strategy Map Canvas --- */
+  let museumCanvasController = null;
+
+  function initMuseumCanvas() {
+    const canvas = document.getElementById("museum-canvas");
+    if (!canvas || !canvas.getContext) return null;
+    const ctx = canvas.getContext("2d");
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let rafId = null;
+    let startTime = performance.now();
+    let pointerX = 0;
+    let pointerY = 0;
+    let smoothX = 0;
+    let smoothY = 0;
+
+    // 40 warm dust / museum light motes
+    const motes = Array.from({ length: 40 }, (_, i) => {
+      const seed = (i * 9301 + 49297) % 233280;
+      const r1 = seed / 233280;
+      const r2 = ((i * 7919 + 12347) % 233280) / 233280;
+      const r3 = ((i * 4517 + 31337) % 233280) / 233280;
+      return {
+        x: r1,
+        y: r2,
+        radius: 0.7 + r3 * 1.5,
+        speedX: (r2 - 0.5) * 0.006,
+        speedY: -0.003 - r3 * 0.006,
+        phase: r1 * Math.PI * 2,
+        depth: 0.4 + r3 * 0.9,
+      };
+    });
+
+    const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const ranks = ["1", "2", "3", "4", "5", "6", "7", "8"];
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (reduceMotion) draw(0);
+    }
+
+    function draw(elapsedSec) {
+      const palette = THEMES[state.theme] || THEMES.obsidian;
+      const ab = palette.alphaBoost;
+      ctx.clearRect(0, 0, width, height);
+
+      // Gentle mouse parallax (disabled on reduced motion)
+      if (!reduceMotion) {
+        smoothX += (pointerX - smoothX) * 0.04;
+        smoothY += (pointerY - smoothY) * 0.04;
+      }
+
+      const cx = width * 0.5 + smoothX * 12;
+      const cy = height * 0.36 + smoothY * 10;
+      const minDim = Math.min(width, height);
+      const outerR = Math.max(minDim * 0.52, 340);
+      const midR = outerR * 0.72;
+      const innerR = outerR * 0.46;
+      const coreR = outerR * 0.24;
+
+      // Subtle diagonal chiaroscuro beam
+      const beam = ctx.createLinearGradient(0, 0, width * 0.85, height * 0.9);
+      beam.addColorStop(0, `rgba(${palette.spotRgb}, ${(0.045 * ab).toFixed(3)})`);
+      beam.addColorStop(0.5, "rgba(0,0,0,0)");
+      beam.addColorStop(1, `rgba(${palette.spotRgb}, ${(0.025 * ab).toFixed(3)})`);
+      ctx.fillStyle = beam;
+      ctx.fillRect(0, 0, width, height);
+
+      // Golden-ratio cross axes
+      ctx.save();
+      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.075 * ab).toFixed(3)})`;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - outerR * 1.4, cy);
+      ctx.lineTo(cx + outerR * 1.4, cy);
+      ctx.moveTo(cx, cy - outerR * 1.15);
+      ctx.lineTo(cx, cy + outerR * 1.5);
+      ctx.stroke();
+
+      // Golden-ratio diagonal meridians
+      const diagA = outerR * 1.18;
+      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.055 * ab).toFixed(3)})`;
+      ctx.setLineDash([4, 10]);
+      ctx.beginPath();
+      ctx.moveTo(cx - diagA, cy - diagA * 0.618);
+      ctx.lineTo(cx + diagA, cy + diagA * 0.618);
+      ctx.moveTo(cx + diagA, cy - diagA * 0.618);
+      ctx.lineTo(cx - diagA, cy + diagA * 0.618);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Outer Astrolabe Ring (ultra-slow clockwise)
+      const aOuter = reduceMotion ? 0 : elapsedSec * 0.012;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(aOuter);
+
+      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.11 * ab).toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.065 * ab).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR - 14, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 64 degree ticks + a-h / 1-8 coordinates
+      ctx.font = '600 9px "Inter", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < 64; i++) {
+        const ang = (i / 64) * Math.PI * 2;
+        const major = i % 8 === 0;
+        const mid = i % 4 === 0;
+        const r0 = outerR - (major ? 14 : (mid ? 9 : 5));
+        const r1 = outerR;
+        ctx.strokeStyle = `rgba(${palette.lineRgb}, ${((major ? 0.14 : 0.07) * ab).toFixed(3)})`;
+        ctx.lineWidth = major ? 1.1 : 0.7;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+        ctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+        ctx.stroke();
+
+        if (major) {
+          const idx = Math.floor(i / 8);
+          const lx = Math.cos(ang) * (outerR + 14);
+          const ly = Math.sin(ang) * (outerR + 14);
+          ctx.fillStyle = `rgba(${palette.lineRgb}, ${(0.13 * ab).toFixed(3)})`;
+          ctx.fillText(files[idx], lx, ly);
+        }
+      }
+      ctx.restore();
+
+      // Middle Compass Ring (ultra-slow counter-clockwise)
+      const aMid = reduceMotion ? 0 : -elapsedSec * 0.018;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(aMid);
+
+      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.095 * ab).toFixed(3)})`;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(0, 0, midR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Compass arcs
+      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.13 * ab).toFixed(3)})`;
+      ctx.lineWidth = 1.2;
+      for (let k = 0; k < 4; k++) {
+        const start = k * (Math.PI / 2) + 0.18;
+        ctx.beginPath();
+        ctx.arc(0, 0, midR + 7, start, start + 0.56);
+        ctx.stroke();
+      }
+
+      // Rank coordinates 1-8 on middle ring
+      ctx.font = '500 8.5px "Inter", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = `rgba(${palette.secondaryRgb}, ${(0.09 * ab).toFixed(3)})`;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        ctx.fillText(ranks[i], Math.cos(ang) * (midR - 14), Math.sin(ang) * (midR - 14));
+      }
+      ctx.restore();
+
+      // Inner Eccentric Astrolabe Rete (gentle drift)
+      const aInner = reduceMotion ? 0 : elapsedSec * 0.025;
+      ctx.save();
+      ctx.translate(cx + Math.cos(aInner * 0.7) * 8, cy + Math.sin(aInner * 0.7) * 6);
+      ctx.rotate(aInner);
+      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.09 * ab).toFixed(3)})`;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.07 * ab).toFixed(3)})`;
+      ctx.setLineDash([2, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Subtle diamond reticle inside core
+      ctx.strokeStyle = `rgba(${palette.lineRgb}, ${(0.12 * ab).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(0, -coreR * 0.55);
+      ctx.lineTo(coreR * 0.55, 0);
+      ctx.lineTo(0, coreR * 0.55);
+      ctx.lineTo(-coreR * 0.55, 0);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+
+      // 40 softly floating warm light / dust motes
+      for (let i = 0; i < motes.length; i++) {
+        const m = motes[i];
+        let mx = (m.x + elapsedSec * m.speedX) % 1;
+        let my = (m.y + elapsedSec * m.speedY) % 1;
+        if (mx < 0) mx += 1;
+        if (my < 0) my += 1;
+        const px = mx * width + smoothX * 14 * m.depth;
+        const py = my * height + smoothY * 14 * m.depth;
+        const twinkle = 0.55 + 0.45 * Math.sin(elapsedSec * 0.9 + m.phase);
+        const alpha = (0.08 + 0.14 * twinkle) * ab;
+        ctx.fillStyle = `rgba(${palette.moteRgb}, ${Math.min(0.28, alpha).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, m.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function tick(now) {
+      rafId = null;
+      if (document.hidden || state.arenaOpen || reduceMotion) return;
+      draw((now - startTime) * 0.001);
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    function syncRunning() {
+      if (reduceMotion) {
+        draw(0);
+        return;
+      }
+      if (!document.hidden && !state.arenaOpen) {
+        if (rafId === null) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      } else if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    window.addEventListener("resize", resize);
+    window.addEventListener("pointermove", (e) => {
+      if (reduceMotion) return;
+      pointerX = (e.clientX / Math.max(1, width)) - 0.5;
+      pointerY = (e.clientY / Math.max(1, height)) - 0.5;
+    }, { passive: true });
+    document.addEventListener("visibilitychange", syncRunning);
+
+    resize();
+    syncRunning();
+
+    return {
+      syncRunning,
+      redrawIfStatic() {
+        if (reduceMotion) draw(0);
+      },
+    };
+  }
+
+  /* --- Events --- */
   function bindEvents() {
-    // Active Nav Tab highlight
+    // Scroll blur for frameless header
+    const header = document.getElementById("gallery-header");
+    const syncScroll = () => {
+      if (!header) return;
+      header.classList.toggle("is-scrolled", window.scrollY > 18);
+    };
+    window.addEventListener("scroll", syncScroll, { passive: true });
+    syncScroll();
+
+    // Active nav highlight
     document.querySelectorAll("[data-nav-link]").forEach((link) => {
       link.addEventListener("click", () => {
         const target = link.getAttribute("data-nav-link");
-        document.querySelectorAll(".nav-tab").forEach((tab) => {
-          tab.classList.toggle("is-active", tab.getAttribute("data-nav-link") === target);
+        document.querySelectorAll(".gallery-nav-link").forEach((el) => {
+          el.classList.toggle("is-active", el.getAttribute("data-nav-link") === target);
         });
       });
     });
 
-    // Language pills
-    document.querySelectorAll(".lang-btn").forEach((btn) => {
+    // 3 Museum Atmosphere buttons
+    document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        applyLanguage(btn.getAttribute("data-lang") || "tr");
+        applyTheme(btn.getAttribute("data-theme-btn") || "obsidian");
       });
     });
 
-    // Salon dropdown
-    const salonTrigger = document.getElementById("salon-trigger");
-    const salonMenu = document.getElementById("salon-menu");
-    if (salonTrigger && salonMenu) {
-      salonTrigger.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const willOpen = salonMenu.hidden;
-        closeAllPopovers();
-        salonMenu.hidden = !willOpen;
-        salonTrigger.setAttribute("aria-expanded", willOpen ? "true" : "false");
-      });
-    }
-    document.querySelectorAll("[data-salon-option]").forEach((btn) => {
+    // Language switcher
+    document.querySelectorAll(".lang-link").forEach((btn) => {
       btn.addEventListener("click", () => {
-        applySalon(btn.getAttribute("data-salon-option") || "navy");
-        closeAllPopovers();
+        applyLanguage(btn.getAttribute("data-lang") || "tr");
       });
     });
 
@@ -760,7 +1005,6 @@
       nickTrigger.addEventListener("click", (e) => {
         e.stopPropagation();
         const willOpen = nickPop.hidden;
-        closeAllPopovers();
         nickPop.hidden = !willOpen;
         nickTrigger.setAttribute("aria-expanded", willOpen ? "true" : "false");
         if (willOpen) {
@@ -770,95 +1014,92 @@
       });
       const saveNick = () => {
         state.nick = sanitizeNick(nickInput.value);
-        safeSetStorage(STORAGE_KEYS.nick, state.nick);
+        safeSet(STORAGE_KEYS.nick, state.nick);
         updateNickDisplay();
-        closeAllPopovers();
+        closeNickPopover();
       };
       if (nickSave) nickSave.addEventListener("click", saveNick);
       nickInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter") saveNick();
-        if (e.key === "Escape") closeAllPopovers();
+        if (e.key === "Escape") closeNickPopover();
       });
     }
 
     document.addEventListener("click", (e) => {
-      if (!e.target.closest(".salon-wrap") && !e.target.closest(".nick-wrap")) {
-        closeAllPopovers();
+      if (!e.target.closest(".nick-editor-wrap")) {
+        closeNickPopover();
       }
     });
 
-    // Hero primary CTA buttons
-    document.querySelectorAll("[data-launch-mode]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const mode = btn.getAttribute("data-launch-mode") || "public";
-        launchArena({ mode, tc: state.qmTc, doctrine: state.qmDoctrine });
+    // 3 Monumental Time Monoliths
+    document.querySelectorAll(".monolith").forEach((card) => {
+      const tcId = card.getAttribute("data-tc") || "rapid";
+      card.addEventListener("click", (e) => {
+        if (e.target.closest("[data-monolith-launch]")) return;
+        selectTc(tcId);
+      });
+      card.addEventListener("dblclick", () => {
+        selectTc(tcId);
+        launchArena({ mode: state.mode, tc: tcId, doctrine: state.doctrine });
+      });
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectTc(tcId);
+        }
       });
     });
 
-    // Quick Match bar controls
-    document.querySelectorAll("[data-qm-mode]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const mode = btn.getAttribute("data-qm-mode") || "public";
-        state.qmMode = mode;
-        document.querySelectorAll("[data-qm-mode]").forEach((b) => {
-          const active = b.getAttribute("data-qm-mode") === mode;
-          b.classList.toggle("is-active", active);
-          b.setAttribute("aria-selected", active ? "true" : "false");
-        });
+    document.querySelectorAll("[data-monolith-launch]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const tcId = btn.getAttribute("data-monolith-launch") || "rapid";
+        selectTc(tcId);
+        launchArena({ mode: state.mode, tc: tcId, doctrine: state.doctrine });
       });
     });
 
-    const tcSelect = document.getElementById("qm-tc");
-    if (tcSelect) {
-      tcSelect.addEventListener("change", () => {
-        state.qmTc = tcSelect.value;
-      });
-    }
-
-    const docSelect = document.getElementById("qm-doctrine");
-    if (docSelect) {
-      docSelect.addEventListener("change", () => {
-        state.qmDoctrine = docSelect.value;
-      });
-    }
-
-    const qmStart = document.getElementById("btn-qm-start");
-    if (qmStart) {
-      qmStart.addEventListener("click", () => {
-        launchArena({ mode: state.qmMode, tc: state.qmTc, doctrine: state.qmDoctrine });
-      });
-    }
-
-    // Live Arena Portal preview tabs
-    document.querySelectorAll("[data-preview-tab]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const tab = btn.getAttribute("data-preview-tab") || "opening";
-        state.previewTab = tab;
-        document.querySelectorAll("[data-preview-tab]").forEach((b) => {
-          const active = b.getAttribute("data-preview-tab") === tab;
-          b.classList.toggle("is-active", active);
-          b.setAttribute("aria-selected", active ? "true" : "false");
-        });
-        renderPreviewBoard();
+    // Mode tabs
+    document.querySelectorAll(".mode-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        selectMode(tab.getAttribute("data-mode") || "local");
       });
     });
 
-    const miniClose = document.getElementById("mini-preview-close");
-    if (miniClose) {
-      miniClose.addEventListener("click", () => {
-        const drawer = document.getElementById("mini-preview-drawer");
-        if (drawer) drawer.hidden = true;
+    // Doctrine medallions
+    document.querySelectorAll("[data-doctrine-select]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectDoctrine(btn.getAttribute("data-doctrine-select") || "knight");
+      });
+    });
+
+    // Sculptural primary CTA
+    const enterBtn = document.getElementById("btn-enter-arena");
+    if (enterBtn) {
+      enterBtn.addEventListener("click", () => {
+        launchArena({ mode: state.mode, tc: state.tc, doctrine: state.doctrine });
       });
     }
 
-    const enterArenaBtn = document.getElementById("btn-arena-enter");
-    if (enterArenaBtn) {
-      enterArenaBtn.addEventListener("click", () => {
-        launchArena({ mode: state.qmMode, tc: state.qmTc, doctrine: state.qmDoctrine });
+    // Exhibit II question switcher
+    document.querySelectorAll("[data-duel-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.duelIdx = Number(btn.getAttribute("data-duel-idx")) || 0;
+        state.duelPicked = null;
+        renderDuelDemo();
+      });
+    });
+
+    // Exhibit III time auction slider
+    const slider = document.getElementById("auction-bid-slider");
+    if (slider) {
+      slider.addEventListener("input", () => {
+        state.auctionBid = Number(slider.value) || 0;
+        updateAuctionPreview();
       });
     }
 
-    // Exit arena overlay button
+    // Arena exit button
     const exitBtn = document.getElementById("btn-exit-arena");
     if (exitBtn) exitBtn.addEventListener("click", closeArena);
 
@@ -889,8 +1130,8 @@
     if (room || tab === "private") {
       launchArena({
         mode: tab === "private" ? "private" : "public",
-        tc: state.qmTc,
-        doctrine: state.qmDoctrine,
+        tc: state.tc,
+        doctrine: state.doctrine,
         room: room || "",
         tab: tab || "",
         ws: ws || "",
@@ -899,11 +1140,15 @@
   }
 
   function init() {
-    state.salon = safeGetStorage(STORAGE_KEYS.salon, "navy");
-    state.lang = safeGetStorage(STORAGE_KEYS.lang, "tr");
-    state.nick = sanitizeNick(safeGetStorage(STORAGE_KEYS.nick, ""));
+    state.theme = safeGet(STORAGE_KEYS.theme, "obsidian");
+    state.lang = safeGet(STORAGE_KEYS.lang, "tr");
+    state.nick = sanitizeNick(safeGet(STORAGE_KEYS.nick, ""));
 
-    applySalon(state.salon);
+    museumCanvasController = initMuseumCanvas();
+    applyTheme(state.theme);
+    selectTc(state.tc);
+    selectMode(state.mode);
+    selectDoctrine(state.doctrine);
     applyLanguage(state.lang);
     bindEvents();
     handleIncomingInvite();
@@ -912,7 +1157,7 @@
   window.LoreConquestPortal = {
     launchArena,
     closeArena,
-    applySalon,
+    applyTheme,
     applyLanguage,
     buildArenaUrl,
   };

@@ -127,7 +127,7 @@ var _settings_drawer: SettingsDrawer
 var _cinematic_overlay: ColorRect
 var _user_prefs: Dictionary = {}
 var _auto_queen_enabled: bool = false
-var _active_salon_theme: String = "navy"
+var _active_salon_theme: String = "obsidian"
 var _web_player_nick: String = ""
 
 var _human_acted_this_phase: bool = false
@@ -246,8 +246,8 @@ static func parse_web_launch_query(query_string: String) -> Dictionary:
 			"lang":
 				if low_val in ["tr", "en", "ru"]:
 					result["lang"] = low_val
-			"salon":
-				if low_val in ["navy", "emerald", "burgundy", "walnut"]:
+			"salon", "theme", "atmosphere":
+				if low_val in ["obsidian", "alexandria", "alabaster", "navy", "emerald", "burgundy", "walnut"]:
 					result["salon"] = low_val
 			"nick", "name":
 				var safe_nick: String = raw_val.replace("<", "").replace(">", "").strip_edges().substr(0, 24)

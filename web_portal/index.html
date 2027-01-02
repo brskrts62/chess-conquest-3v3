@@ -1,319 +1,376 @@
 <!DOCTYPE html>
-<html lang="tr" data-salon="navy">
+<html lang="tr" data-theme="obsidian">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LoreConquest v3.1.0 — Satranç &amp; Bilgi Arenası</title>
-  <meta name="description" content="Tarayıcıda çalışan 32 taşlı FIDE satranç, 1.330+ soruluk bilgi düelloları ve zaman açık artırması. Kurulum ve kayıt gerekmez.">
-  <meta name="theme-color" content="#0B1324" id="meta-theme-color">
+  <title>LoreConquest v3.1.1 — Büyük Arşiv &amp; Strateji Müzesi</title>
+  <meta name="description" content="32 taşlı saf FIDE satrançta her taş yeme hamlesi bir genel kültür düellosudur — 1.330+ özgün soru, zaman açık artırması ve 5 Komutan Doktrini. Kurulumsuz.">
+  <meta name="theme-color" content="#08090C" id="meta-theme-color">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <meta property="og:title" content="LoreConquest — Satranç &amp; Bilgi Arenası">
-  <meta property="og:description" content="32 taşlı FIDE satranç, 1.330+ soruluk bilgi düelloları, 5 Komutan Doktrini ve 3D WebGL arena.">
+  <meta property="og:title" content="LoreConquest — Büyük Arşiv &amp; Strateji Müzesi">
+  <meta property="og:description" content="Hamlelerinle kuşat, bilginle fethet. 32 taşlı FIDE satranç, 1.330+ özgün soru ve 3D WebGL arena.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://loreconquest.com/">
   <meta property="og:image" content="https://loreconquest.com/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="LoreConquest — Satranç &amp; Bilgi Arenası">
-  <meta name="twitter:description" content="Satranç oyna, bilginle fethet — ücretsiz.">
+  <meta name="twitter:title" content="LoreConquest — Büyük Arşiv &amp; Strateji Müzesi">
+  <meta name="twitter:description" content="Hamlelerinle kuşat, bilginle fethet — ücretsiz ve kurulumsuz.">
   <meta name="twitter:image" content="https://loreconquest.com/og-card.png">
   <link rel="stylesheet" href="portal.css">
   <script src="portal.js" defer></script>
 </head>
 <body>
-  <!-- Subtle CSS Chessboard Texture & Stage Glow -->
-  <div class="bg-board-texture" aria-hidden="true"></div>
-  <div class="bg-stage-glow" aria-hidden="true"></div>
+  <!-- Living Museum Backdrop: Astrolabe & Strategy Map Canvas + Chiaroscuro + Subtle Grain -->
+  <canvas id="museum-canvas" aria-hidden="true"></canvas>
+  <div class="museum-chiaroscuro" aria-hidden="true"></div>
+  <div class="museum-grain" aria-hidden="true"></div>
 
-  <!-- Sticky Navbar (64px) -->
-  <header class="navbar" role="banner">
-    <div class="navbar-inner">
-      <a href="#home" class="brand" data-nav-link="home" aria-label="LoreConquest Arena">
-        <img src="assets/icons/loreconquest_emblem.svg" alt="LoreConquest" class="brand-emblem" width="32" height="32">
-        <span class="brand-wordmark">LoreConquest</span>
-        <span class="brand-badge">ARENA</span>
+  <!-- Frameless Gallery Header -->
+  <header class="gallery-header" id="gallery-header" role="banner">
+    <div class="header-inner">
+      <a href="#arena" class="gallery-brand" data-nav-link="arena" aria-label="LoreConquest">
+        <img src="assets/icons/loreconquest_emblem.svg" alt="LoreConquest" class="gallery-emblem" width="28" height="28">
+        <span class="gallery-wordmark">LORECONQUEST</span>
       </a>
 
-      <nav class="nav-tabs" aria-label="Ana navigasyon">
-        <a href="#home" class="nav-tab is-active" data-nav-link="home" data-i18n="nav_home">Ana Sayfa</a>
-        <a href="#play" class="nav-tab" data-nav-link="play" data-i18n="nav_play">Oyna</a>
-        <a href="#doctrines" class="nav-tab" data-nav-link="doctrines" data-i18n="nav_doctrines">Doktrinler</a>
-        <a href="#howto" class="nav-tab" data-nav-link="howto" data-i18n="nav_howto">Nasıl Oynanır</a>
+      <nav class="gallery-nav" aria-label="Ana navigasyon">
+        <a href="#arena" class="gallery-nav-link is-active" data-nav-link="arena" data-i18n="nav_arena">Arena</a>
+        <a href="#exhibit" class="gallery-nav-link" data-nav-link="exhibit" data-i18n="nav_exhibit">Canlı Önizleme</a>
+        <a href="#doctrines" class="gallery-nav-link" data-nav-link="doctrines" data-i18n="nav_doctrines">Doktrinler</a>
       </nav>
 
-      <div class="nav-utilities">
-        <!-- Guest / Player Nickname Badge -->
-        <div class="nick-wrap">
-          <button type="button" class="nick-badge" id="nick-trigger" aria-expanded="false" aria-controls="nick-popover">
-            <span class="nick-dot" aria-hidden="true"></span>
-            <span id="nick-display">Misafir • Ücretsiz</span>
+      <div class="header-controls">
+        <!-- 3 Minimal Atmosphere Swatch Buttons (No Dropdown) -->
+        <div class="atmosphere-picker" role="group" aria-label="Müze atmosferi">
+          <button
+            type="button"
+            class="atmo-dot is-active"
+            data-theme-btn="obsidian"
+            aria-pressed="true"
+            data-i18n-title="theme_obsidian"
+            title="Obsidyen Müze"
+          ></button>
+          <button
+            type="button"
+            class="atmo-dot"
+            data-theme-btn="alexandria"
+            aria-pressed="false"
+            data-i18n-title="theme_alexandria"
+            title="İskenderiye Arşivi"
+          ></button>
+          <button
+            type="button"
+            class="atmo-dot"
+            data-theme-btn="alabaster"
+            aria-pressed="false"
+            data-i18n-title="theme_alabaster"
+            title="Alabaster Mermer"
+          ></button>
+        </div>
+
+        <span class="header-sep" aria-hidden="true"></span>
+
+        <!-- Minimal TR · EN · RU Switcher -->
+        <div class="lang-switcher" role="group" aria-label="Dil seçimi">
+          <button type="button" class="lang-link is-active" data-lang="tr">TR</button>
+          <span class="lang-dot" aria-hidden="true">·</span>
+          <button type="button" class="lang-link" data-lang="en">EN</button>
+          <span class="lang-dot" aria-hidden="true">·</span>
+          <button type="button" class="lang-link" data-lang="ru">RU</button>
+        </div>
+
+        <span class="header-sep" aria-hidden="true"></span>
+
+        <!-- Underlined Nickname Editor -->
+        <div class="nick-editor-wrap">
+          <button type="button" class="nick-link" id="nick-trigger" aria-expanded="false" aria-controls="nick-popover">
+            <span id="nick-display" data-i18n="nick_default">Oyuncu</span>
           </button>
-          <div class="popover nick-popover" id="nick-popover" hidden>
-            <label for="nick-input" class="popover-label" data-i18n="nick_label">Oyuncu Takma Adı</label>
-            <div class="nick-form-row">
-              <input type="text" id="nick-input" maxlength="24" autocomplete="off" spellcheck="false" data-i18n-placeholder="nick_placeholder" placeholder="Misafir">
-              <button type="button" class="btn-save-nick" id="nick-save-btn" data-i18n="nick_save">Kaydet</button>
+          <div class="nick-popover" id="nick-popover" hidden>
+            <label for="nick-input" class="nick-popover-label" data-i18n="nick_label">Takma Ad</label>
+            <div class="nick-popover-row">
+              <input type="text" id="nick-input" maxlength="24" autocomplete="off" spellcheck="false" data-i18n-placeholder="nick_placeholder" placeholder="Oyuncu">
+              <button type="button" class="nick-save-btn" id="nick-save-btn" data-i18n="nick_save">Kaydet</button>
             </div>
-            <p class="popover-hint" data-i18n="nick_hint">Lobi ve 3D arena eşleşmelerinde görünür.</p>
-          </div>
-        </div>
-
-        <!-- Language Pill (TR | EN | RU) -->
-        <div class="lang-pill" role="group" aria-label="Dil seçimi">
-          <button type="button" class="lang-btn is-active" data-lang="tr">TR</button>
-          <button type="button" class="lang-btn" data-lang="en">EN</button>
-          <button type="button" class="lang-btn" data-lang="ru">RU</button>
-        </div>
-
-        <!-- Salon Theme Dropdown -->
-        <div class="salon-wrap">
-          <button type="button" class="salon-trigger" id="salon-trigger" aria-expanded="false" aria-controls="salon-menu" data-i18n-title="salon_tooltip" title="Salon Teması">
-            <svg class="palette-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
-              <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>
-              <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>
-              <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
-              <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
-            </svg>
-            <span class="salon-swatches-mini" id="salon-active-mini" aria-hidden="true">
-              <i style="background:#0B1324"></i>
-              <i style="background:#F59E0B"></i>
-            </span>
-          </button>
-          <div class="popover salon-menu" id="salon-menu" role="menu" hidden>
-            <div class="popover-label" data-i18n="salon_menu_title">Salon Teması</div>
-            <button type="button" class="salon-option is-active" data-salon-option="navy" role="menuitemradio" aria-checked="true">
-              <span class="salon-swatches">
-                <i style="background:#0B1324"></i>
-                <i style="background:#F59E0B"></i>
-              </span>
-              <span class="salon-name" data-i18n="salon_navy">Kraliyet Laciverti</span>
-            </button>
-            <button type="button" class="salon-option" data-salon-option="emerald" role="menuitemradio" aria-checked="false">
-              <span class="salon-swatches">
-                <i style="background:#081C18"></i>
-                <i style="background:#D4AF37"></i>
-              </span>
-              <span class="salon-name" data-i18n="salon_emerald">Zümrüt Salon</span>
-            </button>
-            <button type="button" class="salon-option" data-salon-option="burgundy" role="menuitemradio" aria-checked="false">
-              <span class="salon-swatches">
-                <i style="background:#1D0D14"></i>
-                <i style="background:#DFA449"></i>
-              </span>
-              <span class="salon-name" data-i18n="salon_burgundy">Bordo Salon</span>
-            </button>
-            <button type="button" class="salon-option" data-salon-option="walnut" role="menuitemradio" aria-checked="false">
-              <span class="salon-swatches">
-                <i style="background:#17110D"></i>
-                <i style="background:#C8A252"></i>
-              </span>
-              <span class="salon-name" data-i18n="salon_walnut">Sıcak Ceviz</span>
-            </button>
+            <p class="nick-popover-hint" data-i18n="nick_hint">Lobi ve 3D arena eşleşmelerinde görünür.</p>
           </div>
         </div>
       </div>
     </div>
   </header>
 
-  <main class="page-main">
-    <!-- 2-Column Editorial Hero -->
-    <section id="home" class="hero-section">
-      <div class="container hero-grid">
-        <!-- Left Column (52%) -->
-        <div class="hero-left">
-          <div class="eyebrow-pill">
-            <span class="pulse-dot" aria-hidden="true"></span>
-            <span data-i18n="hero_eyebrow">LORECONQUEST • STRATEJİ &amp; BİLGİ ARENASI</span>
-          </div>
-
-          <h1 class="hero-title" data-i18n="hero_title">Satranç oyna, bilginle fethet — ücretsiz</h1>
-
-          <p class="hero-subtitle" data-i18n="hero_subtitle">
-            Tarayıcıda çalışan 32 taşlı FIDE satranç, 1.330+ soruluk bilgi düelloları ve zaman açık artırması.
-          </p>
-
-          <div class="hero-actions">
-            <button type="button" class="btn-primary" id="btn-hero-play" data-launch-mode="public">
-              <span data-i18n="hero_cta_play">Hemen Oyna</span>
-              <span class="btn-arrow" aria-hidden="true">-&gt;</span>
-            </button>
-            <button type="button" class="btn-secondary" id="btn-hero-bot" data-launch-mode="local" data-i18n="hero_cta_bot">
-              Botla Pratik
-            </button>
-            <button type="button" class="btn-ghost-link" id="btn-hero-private" data-launch-mode="private" data-i18n="hero_cta_private">
-              Özel Oda
-            </button>
-          </div>
-
-          <!-- Compact Quick Match Card -->
-          <div id="play" class="quick-match-card" aria-labelledby="qm-heading">
-            <div class="qm-header" id="qm-heading">
-              <span class="qm-label" data-i18n="qm_header">HIZLI MAÇ — KAYIT GEREKMEZ</span>
-            </div>
-            <div class="qm-controls">
-              <div class="qm-mode-pills" role="tablist" aria-label="Oyun modu">
-                <button type="button" class="qm-mode-btn is-active" data-qm-mode="public" role="tab" aria-selected="true" data-i18n="mode_public">Genel Lobi</button>
-                <button type="button" class="qm-mode-btn" data-qm-mode="local" role="tab" aria-selected="false" data-i18n="mode_local">Botla Pratik</button>
-                <button type="button" class="qm-mode-btn" data-qm-mode="private" role="tab" aria-selected="false" data-i18n="mode_private">Özel Oda</button>
-              </div>
-              <div class="qm-select-row">
-                <label class="sr-only" for="qm-tc" data-i18n="qm_tc_label">Süre</label>
-                <select id="qm-tc" class="qm-select">
-                  <option value="blitz" data-i18n="tc_blitz">Blitz 5+0</option>
-                  <option value="rapid" selected data-i18n="tc_rapid">Rapid 10+0</option>
-                  <option value="classic" data-i18n="tc_classic">Klasik 15+10</option>
-                </select>
-
-                <label class="sr-only" for="qm-doctrine" data-i18n="qm_doctrine_label">Doktrin</label>
-                <select id="qm-doctrine" class="qm-select">
-                  <option value="knight" selected data-i18n="doc_knight_name">Taktikçi</option>
-                  <option value="bishop" data-i18n="doc_bishop_name">Analist</option>
-                  <option value="rook" data-i18n="doc_rook_name">Stratejist</option>
-                  <option value="queen" data-i18n="doc_queen_name">Şampiyon</option>
-                  <option value="pawn" data-i18n="doc_pawn_name">Fırsatçı</option>
-                </select>
-
-                <button type="button" class="btn-qm-start" id="btn-qm-start">
-                  <span data-i18n="qm_start">Başlat</span>
-                  <span class="btn-arrow" aria-hidden="true">-&gt;</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <p class="hero-trust">
-            <span class="trust-dot" aria-hidden="true"></span>
-            <span data-i18n="hero_trust">Saf FIDE satranç, 1.330+ özgün soru ve 5 Komutan Doktrini — kurulum ve kayıt gerekmez.</span>
-          </p>
+  <main class="museum-main">
+    <!-- SECTION 1: Monumental Centered Hero & Time Monoliths -->
+    <section id="arena" class="hero-monument">
+      <div class="container hero-center">
+        <div class="eyebrow-rule-row">
+          <span class="brass-hairline" aria-hidden="true"></span>
+          <span class="micro-eyebrow" data-i18n="hero_eyebrow">FIDE SATRANÇ  ·  BİLGİ DÜELLOSU  ·  ZAMAN AÇIK ARTIRMASI</span>
+          <span class="brass-hairline" aria-hidden="true"></span>
         </div>
 
-        <!-- Right Column (48%) — Interactive Live Arena Portal Card -->
-        <aside class="hero-right" aria-label="Canlı Arena Portalı">
-          <div class="arena-card">
-            <div class="arena-card-top">
-              <div class="arena-live-badge">
-                <span class="pulse-dot" aria-hidden="true"></span>
-                <span data-i18n="card_live_badge">CANLI ARENA PORTALI</span>
-              </div>
-              <span class="arena-mode-tag">FIDE 32</span>
+        <h1 class="monument-title" data-i18n="hero_title">Hamlelerinle Kuşat. Bilginle Fethet.</h1>
+
+        <p class="monument-subtitle" data-i18n="hero_subtitle">
+          32 taşlı saf FIDE satrançta her taş yeme hamlesi bir genel kültür düellosudur — 1.330+ özgün soru, kurulumsuz.
+        </p>
+
+        <!-- 3 Monumental Time Monoliths -->
+        <div class="time-monoliths" role="radiogroup" aria-label="Zaman kontrolü">
+          <article class="monolith" data-tc="blitz" role="radio" aria-checked="false" tabindex="0">
+            <div class="monolith-crown" aria-hidden="true"></div>
+            <div class="monolith-time">5 + 0</div>
+            <div class="monolith-tier" data-i18n="tc_blitz_tier">BLITZ</div>
+            <p class="monolith-note" data-i18n="tc_blitz_note">Keskin tempo · 12 sn düello</p>
+            <button type="button" class="monolith-launch" data-monolith-launch="blitz">
+              <span data-i18n="monolith_start">Başlat</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </article>
+
+          <article class="monolith is-featured is-selected" data-tc="rapid" role="radio" aria-checked="true" tabindex="0">
+            <div class="monolith-crown" aria-hidden="true"></div>
+            <div class="monolith-time">10 + 0</div>
+            <div class="monolith-tier" data-i18n="tc_rapid_tier">RAPID</div>
+            <p class="monolith-note" data-i18n="tc_rapid_note">Önerilen · 15 sn düello</p>
+            <button type="button" class="monolith-launch" data-monolith-launch="rapid">
+              <span data-i18n="monolith_start">Başlat</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </article>
+
+          <article class="monolith" data-tc="classic" role="radio" aria-checked="false" tabindex="0">
+            <div class="monolith-crown" aria-hidden="true"></div>
+            <div class="monolith-time">15 + 10</div>
+            <div class="monolith-tier" data-i18n="tc_classic_tier">KLASİK</div>
+            <p class="monolith-note" data-i18n="tc_classic_note">Derin strateji · 20 sn düello</p>
+            <button type="button" class="monolith-launch" data-monolith-launch="classic">
+              <span data-i18n="monolith_start">Başlat</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </article>
+        </div>
+
+        <!-- Refined Horizontal Arena Console (Frameless Strip, Not a Form Box) -->
+        <div class="arena-console">
+          <div class="mode-strip" role="tablist" aria-label="Oyun modu">
+            <button type="button" class="mode-tab is-active" data-mode="local" role="tab" aria-selected="true" data-i18n="mode_local">Botla Oyna</button>
+            <span class="mode-dot" aria-hidden="true">·</span>
+            <button type="button" class="mode-tab" data-mode="public" role="tab" aria-selected="false" data-i18n="mode_public">Genel Lobi</button>
+            <span class="mode-dot" aria-hidden="true">·</span>
+            <button type="button" class="mode-tab" data-mode="private" role="tab" aria-selected="false" data-i18n="mode_private">Özel Oda</button>
+          </div>
+
+          <div class="doctrine-medallions-wrap">
+            <div class="doctrine-medallions" role="radiogroup" aria-label="Komutan doktrini">
+              <button type="button" class="medallion is-selected" data-doctrine-select="knight" role="radio" aria-checked="true" aria-label="Taktikçi">
+                <span class="medallion-hex">
+                  <img src="assets/icons/piece_knight.svg" alt="" width="24" height="24" class="medallion-icon">
+                </span>
+                <span class="medallion-label" data-i18n="doc_knight_name">Taktikçi</span>
+                <span class="medallion-piece" data-i18n="doc_knight_piece">At</span>
+              </button>
+
+              <button type="button" class="medallion" data-doctrine-select="bishop" role="radio" aria-checked="false" aria-label="Analist">
+                <span class="medallion-hex">
+                  <img src="assets/icons/piece_bishop.svg" alt="" width="24" height="24" class="medallion-icon">
+                </span>
+                <span class="medallion-label" data-i18n="doc_bishop_name">Analist</span>
+                <span class="medallion-piece" data-i18n="doc_bishop_piece">Fil</span>
+              </button>
+
+              <button type="button" class="medallion" data-doctrine-select="rook" role="radio" aria-checked="false" aria-label="Stratejist">
+                <span class="medallion-hex">
+                  <img src="assets/icons/piece_rook.svg" alt="" width="24" height="24" class="medallion-icon">
+                </span>
+                <span class="medallion-label" data-i18n="doc_rook_name">Stratejist</span>
+                <span class="medallion-piece" data-i18n="doc_rook_piece">Kale</span>
+              </button>
+
+              <button type="button" class="medallion" data-doctrine-select="queen" role="radio" aria-checked="false" aria-label="Şampiyon">
+                <span class="medallion-hex">
+                  <img src="assets/icons/piece_queen.svg" alt="" width="24" height="24" class="medallion-icon">
+                </span>
+                <span class="medallion-label" data-i18n="doc_queen_name">Şampiyon</span>
+                <span class="medallion-piece" data-i18n="doc_queen_piece">Vezir</span>
+              </button>
+
+              <button type="button" class="medallion" data-doctrine-select="pawn" role="radio" aria-checked="false" aria-label="Fırsatçı">
+                <span class="medallion-hex">
+                  <img src="assets/icons/piece_pawn.svg" alt="" width="24" height="24" class="medallion-icon">
+                </span>
+                <span class="medallion-label" data-i18n="doc_pawn_name">Fırsatçı</span>
+                <span class="medallion-piece" data-i18n="doc_pawn_piece">Piyon</span>
+              </button>
             </div>
 
-            <div class="arena-tabs" role="tablist">
-              <button type="button" class="arena-tab is-active" data-preview-tab="opening" role="tab" aria-selected="true" data-i18n="tab_opening">Açılış Düellosu</button>
-              <button type="button" class="arena-tab" data-preview-tab="auction" role="tab" aria-selected="false" data-i18n="tab_auction">Merkez Açık Artırması</button>
-              <button type="button" class="arena-tab" data-preview-tab="doctrine" role="tab" aria-selected="false" data-i18n="tab_doctrine">Komutan Doktrini</button>
-            </div>
+            <p class="doctrine-whisper" id="selected-doctrine-whisper">
+              [Q] Soru Değiş · [W] Tempo Baskı (-4s) · [E] Saat Yağması (+12s)
+            </p>
+          </div>
 
-            <div class="board-stage">
-              <svg id="arena-board-svg" class="arena-board-svg" viewBox="0 0 432 432" role="img" aria-label="İnteraktif satranç önizleme tahtası"></svg>
-
-              <!-- Inline Interactive Mini-Preview Drawer -->
-              <div class="mini-preview-drawer" id="mini-preview-drawer" hidden>
-                <div class="mini-preview-head">
-                  <span class="mini-preview-tag" id="mini-preview-tag"></span>
-                  <button type="button" class="mini-close-btn" id="mini-preview-close" aria-label="Kapat">×</button>
-                </div>
-                <div class="mini-preview-body" id="mini-preview-body"></div>
-              </div>
-            </div>
-
-            <div class="arena-notation-row">
-              <span class="arena-notation-text" id="arena-notation-text">1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 • Beyaz oynar</span>
-              <span class="arena-hint-chip" id="arena-hint-chip" data-i18n="board_click_hint">Vurgulu kareye tıkla</span>
-            </div>
-
-            <button type="button" class="btn-arena-enter" id="btn-arena-enter">
-              <span data-i18n="card_enter_cta">Bu Modla 3D Arenaya Gir</span>
-              <span class="btn-arrow" aria-hidden="true">-&gt;</span>
+          <div class="console-cta-row">
+            <button type="button" class="btn-sculptural" id="btn-enter-arena">
+              <span data-i18n="cta_enter_arena">3D Arenaya Gir</span>
+              <span class="cta-arrow" aria-hidden="true">→</span>
             </button>
           </div>
-        </aside>
+        </div>
       </div>
     </section>
 
-    <!-- Commander Doctrines Section -->
-    <section id="doctrines" class="section-block">
+    <!-- SECTION 2: 3-Scene Interactive Museum Exhibit -->
+    <section id="exhibit" class="museum-section">
       <div class="container">
-        <div class="section-head">
-          <div class="eyebrow-inline" data-i18n="doctrines_eyebrow">5×3 STRATEJİK MÜHÜR</div>
+        <div class="section-heading-center">
+          <div class="section-kicker" data-i18n="exhibit_kicker">BÜYÜK ARŞİV SERGİSİ</div>
+          <h2 class="section-title" data-i18n="exhibit_title">Oyun Nasıl İşler?</h2>
+          <p class="section-lead" data-i18n="exhibit_lead">
+            Üç özgün mekaniği arenaya girmeden hemen burada deneyimle.
+          </p>
+        </div>
+
+        <div class="exhibit-grid">
+          <!-- Exhibit I: Pure FIDE Chess Trajectory Scene -->
+          <article class="exhibit-card">
+            <div class="exhibit-roman" data-i18n="exhibit_1_label">I · SAF FIDE SATRANÇ</div>
+            <div class="fide-diagram-stage" aria-hidden="true">
+              <svg viewBox="0 0 320 190" class="fide-diagram-svg" fill="none">
+                <!-- Architectural Meridian Grid -->
+                <line x1="28" y1="95" x2="292" y2="95" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="3 5"/>
+                <line x1="160" y1="16" x2="160" y2="174" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="3 5"/>
+                <circle cx="160" cy="95" r="72" stroke="currentColor" stroke-opacity="0.16"/>
+                <circle cx="160" cy="95" r="42" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="2 4"/>
+                <!-- Rook orthogonal vector -->
+                <path d="M52 142 H160 V36" stroke="currentColor" stroke-opacity="0.34" stroke-width="1.4"/>
+                <!-- Bishop diagonal vector -->
+                <path d="M68 164 L252 26" stroke="currentColor" stroke-opacity="0.48" stroke-width="1.4"/>
+                <!-- Knight L-arc trajectory -->
+                <path d="M98 134 C112 72, 134 95, 160 95" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <!-- Nodes -->
+                <circle cx="98" cy="134" r="5" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.5"/>
+                <circle cx="52" cy="142" r="3.5" fill="currentColor" fill-opacity="0.5"/>
+                <circle cx="252" cy="26" r="3.5" fill="currentColor" fill-opacity="0.5"/>
+                <!-- Capture Nexus -->
+                <circle cx="160" cy="95" r="10" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.6"/>
+                <circle cx="160" cy="95" r="3.5" fill="currentColor"/>
+                <text x="176" y="88" fill="currentColor" fill-opacity="0.72" font-size="9" letter-spacing="1.4">d5</text>
+                <text x="74" y="149" fill="currentColor" fill-opacity="0.55" font-size="9" letter-spacing="1.2">c3</text>
+                <text x="234" y="42" fill="currentColor" fill-opacity="0.55" font-size="9" letter-spacing="1.2">g7</text>
+              </svg>
+            </div>
+            <p class="exhibit-text" data-i18n="exhibit_1_text">
+              Taş hareketleri %100 klasik FIDE kurallarıdır; sakin hamleler kesintisiz akar, taktik hata bedel öder.
+            </p>
+            <div class="exhibit-tags" data-i18n="exhibit_1_tags">32 Taş · Rok · En Passant · Terfi</div>
+          </article>
+
+          <!-- Exhibit II: Interactive Live Knowledge Duel Demo -->
+          <article class="exhibit-card exhibit-card-featured">
+            <div class="exhibit-card-head">
+              <div class="exhibit-roman" data-i18n="exhibit_2_label">II · CANLI BİLGİ DÜELLOSU</div>
+              <div class="duel-nav" role="group" aria-label="Örnek soru seçici">
+                <button type="button" class="duel-step-btn is-active" data-duel-idx="0">1</button>
+                <button type="button" class="duel-step-btn" data-duel-idx="1">2</button>
+                <button type="button" class="duel-step-btn" data-duel-idx="2">3</button>
+                <button type="button" class="duel-step-btn" data-duel-idx="3">4</button>
+              </div>
+            </div>
+
+            <div class="duel-demo-widget" id="duel-demo-widget">
+              <!-- Populated dynamically by portal.js -->
+            </div>
+
+            <p class="exhibit-rule-whisper" data-i18n="exhibit_2_rule">
+              Saldıran bilirse taşı kesin yutar; savunan rakibi şaşırtırsa +5 sn kazanır.
+            </p>
+          </article>
+
+          <!-- Exhibit III: Interactive Time Auction Preview -->
+          <article class="exhibit-card">
+            <div class="exhibit-roman" data-i18n="exhibit_3_label">III · ZAMAN AÇIK ARTIRMASI</div>
+            <div class="auction-widget">
+              <div class="auction-target-row">
+                <span class="auction-badge" data-i18n="auction_target_label">Kale · Vezir · Merkez 4 Kare</span>
+              </div>
+
+              <div class="auction-readout">
+                <span class="auction-bid-value" id="auction-bid-value">10 sn</span>
+                <span class="auction-clock-sim" id="auction-clock-sim">10:00 → 09:50</span>
+              </div>
+
+              <label for="auction-bid-slider" class="sr-only" data-i18n="auction_slider_label">Teklif süresi</label>
+              <input
+                type="range"
+                id="auction-bid-slider"
+                class="brass-slider"
+                min="0"
+                max="25"
+                step="1"
+                value="10"
+              >
+              <div class="slider-scale" aria-hidden="true">
+                <span>0 sn</span>
+                <span>12 sn</span>
+                <span>25 sn</span>
+              </div>
+
+              <div class="auction-stakes" id="auction-stakes-text">
+                10 sn teklif: Savunma Önceliği satın al — yanlış bilirsen teklif rakibin saatine akar.
+              </div>
+            </div>
+            <p class="exhibit-text" data-i18n="exhibit_3_text">
+              Kritik karelerde saatinden gizli saniye teklifi ver; risk ve zaman yönetimi satrancın ayrılmaz parçasıdır.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: 5 Commander Doctrines Museum Gallery -->
+    <section id="doctrines" class="museum-section museum-section-borderless">
+      <div class="container">
+        <div class="section-heading-center">
+          <div class="section-kicker" data-i18n="doctrines_kicker">5 × 3 MÜHÜR KOLEKSİYONU</div>
           <h2 class="section-title" data-i18n="doctrines_title">Komutan Doktrinleri</h2>
-          <p class="section-desc" data-i18n="doctrines_desc">
-            %100 FIDE uyumlu Bilgi Düellosu taktikleri. Her maçta seçtiğin doktrinin [Q], [W] ve [E] mühürleriyle tempoyu yönet.
+          <p class="section-lead" data-i18n="doctrines_lead">
+            Her doktrin FIDE kurallarını bozmadan yalnızca Bilgi Düellosu temposunu ve stratejik riskini şekillendirir.
           </p>
         </div>
 
-        <div class="doctrines-grid" id="doctrines-grid">
-          <!-- Populated dynamically by portal.js for instant TR/EN/RU translation -->
-        </div>
-      </div>
-    </section>
-
-    <!-- How to Play Section -->
-    <section id="howto" class="section-block section-alt">
-      <div class="container">
-        <div class="section-head">
-          <div class="eyebrow-inline" data-i18n="howto_eyebrow">3 ADIMDA ARENA</div>
-          <h2 class="section-title" data-i18n="howto_title">Nasıl Oynanır?</h2>
-          <p class="section-desc" data-i18n="howto_desc">
-            Klasik satranç derinliği, saniyelik bilgi düelloları ve riskli zaman yönetimi tek tahtada buluşuyor.
-          </p>
-        </div>
-
-        <div class="howto-grid">
-          <article class="howto-card">
-            <div class="howto-step-num">01</div>
-            <h3 class="howto-card-title" data-i18n="howto_1_title">Saf FIDE Satranç</h3>
-            <p class="howto-card-text" data-i18n="howto_1_text">
-              32 taş, rok, geçerken alma (en passant), terfi, şah ve mat kurallarıyla eksiksiz FIDE motoru. Sakin hamleler anında işlenir.
-            </p>
-          </article>
-
-          <article class="howto-card">
-            <div class="howto-step-num">02</div>
-            <h3 class="howto-card-title" data-i18n="howto_2_title">Taş Yeme = Bilgi Düellosu</h3>
-            <p class="howto-card-text" data-i18n="howto_2_text">
-              Saldırı hamlesi anında 1.330+ soruluk bankadan canlı düello açar. Saldıran doğru bilirse taşı kesin yutar; kaçırırsa savunma şansı doğar.
-            </p>
-          </article>
-
-          <article class="howto-card">
-            <div class="howto-step-num">03</div>
-            <h3 class="howto-card-title" data-i18n="howto_3_title">Zaman Açık Artırması &amp; +5 sn Ödül</h3>
-            <p class="howto-card-text" data-i18n="howto_3_text">
-              Merkez ve yüksek değerli çatışmalarda saatinden gizli teklif verip ek süre avantajı kap. Başarılı savunmada +5 sn saat ödülü kazan.
-            </p>
-          </article>
+        <div class="doctrines-gallery" id="doctrines-gallery">
+          <!-- Populated dynamically by portal.js -->
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Editorial Footer -->
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <img src="assets/icons/loreconquest_emblem.svg" alt="" width="22" height="22">
-        <span><strong>LoreConquest</strong> v3.1.0</span>
+  <!-- Museum Colophon Footer -->
+  <footer class="museum-colophon">
+    <div class="container colophon-inner">
+      <div class="colophon-brand">
+        <img src="assets/icons/loreconquest_emblem.svg" alt="" width="20" height="20" class="colophon-emblem">
+        <span>LoreConquest v3.1.1</span>
       </div>
-      <div class="footer-meta" data-i18n="footer_meta">1.330+ Soru • 3 Dil • 3D WebGL</div>
-      <div class="footer-license" data-i18n="footer_license">Lisanslar: SIL OFL 1.1 / CC0 / Özgün Varlıklar</div>
+      <div class="colophon-mid" data-i18n="footer_mid">1.330+ Özgün Soru · FIDE 32 · 3D WebGL</div>
+      <div class="colophon-right" data-i18n="footer_right">Özgün Varlıklar &amp; SIL OFL Fontlar</div>
     </div>
   </footer>
 
   <!-- Full-Screen 3D Godot Arena Overlay -->
   <div class="arena-overlay" id="arena-overlay" hidden aria-modal="true" role="dialog" aria-label="LoreConquest 3D Arena">
-    <button type="button" class="arena-exit-btn" id="btn-exit-arena" data-i18n="arena_back_portal">
-      &lt;- Portala Dön
+    <button type="button" class="arena-exit-btn" id="btn-exit-arena" data-i18n="arena_exit">
+      ← Müzeye Dön
     </button>
 
     <div class="arena-loader" id="arena-loader">
-      <div class="loader-card">
-        <img src="assets/icons/loreconquest_emblem.svg" alt="LoreConquest" class="loader-emblem" width="56" height="56">
-        <div class="loader-title">LoreConquest 3D Arena</div>
-        <div class="loader-rule"></div>
-        <p class="loader-status" id="arena-loader-status" data-i18n="arena_loading">3D WebGL motoru hazırlanıyor...</p>
+      <div class="loader-monolith">
+        <img src="assets/icons/loreconquest_emblem.svg" alt="LoreConquest" class="loader-emblem" width="52" height="52">
+        <div class="loader-title">LORECONQUEST</div>
+        <div class="loader-hairline"></div>
+        <p class="loader-status" id="arena-loader-status" data-i18n="arena_loading">3D WebGL arenası hazırlanıyor...</p>
         <div class="loader-track">
           <div class="loader-fill" id="arena-progress-fill"></div>
         </div>

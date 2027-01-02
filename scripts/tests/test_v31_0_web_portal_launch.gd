@@ -1,9 +1,11 @@
 extends SceneTree
-## Headless verification for LoreConquest v3.1.0 Editorial Web Portal & Launch Integration:
-##   1) MainScene.parse_web_launch_query parses mode, tc, doctrine, lang, salon, and nick cleanly
+## Headless verification for LoreConquest v3.1.1 Grand Archive & Strategy Museum Web Portal:
+##   1) MainScene.parse_web_launch_query parses mode, tc, doctrine, lang, theme/salon, and nick cleanly
 ##   2) MainScene.apply_web_launch_query routes local -> IN_MATCH, public -> PUBLIC lobby, private -> PRIVATE lobby
-##   3) build/web/index.html (Portal) and build/web/game.html (Godot WebGL) + assets exist and are non-empty
-##   4) Portal HTML/CSS/JS expose 4 Salon themes, 3 languages, Quick Match bar, Live Arena SVG board, LC_EXIT_TO_PORTAL, and v3.1.0
+##   3) build/web/index.html (Museum Portal) and build/web/game.html (Godot WebGL) + assets exist and are non-empty
+##   4) Portal HTML/CSS/JS expose animated <canvas id="museum-canvas">, 3 Museum themes (obsidian, alexandria, alabaster),
+##      3 time monoliths (5+0, 10+0, 15+10), 5 doctrine medallions, interactive trivia duel & auction exhibits,
+##      LC_EXIT_TO_PORTAL, and ZERO legacy clone artifacts.
 
 const MainSceneRes: PackedScene = preload("res://scenes/main.tscn")
 const MainScene = preload("res://scripts/ui/main_scene.gd")
@@ -26,7 +28,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	print("=== LoreConquest v3.1.0 Web Portal & Launch Tests ===")
+	print("=== LoreConquest v3.1.1 Museum Web Portal & Launch Tests ===")
 	_test_parse_web_launch_query()
 	await _test_apply_web_launch_routing()
 	_test_built_web_portal_and_godot_bundle()
@@ -34,39 +36,42 @@ func _run() -> void:
 		printerr("FAILED_TESTS=%d" % _failed)
 		quit(1)
 	else:
-		print("ALL_V31_0_TESTS_PASSED")
+		print("ALL_V31_1_TESTS_PASSED")
 		quit(0)
 
 
 func _test_parse_web_launch_query() -> void:
 	var p1: Dictionary = MainScene.parse_web_launch_query(
-		"?launch=1&mode=local&tc=blitz&doctrine=queen&lang=en&salon=emerald&nick=Grand%20Master"
+		"?launch=1&mode=local&tc=blitz&doctrine=queen&lang=en&theme=obsidian&nick=Grand%20Master"
 	)
 	_assert(bool(p1.get("has_launch", false)), "parse local query sets has_launch=true")
 	_assert(str(p1.get("mode", "")) == "local", "parse local mode")
 	_assert(int(p1.get("tc", -1)) == GameTypes.TimeControlPreset.BLITZ_5_0, "parse tc=blitz -> BLITZ_5_0")
 	_assert(int(p1.get("doctrine", -1)) == GameTypes.PieceRole.QUEEN, "parse doctrine=queen -> QUEEN")
 	_assert(str(p1.get("lang", "")) == "en", "parse lang=en")
-	_assert(str(p1.get("salon", "")) == "emerald", "parse salon=emerald")
+	_assert(str(p1.get("salon", "")) == "obsidian", "parse theme=obsidian -> obsidian")
 	_assert(str(p1.get("nick", "")) == "Grand Master", "parse URL-encoded nick")
 
 	var p2: Dictionary = MainScene.parse_web_launch_query(
-		"?mode=public&tc=rapid&doctrine=analyst&lang=ru&salon=burgundy&nick=Kasparov"
+		"?mode=public&tc=rapid&doctrine=analyst&lang=ru&theme=alexandria&nick=Kasparov"
 	)
 	_assert(bool(p2.get("has_launch", false)), "parse public query sets has_launch=true")
 	_assert(str(p2.get("mode", "")) == "public", "parse public mode")
 	_assert(int(p2.get("tc", -1)) == GameTypes.TimeControlPreset.RAPID_10_0, "parse tc=rapid -> RAPID_10_0")
 	_assert(int(p2.get("doctrine", -1)) == GameTypes.PieceRole.BISHOP, "parse doctrine alias analyst -> BISHOP")
 	_assert(str(p2.get("lang", "")) == "ru", "parse lang=ru")
-	_assert(str(p2.get("salon", "")) == "burgundy", "parse salon=burgundy")
+	_assert(str(p2.get("salon", "")) == "alexandria", "parse theme=alexandria -> alexandria")
 
 	var p3: Dictionary = MainScene.parse_web_launch_query(
-		"?launch=1&mode=private&tc=classic&doctrine=rook&lang=tr&salon=walnut&nick=Kaptan"
+		"?launch=1&mode=private&tc=classic&doctrine=rook&lang=tr&theme=alabaster&nick=Kaptan"
 	)
 	_assert(str(p3.get("mode", "")) == "private", "parse private mode")
 	_assert(int(p3.get("tc", -1)) == GameTypes.TimeControlPreset.CLASSIC_15_10, "parse tc=classic -> CLASSIC_15_10")
 	_assert(int(p3.get("doctrine", -1)) == GameTypes.PieceRole.ROOK, "parse doctrine=rook -> ROOK")
-	_assert(str(p3.get("salon", "")) == "walnut", "parse salon=walnut")
+	_assert(str(p3.get("salon", "")) == "alabaster", "parse theme=alabaster -> alabaster")
+
+	var p_compat: Dictionary = MainScene.parse_web_launch_query("?launch=1&mode=local&salon=emerald")
+	_assert(str(p_compat.get("salon", "")) == "emerald", "backward-compat salon=emerald still parsed")
 
 	var empty_p: Dictionary = MainScene.parse_web_launch_query("")
 	_assert(not bool(empty_p.get("has_launch", false)), "empty query sets has_launch=false")
@@ -83,7 +88,7 @@ func _test_apply_web_launch_routing() -> void:
 	# 1. Local match launch skips menu straight into IN_MATCH
 	var ok_local: bool = bool(scene.call(
 		"apply_web_launch_query",
-		"?launch=1&mode=local&tc=blitz&doctrine=queen&lang=en&salon=emerald&nick=GrandMaster",
+		"?launch=1&mode=local&tc=blitz&doctrine=queen&lang=en&theme=alexandria&nick=GrandMaster",
 		"https:"
 	))
 	await process_frame
@@ -92,14 +97,14 @@ func _test_apply_web_launch_routing() -> void:
 	_assert(int(scene.get("_selected_human_role")) == GameTypes.PieceRole.QUEEN, "doctrine=queen sets _selected_human_role=QUEEN")
 	var st_local: Dictionary = scene.get("_selected_match_settings") as Dictionary
 	_assert(int(st_local.get("time_control", -1)) == GameTypes.TimeControlPreset.BLITZ_5_0, "tc=blitz applied to _selected_match_settings")
-	_assert(str(scene.call("get_active_salon_theme")) == "emerald", "salon=emerald applied")
+	_assert(str(scene.call("get_active_salon_theme")) == "alexandria", "theme=alexandria applied")
 	_assert(str(scene.call("get_web_player_nick")) == "GrandMaster", "nick=GrandMaster applied")
 	_assert(TranslationServer.get_locale().begins_with("en"), "lang=en applied")
 
 	# 2. Public lobby launch
 	var ok_pub: bool = bool(scene.call(
 		"apply_web_launch_query",
-		"?launch=1&mode=public&tc=rapid&doctrine=bishop&lang=ru&salon=burgundy&nick=Kasparov",
+		"?launch=1&mode=public&tc=rapid&doctrine=bishop&lang=ru&theme=obsidian&nick=Kasparov",
 		"https:"
 	))
 	await process_frame
@@ -113,7 +118,7 @@ func _test_apply_web_launch_routing() -> void:
 	# 3. Private room launch
 	var ok_priv: bool = bool(scene.call(
 		"apply_web_launch_query",
-		"?launch=1&mode=private&tc=classic&doctrine=rook&lang=tr&salon=walnut&nick=Kaptan",
+		"?launch=1&mode=private&tc=classic&doctrine=rook&lang=tr&theme=alabaster&nick=Kaptan",
 		"https:"
 	))
 	await process_frame
@@ -122,6 +127,7 @@ func _test_apply_web_launch_routing() -> void:
 	_assert(lobby.get_room_entry_mode() == OnlineLobbyView.LobbyEntryMode.PRIVATE, "mode=private sets lobby PRIVATE mode")
 	_assert(lobby.get_player_name() == "Kaptan", "mode=private preserves nick=Kaptan after reset_to_idle")
 	_assert(TranslationServer.get_locale().begins_with("tr"), "lang=tr applied")
+	_assert(str(scene.call("get_active_salon_theme")) == "alabaster", "theme=alabaster applied")
 
 	if locale_mgr != null and locale_mgr.has_method("set_locale"):
 		locale_mgr.call("set_locale", prev_locale if not prev_locale.is_empty() else "tr", false)
@@ -153,27 +159,62 @@ func _test_built_web_portal_and_godot_bundle() -> void:
 	var js: String = FileAccess.get_file_as_string("res://build/web/portal.js")
 
 	for token: String in [
-		"v3.1.0",
+		"v3.1.1",
+		"<canvas id=\"museum-canvas\"",
 		"loreconquest_emblem.svg",
-		"arena-board-svg",
-		"arena-frame",
-		"quick-match-card",
-		"data-salon-option=\"navy\"",
-		"data-salon-option=\"emerald\"",
-		"data-salon-option=\"burgundy\"",
-		"data-salon-option=\"walnut\"",
+		"data-theme-btn=\"obsidian\"",
+		"data-theme-btn=\"alexandria\"",
+		"data-theme-btn=\"alabaster\"",
 		"data-lang=\"tr\"",
 		"data-lang=\"en\"",
 		"data-lang=\"ru\"",
-		"data-preview-tab=\"opening\"",
-		"data-preview-tab=\"auction\"",
-		"data-preview-tab=\"doctrine\"",
+		"data-tc=\"blitz\"",
+		"data-tc=\"rapid\"",
+		"data-tc=\"classic\"",
+		"5 + 0",
+		"10 + 0",
+		"15 + 10",
+		"data-doctrine-select=\"knight\"",
+		"data-doctrine-select=\"bishop\"",
+		"data-doctrine-select=\"rook\"",
+		"data-doctrine-select=\"queen\"",
+		"data-doctrine-select=\"pawn\"",
+		"duel-demo-widget",
+		"auction-bid-slider",
+		"arena-frame",
 		"og:image",
 	]:
 		_assert(html.contains(token), "build/web/index.html contains '%s'" % token)
 
-	for salon_id: String in ["navy", "emerald", "burgundy", "walnut"]:
-		_assert(css.contains("[data-salon=\"%s\"]" % salon_id), "portal.css defines Salon theme '%s'" % salon_id)
+	for theme_id: String in ["obsidian", "alexandria", "alabaster"]:
+		_assert(css.contains("[data-theme=\"%s\"]" % theme_id), "portal.css defines Museum atmosphere '%s'" % theme_id)
 
-	for token: String in ["game.html", "LC_EXIT_TO_PORTAL", "LC_ARENA_READY", "LC_ARENA_PROGRESS"]:
+	for token: String in [
+		"game.html",
+		"LC_EXIT_TO_PORTAL",
+		"LC_ARENA_READY",
+		"LC_ARENA_PROGRESS",
+		"museum-canvas",
+		"EXHIBIT_QUESTIONS",
+	]:
 		_assert(js.contains(token), "portal.js contains '%s'" % token)
+
+	# Forbidden legacy clone artifacts must NEVER appear in built portal HTML/CSS/JS
+	var combined: String = html + "\n" + css + "\n" + js
+	for forbidden: String in [
+		"Kraliyet Laciverti",
+		"Zümrüt Salon",
+		"Bordo Salon",
+		"Sıcak Ceviz",
+		"Canlı Tahta Portalı",
+		"Canlı Arena Portalı",
+		"Sicilya Najdorf",
+		"#0B1324",
+		"#F59E0B",
+		"bg-board-texture",
+		"quick-match-card",
+		"arena-board-svg",
+		"brand-badge",
+		"data-salon",
+	]:
+		_assert(not combined.contains(forbidden), "Portal bundle MUST NOT contain legacy clone token '%s'" % forbidden)

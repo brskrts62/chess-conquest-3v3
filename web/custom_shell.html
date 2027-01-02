@@ -208,26 +208,32 @@ const engine = new Engine(GODOT_CONFIG);
 	const progressPercent = document.getElementById('status-percent');
 	const statusNotice = document.getElementById('status-notice');
 
-	const SALON_THEMES = {
-		navy: { bg: '#0B1324', accent: '#F59E0B' },
-		emerald: { bg: '#081C18', accent: '#D4AF37' },
-		burgundy: { bg: '#1D0D14', accent: '#DFA449' },
-		walnut: { bg: '#17110D', accent: '#D6A24C' },
+	const MUSEUM_THEMES = {
+		obsidian: { bg: '#08090C', text: '#EFEAE0', muted: '#98948A', accent: '#C6A15B', glow: 'rgba(198, 161, 91, 0.14)' },
+		alexandria: { bg: '#110D0A', text: '#F2E8D5', muted: '#AE9E89', accent: '#D8B574', glow: 'rgba(216, 181, 116, 0.14)' },
+		alabaster: { bg: '#F3EEE4', text: '#181714', muted: '#5E5A52', accent: '#8C6A30', glow: 'rgba(140, 106, 48, 0.10)' },
 	};
 	try {
 		const sp = new URLSearchParams(window.location.search || '');
-		const salonId = (sp.get('salon') || '').toLowerCase();
-		const salon = SALON_THEMES[salonId];
-		if (salon) {
-			document.body.style.backgroundColor = salon.bg;
+		const themeId = (sp.get('theme') || sp.get('salon') || 'obsidian').toLowerCase();
+		const museum = MUSEUM_THEMES[themeId];
+		if (museum) {
+			document.body.style.backgroundColor = museum.bg;
+			document.body.style.color = museum.text;
 			if (statusOverlay) {
-				statusOverlay.style.background = 'radial-gradient(circle at 50% 42%, rgba(245, 158, 11, 0.14) 0%, ' + salon.bg + ' 62%)';
+				statusOverlay.style.background = 'radial-gradient(circle at 50% 42%, ' + museum.glow + ' 0%, ' + museum.bg + ' 62%)';
 			}
+			const titleEl = document.querySelector('.lc-title');
+			if (titleEl) titleEl.style.color = museum.text;
+			const subEl = document.querySelector('.lc-subtitle');
+			if (subEl) subEl.style.color = museum.muted;
+			const ruleEl = document.querySelector('.lc-rule');
+			if (ruleEl) ruleEl.style.background = museum.accent;
 			if (progressFill) {
-				progressFill.style.background = salon.accent;
+				progressFill.style.background = museum.accent;
 			}
 			if (progressPercent) {
-				progressPercent.style.color = salon.accent;
+				progressPercent.style.color = museum.accent;
 			}
 		}
 	} catch (_e) {}

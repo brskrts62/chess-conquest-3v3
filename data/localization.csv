@@ -539,7 +539,7 @@ SETTING_QMIX_GK_DUEL,Genel Kültür Düellosu,General Knowledge Duel,Дуэль 
 DRAW_OFFER_RECEIVED_FMT,%s beraberlik teklif etti.,%s offered a draw.,%s предлагает ничью.
 DRAW_OFFER_SENT,Beraberlik teklifi gönderildi.,Draw offer sent.,Предложение ничьей отправлено.
 DRAW_OFFER_DECLINED,Rakip beraberlik teklifini reddetti.,Opponent declined the draw offer.,Соперник отклонил ничью.
-ERR_SERVER_VERSION_MISMATCH,Sunucu sürümü eski (v2) — v3.1.0 güncellemesi bekleniyor.,Remote server is on an older version — waiting for v3.1.0 update.,Сервер устарел — дождитесь обновления до v3.1.0.
+ERR_SERVER_VERSION_MISMATCH,Sunucu sürümü eski (v2) — v3.1.1 güncellemesi bekleniyor.,Remote server is on an older version — waiting for v3.1.1 update.,Сервер устарел — дождитесь обновления до v3.1.1.
 MATCH_OVER_DRAW_TITLE,MAÇ BERABERE BİTTİ!,MATCH ENDED IN A DRAW!,НИЧЬЯ!
 GAME_FINAL_SUMMARY_V3,Toplam %d hamlede tamamlandı,Completed in %d moves,Завершено за %d ход(ов)
 BOARD_PIECE_SELECTED_HINT,Yeşil: Sakin Hamle • Kırmızı: Bilgi Düellosu,Green: Quiet Move • Red: Knowledge Duel,Зелёный: тихий ход • Красный: дуэль знаний
